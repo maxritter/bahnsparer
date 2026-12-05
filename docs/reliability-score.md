@@ -1,23 +1,20 @@
-# Der Zuverlaessigkeitswert
+# Reliability Score Methodology
 
-Die aktuellen Artefakte, Daten- und Testzeiträume stehen im automatisch
-erzeugten [Modell- und Datenstand](model-refresh-status.md). Diese Datei
-beschreibt das Verfahren und dokumentiert ausdrücklich datierte frühere
-Auswertungen. Aktuelle Modellzahlen stammen aus den geprüften Artefakten und
-`model-facts.json`.
+Aktuelle Modellkennzahlen und Prüfzeiträume stehen in
+[`docs/model-facts.json`](model-facts.json). Diese Datei beschreibt das
+Verfahren, die Regressionsgates und datierte Auswertungen.
 
-Lokale Trainings-, Benchmark- und Datenlaeufe starten erst nach einer
-Ressourcenwarnung und Max' ausdruecklicher Freigabe. Zuerst alle anderen
-beauftragten Arbeiten abschliessen und die reine Vorpruefung ausfuehren:
+Lokale Trainings-, Benchmark- und Datenläufe laufen über den ressourcenbegrenzten
+Wrapper `scripts/ml-safe-run.py`. Zuerst die reine Vorprüfung ausführen:
 
 ```bash
 python3 scripts/ml-safe-run.py check score
 ```
 
-Die Vorpruefung trainiert nichts. Der spaetere freigegebene Lauf verwendet
+Die Vorprüfung trainiert nichts. Ein regulärer Lauf nutzt anschließend
 `python3 scripts/ml-safe-run.py run score --approved-by-max -- --cache /path/to/window.duckdb`.
-Grenzen, Abbruchverhalten und die erneute Freigabe nach einem Abbruch stehen
-in [ml/README.md](../ml/README.md#local-execution-and-approval).
+Ressourcenlimits und Abbruchverhalten sind in
+[`ml/README.md`](../ml/README.md) dokumentiert.
 
 Der Lauf schreibt standardmaessig nur `ml/runs/score-model-candidate.json`. Das
 ausgelieferte Modell aendert sich erst mit `--promote`, und auch dann nur, wenn
@@ -78,10 +75,9 @@ wie die neue Merkmalstabelle auf. `staleAfter` liegt am ersten Tag des vierten
 Monats nach dem letzten Trainingsmonat; das ist ein sichtbares Warnsignal und
 kein Grund fuer eine automatische Freigabe.
 
-`scripts/generate-model-facts.py` erzeugt nach den Modellgates byte-identische
-Fakten unter `docs/model-facts.json` und `site/src/data/model-facts.json`.
-Website, Datenseite und Presse verwenden dadurch Modellzahlen aus den drei
-Artefakten statt handgepflegter Kopien.
+`scripts/generate-model-facts.py` erzeugt nach den Modellgates die geprüften
+Fakten unter `docs/model-facts.json`, sodass App und Dokumentation dieselben
+Kennzahlen direkt aus den Modellartefakten beziehen.
 
 ### Historische erste Manifest-Migration
 
@@ -264,7 +260,7 @@ Deshalb werden zwei Modelle getrennt trainiert:
    letzten Station eines Anschlusszuges trainiert; seine neueren Audits pruefen
    auch direkte Abschnitte. Welche Variante ausgeliefert ist und wie viele
    unabhaengige Beispiele geprueft wurden, steht im
-   [aktuellen Modellstand](model-refresh-status.md).
+   [aktuellen Modellstand](model-facts.json).
 
 In der App liest der Ankunftsterm die Ankunft am Ziel. Haben die letzten
 Abschnitte keinen Datensatz - die S-Bahn oder der Bus zur Haustuer hinter einem
@@ -432,7 +428,7 @@ Die folgenden Baender dokumentieren die damalige Modellauswahl und bleiben als
 Entscheidungshistorie erhalten. Fuer aktuelle oeffentliche Kennzahlen gilt die
 byte-verifizierte same-holdout-Auswertung im `audit`-Block beziehungsweise
 [model-facts.json](model-facts.json). Der
-[aktuelle Modellstand](model-refresh-status.md) nennt Zeitraum, Stichprobe und
+[aktuelle Modellstand](model-facts.json) nennt Zeitraum, Stichprobe und
 Messwerte. Die Population und Zeilenzahl der historischen Tabelle sind nicht
 als aktuelle Produktionsmessung zu zitieren.
 
@@ -516,7 +512,7 @@ Die Datendatei `app/src/data/delays.json` enthält drei Schichten:
 - Bahnhoefe als Nahverkehrsrueckfall.
 
 Die aktuellen Anzahlen werden aus der Datendatei gelesen und stehen im
-[Modell- und Datenstand](model-refresh-status.md).
+[Modell- und Datenstand](model-facts.json).
 
 Es gibt bewusst keinen bundesweiten Gattungsdurchschnitt. Fehlt eine Schicht,
 nimmt die App die naechste ortsbezogene Schicht. Fehlen Daten fuer ein Bein,
@@ -539,7 +535,7 @@ messbaren Teil ist eine Verbindung `nicht bewertbar`.
   Vorhersage fuer den konkreten Reisetag."
 - ✅ Aktuelle Testzeiträume, Stichprobengroessen und Messwerte aus
   [model-facts.json](model-facts.json) uebernehmen. Der
-  [Modell- und Datenstand](model-refresh-status.md) trennt Trainingsstand,
+  [Modell- und Datenstand](model-facts.json) trennt Trainingsstand,
   Testfenster und Statistikzeitraum. Diese Zahlen nicht erneut in einer
   dauerhaft verwendeten Textvorlage festschreiben.
 - ✅ "Ein eigenes, selbst trainiertes Modell; es wird vollstaendig auf dem

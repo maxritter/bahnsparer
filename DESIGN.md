@@ -280,10 +280,9 @@ Fare figures use `clamp(1.375rem, 6vmin, 2.25rem)`. Keep `vmin`: a `vw` clamp
 grows in landscape exactly when vertical space shrinks. Prose stays near `62ch`
 in the app and `68ch` on editorial and legal pages.
 
-The full ramp above includes the established intermediate steps lifted from
-the shipped app and site (`design/system/tokens/typography.css`, `site/src`).
-They are documented steps, not an invitation to invent further sizes; a new
-step is added here first.
+The full ramp above documents the established intermediate steps used in
+`app/src/styles.css`. They are documented steps, not an invitation to invent
+further sizes; a new step is added here first.
 
 ## Layout
 
@@ -309,30 +308,16 @@ footers leave at least 32 CSS px below the final scrollable control, including
 320 px at 200% text. Reset-to-profile and clear-connection-limits are distinct;
 both preserve the traveller/ticket group.
 
-The Christmas 2026 campaign uses the approved gift-train illustration and the
-existing navy/sage palette. Max approved its local browser preview on 14 November
-2026. During the campaign the website pairs its unchanged app introduction and
-downloads with the charity appeal in the hero; the demo video follows directly underneath; then a compact comparison section
-places its heading above the full-width example fare board. A shared masthead link opens the same optional campaign
-dialog on every public page. Name children in need in the headline, keep the
-10,000 EUR goal and 15 December deadline visible, explain the volunteers' work,
-and name betterplace as the issuer of donation receipts. The payment happens on
-the public betterplace campaign, never inside the app. The website entry is
-visible immediately for the early launch and expires at midnight in Berlin
-after 15 December; then the existing product hero returns automatically.
-
-The same seasonal entry occupies the shared app masthead in Suche, Preise,
-Fahrten and Profil, with the existing navigation retained. Following Max's
-14 November feedback, the app masthead is one compact brand/action row, with
-the Christmas logo and a short children-in-need campaign entry. It has no large
-image banner; the gift-opening motif remains inside the optional donation sheet.
-The website's shared wordmark uses the same seasonal logo during the campaign.
-Normal branding returns with the existing campaign expiry. At 320 px with enlarged system text, the headline hyphenates at readable
-German boundaries and the final scrollable link retains 32 px footer clearance.
-Recent-search editing sits beside Zuletzt. Individual removal, confirmed bulk
-removal and undo preserve pinned routes; long route names stack above the remove
-control on narrow screens. These additions follow Max's approved local previews
-archived in `docs/weihnachten/2026/design/`.
+The Christmas 2026 seasonal entry uses the existing navy/sage palette. During the
+campaign window (14 November through 15 December) the shared app masthead in
+Suche, Preise, Fahrten and Profil shows a compact brand/action row with the
+seasonal logo and an optional charity link to public betterplace event 58225.
+Payment always happens on betterplace, never inside the app. A thanks state runs
+16–24 December, and normal branding returns automatically on 25 December. At
+320 px with enlarged system text, headings hyphenate cleanly and scrollable
+sheets retain 32 px footer clearance. Recent-search editing sits beside Zuletzt;
+individual removal, confirmed bulk removal and undo preserve pinned routes, and
+long route names stack above the remove control on narrow screens.
 
 The website uses a shared masthead and footer. The landing hero stays short and
 broad: one direct promise, the official App Store and Google Play badges side
@@ -557,22 +542,7 @@ come from public betterplace event 58225 with five-minute foreground refresh
 and last-valid caching. If no valid total is available, the header links to
 the live donation page without inventing a zero balance.
 
-The campaign starts 14 November and runs through 15 December. The thanks state
-runs 16–24 December, includes the collected amount and the balanced family-and-
-friends greeting. Normal App branding returns on 25 December without another
-update. Max approved the displayed compact header and those date phases on
-14 November, then requested direct donation navigation and explicitly
-authorized the Christmas release without a further release-approval round.
-
-Current phone, large-text and tablet states are covered in
-`app/tests/visual/christmas-history.visual.spec.ts`; the local phone preview
-is `docs/weihnachten/2026/app-vorschau.html`. The icon in the masthead changes
-with the phase. A seasonal primary Store/home-screen icon remains a separate
-saved option, not part of this UI change.
-
-The Website replaces its campaign image with the approved 58.8-second film
-narrated by Max. A poster and play button invite playback with sound. The App
-explainer below has its own heading; both videos pause each other. German
-captions and native full-screen controls are available. The design approved
-for publication is `docs/weihnachten/2026/design/website-film/index.html`;
-production implementation is in `site/src/components/site/`.
+The campaign runs 14 November through 15 December, followed by a thanks state
+from 16–24 December showing the collected amount, before returning automatically
+to normal branding on 25 December. Phone, large-text and tablet states are
+covered in `app/tests/visual/christmas-history.visual.spec.ts`.

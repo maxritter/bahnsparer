@@ -58,8 +58,3 @@ updates:
           - '@capacitor/*'
     commit-message:
       prefix: deps
-
-  # site/ is deliberately absent. It installs with `bun install
-  # --frozen-lockfile`, and a bump that edits package.json without regenerating
-  # bun.lock fails that check on every PR it opens. Add it only after confirming
-  # Dependabot updates `bun.lock` itself.

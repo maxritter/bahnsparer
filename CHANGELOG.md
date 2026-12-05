@@ -1,46 +1,45 @@
-# Änderungsprotokoll
+# Changelog
 
-## 1.1.0 – 18. August 2026
+All releases and downloadable binaries live on [GitHub Releases](https://github.com/maxritter/bahnsparer/releases).
 
-### Reisen importieren und optional synchronisieren
+## 1.28.4 – 2026-11-22
 
-- Importiere aktuelle und vergangene Reisen aus deinem DB-Konto direkt in `Fahrten`. Die App
-  übernimmt Buchungsangaben wie Klasse, Tarif, Reisende und Reservierung, ohne dein DB-Passwort zu
-  speichern.
-- Gleiche Preisalarme, Fahrten, gespeicherte Strecken und Sucheinstellungen auf iPhone und iPad
-  optional über die private iCloud-Datenbank deines Apple-Kontos ab. Bahnsparer bleibt ohne Konto
-  und ohne Synchronisierung vollständig nutzbar.
-- Unbekannte Fahrpreise und nicht erfasste Ankünfte bleiben als solche gekennzeichnet, statt die
-  Fahrtbilanz zu verfälschen.
+- Highlights the seasonal Christmas charity campaign for Christkindl e.V. in Munich on first launch during the campaign window, with a profile link to reopen it.
 
-### Preise besser vergleichen
+## 1.28.3 – 2026-11-19
 
-- Vergleiche bei einer Suche in der 2. Klasse direkt die günstigste vollständige Verbindung in der
-  1. Klasse.
-- Beziehe Deutschlandticket, passende Split-Tickets und andere Anbieter in die Fahrtbilanz ein.
-  Fehlt ein Teilpreis, bleibt der Gesamtpreis unbekannt.
-- Speichere Klasse, Reisende, Fahrrad, Vergleichszeitraum und Ergebnisfilter als Vorgaben für die
-  nächste Suche.
+- Restores Android price-alert checks in both foreground and background via Chromium's Cronet transport.
+- Displays an explicit error when a price check fails.
+- Supports cent-exact price-alert thresholds.
 
-### Preisalarme und Fahrten schneller erfassen
+## 1.28.1 – 1.28.2 – 2026-11-19
 
-- Preisalarme zeigen aktuelle Preise, Preislimits und pausierte Beobachtungen in einer klareren
-  Reihenfolge.
-- Das Fahrtenarchiv hält Fahrpreis, Pünktlichkeit und mögliche Entschädigung zusammen. Abgeschlossene
-  Fahrten wechseln nach 30 Tagen automatisch ins Archiv.
-- Die Einrichtung von Mitteilungen und Hintergrundprüfungen erklärt nur die nötigen Einstellungen
-  für Android oder iOS. Überspringen, Zurückgehen, eine abgelehnte Freigabe oder ein Systemfehler
-  blockieren die App nicht.
+- Restores Deutsche Bahn fare and connection loading on Android and Electron desktop builds.
 
-### Stabilität und Barrierefreiheit
+## 1.28.0 – 2026-11-14
 
-- Ein Android-Startabsturz durch eine beim Release entfernte native Klasse ist behoben. Neue Builds
-  prüfen APK und AAB statisch und starten sie wiederholt auf mehreren Android-Konfigurationen.
-- Schmale Bildschirme, Split View und große Schrift bleiben lesbar. Automatische Layout-Prüfungen
-  erkennen abgeschnittene Texte, überstehende Inhalte und Textkollisionen vor dem Release.
+- Adds the seasonal Christmas 2026 charity banner with live betterplace progress (automatically reverting to standard branding on 25 December).
 
-## 1.0.0
+## 1.25.0 – 1.27.1 – 2026-10-01 to 2026-10-27
 
-- Erste öffentliche Ausgabe für Android, iPhone, iPad, macOS, Windows und Linux.
-- Preiskalender, Preisalarme, geteilte Fahrten, Wagenreihung, Anschlusschancen, Fahrtbilanz und das
-  Teilen von Verbindungen.
+- Keeps night trains in connection lists even when detour limits are active.
+- Adds German regional Länder-Tickets and automatic savings checks when opening the booking overview.
+- Adds live train map positioning and configurable 5/10/15-minute arrival reminders.
+- Displays BahnBonus point balances when an optional DB account is connected.
+- Adds Flex-Ticket train selection and per-leg split-ticket / multi-provider seat-reservation comparisons.
+
+## 1.15.0 – 1.24.0 – 2026-09
+
+- Expands multi-operator search and same-journey shop comparisons across FlixTrain, Westbahn, Leo Express, RegioJet, GoVolta, European Sleeper, Snälltåget, MÁV, PKP Intercity, ÖBB and ČD.
+- Adds local arrival-window and live-arrival reliability models with "usually arrived" and "9 in 10 by" estimates.
+- Adds full German and English UI support.
+
+## 1.1.0 – 2026-08-18
+
+- Adds optional DB-account OAuth journey import into `Fahrten` without storing DB passwords.
+- Adds optional private iCloud sync between iPhone and iPad.
+- Adds first-class comparison rows, Deutschlandticket coverage checks, and 30-day journey archiving.
+
+## 1.0.0 – 2026-08
+
+- Initial public release for Android, iOS, macOS, Windows and Linux with multi-day fare calendars, price alerts, split-ticket comparisons, carriage order, transfer risk, live journey tracking and passenger-rights preparation.

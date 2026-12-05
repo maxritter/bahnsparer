@@ -31,11 +31,8 @@ the DB journey.
 | **SNCF Connect** | removed | removed | removed | removed |
 | **ČD** | own trains, one end in Czechia | automatic | yes | DB live data when matched, otherwise planned data |
 
-The separate-seat comparison includes ČD, MÁV and ÖBB. The 60-case
-independent-search benchmark is documented in
-[`provider-discovery-benchmark-findings.md`](provider-discovery-benchmark-findings.md).
-The separate 460-case seller and seat-price benchmark is documented in
-[`provider-savings-benchmark-findings.md`](provider-savings-benchmark-findings.md).
+The separate-seat comparison includes ČD, MÁV and ÖBB. Benchmarks can be
+re-run locally with `npm run benchmark:providers` from `app/`.
 
 PKP Intercity and ČD search independently again since 2026-09-08. The gate is
 the country their own shop sells from - one end in Poland, one end in Czechia -

@@ -30,9 +30,7 @@ separate reservations to/from the resolved Austrian stops. It is not a new
 universal station lookup: the records still cover München Hbf and Gl.5–10,
 Wien Hbf and Salzburg Hbf. An unknown station remains unsupported, and a
 known station pair still needs an exact, priced provider result. It is NOT
-enabled in the 1.20.0 release source: the live checkout proof below failed.
-The implementation and its tests are preserved in
-`docs/web-media/oebb-coverage-deferred.patch`; no work was discarded.
+enabled in the current release source because the live checkout proof below failed.
 
 A bounded live check on 2026-09-10 returned **3 EUR** for **RJX 63**, travel
 date **2026-09-11**, **München Hbf Gl.5–10 (8098262), 09:13 → Wien Hbf

@@ -63,17 +63,6 @@ jobs:
       # Bundler on every app push.
       - run: npm run check:source && npm run images:check && npm run build
 
-      # When the private design and website mirrors exist in the checkout, verify
-      # they remain in sync with app/src.
-      - name: Design mirror in sync
-        working-directory: ${{ github.workspace }}
-        run: |
-          if [ -d design/app ] && [ -d site/src ] && [ -d .agents/skills/bahnsparer-design-sync/scripts ]; then
-            node .agents/skills/bahnsparer-design-sync/scripts/gallery-check.mjs design/app/*.dc.html
-            node .agents/skills/bahnsparer-design-sync/scripts/label-check.mjs design/app/*.dc.html
-            node .agents/skills/bahnsparer-design-sync/scripts/compare-tokens.mjs design/system/tokens/colors.css app/src/styles.css site/src/styles.css
-          fi
-
   browser:
     name: App - layout and browser E2E
     runs-on: ubuntu-latest

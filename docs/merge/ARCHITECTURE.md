@@ -1,10 +1,8 @@
-# Besser-Bahn to Bahnsparer: current architecture
+# Bahnsparer Architecture
 
-**Updated:** 2026-08-17
-
-This document describes the product that is being released. The original
-porting roadmap is preserved in `docs/merge/exploration/`; it is no longer the
-architecture of record.
+This document describes Bahnsparer's current local-first application
+architecture across Capacitor (Android, iOS) and Electron (macOS, Windows,
+Linux).
 
 ## Product boundary
 
@@ -91,7 +89,7 @@ Vendo requirements verified on Android:
   `db-vendo.ts`;
 - Vendo has a throttle separate from the fare API.
 
-The app never calls Besser-Bahn's prediction backend. Historical reliability is
+The app never calls any external prediction backend. Historical reliability is
 calculated locally from the bundled delay model.
 
 The optional DB-account connection uses OAuth with PKCE and imports current and

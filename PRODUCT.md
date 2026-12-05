@@ -1,7 +1,5 @@
 # Product
 
-<!-- impeccable:product-schema 1 -->
-
 ## Platform
 
 web
@@ -147,26 +145,19 @@ background timing or a successful compensation claim.
 
 ## Evidence on Hand
 
-- Published product copy and store constraints:
-  `docs/play-store-listing.md` and `docs/app-store-listing.md`.
-- Shipped app screenshots for Android phones, iPhones and iPads:
-  `docs/store/`.
-- Product handbook, editorial explanations and legal commitments:
-  `site/src/routes/`.
-- Reproducible reliability-score methodology and calibration evidence:
-  `docs/reliability-score.md`.
-- Generated public punctuality data behind the Bahndaten pages and read API:
-  `site/src/data/rail-data.json`, `site/src/data/rail-stations.json` and
-  `site/src/data/rail-stops.json`.
-- Fare-volatility and savings studies with their source data:
-  `docs/volatility-study.md`, `docs/volatility-study.json`,
-  `docs/saving-study.md` and `docs/saving-study.json`.
-- The app-specific product record, including detailed information architecture
-  and native constraints: `app/PRODUCT.md`.
+- Overview, build instructions and contribution guidelines:
+  [`README.md`](README.md), [`docs/building.md`](docs/building.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- Application and local-first storage architecture:
+  [`docs/merge/ARCHITECTURE.md`](docs/merge/ARCHITECTURE.md) and [`docs/desktop.md`](docs/desktop.md).
+- Measured operator protocol findings:
+  [`docs/db-api-findings.md`](docs/db-api-findings.md), [`docs/other-operators-findings.md`](docs/other-operators-findings.md) and [`docs/seat-reservation-findings.md`](docs/seat-reservation-findings.md).
+- Reproducible reliability-score methodology and model metrics:
+  [`docs/reliability-score.md`](docs/reliability-score.md) and [`docs/model-facts.json`](docs/model-facts.json).
+- Visual design system and tokens:
+  [`DESIGN.md`](DESIGN.md).
 
 Unverified user counts, download numbers, ratings, testimonials and
-permanent-pricing claims must not be invented. Documents marked as proposals,
-including `docs/pricing.md`, are not shipped product truth.
+permanent-pricing claims must not be invented.
 
 ## Product Principles
 

@@ -77,7 +77,7 @@ the anchor changes.
 
 - Source: `int.bahn.de`, `angebote/tagesbestpreis` - the same price DB's own site
   shows. Requests go through `curl`; node's fetch is fingerprint-blocked
-  (`bahnsparer-db-api.md`).
+  (see `docs/db-api-findings.md`).
 - One adult, 2nd class, no BahnCard.
 - A stored price is the cheapest **non-teilpreis** fare under that scenario. A
   teilpreis covers only part of the route, so counting it would invent a saving.

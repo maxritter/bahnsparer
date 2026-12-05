@@ -60,7 +60,7 @@ npm run test:desktop
 npm run test:e2e:browser
 
 # Punctuality / reliability Python scripts (from repo root; full ML tests use scripts/score-model-requirements.lock)
-python3 -m unittest scripts/test-ml-safe-run.py scripts/test-check-model-refresh.py scripts/test-clean-ml-data.py scripts/test-generate-model-facts.py scripts/test-record-arrival-audit.py
+python3 -m unittest scripts/test-ml-safe-run.py scripts/test-clean-ml-data.py scripts/test-generate-model-facts.py scripts/test-record-arrival-audit.py
 ```
 
 ## Pull request guidelines

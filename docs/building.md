@@ -131,7 +131,7 @@ npx playwright install chromium
 npm run test:e2e:browser
 
 # Punctuality and reliability Python unit tests (from repo root)
-python3 -m unittest scripts/test-ml-safe-run.py scripts/test-check-model-refresh.py scripts/test-clean-ml-data.py scripts/test-generate-model-facts.py scripts/test-record-arrival-audit.py
+python3 -m unittest scripts/test-ml-safe-run.py scripts/test-clean-ml-data.py scripts/test-generate-model-facts.py scripts/test-record-arrival-audit.py
 ```
 
 Full ML model tests additionally require the pinned Python environment in [`scripts/score-model-requirements.lock`](../scripts/score-model-requirements.lock).
