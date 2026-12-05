@@ -44,7 +44,7 @@ Current desktop support:
 ## Updates
 
 Installed desktop builds use `electron-updater` against the public
-`maxritter/bahnsparer-releases` repository. The renderer receives no update
+`maxritter/bahnsparer` repository. The renderer receives no update
 token or privileged bridge: the Electron main process checks after launch,
 downloads in the background and offers a restart once the verified payload is
 ready. It checks again after resume or unlock when the last check is at least
@@ -147,6 +147,6 @@ platform-specific filename:
 - `Bahnsparer-<version>-linux-x64.AppImage`
 
 Official releases publish immutable binaries and checksums to
-`maxritter/bahnsparer-releases` using `DESKTOP_RELEASE_REPOSITORY` and
+`maxritter/bahnsparer` using `DESKTOP_RELEASE_REPOSITORY` and
 `DESKTOP_RELEASE_TOKEN`, and verify anonymous downloads byte-for-byte. Without
 those variables, local builds stay strictly local.

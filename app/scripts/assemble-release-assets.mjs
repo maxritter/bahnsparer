@@ -6,7 +6,7 @@ import { verifyDesktopUpdateMetadata } from './verify-desktop-update-metadata.mj
 
 const SEMVER = /^\d+\.\d+\.\d+$/
 const SOURCE_COMMIT = /^[a-f0-9]{40}$/
-const REPOSITORY = 'maxritter/bahnsparer-releases'
+const REPOSITORY = 'maxritter/bahnsparer'
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 

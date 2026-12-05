@@ -5,7 +5,7 @@ artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 publish:
   provider: github
   owner: maxritter
-  repo: bahnsparer-releases
+  repo: bahnsparer
 
 directories:
   output: desktop-release

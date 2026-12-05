@@ -115,7 +115,7 @@ describe('local release asset assembly', () => {
 			version,
 			versionCode: 1050,
 			apk: {
-				url: `https://github.com/maxritter/bahnsparer-releases/releases/download/v${version}-build2/${files.apk}`,
+				url: `https://github.com/maxritter/bahnsparer/releases/download/v${version}-build2/${files.apk}`,
 				sha256: createHash('sha256').update(values.apk).digest('hex'),
 				bytes: Buffer.byteLength(values.apk),
 			},

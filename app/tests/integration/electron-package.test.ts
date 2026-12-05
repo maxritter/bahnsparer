@@ -55,9 +55,9 @@ describe('packaged Electron protection', () => {
 		expect(inspectUpdateConfig([
 			'provider: github',
 			'owner: maxritter',
-			'repo: bahnsparer-releases',
+			'repo: bahnsparer',
 			'updaterCacheDirName: bahnsparer-updater',
-		].join('\n'))).toEqual({ updater: 'maxritter/bahnsparer-releases' })
+		].join('\n'))).toEqual({ updater: 'maxritter/bahnsparer' })
 	})
 
 	it('rejects a package pointed at another update repository', () => {
@@ -66,6 +66,6 @@ describe('packaged Electron protection', () => {
 			'owner: maxritter',
 			'repo: another-repository',
 			'updaterCacheDirName: bahnsparer-updater',
-		].join('\n'))).toThrow(/repo: bahnsparer-releases/)
+		].join('\n'))).toThrow(/repo: bahnsparer/)
 	})
 })

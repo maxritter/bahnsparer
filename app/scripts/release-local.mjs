@@ -233,11 +233,11 @@ const preflight = async ({ version, releaseTag, config, requireClean }) => {
 		throw new Error('Local keychain has no Bahnsparer Developer ID Application identity')
 	}
 	const immutable = run('gh', [
-		'api', 'repos/maxritter/bahnsparer-releases/immutable-releases',
+		'api', 'repos/maxritter/bahnsparer/immutable-releases',
 		'-H', 'X-GitHub-Api-Version: 2026-03-10',
 	], { capture: true })
 	if (JSON.parse(immutable.stdout).enabled !== false) {
-		throw new Error('Disable immutable releases in maxritter/bahnsparer-releases before local publishing')
+		throw new Error('Disable immutable releases in maxritter/bahnsparer before local publishing')
 	}
 }
 
@@ -279,7 +279,7 @@ const publishBinaryRelease = ({ version, releaseTag, artifactsDirectory }) => {
 		'android-release.json',
 		'release.json',
 	].map(file => join(artifactsDirectory, file))
-	const repository = 'maxritter/bahnsparer-releases'
+	const repository = 'maxritter/bahnsparer'
 	const existing = run('gh', ['release', 'view', releaseTag, '--repo', repository], {
 		capture: true,
 		allowFailure: true,
@@ -426,7 +426,7 @@ const verifyPublicRelease = async ({ version, releaseTag, artifactsDirectory }) 
 		const target = join(readbackDirectory, file)
 		run('curl', [
 			'--proto', '=https', '--tlsv1.2', '--fail', '--location', '--retry', '5',
-			`https://github.com/maxritter/bahnsparer-releases/releases/download/${releaseTag}/${file}`,
+			`https://github.com/maxritter/bahnsparer/releases/download/${releaseTag}/${file}`,
 			'--output', target,
 		])
 		if (await sha256File(target) !== await sha256File(join(artifactsDirectory, file))) {
@@ -440,7 +440,7 @@ const verifyPublicRelease = async ({ version, releaseTag, artifactsDirectory }) 
 		const target = join(readbackDirectory, file)
 		run('curl', [
 			'--proto', '=https', '--tlsv1.2', '--fail', '--location', '--retry', '5',
-			`https://github.com/maxritter/bahnsparer-releases/releases/download/${releaseTag}/${file}`,
+			`https://github.com/maxritter/bahnsparer/releases/download/${releaseTag}/${file}`,
 			'--output', target,
 		])
 		if (await sha256File(target) !== expected) throw new Error(`Public checksum mismatch: ${file}`)
@@ -533,7 +533,7 @@ const main = async () => {
 		}
 		if (!state && !replace) {
 			const publicRelease = run('gh', [
-				'release', 'view', releaseTag, '--repo', 'maxritter/bahnsparer-releases',
+				'release', 'view', releaseTag, '--repo', 'maxritter/bahnsparer',
 			], { capture: true, allowFailure: true })
 			const sourceTag = run('git', ['rev-parse', '-q', '--verify', `refs/tags/v${version}`], {
 				capture: true,
@@ -679,7 +679,7 @@ const main = async () => {
 			await copyFile(join(artifactsDirectory, 'release.json'), join(SITE, 'src', 'data', 'desktop-release.json'))
 			run('node', [
 				'site/scripts/generate-release-history.mjs',
-				'--repository', 'maxritter/bahnsparer-releases',
+				'--repository', 'maxritter/bahnsparer',
 				'--expect-version', version,
 				'--output', 'site/src/data/release-history.json',
 			])

@@ -10,7 +10,7 @@
 **Open-source, local-first rail fare comparison, price alerts and live journey companion.**<br>
 Every operator request runs straight from your device — no Bahnsparer server, no tracking and no account.
 
-<a href="https://github.com/maxritter/bahnsparer-releases/releases/latest"><img src="https://img.shields.io/github/v/release/maxritter/bahnsparer-releases?style=for-the-badge&amp;label=latest&amp;color=54713d&amp;labelColor=30363d" alt="Latest release"></a>
+<a href="https://github.com/maxritter/bahnsparer/releases/latest"><img src="https://img.shields.io/github/v/release/maxritter/bahnsparer?style=for-the-badge&amp;label=latest&amp;color=54713d&amp;labelColor=30363d" alt="Latest release"></a>
 <a href="https://github.com/maxritter/bahnsparer"><img src="https://img.shields.io/github/stars/maxritter/bahnsparer?style=for-the-badge&amp;color=54713d&amp;labelColor=30363d" alt="GitHub stars"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-54713d?style=for-the-badge&amp;labelColor=30363d" alt="License: GPL-3.0"></a>
 

@@ -935,7 +935,7 @@ describe('Mobile release packaging', () => {
 		])
 
 		expect(builder).toContain('provider: github')
-		expect(builder).toContain('repo: bahnsparer-releases')
+		expect(builder).toContain('repo: bahnsparer')
 		expect(builder).toContain('target: zip')
 		expect(builder).toContain('differentialPackage: true')
 		expect(builder).toContain('syncDesktopName: true')

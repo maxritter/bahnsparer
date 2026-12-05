@@ -46,12 +46,12 @@ export const inspectUpdateConfig = source => {
 	for (const expected of [
 		'provider: github',
 		'owner: maxritter',
-		'repo: bahnsparer-releases',
+		'repo: bahnsparer',
 		'updaterCacheDirName: bahnsparer-updater',
 	]) {
 		if (!source.includes(expected)) throw new Error(`Electron update config is missing ${expected}`)
 	}
-	return { updater: 'maxritter/bahnsparer-releases' }
+	return { updater: 'maxritter/bahnsparer' }
 }
 
 export const inspectElectronPackage = async value => {
