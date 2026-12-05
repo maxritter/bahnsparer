@@ -142,6 +142,7 @@ poc/**/ios/Pods/
 /.github/workflows/*
 !/.github/workflows/ci-app.yml
 !/.github/workflows/native-e2e.yml
+!/.github/workflows/release-desktop.yml
 /docs/*
 !/docs/img/
 !/docs/img/**

@@ -63,7 +63,8 @@ codesign -d --entitlements :- --xml "$ARCHIVED_APP" \
 
 (
 	cd "$IOS_DIRECTORY"
-	xcodebuild -exportArchive \
+	# Xcode's openrsync invokes rsync via PATH and fails when Homebrew GNU rsync precedes /usr/bin.
+	PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH" xcodebuild -exportArchive \
 		-archivePath "$ARCHIVE" \
 		-exportPath "$EXPORT_DIRECTORY" \
 		-exportOptionsPlist ExportOptions.plist \
