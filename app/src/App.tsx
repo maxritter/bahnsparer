@@ -5,6 +5,11 @@ import { Capacitor } from '@capacitor/core'
 import markLight from './assets/mark.png'
 import markDark from './assets/mark-dark.png'
 import { SeasonalMasthead } from './components/SeasonalMasthead.js'
+import { ChristmasCampaign } from './components/ChristmasCampaign.js'
+import { ConfirmationDialog } from './components/ConfirmationDialog.js'
+import {
+	christmasCampaignPhase, clearChristmasCampaignHidden, hideChristmasCampaign, isChristmasCampaignHidden,
+} from './lib/christmas-campaign.js'
 import { AppLanguageProvider } from './lib/i18n.js'
 import { App as CapacitorApp } from '@capacitor/app'
 import { ScanProgress, SearchForm, cheapestOf, type SearchProgress } from './components/SearchForm.js'
@@ -76,7 +81,7 @@ import { parseShopLink } from './lib/shop-link.js'
 import { importUrlLink, sharedJourneyId } from './lib/share-import.js'
 import { sharedSearchFromUrl } from './lib/share-link.js'
 import {
-	CACHE_MINUTES, cacheKey, pruneCache, readCache, rememberRoute, toCachedDay, togglePinned, writeCache,
+	CACHE_MINUTES, cacheKey, pruneCache, readCache, rememberRoute, removeRecentRoutes, restoreRecentRoutes, toCachedDay, togglePinned, writeCache,
 	type CachedDay, type RouteEntry,
 } from './lib/history.js'
 import { optionsFromSettings, type DayViewPreference, type Settings } from './lib/settings.js'
@@ -508,13 +513,63 @@ export const App = () => {
 	const [runReport, setRunReport] = useState<RunReport | null>(null)
 
 	const [tour, setTour] = useState(false)
+	const [campaignPhase, setCampaignPhase] = useState(() => christmasCampaignPhase(Date.now()))
+	const [campaignHidden, setCampaignHidden] = useState(isChristmasCampaignHidden)
+	const [campaignOpen, setCampaignOpen] = useState(false)
+	const [confirmHideCampaign, setConfirmHideCampaign] = useState(false)
+	const campaignTriggerRef = useRef<HTMLButtonElement | null>(null)
+	const hideCampaignTriggerRef = useRef<HTMLButtonElement | null>(null)
+	const visibleCampaignPhase = campaignHidden ? 'normal' : campaignPhase
+	const openCampaign = useCallback((trigger: HTMLButtonElement) => {
+		campaignTriggerRef.current = trigger
+		setConfirmHideCampaign(false)
+		setCampaignOpen(true)
+	}, [])
+	const closeCampaign = useCallback(() => {
+		setCampaignOpen(false)
+	}, [])
+	const requestHideCampaign = useCallback((trigger: HTMLButtonElement) => {
+		hideCampaignTriggerRef.current = trigger
+		setCampaignOpen(false)
+		setConfirmHideCampaign(true)
+	}, [])
+	const closeHideCampaign = useCallback(() => {
+		setConfirmHideCampaign(false)
+		queueMicrotask(() => {
+			const trigger = hideCampaignTriggerRef.current
+			if (trigger?.isConnected) trigger.focus({ preventScroll: true })
+		})
+	}, [])
+	const hideCampaignPermanently = useCallback(() => {
+		hideChristmasCampaign()
+		setCampaignHidden(true)
+		setCampaignOpen(false)
+		setConfirmHideCampaign(false)
+		queueMicrotask(() => {
+			document.getElementById('hauptinhalt')?.focus({ preventScroll: true })
+		})
+	}, [])
+	useEffect(() => {
+		const refresh = (): void => setCampaignPhase(christmasCampaignPhase(Date.now()))
+		const timer = window.setInterval(refresh, 60_000)
+		document.addEventListener('visibilitychange', refresh)
+		return () => {
+			window.clearInterval(timer)
+			document.removeEventListener('visibilitychange', refresh)
+		}
+	}, [])
+	useEffect(() => {
+		if (visibleCampaignPhase !== 'active') setCampaignOpen(false)
+		if (visibleCampaignPhase === 'normal') setConfirmHideCampaign(false)
+	}, [visibleCampaignPhase])
 	const pendingReview = useRef<(() => void) | null>(null)
-	const reviewContext = useRef({ tab, error, tour })
-	reviewContext.current = { tab, error, tour }
+	const reviewContext = useRef({ tab, error, tour, campaignOpen })
+	reviewContext.current = { tab, error, tour, campaignOpen }
 	const queueReview = useCallback(() => {
 		pendingReview.current?.()
 		pendingReview.current = requestReviewAfterPause(stateRef.current.onboardedAt, () =>
 			reviewContext.current.tab !== 'search' && !reviewContext.current.error && !reviewContext.current.tour &&
+			!reviewContext.current.campaignOpen &&
 			!journeysRef.current.some(journey => journeyStatus(journey, Date.now()) === 'laeuft'))
 	}, [])
 	useEffect(() => () => pendingReview.current?.(), [])
@@ -1061,6 +1116,8 @@ export const App = () => {
 	useEffect(() => {
 		if (!native) return
 		const handle = CapacitorApp.addListener('backButton', () => {
+			if (confirmHideCampaign) { closeHideCampaign(); return }
+			if (campaignOpen) { closeCampaign(); return }
 			if (tour) { completeTour(); return }
 			if (activeJourney) { if (!companionBackRef.current?.()) closeCompanion(); return }
 			// Back unwinds the booking flow first, then the tabs, then exits - so
@@ -1072,7 +1129,7 @@ export const App = () => {
 				else void CapacitorApp.exitApp()
 			})
 			return () => { void handle.then(listener => listener.remove()) }
-		}, [tab, flowStep, activeJourney, searched, editingSearch, tour, completeTour, closeCompanion])
+		}, [tab, flowStep, activeJourney, searched, editingSearch, tour, campaignOpen, confirmHideCampaign, completeTour, closeCampaign, closeHideCampaign, closeCompanion])
 
 	/*
 	 * The one first-class comparison setting, written from the search's option
@@ -1377,6 +1434,8 @@ export const App = () => {
 			setFilters({ ...cleared.settings.defaults.filters })
 			setSort(cleared.settings.defaults.sort)
 			setDbStatus({ phase: 'signedOut', identity: null, summary: null, message: null })
+			clearChristmasCampaignHidden()
+			setCampaignHidden(false)
 			const localCleanup = await Promise.allSettled([
 				saveAppState(cleared, true),
 				saveWatchConfigs([]),
@@ -2451,6 +2510,24 @@ export const App = () => {
 				/>
 			)}
 
+			{campaignOpen && visibleCampaignPhase === 'active' && (
+				<ChristmasCampaign
+					returnFocusTo={campaignTriggerRef.current}
+					onClose={closeCampaign}
+					onHidePermanently={hideCampaignPermanently}
+				/>
+			)}
+
+			<ConfirmationDialog
+				open={confirmHideCampaign}
+				platform={platform === 'ios' || platform === 'android' ? platform : undefined}
+				title="Weihnachtsaktion ausblenden?"
+				description="Der Hinweis im Kopfbereich und im Profil wird dauerhaft ausgeblendet."
+				confirmLabel="Dauerhaft ausblenden"
+				onClose={closeHideCampaign}
+				onConfirm={hideCampaignPermanently}
+			/>
+
 			{/*
 			  * One row, and the slogan rather than the old two-sentence tagline.
 			  *
@@ -2465,7 +2542,13 @@ export const App = () => {
 			  * search screen - and it was already in Einstellungen, so this row
 			  * held the second copy of a control nobody touches twice.
 			  */}
-			<SeasonalMasthead inactive={Boolean(tour)}>
+			<SeasonalMasthead
+				inactive={Boolean(tour)}
+				covered={campaignOpen || confirmHideCampaign}
+				phase={visibleCampaignPhase}
+				onOpenCampaign={visibleCampaignPhase === 'active' ? openCampaign : undefined}
+				onRequestHide={visibleCampaignPhase !== 'normal' ? requestHideCampaign : undefined}
+			>
 				{/*
 				  * Two cuts of the mark: its train is near-black and vanishes on
 				  * the dark theme, so the dark one repaints it in the theme's ink
@@ -2482,8 +2565,9 @@ export const App = () => {
 
 			<main
 				id="hauptinhalt"
-				aria-hidden={tour || undefined}
-				{...(tour ? { inert: true } : {})}
+				tabIndex={-1}
+				aria-hidden={tour || campaignOpen || confirmHideCampaign || undefined}
+				{...(tour || campaignOpen || confirmHideCampaign ? { inert: true } : {})}
 			>
 			{/*
 			  * Hidden, not unmounted. TripFlow keeps the chosen days and trains
@@ -2548,6 +2632,8 @@ export const App = () => {
 						onSubmit={resolved => void search(resolved)}
 						onPickRoute={pickRoute}
 						onTogglePin={id => setState(previous => ({ ...previous, routes: togglePinned(previous.routes, id) }))}
+						onRemoveRecent={ids => setState(previous => ({ ...previous, routes: removeRecentRoutes(previous.routes, ids) }))}
+						onRestoreRecent={routes => setState(previous => ({ ...previous, routes: restoreRecentRoutes(previous.routes, routes) }))}
 						earliestDay={earliestDay}
 						latestDay={horizon}
 						/>
@@ -2927,6 +3013,7 @@ export const App = () => {
 						onOpenBackgroundSettings={openBackgroundSettings}
 						onReplayTour={() => { setTab('search'); setTour(true) }}
 						onOpenGuide={anchor => setGuide(anchor ?? '')}
+						onOpenCampaign={visibleCampaignPhase === 'active' ? openCampaign : undefined}
 						onResetAll={() => { void resetAllData() }}
 					/>
 				</section>
@@ -2946,7 +3033,7 @@ export const App = () => {
 				journeyCount={journeys.filter(journey =>
 					!isCancelledDbBooking(journey) &&
 					['gebucht', 'laeuft'].includes(journeyStatus(journey, Date.now()))).length}
-				accessibilityHidden={tour}
+				accessibilityHidden={tour || campaignOpen || confirmHideCampaign}
 				onChange={next => {
 					setStatus('')
 					setError(null)

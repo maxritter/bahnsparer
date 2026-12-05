@@ -691,23 +691,33 @@ const main = async () => {
 				verifiedSource: Boolean(state.gatesVerifiedAtCommit),
 				changedPaths,
 			})) run(command, args, { cwd: SITE })
-			run('git', ['add', '--',
-				'site/src/data/android-release.json',
-				'site/src/data/desktop-release.json',
-				'site/src/data/release-history.json',
-				'site/public/sitemap.xml',
-			])
-			const staged = run('git', ['diff', '--cached', '--quiet'], { allowFailure: true })
-			if (staged.status === 1) {
-				run('git', ['commit', '-m', `Publish Bahnsparer ${version} (build ${buildNumber}) [skip ci]`])
-			} else if (staged.status !== 0) {
-				throw new Error('Could not inspect staged website metadata')
+			const siteTracked = run('git', ['ls-files', '--error-unmatch', 'site/src/data/android-release.json'], {
+				capture: true,
+				allowFailure: true,
+			}).status === 0
+			if (siteTracked) {
+				run('git', ['add', '--',
+					'site/src/data/android-release.json',
+					'site/src/data/desktop-release.json',
+					'site/src/data/release-history.json',
+					'site/public/sitemap.xml',
+				])
+				const staged = run('git', ['diff', '--cached', '--quiet'], { allowFailure: true })
+				if (staged.status === 1) {
+					run('git', ['commit', '-m', `Publish Bahnsparer ${version} (build ${buildNumber}) [skip ci]`])
+				} else if (staged.status !== 0) {
+					throw new Error('Could not inspect staged website metadata')
+				}
+				run('git', ['push', 'origin', 'main'])
 			}
-			run('git', ['push', 'origin', 'main'])
 			run('vercel', ['deploy', '--prod', '--yes'])
 		})
 		await phase('source-release', async () => {
 			const tag = `v${version}`
+			run('git', ['fetch', 'origin', `refs/tags/${tag}:refs/tags/${tag}`], {
+				capture: true,
+				allowFailure: true,
+			})
 			const existingTag = run('git', ['rev-parse', '-q', '--verify', `refs/tags/${tag}`], {
 				capture: true,
 				allowFailure: true,

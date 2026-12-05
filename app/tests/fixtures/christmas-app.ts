@@ -18,7 +18,7 @@ export const openChristmasApp = async (page: Page, origin: string, dark = false,
 	await page.clock.install({ time: CHRISTMAS_NOW })
 	await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort('blockedbyclient'))
 	await page.route('https://api.betterplace.org/de/api_v4/fundraising_events/58225.json', route => route.fulfill({
-		json: { id: 58225, donated_amount_in_cents: 10_000, requested_amount_in_cents: 1_000_000 }
+		json: { id: 58225, donated_amount_in_cents: 93_500, requested_amount_in_cents: null }
 	}))
 	await page.addInitScript(({ appState, darkMode }) => {
 		if (sessionStorage.getItem('christmas-fixture')) return

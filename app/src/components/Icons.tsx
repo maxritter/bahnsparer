@@ -242,3 +242,22 @@ export const TrendIcon = ({ up = false }: { up?: boolean }) => (
 			: <><path d="M4 7 10 13l3.5-3.5L20 16" /><path d="M15 16h5v-5" /></>}
 	</svg>
 )
+
+export const GiftIcon = () => (
+	<svg {...base}>
+		<rect x="3" y="8" width="18" height="4" rx="1" />
+		<path d="M5 12v8h14v-8M12 8v12M12 8H8.5A2.5 2.5 0 1 1 11 5.5L12 8Zm0 0h3.5A2.5 2.5 0 1 0 13 5.5L12 8Z" />
+	</svg>
+)
+
+export const ExternalLinkIcon = () => (
+	<svg {...base}>
+		<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+	</svg>
+)
+
+export const HeartIcon = () => (
+	<svg {...base} fill="currentColor" stroke="none">
+		<path d="M12 21s-1.3-.8-2.9-2.1C5.8 16.2 2 12.5 2 8.4 2 5.4 4.3 3 7.3 3c1.9 0 3.6 1 4.7 2.5C13.1 4 14.8 3 16.7 3 19.7 3 22 5.4 22 8.4c0 4.1-3.8 7.8-7.1 10.5C13.3 20.2 12 21 12 21Z" />
+	</svg>
+)

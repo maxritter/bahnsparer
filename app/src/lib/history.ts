@@ -70,6 +70,19 @@ export const togglePinned = (routes: RouteEntry[], id: string): RouteEntry[] =>
 	routes.map(route => (route.id === id ? { ...route, pinned: !route.pinned } : route))
 		.sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (b.lastUsedAt - a.lastUsedAt))
 
+export const removeRecentRoutes = (routes: RouteEntry[], ids: readonly string[]): RouteEntry[] => {
+	const removed = new Set(ids)
+	return routes.filter(route => route.pinned || !removed.has(route.id))
+}
+
+export const restoreRecentRoutes = (routes: RouteEntry[], removed: RouteEntry[]): RouteEntry[] => {
+	const currentIds = new Set(routes.map(route => route.id))
+	const restored = [...routes, ...removed.filter(route => !currentIds.has(route.id))]
+		.sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (b.lastUsedAt - a.lastUsedAt))
+	let recent = 0
+	return restored.filter(route => route.pinned || recent++ < MAX_RECENT_ROUTES)
+}
+
 // ---------------------------------------------------------------------------
 // Fare cache
 // ---------------------------------------------------------------------------

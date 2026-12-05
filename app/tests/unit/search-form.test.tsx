@@ -92,6 +92,8 @@ const Harness = ({
 			onSubmit={vi.fn()}
 			onPickRoute={vi.fn()}
 			onTogglePin={vi.fn()}
+			onRemoveRecent={vi.fn()}
+			onRestoreRecent={vi.fn()}
 		/>
 	)
 }

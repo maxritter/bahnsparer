@@ -27,7 +27,7 @@ import {
 } from './BackgroundSetup.js'
 import type { BackgroundStatus } from '../lib/background-settings.js'
 import { Sheet } from './Sheet.js'
-import { CheckIcon, ChevronIcon, CloseIcon, GridIcon, ListIcon, PlusIcon } from './Icons.js'
+import { CheckIcon, ChevronIcon, CloseIcon, GiftIcon, GridIcon, ListIcon, PlusIcon } from './Icons.js'
 
 interface PriceProviderInfo {
 	id: string
@@ -222,7 +222,7 @@ export const VersionSetting = ({ build }: { build: string | null }) => (
 export const SettingsView = ({
 	settings, permission, background, operators = [], ticketSellers = [], reservationProviders = [],
 	now = Date.now(), lastCheckedAt = null, backgroundTest,
-	onChange, onRequestPermission, onOpenBackgroundSettings, onResetAll, onReplayTour, onOpenGuide, sync,
+	onChange, onRequestPermission, onOpenBackgroundSettings, onResetAll, onReplayTour, onOpenGuide, onOpenCampaign, sync,
 }: {
 	settings: Settings
 	/** Competing operators, so the defaults can switch each one off. */
@@ -245,6 +245,7 @@ export const SettingsView = ({
 	onReplayTour: () => void
 	/** Opens the handbook, optionally at a section anchor. */
 	onOpenGuide: (anchor?: string) => void
+	onOpenCampaign?: ((trigger: HTMLButtonElement) => void) | undefined
 	/** Native data exchange controls; omitted until their platform adapter is ready. */
 	sync?: SyncSettingsProps
 }) => {
@@ -478,6 +479,14 @@ export const SettingsView = ({
 	return (
 		<div className="settings">
 			<div className="settings-column">
+				{onOpenCampaign ? (
+					<button type="button" className="profile-campaign disclosure-row" aria-haspopup="dialog"
+						onClick={event => onOpenCampaign(event.currentTarget)}>
+						<GiftIcon />
+						<span>Weihnachtsaktion</span>
+						<ChevronIcon />
+					</button>
+				) : (
 				<section className="profile-support" aria-labelledby="profile-support-title">
 					<div className="profile-support-copy">
 					<h3 id="profile-support-title">Bahnsparer unterst&uuml;tzen<span aria-hidden="true">.</span></h3>
@@ -526,6 +535,7 @@ export const SettingsView = ({
 						</div>
 					)}
 				</section>
+				)}
 
 				<Group title="Suchstandards" area="search">
 					<Row label={<>Reisende &amp; Klasse</>} value={reisendeValue} opens onClick={() => setPanel('travellers')} />

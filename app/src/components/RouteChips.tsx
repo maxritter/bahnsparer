@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatEuro } from '../lib/filters.js'
 import { ageLabel } from '../lib/labels.js'
 import type { RouteEntry } from '../lib/history.js'
 import { StarIcon } from './Icons.js'
+import { Sheet } from './Sheet.js'
+import { ConfirmationDialog } from './ConfirmationDialog.js'
 
 /**
  * Saved and recent routes, grouped as the 2026-08 design names them:
@@ -62,13 +64,24 @@ const Chip = ({ route, now, onPick, onTogglePin }: {
 /** Recents shown before "+N weitere" expands the list. */
 const VISIBLE_RECENTS = 3
 
-export const RouteChips = ({ routes, onPick, onTogglePin }: {
+export const RouteChips = ({ routes, onPick, onTogglePin, onRemoveRecent, onRestoreRecent }: {
 	routes: RouteEntry[]
 	onPick: (route: RouteEntry) => void
 	onTogglePin: (id: string) => void
+	onRemoveRecent: (ids: string[]) => void
+	onRestoreRecent: (routes: RouteEntry[]) => void
 }) => {
 	const [showAll, setShowAll] = useState(false)
-	if (routes.length === 0) return null
+	const [editing, setEditing] = useState(false)
+	const [confirmClear, setConfirmClear] = useState(false)
+	const [removed, setRemoved] = useState<RouteEntry[] | null>(null)
+	const [status, setStatus] = useState('')
+	const undoRef = useRef<HTMLButtonElement>(null)
+	const editRef = useRef<HTMLButtonElement>(null)
+	const rootRef = useRef<HTMLDivElement>(null)
+	useEffect(() => {
+		if (editing && removed?.length) undoRef.current?.focus()
+	}, [editing, removed])
 
 	const now = Date.now()
 	const pinned = routes.filter(route => route.pinned)
@@ -78,9 +91,39 @@ export const RouteChips = ({ routes, onPick, onTogglePin }: {
 	const recent = routes.filter(route => !route.pinned)
 	const shownRecent = showAll ? recent : recent.slice(0, VISIBLE_RECENTS)
 	const hiddenCount = recent.length - VISIBLE_RECENTS
+	const remove = (entries: RouteEntry[]): void => {
+		setRemoved(entries)
+		setStatus(entries.length === 1 ? 'Strecke entfernt.' : 'Letzte Suchen gel\u00f6scht.')
+		onRemoveRecent(entries.map(route => route.id))
+	}
+	const undo = (): void => {
+		if (removed) onRestoreRecent(removed)
+		setRemoved(null)
+		setStatus('L\u00f6schen r\u00fcckg\u00e4ngig gemacht.')
+		requestAnimationFrame(() => {
+			if (editing) rootRef.current?.querySelector<HTMLButtonElement>('.history-row button')?.focus()
+			else editRef.current?.focus()
+		})
+	}
+	const close = (): void => {
+		setEditing(false)
+		if (recent.length === 0) {
+			requestAnimationFrame(() => {
+				rootRef.current?.parentElement?.parentElement
+					?.querySelector<HTMLInputElement>('input[role="combobox"]')?.focus()
+			})
+		}
+	}
+	const feedback = (
+		<div className="history-feedback" role="status">
+			<span>{status}</span>
+			{removed?.length ? <button ref={editing ? undoRef : undefined} type="button" onClick={undo}>{'R\u00fcckg\u00e4ngig'}</button> : null}
+		</div>
+	)
+	if (!routes.length && !editing && !removed) return null
 
 	return (
-		<>
+		<div ref={rootRef}>
 			{pinned.length > 0 && (
 				<div className="route-group">
 					<p className="caption">Angeheftet</p>
@@ -93,7 +136,10 @@ export const RouteChips = ({ routes, onPick, onTogglePin }: {
 			)}
 			{recent.length > 0 && (
 				<div className="route-group">
-					<p className="caption">Zuletzt</p>
+					<div className="route-group-head">
+						<p className="caption">Zuletzt</p>
+						<button ref={editRef} type="button" className="is-quiet" onClick={() => setEditing(true)}>Bearbeiten</button>
+					</div>
 					<div className="route-chips" role="group" aria-label="Zuletzt gesuchte Strecken">
 						{shownRecent.map(route => (
 							<Chip key={route.id} route={route} now={now} onPick={onPick} onTogglePin={onTogglePin} />
@@ -110,6 +156,23 @@ export const RouteChips = ({ routes, onPick, onTogglePin }: {
 					</div>
 				</div>
 			)}
-		</>
+			{!editing && removed?.length ? feedback : null}
+			<Sheet open={editing} title="Letzte Suchen" close="done" onClose={close} className="route-history-sheet"
+				footer={<button type="button" className="is-quiet" disabled={!recent.length} onClick={() => setConfirmClear(true)}>{'Alle letzten Suchen l\u00f6schen'}</button>}>
+				<p className="caption">Angeheftete Strecken bleiben erhalten.</p>
+				{recent.length ? <ul className="history-list">
+					{recent.map(route => <li className="history-row" key={route.id}>
+						<strong>{route.origin.name}{' \u2192 '}{route.destination.name}</strong>
+						<button type="button" className="is-quiet" aria-label={`${route.origin.name} nach ${route.destination.name} entfernen`} onClick={() => remove([route])}>Entfernen</button>
+					</li>)}
+				</ul> : <p>Keine letzten Suchen.</p>}
+				{feedback}
+			</Sheet>
+			<ConfirmationDialog open={confirmClear} title={'Letzte Suchen l\u00f6schen?'}
+				description={'Alle zuletzt gesuchten Strecken werden entfernt. Angeheftete Strecken bleiben erhalten.'}
+				confirmLabel={'Letzte Suchen l\u00f6schen'} danger
+				onClose={() => setConfirmClear(false)}
+				onConfirm={() => { remove(recent); setConfirmClear(false) }} />
+		</div>
 	)
 }

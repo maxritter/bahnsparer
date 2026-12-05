@@ -2,6 +2,12 @@
 
 All releases and downloadable binaries live on [GitHub Releases](https://github.com/maxritter/bahnsparer/releases).
 
+## 1.28.5 – 2026-12-05
+
+- Removes the automatic full-screen Christmas fundraiser popup on launch.
+- Adds **Info** and **Hide** controls to the seasonal header (and a permanent opt-out button inside the fundraiser view) to permanently hide the campaign from both the header and profile, showing only the open fundraising total.
+- Allows removing individual or all recent searches with undo while keeping pinned routes.
+
 ## 1.28.4 – 2026-11-22
 
 - Highlights the seasonal Christmas charity campaign for Christkindl e.V. in Munich on first launch during the campaign window, with a profile link to reopen it.

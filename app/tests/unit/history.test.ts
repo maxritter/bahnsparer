@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
 	MAX_CACHED_ROUTES, MAX_RECENT_ROUTES,
-	cacheKey, pruneCache, readCache, rememberRoute, toCachedDay,
+	cacheKey, pruneCache, readCache, rememberRoute, removeRecentRoutes, restoreRecentRoutes, toCachedDay,
 	togglePinned, writeCache,
 } from '../../src/lib/history.js'
 import { defaultFareOptions, type Station } from '../../src/lib/types.js'
@@ -10,6 +10,32 @@ const station = (name: string): Station => ({ id: `A=1@O=${name}@`, extId: name,
 
 const MUC = station('Muenchen Hbf')
 const BER = station('Berlin Hbf')
+
+describe('recent-route deletion and undo', () => {
+	it('removes only unpinned routes and retains pinned route metadata', () => {
+		let routes = rememberRoute([], MUC, BER, 1, 29.9, { outbound: { kind: 'day', day: '2026-12-01' } })
+		routes = togglePinned(routes, routes[0].id)
+		routes = rememberRoute(routes, BER, MUC, 2)
+		const pinned = routes.find(route => route.pinned)!
+		expect(removeRecentRoutes(routes, routes.map(route => route.id))).toEqual([pinned])
+		expect(pinned.lastCheapest).toBe(29.9)
+		expect(pinned.lastSearch?.outbound).toEqual({ kind: 'day', day: '2026-12-01' })
+		expect(routes).toHaveLength(2)
+	})
+
+	it('undo preserves a route searched or pinned again after the deletion', () => {
+		const removed = rememberRoute([], MUC, BER, 1, 29.9)
+		const current = togglePinned(rememberRoute([], MUC, BER, 5, 19.9), removed[0].id)
+		expect(restoreRecentRoutes(current, removed)).toEqual(current)
+	})
+
+	it('undo retains newer searches and the recent-route limit', () => {
+		const removed = rememberRoute([], MUC, BER, 1)
+		let current: ReturnType<typeof rememberRoute> = []
+		for (let i = 0; i < MAX_RECENT_ROUTES; i++) current = rememberRoute(current, station(`Neu ${i}`), BER, 10 + i)
+		expect(restoreRecentRoutes(current, removed)).toEqual(current)
+	})
+})
 
 describe('rememberRoute', () => {
 	it('moves a repeated route back to the front without duplicating it', () => {

@@ -10511,11 +10511,11 @@ input[type="checkbox"] {
 .train-map-local-preview > .route-map,
 .train-map-loading-preview > .route-map { width: min(80%, 320px); }
 
-/* Seasonal Christmas campaign. */
+/* Seasonal Christmas campaign and recent-search editing. */
 .masthead.christmas-app-masthead {
 	align-items: center;
 	justify-content: space-between;
-	gap: var(--space-2);
+	gap: var(--space-1) var(--space-2);
 	padding: var(--space-2) var(--space-4);
 }
 .christmas-app-masthead .wordmark { font-size: 1.375rem; }
@@ -10541,27 +10541,95 @@ input[type="checkbox"] {
 .christmas-app-invite strong { display: flex; align-items: center; gap: var(--space-1); font-weight: 700; }
 .christmas-app-invite svg { width: 16px; height: 16px; flex: none; }
 .christmas-app-invite:hover { color: var(--accent); }
-@media (max-width: 359px) {
-	.christmas-app-masthead .wordmark { font-size: 1.25rem; }
-	.christmas-app-logo { width: 32px; height: 32px; }
-}
 .christmas-app-progress {
-	display: grid;
-	grid-template-columns: minmax(0, auto) minmax(40px, 1fr);
+	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--space-3);
+	justify-content: space-between;
+	gap: var(--space-1) var(--space-2);
 	width: 100%;
-	padding-bottom: var(--space-1);
 	font-size: var(--text-xs);
 	line-height: 1.4;
 	color: var(--ink-muted);
 }
+.christmas-app-amount {
+	min-width: 0;
+}
 .christmas-app-progress strong { color: var(--ink); }
-.christmas-app-progress a { grid-column: 1 / -1; color: var(--ink); text-underline-offset: 3px; }
-.christmas-app-progress progress { appearance: none; width: 100%; height: 5px; border: 0; border-radius: 4px; overflow: hidden; background: var(--line); }
-.christmas-app-progress progress::-webkit-progress-bar { background: var(--line); }
-.christmas-app-progress progress::-webkit-progress-value { background: var(--accent); }
-.christmas-app-progress progress::-moz-progress-bar { background: var(--accent); }
+.christmas-app-progress a { color: var(--ink); text-underline-offset: 3px; }
+.christmas-app-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-1);
+	margin-inline-start: auto;
+}
+.christmas-app-action {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 48px;
+	padding: 0 var(--space-2);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	background: var(--bg);
+	color: var(--ink);
+	font-size: var(--text-xs);
+	font-weight: 700;
+	line-height: 1.2;
+	cursor: pointer;
+}
+.christmas-app-action svg {
+	width: 15px;
+	height: 15px;
+	flex: none;
+}
+.christmas-app-action:hover {
+	border-color: var(--accent);
+	color: var(--cheapest);
+}
+.christmas-app-action.is-hide {
+	border-color: transparent;
+	background: transparent;
+	color: var(--ink-muted);
+	font-weight: 600;
+}
+.christmas-app-action.is-hide:hover {
+	border-color: var(--line);
+	background: var(--surface-sunken);
+	color: var(--ink);
+}
 .christmas-app-thanks { display: flex; flex-direction: column; justify-content: center; min-height: 48px; font-size: var(--text-xs); line-height: 1.4; }
 .christmas-app-thanks > span { color: var(--ink-muted); }
-.christmas-app-greeting { margin: 0 0 var(--space-1); width: 100%; font-size: var(--text-xs); line-height: 1.45; text-wrap: balance; color: var(--ink-muted); }
+.christmas-app-greeting-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-1) var(--space-2);
+	width: 100%;
+}
+.christmas-app-greeting {
+	flex: 1 1 12rem;
+	margin: 0;
+	font-size: var(--text-xs);
+	line-height: 1.45;
+	text-wrap: balance;
+	color: var(--ink-muted);
+}
+.route-group-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.route-group-head .caption { margin: 0; font-weight: 600; }
+.route-group-head button { min-height: 48px; }
+.history-list { margin: 0; padding: 0; list-style: none; }
+.history-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-3); border-bottom: 1px solid var(--line); }
+.history-row strong { min-width: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.history-row button { flex: none; min-height: 48px; }
+.history-feedback { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
+.history-feedback button { min-height: 48px; }
+.route-history-sheet .sheet-body { padding-bottom: 40px; }
+@media (max-width: 359px) {
+	.history-row { flex-direction: column; align-items: stretch; }
+	.history-row button { align-self: flex-end; }
+	.christmas-app-masthead .wordmark { font-size: 1.25rem; }
+	.christmas-app-logo { width: 32px; height: 32px; }
+}
