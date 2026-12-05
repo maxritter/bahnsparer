@@ -1,0 +1,35 @@
+{
+	"schemaVersion": 1,
+	"campaigns": [
+		{
+			"id": "db-bahncard-25-september-2026",
+			"kind": "bahncard-25",
+			"provider": "DB",
+			"bookingFrom": "2026-09-01",
+			"bookingThrough": "2026-09-30",
+			"latestStartDate": "2026-09-30",
+			"validityMonths": 12,
+			"discountPercent": 25,
+			"eligibleFareNames": ["Super Sparpreis", "Sparpreis", "Flexpreis"],
+			"eligibleTravellers": "all",
+			"cityTicketExcluded": true,
+			"autoRenews": true,
+			"cancellationDeadlineWeeks": 4,
+			"existingProductCredit": false,
+			"offers": [
+				{
+					"firstClass": false,
+					"priceEur": 29.99,
+					"regularPriceEur": 62.9
+				},
+				{
+					"firstClass": true,
+					"priceEur": 59.99,
+					"regularPriceEur": 125
+				}
+			],
+			"sourceUrl": "https://www.bahn.de/angebot/bahncard/bahncard25/bahncard25aktion",
+			"verifiedAt": "2026-09-10"
+		}
+	]
+}

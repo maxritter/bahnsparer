@@ -1,0 +1,31 @@
+{
+	"$comment": [
+		"Typechecks the price-volatility experiment in scripts/volatility.",
+		"",
+		"Separate from tsconfig.json on purpose: the app build must not fail because",
+		"an experiment script has a type error, and the experiment wants two options",
+		"the app does not - allowImportingTsExtensions, because Node's native type",
+		"stripping requires the .ts extension in an import specifier, and",
+		"erasableSyntaxOnly, which rejects enums and parameter properties that type",
+		"stripping cannot remove. Run it with: npm run typecheck:volatility"
+	],
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": ["ES2022"],
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"allowImportingTsExtensions": true,
+		"erasableSyntaxOnly": true,
+		"verbatimModuleSyntax": true,
+		"strict": true,
+		"noEmit": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"noFallthroughCasesInSwitch": true,
+		"resolveJsonModule": true,
+		"esModuleInterop": true,
+		"skipLibCheck": true,
+		"types": ["node"]
+	},
+	"include": ["scripts/volatility/**/*.ts"]
+}

@@ -1,0 +1,335 @@
+{
+  "artifactSha256": {
+    "app/src/data/arrival-window-model.json": "54c840922cb733597d503bd1ee6b2e07bb3203c5b22390c96ef8d6448183513c",
+    "app/src/data/delays.json": "b3afdc22c806cf5c2c834f5ecfafac3b0465b6993377715ad657ced310769073",
+    "app/src/data/live-arrival-model.json": "f1ed0634e6448f0ccc11c0e0d9b6d1495db6b7f6610352bd7532707e25c47cea",
+    "app/src/data/score-model.json": "e4b48abe55f83a4f4a47c747af24f6ca54a5ae1062517a08f5ea4066b5431f13",
+    "site/src/data/rail-data.json": "807403b6582e4e92853866b267e309b7307094a7ad291e034c47a7aecb0e5c99",
+    "site/src/data/rail-station-details/00.json": "97bbe22d8f9feb698ad17c738e91d3fa1cb3235deaf5e56a9a56962be0c75768",
+    "site/src/data/rail-station-details/01.json": "38cc54f96f348939e0c810654a859089f8dcc67603ba0f6afbcd6f5342b4f2d2",
+    "site/src/data/rail-station-details/02.json": "70283c655bfa8dbcf84c6c812e67b45d5b7f3f33336113cbde6c230bea7b9b1b",
+    "site/src/data/rail-station-details/03.json": "a356ef76d5368ab726e0a0295f7a3c5ab97f77f9d201e8bcf2fc7c10d4370f43",
+    "site/src/data/rail-station-details/04.json": "d9829aa3e19baf4218ea66b6678fe1b4cab84e211d2d39476168ddce6b762eb1",
+    "site/src/data/rail-station-details/05.json": "162ea1243e31768efd676d6496ae364e654b760d2b0dca100d7645c8f268dd10",
+    "site/src/data/rail-station-details/06.json": "3ad9da416a0c60e9ed7f87e14a4e3ce6647b6516312d16e79b737b17e9dcf855",
+    "site/src/data/rail-station-details/07.json": "e820d9d519148af404ee94cde24bd69e67b328d3770cbc1435b22573e8010860",
+    "site/src/data/rail-station-details/08.json": "cadc0ce217359b72d023798af4572efb797997f003f4e62e6b7beeef08af2fba",
+    "site/src/data/rail-station-details/09.json": "e97e5ef0324be50e2f549df90acf4d4d6683e9d9eb6ee2c64fe4bcafb15591be",
+    "site/src/data/rail-station-details/10.json": "811421cfcbcb693ba8d2538dd186984e8964fb3d8a3f122ab2d159b148d7b1b5",
+    "site/src/data/rail-station-details/11.json": "ed189b4631b32ee254285552d01bf5225610d4acbf7fa8496367673ab788dcf5",
+    "site/src/data/rail-station-details/12.json": "ea84fc924e81fa383abc7495bc391da2393d2694757f7943e47b1dd4432c3107",
+    "site/src/data/rail-station-details/13.json": "47e61e06a75c6fddcf0038a5a44ba8c7557379cd1c7a2c74b12d8cf84148410e",
+    "site/src/data/rail-station-details/14.json": "54753dc783a20a9fae63c772c57bfec5d6eca93fc5a02365ebee0e64720b74db",
+    "site/src/data/rail-station-details/15.json": "b361d8b540983a7e59d890563715d41402c379da798cfd52e1ccacd5d3f1408a",
+    "site/src/data/rail-station-details/16.json": "74daa9f59f04c02ac508de98eb5b3ce58bfb53928c10e35cc78ff17bc0706ab4",
+    "site/src/data/rail-station-details/17.json": "678112c867d4f417693a3ad1ce3aea9585cd5aea2e2861fcba1e3bfeee1860d6",
+    "site/src/data/rail-station-details/18.json": "f9db812b494d1e02e5fba400b9f5fe00c33aea20864f67df7263e8e3ff31901b",
+    "site/src/data/rail-station-details/19.json": "acfac56508207554de0fd6286f2d04fcb6c6dcf748b9d949e2f804377c9e3e4c",
+    "site/src/data/rail-station-details/20.json": "6bc7c64455b4ea65bdc3100c70ed8fa442a0d88d963683ac1d7db50b788e4a3f",
+    "site/src/data/rail-station-details/21.json": "2bc2b2e35cd4974dc538bb8e3cc8869189e051737b5107e58d1714090b803072",
+    "site/src/data/rail-station-details/22.json": "200a45394015819f8f1efcbeb03f1bc9fc20759f4bfc2d168c304606128f46e5",
+    "site/src/data/rail-station-details/23.json": "fc827519a79722c98e3d270e976632baab005dcc3eeadbb351449413c5f3427f",
+    "site/src/data/rail-station-details/24.json": "254faeedcd04e4e1ca6031c674f50a266335b945bac68aeb1e4f8b50a348a315",
+    "site/src/data/rail-station-details/25.json": "fee6ffd4fd93e66863bf463fea0897d39f53a99dd7c8e531b122f2a2db27cf27",
+    "site/src/data/rail-station-details/26.json": "d3fd0430c0c52717217a9b86ac06ae7f89a39d40708253d64b6a93be013ce273",
+    "site/src/data/rail-station-details/27.json": "6cfd96d5ba52d4d46b290aff1d2fad884ed22ab49ade72c5c09cf9fe5a1ed159",
+    "site/src/data/rail-station-details/28.json": "9d05ee70c193b718a8fce70dea2515b23ab78bb2d51953cb3bb40ed4d620b430",
+    "site/src/data/rail-station-details/29.json": "de83bd6b3c25cf3221bfb336838b3db90e485d8f6f0f5dfc1fe00b17cd1718d8",
+    "site/src/data/rail-station-details/30.json": "9be32133ece4699047355add20cdbaea4ee591bd3f0f548c3aa710ada40a819f",
+    "site/src/data/rail-station-details/31.json": "54631e93c5c7bed4b9154160af622b0e36b90de8651c059780e6827ca8113ace",
+    "site/src/data/rail-station-details/32.json": "e7fbec1f049c1ca2b64cfe08eb41217004f5a5a24839acbcd16033de20bbc8bf",
+    "site/src/data/rail-station-details/33.json": "4388457997bef1105c399650da2f4498ff002a79405ebb57d7fe612781f7d9bd",
+    "site/src/data/rail-station-details/34.json": "f11347701f9737cb3817f1fbdc9d209162a1ca70a0b231da52d61c8e71a58a5f",
+    "site/src/data/rail-station-details/35.json": "20ce18430d89a62844e5098c7ccc72a40f9a7cdb3a019adb149c921c2266b3be",
+    "site/src/data/rail-station-details/36.json": "79fdd404f1469747b79e169970a9e5192ce9985c42086849988d7956f8430d95",
+    "site/src/data/rail-station-details/37.json": "70bd4db1a8d9142cd194375259cb39c8b868cdb322e7d032a22f9b6ce0ebcedc",
+    "site/src/data/rail-station-details/38.json": "14e43b5f157189d90c29eaacb1e0acba3a760bbee8d1058cf9398b9230aecd6d",
+    "site/src/data/rail-station-details/39.json": "4d0499a885f1ce59490d40b8ed90e6a33ebec5b708556a6b6b713109d8ec3444",
+    "site/src/data/rail-station-details/40.json": "fe522ff7491c42f073dc1e7f5a8b4f3b3090fcecb41a07c2562560ae62ac0015",
+    "site/src/data/rail-station-details/41.json": "f1a3105fff6569589371fe5a60213fb6a0aa38e855580ed2929b369e22bed092",
+    "site/src/data/rail-station-details/42.json": "bdf5d2bd5607e68f4ee5498a899bc30152886f13b633bf009e00b1342f82659f",
+    "site/src/data/rail-station-details/43.json": "87b72b3368b0b3ceed99b7016f741b252a753a7601322ef4b82928ea08a19ff9",
+    "site/src/data/rail-station-details/44.json": "b3936b672552bc59540a900f3e468c27d01b50a7657d9d13b1d47e709ee9a253",
+    "site/src/data/rail-station-details/45.json": "1f2d3f5d8790822e040c72ad13925b5eae1251520f455e7878368a856d5e572a",
+    "site/src/data/rail-station-details/46.json": "995062f73de4028f408f6c124baff06de8f00916fd1491fb3dff1333e7562db4",
+    "site/src/data/rail-station-details/47.json": "30d9c0a8af96553f14955071d60d6b6053235e1c1b0bb6ac1b0a83fe417f79de",
+    "site/src/data/rail-station-details/48.json": "cf6074c2ffd7913346632a05e75c26b8ca4b958c73e2dc1af0593ca557324c30",
+    "site/src/data/rail-station-details/49.json": "c3c2a86c981dbc94c83d2b05ff16bf045f8363673e345a798433cd19672c7966",
+    "site/src/data/rail-station-details/50.json": "ae8b3d341c6e3f85f7f08e706f7a0674f32b47d73c275b265fa31936f1e9a585",
+    "site/src/data/rail-station-details/51.json": "dbefff29e6821764da97af96a2463a9eb952d4e766d53eed3eb8e9c544ee3705",
+    "site/src/data/rail-station-details/52.json": "c946bf7a86b2f384044bf2995abe985fc4ef717cd7ef695f9f41dda975444974",
+    "site/src/data/rail-station-details/53.json": "f60584cd129e107862bdb6d9795edcd536be36744f66bba4fd77722f0815647c",
+    "site/src/data/rail-station-details/54.json": "b1013bcebee354eeb24b68a202088b003e569f512145f517b8464e9219301c73",
+    "site/src/data/rail-station-details/55.json": "0f46643c060f80987834287717305aed06b51adc2813621b7683c085cb800aa0",
+    "site/src/data/rail-station-details/56.json": "ff74e8dc9f2900b9601a48d1c56e8c5f6b83a2821d9e281f536437af1c80bf4a",
+    "site/src/data/rail-station-details/57.json": "80647ea98d0b4d1c9782ef4924fc7da1e0e3d1ee09bd38f0836fa92329113a80",
+    "site/src/data/rail-station-details/58.json": "bb9f22239c03cbe463f596f7a0ed3b64a6126d0b21a22d75f1995760f14d368c",
+    "site/src/data/rail-station-details/59.json": "3cd8a4d24bb39a6641498fe5155f52862a599ee2f36f3a01d36828a336bb6b9c",
+    "site/src/data/rail-station-details/60.json": "480fa6a1685219abecb7d98eed4e3ff3cf3a737a4e55c817a6a26290ef35ba19",
+    "site/src/data/rail-station-details/61.json": "2090462416f7f2c42b443a06039cc7f6cb505f313b995a9878efb095faabca4a",
+    "site/src/data/rail-station-details/62.json": "95e9cb5da53c38c5d72580bacecff612a0ba954c82604a14449a5b7734aaa915",
+    "site/src/data/rail-station-details/63.json": "cdeae47134f44e7a270035c316adf53a906efd953035db836d6fcb7f8f007d0a",
+    "site/src/data/rail-stations.json": "86e4b976de8a38d60d04c06c5ceb2a5a2e1019e22a3f39455f82da0424b2f374",
+    "site/src/data/rail-stops.json": "aa79ac858b325c398dbcfe56439653fd8c9e2fb0755368cb4ca2ed0d231a1fb2"
+  },
+  "modelFacts": {
+    "arrivalWindow": {
+      "calibrationMonths": [
+        "2025-06"
+      ],
+      "crossingRate": 0.0,
+      "finalHoldout": [
+        "2026-08",
+        "2026-09"
+      ],
+      "medianBaselineMae": 3.184473507573136,
+      "medianMae": 3.175381619282846,
+      "modelBytes": 87324,
+      "modelSha256": "2bfbc9775a429b89ea9e08bb18a27ae59a392c1c45b1361ef3c852d14d0b0f18",
+      "p50BaselinePinball": 1.592236753786568,
+      "p50Pinball": 1.587690809641423,
+      "p90BaselineCoverage": 0.9024184840386724,
+      "p90BaselinePinball": 1.4903189764071691,
+      "p90Coverage": 0.9136124672205986,
+      "p90OffsetMinutes": 1.220427,
+      "p90Pinball": 1.463154458521273,
+      "population": "one-deterministic-direct-segment-per-train-run",
+      "selectedOn": [
+        "2025-07",
+        "2025-08"
+      ],
+      "sourceFiles": 25,
+      "staleAfter": "2026-09-01",
+      "target": "arrival-delay-minutes-given-not-cancelled",
+      "trainingThrough": "2026-05"
+    },
+    "liveArrival": {
+      "calibrationMonths": [
+        "2025-06"
+      ],
+      "finalHoldout": [
+        "2025-09",
+        "2025-10",
+        "2025-11"
+      ],
+      "horizons": [
+        15,
+        30,
+        60,
+        120,
+        360
+      ],
+      "medianBaselineMae": 5.479560321479964,
+      "medianMae": 5.0971719940500435,
+      "modelBytes": 86861,
+      "modelSha256": "fda53bc0f96f17c32a827dc55208fdf8cd039a8ecd9949869c7947ae18448045",
+      "p50BaselinePinball": 2.739780160739982,
+      "p50Pinball": 2.5485859970250218,
+      "p90BaselineCoverage": 0.9081541922470293,
+      "p90BaselinePinball": 2.4755561176078777,
+      "p90Coverage": 0.8971747968756872,
+      "p90OffsetMinutes": 0.917829,
+      "p90Pinball": 1.903910353048913,
+      "scopeCorrection": {
+        "modelFamilyChanged": false,
+        "reason": "DB prognosis was more accurate at and after planned arrival",
+        "removedHorizons": [
+          -60,
+          -30,
+          0
+        ]
+      },
+      "selectedOn": [
+        "2025-07",
+        "2025-08"
+      ],
+      "sourceFiles": 334,
+      "splitRows": {
+        "calibration": 237603,
+        "final": 636556,
+        "train": 1115004,
+        "train2025": 1115004,
+        "validation": 470334
+      },
+      "target": "arrival-delay-minutes-from-live-db-forecast",
+      "training": "2025-01..05"
+    },
+    "reliability": {
+      "arrivalHoldoutRows": 250000,
+      "arrivalPopulation": "one-deterministic-direct-segment-per-train-run",
+      "arrivalQuality": {
+        "brier": 0.15846420821319931,
+        "logLoss": 0.4922649274549956,
+        "rocAuc": 0.6682284799905382
+      },
+      "arrivalTrainingRows": null,
+      "brier": 0.21701263398133325,
+      "calibration": [
+        {
+          "band": "0-9",
+          "midpoint": 5,
+          "n": 38608,
+          "observed": 7.0,
+          "predicted": 6.9
+        },
+        {
+          "band": "10-19",
+          "midpoint": 15,
+          "n": 179027,
+          "observed": 15.6,
+          "predicted": 15.7
+        },
+        {
+          "band": "20-29",
+          "midpoint": 25,
+          "n": 356661,
+          "observed": 23.5,
+          "predicted": 25.4
+        },
+        {
+          "band": "30-39",
+          "midpoint": 35,
+          "n": 652849,
+          "observed": 33.9,
+          "predicted": 35.5
+        },
+        {
+          "band": "40-49",
+          "midpoint": 45,
+          "n": 959087,
+          "observed": 47.1,
+          "predicted": 45.1
+        },
+        {
+          "band": "50-59",
+          "midpoint": 55,
+          "n": 856729,
+          "observed": 57.2,
+          "predicted": 54.8
+        },
+        {
+          "band": "60-69",
+          "midpoint": 65,
+          "n": 539719,
+          "observed": 68.2,
+          "predicted": 64.4
+        },
+        {
+          "band": "70-79",
+          "midpoint": 75,
+          "n": 228262,
+          "observed": 77.8,
+          "predicted": 74.0
+        },
+        {
+          "band": "80-89",
+          "midpoint": 85,
+          "n": 64048,
+          "observed": 86.8,
+          "predicted": 83.6
+        },
+        {
+          "band": "90-99",
+          "midpoint": 95,
+          "n": 8620,
+          "observed": 93.8,
+          "predicted": 91.6
+        }
+      ],
+      "calibrationErrorPoints": 2.28,
+      "calibrationProvenance": "legacy-artifact-stored",
+      "calibrationRows": 3883610,
+      "evaluationSourceFiles": 25,
+      "finalHoldout": [
+        "2026-08",
+        "2026-09"
+      ],
+      "freshCalibrationErrorPoints": 5.713035610257938,
+      "freshWorstTransferBandPoints": 3.9392635945413534,
+      "holdoutRows": 242037,
+      "logLoss": 0.6229334018310475,
+      "modelBytes": 369567,
+      "modelSha256": "3b9210856eccbbf0e3304ae94326ff67e6e06c791a35e43a65d727a5b6c16909",
+      "rejectedCandidate": {
+        "failedGates": [
+          "transfer-bands"
+        ],
+        "gateDetails": [
+          {
+            "detail": "candidate <= max(3.0 points, production + 0.5 points)",
+            "name": "transfer-bands",
+            "passed": false
+          }
+        ],
+        "metrics": {
+          "arrivalBrier": 0.15196423502328374,
+          "arrivalLogLoss": 0.47901835715644014,
+          "arrivalRocAuc": 0.6759495423456551,
+          "brier": 0.2142427387203388,
+          "calibrationError": 3.340450840160801,
+          "logLoss": 0.6171194064934393,
+          "rocAuc": 0.7159981787154659,
+          "worstTransferBand": 4.520264038966937
+        },
+        "modelSha256": "4d1625ccc204705f4a6156dd85f52049bc9507b9dc7d74c0d7d2a312674734f1"
+      },
+      "replacementStatus": "rejected",
+      "rocAuc": 0.7148492541670132,
+      "staleAfter": "2026-11-01",
+      "trainingFrom": "2024-07",
+      "trainingProvenanceVerified": false,
+      "trainingRows": null,
+      "trainingThrough": "2026-05",
+      "worstTransferBandPoints": 1.15
+    },
+    "schemaVersion": 2
+  },
+  "models": {
+    "arrival-window-model": {
+      "artifactBytes": 114685,
+      "artifactSha256": "54c840922cb733597d503bd1ee6b2e07bb3203c5b22390c96ef8d6448183513c",
+      "evaluationHoldout": [
+        "2026-08",
+        "2026-09"
+      ],
+      "replacementStatus": "rejected",
+      "sourceYears": null,
+      "trainingFrom": null,
+      "trainingThrough": "2026-05"
+    },
+    "live-arrival-model": {
+      "artifactBytes": 92975,
+      "artifactSha256": "f1ed0634e6448f0ccc11c0e0d9b6d1495db6b7f6610352bd7532707e25c47cea",
+      "evaluationHoldout": null,
+      "replacementStatus": "shipped-artifact",
+      "sourceYears": [
+        2025
+      ],
+      "trainingFrom": null,
+      "trainingThrough": null
+    },
+    "score-model": {
+      "artifactBytes": 380037,
+      "artifactSha256": "e4b48abe55f83a4f4a47c747af24f6ca54a5ae1062517a08f5ea4066b5431f13",
+      "evaluationHoldout": [
+        "2026-08",
+        "2026-09"
+      ],
+      "replacementStatus": "rejected",
+      "sourceYears": null,
+      "trainingFrom": "2024-07",
+      "trainingThrough": "2026-05"
+    }
+  },
+  "reviewedOn": "2026-10-19",
+  "statistics": {
+    "baseStationRows": 495,
+    "from": "2026-01",
+    "recentBefore": "2026-10-01",
+    "regionalStations": 5433,
+    "sourceRevision": "afd61b8d9fc81c5af5e25f5c48ac9b447ad6944a",
+    "stations": 5359,
+    "through": "2026-09",
+    "trainStationRows": 11356
+  }
+}

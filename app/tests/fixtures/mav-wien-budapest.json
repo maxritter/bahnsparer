@@ -1,0 +1,2097 @@
+{
+	"isOfDetailedSearch": false,
+	"route": [
+		{
+			"domesticSeasonTicket": false,
+			"hungaryPass": false,
+			"sameOfferId": 103750121,
+			"offerGroupCode": "CSCSAZON#c8b06188-22bb-414f-2039-42b35a2ac1af",
+			"offerIdentity": "CSCSAZON#c8b06188-22bb-414f-2039-42b35a2ac1af3Oe/6goepKagEFd0/SmPde823rc=111103750121",
+			"routeServices": [
+				{
+					"code": "SZOLGALTATAS#3880",
+					"listOrder": "18",
+					"description": "Seat Reservation compulsory",
+					"restrictiveStartStationCode": "",
+					"restrictiveEndStationCode": "",
+					"sign": {
+						"fontName": "MNR2007",
+						"character": "Å"
+					},
+					"trainStopKind": null
+				}
+			],
+			"transfersCount": 0,
+			"travelRouteLength": null,
+			"departure": {
+				"time": "2026-09-23T06:40:00+02:00",
+				"timeExpected": null,
+				"timeFact": null,
+				"delayMin": 0,
+				"timeZone": null
+			},
+			"arrival": {
+				"time": "2026-09-23T09:29:00+02:00",
+				"timeExpected": null,
+				"timeFact": null,
+				"delayMin": 0,
+				"timeZone": null
+			},
+			"travelTimeMin": "02:49",
+			"name": "KÁLMÁN IMRE",
+			"lastStation": "Budapest-Keleti",
+			"departureTrack": {
+				"name": null,
+				"type": null,
+				"changedTrackName": null
+			},
+			"arrivalTrack": {
+				"name": null,
+				"type": null,
+				"changedTrackName": null
+			},
+			"services": {
+				"train": null,
+				"station": null
+			},
+			"travelClasses": [
+				{
+					"name": "2",
+					"fullness": 0,
+					"price": {
+						"amount": 37,
+						"amountInDefaultCurrency": 13690,
+						"currency": {
+							"name": "EUR",
+							"uicCode": "EUR"
+						}
+					}
+				}
+			],
+			"details": {
+				"distance": 268,
+				"trainFullName": "50237 (KÁLMÁN IMRE)",
+				"days": null,
+				"tickets": [
+					{
+						"offerId": "KALMAN_TC65/64/63_START_NIGHT_1-3DSZ_ULO_PENZTAR_IK_2026",
+						"sameOfferId": 103750121,
+						"serviceId": "62",
+						"serverServiceInformation": "b8bc5eec-15db-d948-a6d0-af7d4866398b",
+						"name": "START Night",
+						"price1stClass": 37,
+						"price2ndClass": 37,
+						"fullness": 50,
+						"passengerId": 0,
+						"takeOverModes": [
+							"HomePrinted",
+							"Mobile"
+						],
+						"offerValidFrom": "2026-09-23T00:00:00+02:00",
+						"namedAdditionals": [],
+						"offerValidTo": "2026-09-24T23:59:59+02:00",
+						"clientDiscounts": [],
+						"customerCountDiscountName": "",
+						"carClassNumber": "2",
+						"carClassIndependent": false,
+						"placeReservationNeeded": true,
+						"quotaReservationNeeded": true,
+						"allowedInvoiceKind": "KorlNelkul",
+						"discountedGrossPrice": {
+							"amountInDefaultCurrency": 13690,
+							"amount": 37,
+							"currency": {
+								"key": "EUR",
+								"name": "EUR",
+								"isDefault": false
+							}
+						},
+						"grossPrice": {
+							"amountInDefaultCurrency": 13690,
+							"amount": 37,
+							"currency": {
+								"key": "EUR",
+								"name": "EUR",
+								"isDefault": false
+							}
+						},
+						"grossUnitPrice": {
+							"amountInDefaultCurrency": 13690,
+							"amount": 37,
+							"currency": {
+								"key": "EUR",
+								"name": "EUR",
+								"isDefault": false
+							}
+						},
+						"grossPriceExchanged": {
+							"amountInDefaultCurrency": 13690,
+							"amount": 13690,
+							"currency": {
+								"key": "HUF",
+								"name": "HUF",
+								"isDefault": null
+							}
+						},
+						"grossUnitPriceExchanged": {
+							"amountInDefaultCurrency": 13690,
+							"amount": 13690,
+							"currency": {
+								"key": "HUF",
+								"name": "HUF",
+								"isDefault": null
+							}
+						},
+						"isGroup": false,
+						"direction": "OneWay",
+						"directionDescription": "Oda útra",
+						"customerTypeDiscountName": "START Night",
+						"discountName": "",
+						"trainDependent": true,
+						"refundable": false,
+						"cacheRenewParams": {
+							"reserved": true,
+							"reservationFixed": false,
+							"reservationCode": "b8bc5eec-15db-d948-a6d0-af7d4866398b",
+							"allowedOvertime": 2147483647,
+							"lastReservationTime": "2026-09-02T10:37:47.3113479+02:00",
+							"paymentDeadline": "2026-09-02T10:52:47.3113502+02:00",
+							"reservationID": "3Oe/6goepKagEFd0/SmPde823rc="
+						},
+						"clientDiscount": [],
+						"isInternational": true,
+						"placeTicket": {
+							"ticketId": 0,
+							"certificateID": null,
+							"placeReservationServices": null,
+							"nearCarriageNumber": null,
+							"nearSeatPosition": null,
+							"reservationType": "Normal",
+							"reservationKind": "2nd class",
+							"placeReservationServicesFilled": false,
+							"uicReservationCode": null,
+							"carriageNumber": null,
+							"seatPosition": null,
+							"location": null,
+							"customerTypeDiscountName": "START Night",
+							"isGroup": false,
+							"forGrouppedFareTicket": false,
+							"train": {
+								"aggregatedServiceIds": [
+									"10000736",
+									"50",
+									"62",
+									"10123563",
+									"10123559",
+									"10123566",
+									"10123560",
+									"10119770"
+								],
+								"name": "KÁLMÁN IMRE",
+								"seatReservationCode": "50237",
+								"code": "463",
+								"companyCode": "1155",
+								"route": null,
+								"startStationReservationCode": "008101003",
+								"endStationReservationCode": "005510017",
+								"startStation": {
+									"id": 31452,
+									"isAlias": false,
+									"name": "Wien Hbf",
+									"code": "008101003",
+									"baseCode": "",
+									"isInternational": true,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Ausztria",
+									"coutryIso": "AT",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "Wien Hbf",
+									"isIn108_1": false
+								},
+								"endStation": {
+									"id": 2223,
+									"isAlias": false,
+									"name": "Budapest-Keleti",
+									"code": "005510017",
+									"baseCode": "267",
+									"isInternational": false,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Magyarország",
+									"coutryIso": "HU",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "Budapest-Keleti",
+									"isIn108_1": false
+								},
+								"startDate": "2026-09-22T00:00:00+02:00",
+								"origStartStation": {
+									"id": 27556,
+									"isAlias": false,
+									"name": "Stuttgart Hbf",
+									"code": "008029034",
+									"baseCode": "",
+									"isInternational": true,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Németország",
+									"coutryIso": "DE",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "Stuttgart Hbf",
+									"isIn108_1": false
+								},
+								"origEndStation": {
+									"id": 2223,
+									"isAlias": false,
+									"name": "Budapest-Keleti",
+									"code": "005510017",
+									"baseCode": "267",
+									"isInternational": false,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Magyarország",
+									"coutryIso": "HU",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "Budapest-Keleti",
+									"isIn108_1": false
+								},
+								"start": "2026-09-23T06:40:00+02:00",
+								"virtualStart": false,
+								"arrive": "2026-09-23T09:29:00+02:00",
+								"modality": {
+									"code": 100,
+									"name": null,
+									"description": null,
+									"order": 0,
+									"isDefault": false,
+									"defaultColor": "#1C4281",
+									"inkColor": "#FEFEFE",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ȧ"
+									},
+									"foreignNames": null,
+									"foreignDescriptions": null
+								},
+								"virtualArrive": false,
+								"distance": 0,
+								"distanceForUi": 0,
+								"closedTrackWay": false,
+								"fullName": "50237 (KÁLMÁN IMRE)",
+								"kinds": [
+									{
+										"name": "EuroNight",
+										"sortName": "EN",
+										"foreignNames": {
+											"en": "EuroNight"
+										},
+										"code": "3029",
+										"priority": 1,
+										"backgroundColorCode": "FEFEFE",
+										"foregroundColorCode": "274F96",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ǖ"
+										},
+										"startStation": {
+											"id": 31452,
+											"isAlias": false,
+											"name": "Wien Hbf",
+											"code": "008101003",
+											"baseCode": "",
+											"isInternational": true,
+											"canUseForOfferRequest": true,
+											"canUseForPassengerInformation": true,
+											"country": "Ausztria",
+											"coutryIso": "AT",
+											"modalities": [
+												{
+													"code": 100,
+													"name": null,
+													"description": null,
+													"order": 0,
+													"isDefault": false,
+													"defaultColor": "#1C4281",
+													"inkColor": "#FEFEFE",
+													"sign": {
+														"fontName": "MNR2007",
+														"character": "ȧ"
+													},
+													"foreignNames": null,
+													"foreignDescriptions": null
+												}
+											],
+											"nameWithoutComma": "Wien Hbf",
+											"isIn108_1": false
+										},
+										"endStation": {
+											"id": 2223,
+											"isAlias": false,
+											"name": "Budapest-Keleti",
+											"code": "005510017",
+											"baseCode": "267",
+											"isInternational": false,
+											"canUseForOfferRequest": true,
+											"canUseForPassengerInformation": true,
+											"country": "Magyarország",
+											"coutryIso": "HU",
+											"modalities": [
+												{
+													"code": 100,
+													"name": null,
+													"description": null,
+													"order": 0,
+													"isDefault": false,
+													"defaultColor": "#1C4281",
+													"inkColor": "#FEFEFE",
+													"sign": {
+														"fontName": "MNR2007",
+														"character": "ȧ"
+													},
+													"foreignNames": null,
+													"foreignDescriptions": null
+												}
+											],
+											"nameWithoutComma": "Budapest-Keleti",
+											"isIn108_1": false
+										}
+									}
+								],
+								"kindsToDisplay": null,
+								"kind": {
+									"name": "EuroNight",
+									"sortName": "EN",
+									"foreignNames": {
+										"en": "EuroNight"
+									},
+									"code": "3029",
+									"priority": 1,
+									"backgroundColorCode": "FEFEFE",
+									"foregroundColorCode": "274F96",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ǖ"
+									},
+									"startStation": {
+										"id": 31452,
+										"isAlias": false,
+										"name": "Wien Hbf",
+										"code": "008101003",
+										"baseCode": "",
+										"isInternational": true,
+										"canUseForOfferRequest": true,
+										"canUseForPassengerInformation": true,
+										"country": "Ausztria",
+										"coutryIso": "AT",
+										"modalities": [
+											{
+												"code": 100,
+												"name": null,
+												"description": null,
+												"order": 0,
+												"isDefault": false,
+												"defaultColor": "#1C4281",
+												"inkColor": "#FEFEFE",
+												"sign": {
+													"fontName": "MNR2007",
+													"character": "ȧ"
+												},
+												"foreignNames": null,
+												"foreignDescriptions": null
+											}
+										],
+										"nameWithoutComma": "Wien Hbf",
+										"isIn108_1": false
+									},
+									"endStation": {
+										"id": 2223,
+										"isAlias": false,
+										"name": "Budapest-Keleti",
+										"code": "005510017",
+										"baseCode": "267",
+										"isInternational": false,
+										"canUseForOfferRequest": true,
+										"canUseForPassengerInformation": true,
+										"country": "Magyarország",
+										"coutryIso": "HU",
+										"modalities": [
+											{
+												"code": 100,
+												"name": null,
+												"description": null,
+												"order": 0,
+												"isDefault": false,
+												"defaultColor": "#1C4281",
+												"inkColor": "#FEFEFE",
+												"sign": {
+													"fontName": "MNR2007",
+													"character": "ȧ"
+												},
+												"foreignNames": null,
+												"foreignDescriptions": null
+											}
+										],
+										"nameWithoutComma": "Budapest-Keleti",
+										"isIn108_1": false
+									}
+								},
+								"services": [
+									{
+										"code": "SZOLGALTATAS#3872",
+										"listOrder": "2",
+										"description": "Second Class",
+										"restrictiveStartStationCode": "",
+										"restrictiveEndStationCode": "",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "Þ"
+										},
+										"trainStopKind": null
+									},
+									{
+										"code": "SZOLGALTATAS#3857",
+										"listOrder": "10",
+										"description": "Bicycle transport is not possible",
+										"restrictiveStartStationCode": "",
+										"restrictiveEndStationCode": "",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "Ŏ"
+										},
+										"trainStopKind": null
+									},
+									{
+										"code": "SZOLGALTATAS#3880",
+										"listOrder": "18",
+										"description": "Seat Reservation compulsory",
+										"restrictiveStartStationCode": "",
+										"restrictiveEndStationCode": "",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "Å"
+										},
+										"trainStopKind": null
+									},
+									{
+										"code": "SZOLGALTATAS#3876",
+										"listOrder": "21",
+										"description": "Only international service",
+										"restrictiveStartStationCode": "005501362",
+										"restrictiveEndStationCode": "005510017",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "Æ"
+										},
+										"trainStopKind": null
+									},
+									{
+										"code": "SZOLGALTATAS#86866",
+										"listOrder": "26",
+										"description": "IRT ticket train",
+										"restrictiveStartStationCode": "",
+										"restrictiveEndStationCode": "",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "Ɨ"
+										},
+										"trainStopKind": null
+									},
+									{
+										"code": "SZOLGALTATAS#9098289",
+										"listOrder": "55",
+										"description": "In case of cross border travel international ticket is required for the entire journey.",
+										"restrictiveStartStationCode": "",
+										"restrictiveEndStationCode": "",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "Ɩ"
+										},
+										"trainStopKind": null
+									},
+									{
+										"code": "SZOLGALTATAS#6158892",
+										"listOrder": "80",
+										"description": "2nd class single Sleepercompartment",
+										"restrictiveStartStationCode": "",
+										"restrictiveEndStationCode": "",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "Ë"
+										},
+										"trainStopKind": null
+									},
+									{
+										"code": "SZOLGALTATAS#129964",
+										"listOrder": "81",
+										"description": "2nd class 2 bed sleeping compartment",
+										"restrictiveStartStationCode": "",
+										"restrictiveEndStationCode": "",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "Ë"
+										},
+										"trainStopKind": null
+									},
+									{
+										"code": "SZOLGALTATAS#39043",
+										"listOrder": "82",
+										"description": "2nd class sleeping compartment with 3 berth",
+										"restrictiveStartStationCode": "",
+										"restrictiveEndStationCode": "",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "Ë"
+										},
+										"trainStopKind": null
+									},
+									{
+										"code": "SZOLGALTATAS#39238",
+										"listOrder": "83",
+										"description": "2nd class, couchette, four-bed",
+										"restrictiveStartStationCode": "",
+										"restrictiveEndStationCode": "",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "Ì"
+										},
+										"trainStopKind": null
+									},
+									{
+										"code": "SZOLGALTATAS#39239",
+										"listOrder": "84",
+										"description": "2nd class, couchette, six-bed",
+										"restrictiveStartStationCode": "",
+										"restrictiveEndStationCode": "",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "Ì"
+										},
+										"trainStopKind": null
+									}
+								],
+								"actualOrEstimatedStart": null,
+								"actualOrEstimatedArrive": null,
+								"actualArrive": null,
+								"actualStart": null,
+								"estimatedArrive": null,
+								"estimatedStart": null,
+								"havarianInfok": null,
+								"directTrains": null,
+								"carrierTrains": null,
+								"startTrack": null,
+								"startTrackType": null,
+								"endTrack": null,
+								"endTrackType": null,
+								"jeEszkozAlapId": 2824326,
+								"fullType": null,
+								"fullShortType": "EN",
+								"footer": null,
+								"viszonylatiJel": null,
+								"viszonylatObject": {
+									"startStationCode": "008101003",
+									"startTime": "2026-09-23T06:40:00+02:00",
+									"startTimeZone": "KözEI",
+									"endStationCode": "005510017",
+									"endTime": "2026-09-23T09:29:00+02:00",
+									"endTimeZone": "KözEI",
+									"travelTime": 10140000,
+									"startTrack": null,
+									"endTrack": null,
+									"innerStationCodes": [
+										"005501289",
+										"005590997"
+									]
+								},
+								"description": null,
+								"sameCar": false,
+								"startTimeZone": "KözEI",
+								"arriveTimeZone": "KözEI",
+								"trainId": "2824326",
+								"connectedToPrevious": false
+							},
+							"trainCode": "463",
+							"startStationCode": "008101003",
+							"endStationCode": "005510017",
+							"startTime": "2026-09-23T06:40:00+02:00",
+							"arriveTime": "2026-09-23T09:29:00+02:00",
+							"specialisHelyAdatok": null,
+							"serviceCode": "62",
+							"trainCategory": null,
+							"verificationNumber": null,
+							"hkGuid": "00000000-0000-0000-0000-000000000000",
+							"tarifa": null,
+							"isInternational": false,
+							"kapcsoltHelyfoglalasID": null,
+							"kapcsoltAjanlat": null,
+							"globalDij": false,
+							"vacantPlaceCount": 926,
+							"vacantPlaceCountUpdateTime": null,
+							"quotaReservationHandlingParams": {
+								"reserved": false,
+								"reservationFixed": false,
+								"reservationCode": null,
+								"allowedOvertime": 0,
+								"lastReservationTime": null,
+								"paymentDeadline": "0001-01-01T00:00:00+01:00",
+								"reservationID": null
+							},
+							"reserved": false,
+							"reservationFixed": false,
+							"reservationCode": null,
+							"allowedOvertime": 0,
+							"lastReservationTime": null,
+							"paymentDeadline": "0001-01-01T00:00:00+01:00",
+							"reservationID": null
+						},
+						"placeTicketSerialized": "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",
+						"ticketReferenceCode": "A#aa963447-6c0f-2c7c-8b81-f9f8fc5b9b67",
+						"startStation": {
+							"id": 31452,
+							"isAlias": false,
+							"name": "Wien Hbf",
+							"code": "008101003",
+							"baseCode": "",
+							"isInternational": true,
+							"canUseForOfferRequest": true,
+							"canUseForPassengerInformation": true,
+							"country": "Ausztria",
+							"coutryIso": "AT",
+							"modalities": [
+								{
+									"code": 100,
+									"name": null,
+									"description": null,
+									"order": 0,
+									"isDefault": false,
+									"defaultColor": "#1C4281",
+									"inkColor": "#FEFEFE",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ȧ"
+									},
+									"foreignNames": null,
+									"foreignDescriptions": null
+								}
+							],
+							"nameWithoutComma": "Wien Hbf",
+							"isIn108_1": false
+						},
+						"touchedStations": [
+							{
+								"id": 0,
+								"isAlias": false,
+								"name": "",
+								"code": "",
+								"baseCode": null,
+								"isInternational": true,
+								"canUseForOfferRequest": false,
+								"canUseForPassengerInformation": false,
+								"country": null,
+								"coutryIso": null,
+								"modalities": null,
+								"nameWithoutComma": "",
+								"isIn108_1": false
+							},
+							{
+								"id": 3923,
+								"isAlias": false,
+								"name": "Bruck/Leitha",
+								"code": "008102974",
+								"baseCode": "",
+								"isInternational": true,
+								"canUseForOfferRequest": true,
+								"canUseForPassengerInformation": true,
+								"country": "Ausztria",
+								"coutryIso": "AT",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Bruck/Leitha",
+								"isIn108_1": false
+							},
+							{
+								"id": 10867,
+								"isAlias": false,
+								"name": "Hegyeshalom(Gr)",
+								"code": "008102980",
+								"baseCode": "",
+								"isInternational": true,
+								"canUseForOfferRequest": false,
+								"canUseForPassengerInformation": true,
+								"country": "Ausztria",
+								"coutryIso": "AT",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Hegyeshalom(Gr)",
+								"isIn108_1": false
+							},
+							{
+								"id": 6090,
+								"isAlias": false,
+								"name": "Győr",
+								"code": "005501289",
+								"baseCode": "3661",
+								"isInternational": false,
+								"canUseForOfferRequest": true,
+								"canUseForPassengerInformation": true,
+								"country": "Magyarország",
+								"coutryIso": "HU",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Győr",
+								"isIn108_1": false
+							}
+						],
+						"endStation": {
+							"id": 622,
+							"isAlias": false,
+							"name": "BUDAPEST*",
+							"code": "005510009",
+							"baseCode": "3638",
+							"isInternational": false,
+							"canUseForOfferRequest": true,
+							"canUseForPassengerInformation": false,
+							"country": "Magyarország",
+							"coutryIso": "HU",
+							"modalities": [
+								{
+									"code": 100,
+									"name": null,
+									"description": null,
+									"order": 0,
+									"isDefault": false,
+									"defaultColor": "#1C4281",
+									"inkColor": "#FEFEFE",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ȧ"
+									},
+									"foreignNames": null,
+									"foreignDescriptions": null
+								}
+							],
+							"nameWithoutComma": "BUDAPEST*",
+							"isIn108_1": false
+						},
+						"amount": 1,
+						"companyCode": "1155",
+						"distance": 268,
+						"memoString": null,
+						"memo": null,
+						"seasonTicket": false,
+						"requiredPassCard": false,
+						"seasonTicketId": null,
+						"cuponCodeDetails": null
+					}
+				],
+				"routes": [
+					{
+						"serviceIds": [
+							10000736,
+							50,
+							62,
+							10123563,
+							10123559,
+							10123566,
+							10123560,
+							10119770
+						],
+						"trainDetails": {
+							"modality": {
+								"kind": "InternalTicket",
+								"code": 100,
+								"order": 1,
+								"isOtherButton": false,
+								"isDefault": true,
+								"defaultColor": "#1C4281",
+								"inkColor": "#FEFEFE",
+								"sign": {
+									"fontName": "MNR2007",
+									"character": "ȧ",
+									"characterCode": 551,
+									"pictogramCode": null
+								},
+								"cacheKey": "100",
+								"validFrom": null,
+								"validTo": null,
+								"isSelected": true,
+								"canChangeSelection": true,
+								"name": "Vasút",
+								"description": "Vasút. Intercity vagy nagy távolságú járat.",
+								"foreignNames": {
+									"en": "Rail"
+								},
+								"foreignDescriptions": {
+									"en": "Rail. Used for intercity or long-distance travel."
+								}
+							},
+							"viszonylatiJel": {
+								"piktogramFullName": null,
+								"fontSzinKod": null,
+								"hatterSzinKod": null,
+								"sign": null,
+								"jel": null
+							},
+							"trainKind": {
+								"name": "EuroNight",
+								"sortName": "EN",
+								"foreignNames": {
+									"en": "EuroNight"
+								},
+								"code": "3029",
+								"priority": 1,
+								"backgroundColorCode": "FEFEFE",
+								"foregroundColorCode": "274F96",
+								"sign": {
+									"fontName": "MNR2007",
+									"character": "ǖ"
+								},
+								"startStation": {
+									"id": 31452,
+									"isAlias": false,
+									"name": "Wien Hbf",
+									"code": "008101003",
+									"baseCode": "",
+									"isInternational": true,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Ausztria",
+									"coutryIso": "AT",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "Wien Hbf",
+									"isIn108_1": false
+								},
+								"endStation": {
+									"id": 2223,
+									"isAlias": false,
+									"name": "Budapest-Keleti",
+									"code": "005510017",
+									"baseCode": "267",
+									"isInternational": false,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Magyarország",
+									"coutryIso": "HU",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "Budapest-Keleti",
+									"isIn108_1": false
+								}
+							},
+							"name": "KÁLMÁN IMRE",
+							"trainNumber": "463",
+							"trainId": "19022204",
+							"jeId": "2824326",
+							"kozlekedesiTarsasagKod": "1155"
+						},
+						"departure": {
+							"time": "2026-09-23T06:40:00+02:00",
+							"timeExpected": null,
+							"timeFact": null,
+							"delayMin": 0,
+							"timeZone": "KözEI"
+						},
+						"arrival": {
+							"time": "2026-09-23T09:29:00+02:00",
+							"timeExpected": null,
+							"timeFact": null,
+							"delayMin": 0,
+							"timeZone": "KözEI"
+						},
+						"services": {
+							"train": [
+								{
+									"code": "SZOLGALTATAS#3872",
+									"listOrder": "2",
+									"description": "Second Class",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Þ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3857",
+									"listOrder": "10",
+									"description": "Bicycle transport is not possible",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ŏ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3880",
+									"listOrder": "18",
+									"description": "Seat Reservation compulsory",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Å"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3876",
+									"listOrder": "21",
+									"description": "Only international service",
+									"restrictiveStartStationCode": "005501362",
+									"restrictiveEndStationCode": "005510017",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Æ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#86866",
+									"listOrder": "26",
+									"description": "IRT ticket train",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ɨ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#9098289",
+									"listOrder": "55",
+									"description": "In case of cross border travel international ticket is required for the entire journey.",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ɩ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#6158892",
+									"listOrder": "80",
+									"description": "2nd class single Sleepercompartment",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ë"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#129964",
+									"listOrder": "81",
+									"description": "2nd class 2 bed sleeping compartment",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ë"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#39043",
+									"listOrder": "82",
+									"description": "2nd class sleeping compartment with 3 berth",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ë"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#39238",
+									"listOrder": "83",
+									"description": "2nd class, couchette, four-bed",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ì"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#39239",
+									"listOrder": "84",
+									"description": "2nd class, couchette, six-bed",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ì"
+									},
+									"trainStopKind": null
+								}
+							],
+							"station": [
+								{
+									"code": null,
+									"listOrder": null,
+									"description": "Időszakos jegykiadás korlátozás",
+									"restrictiveStartStationCode": null,
+									"restrictiveEndStationCode": null,
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ē"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": null,
+									"listOrder": null,
+									"description": "mozgáskorlátozottak részére emelő",
+									"restrictiveStartStationCode": null,
+									"restrictiveEndStationCode": null,
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ß"
+									},
+									"trainStopKind": null
+								}
+							]
+						},
+						"departureTrack": {
+							"name": null,
+							"type": "Plan",
+							"changedTrackName": null
+						},
+						"arrivalTrack": {
+							"name": null,
+							"type": "Plan",
+							"changedTrackName": null
+						},
+						"sameCar": true,
+						"travelClasses": [
+							{
+								"name": "2",
+								"fullness": 0,
+								"price": null
+							}
+						],
+						"startStation": {
+							"name": "Wien Hbf",
+							"code": "008101003",
+							"coordinates": null,
+							"arrivalTime": null,
+							"departureTime": "06:40"
+						},
+						"destionationStation": {
+							"name": "Budapest-Keleti",
+							"code": "005510017",
+							"coordinates": null,
+							"arrivalTime": "09:29",
+							"departureTime": null
+						},
+						"touchedStationsString": "<1181>Bruck/Leitha*Hegyeshalom(Gr)<1155>Gyoer",
+						"touchedStations": [],
+						"havariaInfo": null,
+						"distance": 268,
+						"description": null,
+						"masodlagosEszkozSzolgaltatasok": [],
+						"travelTime": "02:49",
+						"closedTrackWay": false,
+						"connectedToPrevious": false,
+						"startDate": "2026-09-22T00:00:00+02:00"
+					}
+				],
+				"hasPlaceTicket": true,
+				"placeTicketDutyDeviceNumber": 1,
+				"offerTakeOverModes": [
+					"HomePrinted",
+					"Mobile"
+				],
+				"offerTakeOverModeForOrder": "HomePrinted"
+			},
+			"serializedOfferData": "7L1Jj+tKdi76VwTVBV7Zytxi3ySuLyBRfUuJVGsY5SAZoiixkYKkJMq4Aw/siQ0Db2LPDNTI8B94g5pu2Nc/64EU1Svbnbmt...truncated-for-fixture",
+			"szabadHelyAllapot": "Normal",
+			"onlyForRegisteredUser": false,
+			"aggregatedServiceIds": [
+				10000736,
+				50,
+				62,
+				10123563,
+				10123559,
+				10123566,
+				10123560,
+				10119770
+			],
+			"orderDisabled": false,
+			"orderDisabledReason": "",
+			"direction": "OneWay",
+			"directionDescription": "Oda útra",
+			"closedTrackWay": false,
+			"pricingFailed": false
+		},
+		{
+			"domesticSeasonTicket": false,
+			"hungaryPass": false,
+			"sameOfferId": 103750241,
+			"offerGroupCode": "CSCSAZON#967e01d3-66a1-d218-52f7-179c0ae5518c",
+			"offerIdentity": "CSCSAZON#967e01d3-66a1-d218-52f7-179c0ae5518c3Oe/6goepKagEFd0/SmPde823rc=331103750241",
+			"routeServices": [
+				{
+					"code": "SZOLGALTATAS#3870",
+					"listOrder": "19",
+					"description": "In domestic traffic seat Reservation compulsory, seat Reservation in international traffic can be made.",
+					"restrictiveStartStationCode": "",
+					"restrictiveEndStationCode": "",
+					"sign": {
+						"fontName": "MNR2007",
+						"character": "É"
+					},
+					"trainStopKind": null
+				},
+				{
+					"code": "SZOLGALTATAS#9199819",
+					"listOrder": "48",
+					"description": "Air conditioned vehicle",
+					"restrictiveStartStationCode": "",
+					"restrictiveEndStationCode": "",
+					"sign": {
+						"fontName": "MNR2007",
+						"character": "ń"
+					},
+					"trainStopKind": null
+				}
+			],
+			"transfersCount": 0,
+			"travelRouteLength": null,
+			"departure": {
+				"time": "2026-09-23T06:40:00+02:00",
+				"timeExpected": null,
+				"timeFact": null,
+				"delayMin": 0,
+				"timeZone": null
+			},
+			"arrival": {
+				"time": "2026-09-23T09:29:00+02:00",
+				"timeExpected": null,
+				"timeFact": null,
+				"delayMin": 0,
+				"timeZone": null
+			},
+			"travelTimeMin": "02:49",
+			"name": "KÁLMÁN IMRE",
+			"lastStation": "Budapest-Keleti",
+			"departureTrack": {
+				"name": null,
+				"type": null,
+				"changedTrackName": null
+			},
+			"arrivalTrack": {
+				"name": null,
+				"type": null,
+				"changedTrackName": null
+			},
+			"services": {
+				"train": null,
+				"station": null
+			},
+			"travelClasses": [
+				{
+					"name": "2",
+					"fullness": 0,
+					"price": {
+						"amount": 13,
+						"amountInDefaultCurrency": 4810,
+						"currency": {
+							"name": "EUR",
+							"uicCode": "EUR"
+						}
+					}
+				}
+			],
+			"details": {
+				"distance": 268,
+				"trainFullName": "463 (KÁLMÁN IMRE)",
+				"days": null,
+				"tickets": [
+					{
+						"offerId": "START_EUROPA_AT_1_ZONA_2KO_1DSZ_PENZTAR_IK_20260209",
+						"sameOfferId": 103750241,
+						"serviceId": "50",
+						"serverServiceInformation": "ea5c433c-46e2-745e-79e0-0ea928d6ebcd",
+						"name": "START Europa AT",
+						"price1stClass": 13,
+						"price2ndClass": 13,
+						"fullness": 50,
+						"passengerId": 0,
+						"takeOverModes": [
+							"Mobile",
+							"HomePrinted"
+						],
+						"offerValidFrom": "2026-09-23T00:00:00+02:00",
+						"namedAdditionals": [],
+						"offerValidTo": "2026-09-24T23:59:59+02:00",
+						"clientDiscounts": [],
+						"customerCountDiscountName": "",
+						"carClassNumber": "2",
+						"carClassIndependent": false,
+						"placeReservationNeeded": false,
+						"quotaReservationNeeded": true,
+						"allowedInvoiceKind": "KorlNelkul",
+						"discountedGrossPrice": {
+							"amountInDefaultCurrency": 4810,
+							"amount": 13,
+							"currency": {
+								"key": "EUR",
+								"name": "EUR",
+								"isDefault": false
+							}
+						},
+						"grossPrice": {
+							"amountInDefaultCurrency": 4810,
+							"amount": 13,
+							"currency": {
+								"key": "EUR",
+								"name": "EUR",
+								"isDefault": false
+							}
+						},
+						"grossUnitPrice": {
+							"amountInDefaultCurrency": 4810,
+							"amount": 13,
+							"currency": {
+								"key": "EUR",
+								"name": "EUR",
+								"isDefault": false
+							}
+						},
+						"grossPriceExchanged": {
+							"amountInDefaultCurrency": 4810,
+							"amount": 4810,
+							"currency": {
+								"key": "HUF",
+								"name": "HUF",
+								"isDefault": null
+							}
+						},
+						"grossUnitPriceExchanged": {
+							"amountInDefaultCurrency": 4810,
+							"amount": 4810,
+							"currency": {
+								"key": "HUF",
+								"name": "HUF",
+								"isDefault": null
+							}
+						},
+						"isGroup": false,
+						"direction": "OneWay",
+						"directionDescription": "Oda útra",
+						"customerTypeDiscountName": "FELNŐTT/ADULT",
+						"discountName": "",
+						"trainDependent": true,
+						"refundable": false,
+						"cacheRenewParams": {
+							"reserved": true,
+							"reservationFixed": false,
+							"reservationCode": "ea5c433c-46e2-745e-79e0-0ea928d6ebcd",
+							"allowedOvertime": 2147483647,
+							"lastReservationTime": "2026-09-02T10:37:47.3211935+02:00",
+							"paymentDeadline": "2026-09-02T10:52:47.321197+02:00",
+							"reservationID": "3Oe/6goepKagEFd0/SmPde823rc="
+						},
+						"clientDiscount": [],
+						"isInternational": true,
+						"placeTicket": {
+							"ticketId": null,
+							"certificateID": null,
+							"placeReservationServices": null,
+							"nearCarriageNumber": null,
+							"nearSeatPosition": null,
+							"reservationType": "0",
+							"reservationKind": null,
+							"placeReservationServicesFilled": false,
+							"uicReservationCode": null,
+							"carriageNumber": null,
+							"seatPosition": null,
+							"location": null,
+							"customerTypeDiscountName": null,
+							"isGroup": false,
+							"forGrouppedFareTicket": false,
+							"train": null,
+							"trainCode": null,
+							"startStationCode": null,
+							"endStationCode": null,
+							"startTime": null,
+							"arriveTime": null,
+							"specialisHelyAdatok": null,
+							"serviceCode": null,
+							"trainCategory": null,
+							"verificationNumber": null,
+							"hkGuid": "00000000-0000-0000-0000-000000000000",
+							"tarifa": null,
+							"isInternational": false,
+							"kapcsoltHelyfoglalasID": null,
+							"kapcsoltAjanlat": null,
+							"globalDij": false,
+							"vacantPlaceCount": null,
+							"vacantPlaceCountUpdateTime": null,
+							"quotaReservationHandlingParams": null,
+							"reserved": false,
+							"reservationFixed": false,
+							"reservationCode": null,
+							"allowedOvertime": 0,
+							"lastReservationTime": null,
+							"paymentDeadline": "0001-01-01T00:00:00+01:00",
+							"reservationID": null
+						},
+						"placeTicketSerialized": null,
+						"ticketReferenceCode": "A#bff2c48e-646d-bd61-1062-7e6a8f5e5768",
+						"startStation": {
+							"id": 31452,
+							"isAlias": false,
+							"name": "Wien Hbf",
+							"code": "008101003",
+							"baseCode": "",
+							"isInternational": true,
+							"canUseForOfferRequest": true,
+							"canUseForPassengerInformation": true,
+							"country": "Ausztria",
+							"coutryIso": "AT",
+							"modalities": [
+								{
+									"code": 100,
+									"name": null,
+									"description": null,
+									"order": 0,
+									"isDefault": false,
+									"defaultColor": "#1C4281",
+									"inkColor": "#FEFEFE",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ȧ"
+									},
+									"foreignNames": null,
+									"foreignDescriptions": null
+								}
+							],
+							"nameWithoutComma": "Wien Hbf",
+							"isIn108_1": false
+						},
+						"touchedStations": [
+							{
+								"id": 0,
+								"isAlias": false,
+								"name": "",
+								"code": "",
+								"baseCode": null,
+								"isInternational": true,
+								"canUseForOfferRequest": false,
+								"canUseForPassengerInformation": false,
+								"country": null,
+								"coutryIso": null,
+								"modalities": null,
+								"nameWithoutComma": "",
+								"isIn108_1": false
+							},
+							{
+								"id": 3923,
+								"isAlias": false,
+								"name": "Bruck/Leitha",
+								"code": "008102974",
+								"baseCode": "",
+								"isInternational": true,
+								"canUseForOfferRequest": true,
+								"canUseForPassengerInformation": true,
+								"country": "Ausztria",
+								"coutryIso": "AT",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Bruck/Leitha",
+								"isIn108_1": false
+							},
+							{
+								"id": 10867,
+								"isAlias": false,
+								"name": "Hegyeshalom(Gr)",
+								"code": "008102980",
+								"baseCode": "",
+								"isInternational": true,
+								"canUseForOfferRequest": false,
+								"canUseForPassengerInformation": true,
+								"country": "Ausztria",
+								"coutryIso": "AT",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Hegyeshalom(Gr)",
+								"isIn108_1": false
+							},
+							{
+								"id": 6090,
+								"isAlias": false,
+								"name": "Győr",
+								"code": "005501289",
+								"baseCode": "3661",
+								"isInternational": false,
+								"canUseForOfferRequest": true,
+								"canUseForPassengerInformation": true,
+								"country": "Magyarország",
+								"coutryIso": "HU",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Győr",
+								"isIn108_1": false
+							}
+						],
+						"endStation": {
+							"id": 622,
+							"isAlias": false,
+							"name": "BUDAPEST*",
+							"code": "005510009",
+							"baseCode": "3638",
+							"isInternational": false,
+							"canUseForOfferRequest": true,
+							"canUseForPassengerInformation": false,
+							"country": "Magyarország",
+							"coutryIso": "HU",
+							"modalities": [
+								{
+									"code": 100,
+									"name": null,
+									"description": null,
+									"order": 0,
+									"isDefault": false,
+									"defaultColor": "#1C4281",
+									"inkColor": "#FEFEFE",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ȧ"
+									},
+									"foreignNames": null,
+									"foreignDescriptions": null
+								}
+							],
+							"nameWithoutComma": "BUDAPEST*",
+							"isIn108_1": false
+						},
+						"amount": 1,
+						"companyCode": null,
+						"distance": 268,
+						"memoString": null,
+						"memo": null,
+						"seasonTicket": false,
+						"requiredPassCard": false,
+						"seasonTicketId": null,
+						"cuponCodeDetails": null
+					}
+				],
+				"routes": [
+					{
+						"serviceIds": [
+							10000736,
+							50,
+							49,
+							25,
+							10037586,
+							62,
+							61
+						],
+						"trainDetails": {
+							"modality": {
+								"kind": "InternalTicket",
+								"code": 100,
+								"order": 1,
+								"isOtherButton": false,
+								"isDefault": true,
+								"defaultColor": "#1C4281",
+								"inkColor": "#FEFEFE",
+								"sign": {
+									"fontName": "MNR2007",
+									"character": "ȧ",
+									"characterCode": 551,
+									"pictogramCode": null
+								},
+								"cacheKey": "100",
+								"validFrom": null,
+								"validTo": null,
+								"isSelected": true,
+								"canChangeSelection": true,
+								"name": "Vasút",
+								"description": "Vasút. Intercity vagy nagy távolságú járat.",
+								"foreignNames": {
+									"en": "Rail"
+								},
+								"foreignDescriptions": {
+									"en": "Rail. Used for intercity or long-distance travel."
+								}
+							},
+							"viszonylatiJel": {
+								"piktogramFullName": null,
+								"fontSzinKod": null,
+								"hatterSzinKod": null,
+								"sign": null,
+								"jel": null
+							},
+							"trainKind": {
+								"name": "EuroNight",
+								"sortName": "EN",
+								"foreignNames": {
+									"en": "EuroNight"
+								},
+								"code": "3029",
+								"priority": 1,
+								"backgroundColorCode": "FEFEFE",
+								"foregroundColorCode": "274F96",
+								"sign": {
+									"fontName": "MNR2007",
+									"character": "ǖ"
+								},
+								"startStation": {
+									"id": 31452,
+									"isAlias": false,
+									"name": "Wien Hbf",
+									"code": "008101003",
+									"baseCode": "",
+									"isInternational": true,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Ausztria",
+									"coutryIso": "AT",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "Wien Hbf",
+									"isIn108_1": false
+								},
+								"endStation": {
+									"id": 2223,
+									"isAlias": false,
+									"name": "Budapest-Keleti",
+									"code": "005510017",
+									"baseCode": "267",
+									"isInternational": false,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Magyarország",
+									"coutryIso": "HU",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "Budapest-Keleti",
+									"isIn108_1": false
+								}
+							},
+							"name": "KÁLMÁN IMRE",
+							"trainNumber": "463",
+							"trainId": "21193811",
+							"jeId": "2824224",
+							"kozlekedesiTarsasagKod": "1155"
+						},
+						"departure": {
+							"time": "2026-09-23T06:40:00+02:00",
+							"timeExpected": null,
+							"timeFact": null,
+							"delayMin": 0,
+							"timeZone": "KözEI"
+						},
+						"arrival": {
+							"time": "2026-09-23T09:29:00+02:00",
+							"timeExpected": null,
+							"timeFact": null,
+							"delayMin": 0,
+							"timeZone": "KözEI"
+						},
+						"services": {
+							"train": [
+								{
+									"code": "SZOLGALTATAS#3889",
+									"listOrder": "1",
+									"description": "First class in the train",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ý"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3872",
+									"listOrder": "2",
+									"description": "Second Class",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Þ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#8163379",
+									"listOrder": "5",
+									"description": "HungaryPass accepted",
+									"restrictiveStartStationCode": "005501362",
+									"restrictiveEndStationCode": "005510017",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ȭ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3857",
+									"listOrder": "10",
+									"description": "Bicycle transport is not possible",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ŏ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3887",
+									"listOrder": "12",
+									"description": "Long distance train",
+									"restrictiveStartStationCode": "005501362",
+									"restrictiveEndStationCode": "005510017",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "œ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3870",
+									"listOrder": "19",
+									"description": "In domestic traffic seat Reservation compulsory, seat Reservation in international traffic can be made.",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "É"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#8586013",
+									"listOrder": "23",
+									"description": "Domestic travel without reservation on the assigned destination.",
+									"restrictiveStartStationCode": "005501024",
+									"restrictiveEndStationCode": "005510017",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "È"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#8586011",
+									"listOrder": "33",
+									"description": "BudapestPass accepted.",
+									"restrictiveStartStationCode": "005501024",
+									"restrictiveEndStationCode": "005510017",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ù"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3868",
+									"listOrder": "34",
+									"description": "Train does not wait for connection",
+									"restrictiveStartStationCode": "005501362",
+									"restrictiveEndStationCode": "005501362",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "¨"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3868",
+									"listOrder": "34",
+									"description": "Train does not wait for connection",
+									"restrictiveStartStationCode": "005501289",
+									"restrictiveEndStationCode": "005501289",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "¨"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3868",
+									"listOrder": "34",
+									"description": "Train does not wait for connection",
+									"restrictiveStartStationCode": "005501131",
+									"restrictiveEndStationCode": "005501131",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "¨"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#9797354",
+									"listOrder": "46",
+									"description": "Buffet service",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "À"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#9199819",
+									"listOrder": "48",
+									"description": "Air conditioned vehicle",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ń"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#9098289",
+									"listOrder": "55",
+									"description": "In case of cross border travel international ticket is required for the entire journey.",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ɩ"
+									},
+									"trainStopKind": null
+								}
+							],
+							"station": [
+								{
+									"code": null,
+									"listOrder": null,
+									"description": "Időszakos jegykiadás korlátozás",
+									"restrictiveStartStationCode": null,
+									"restrictiveEndStationCode": null,
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ē"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": null,
+									"listOrder": null,
+									"description": "mozgáskorlátozottak részére emelő",
+									"restrictiveStartStationCode": null,
+									"restrictiveEndStationCode": null,
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ß"
+									},
+									"trainStopKind": null
+								}
+							]
+						},
+						"departureTrack": {
+							"name": null,
+							"type": "Plan",
+							"changedTrackName": null
+						},
+						"arrivalTrack": {
+							"name": null,
+							"type": "Plan",
+							"changedTrackName": null
+						},
+						"sameCar": false,
+						"travelClasses": [
+							{
+								"name": "2",
+								"fullness": 0,
+								"price": null
+							}
+						],
+						"startStation": {
+							"name": "Wien Hbf",
+							"code": "008101003",
+							"coordinates": null,
+							"arrivalTime": null,
+							"departureTime": "06:40"
+						},
+						"destionationStation": {
+							"name": "Budapest-Keleti",
+							"code": "005510017",
+							"coordinates": null,
+							"arrivalTime": "09:29",
+							"departureTime": null
+						},
+						"touchedStationsString": "<1181>Bruck/Leitha*Hegyeshalom(Gr)<1155>Gyoer",
+						"touchedStations": [],
+						"havariaInfo": null,
+						"distance": 268,
+						"description": null,
+						"masodlagosEszkozSzolgaltatasok": [
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "21193811",
+								"kozlekedesiTarsasagKod": "1155"
+							}
+						],
+						"travelTime": "02:49",
+						"closedTrackWay": true,
+						"connectedToPrevious": false,
+						"startDate": "2026-09-23T00:00:00+02:00"
+					}
+				],
+				"hasPlaceTicket": false,
+				"placeTicketDutyDeviceNumber": 0,
+				"offerTakeOverModes": [
+					"Mobile",
+					"HomePrinted"
+				],
+				"offerTakeOverModeForOrder": "HomePrinted"
+			},
+			"serializedOfferData": "7L1Zr+NKkib4VwRlA5OdOifEfTmoaoCSSO0SJVFropDtJJ0UxVVcJFGFAjqBeZh5GXRhgHqbAeqp5mVeC5h6nIucrp81IKn1...truncated-for-fixture",
+			"szabadHelyAllapot": null,
+			"onlyForRegisteredUser": false,
+			"aggregatedServiceIds": [
+				10000736,
+				50,
+				49,
+				25,
+				10037586,
+				62,
+				61
+			],
+			"orderDisabled": false,
+			"orderDisabledReason": "",
+			"direction": "OneWay",
+			"directionDescription": "Oda útra",
+			"closedTrackWay": true,
+			"pricingFailed": false
+		}
+	],
+	"warningMessages": [],
+	"maintenance": null
+}

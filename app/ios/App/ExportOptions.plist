@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+	Export settings for an App Store / TestFlight build. Committed so a local
+	export and the CI one cannot drift.
+
+	`app-store-connect` is the current spelling; Xcode 15.3 renamed it from
+	`app-store` and the old value is silently accepted, which makes a typo here
+	hard to notice.
+
+	`destination: export` writes an IPA rather than uploading straight from
+	xcodebuild. The upload is a separate altool step so package-only dispatches
+	can retain the same fully signed artifact without consuming a build number.
+-->
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>app-store-connect</string>
+	<key>teamID</key>
+	<string>T9RHL46525</string>
+	<key>signingStyle</key>
+	<string>automatic</string>
+	<key>iCloudContainerEnvironment</key>
+	<string>Production</string>
+	<key>manageAppVersionAndBuildNumber</key>
+	<false/>
+	<key>uploadSymbols</key>
+	<true/>
+	<key>destination</key>
+	<string>export</string>
+</dict>
+</plist>

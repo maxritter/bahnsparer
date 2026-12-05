@@ -1,0 +1,278 @@
+name: Native E2E
+
+# Slow device proof is deliberately isolated from CI app and the normal release
+# fast path. Exhaustive Android releases require its exact-SHA result. Normal
+# development still does not block unrelated changes on an emulator, simulator,
+# Maestro, pixels or AI. Android runs weekly and after native/tooling
+# changes open a pull request or reach main; either platform can also be
+# requested explicitly.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/.maestro/**'
+      - 'app/android/**'
+      - 'app/capacitor.config.ts'
+      - 'app/package.json'
+      - 'app/package-lock.json'
+      - 'app/src/runner/**'
+      - 'app/scripts/android-*.mjs'
+      - 'app/scripts/cleanup-cap-sync.mjs'
+      - 'app/scripts/e2e.mjs'
+      - 'app/scripts/patch-background-runner.mjs'
+      - 'app/scripts/patch-capacitor-android.mjs'
+      - 'app/vite.runner.config.ts'
+      - '.github/workflows/native-e2e.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/.maestro/**'
+      - 'app/android/**'
+      - 'app/capacitor.config.ts'
+      - 'app/package.json'
+      - 'app/package-lock.json'
+      - 'app/src/runner/**'
+      - 'app/scripts/android-*.mjs'
+      - 'app/scripts/cleanup-cap-sync.mjs'
+      - 'app/scripts/e2e.mjs'
+      - 'app/scripts/patch-background-runner.mjs'
+      - 'app/scripts/patch-capacitor-android.mjs'
+      - 'app/vite.runner.config.ts'
+      - '.github/workflows/native-e2e.yml'
+  schedule:
+    - cron: '17 3 * * 3'
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Native platform to exercise.'
+        type: choice
+        options:
+          - android
+          - ios
+          - all
+        default: android
+
+concurrency:
+  # Automatic runs replace older automatic evidence. A deliberately requested
+  # Android/iOS run has a different group and queues rather than being canceled
+  # by Wednesday's schedule or a native push arriving mid-simulator.
+  group: native-e2e-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.platform || 'automatic' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android - UIAutomator and Maestro offline
+    if: >-
+      github.event_name != 'workflow_dispatch' ||
+      inputs.platform == 'android' || inputs.platform == 'all'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+
+      - name: Build web assets and sync the native project
+        working-directory: app
+        run: npm ci && npm run sync
+
+      - name: Assemble the debug APK
+        working-directory: app/android
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Install Maestro
+        run: |
+          export MAESTRO_VERSION=2.8.0
+          curl -fsSL --retry 5 --retry-all-errors --connect-timeout 10 --max-time 120 \
+            https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # API 36 matches targetSdk and the reproducible local Pixel 7a image. Only
+      # offline flows run on shared infrastructure; network flows spend live DB
+      # fare requests and remain explicit local tests.
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disk-size: 4096M
+          ram-size: 4096M
+          pre-emulator-launch-script: |
+            sudo rm -rf /usr/share/dotnet
+            AVAILABLE_KIB=$(df -Pk "$HOME/.android" | awk 'END { print $4 }'); if [ "$AVAILABLE_KIB" -lt 8388608 ]; then echo "::error::Android emulator requires at least 8 GiB free after SDK installation; found ${AVAILABLE_KIB} KiB."; exit 1; fi
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: cd app/android && ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.bahnsparer.app.NavigationSmokeTest --no-daemon && cd "$GITHUB_WORKSPACE/app" && node scripts/e2e.mjs --platform android --target emulator --device emulator-5554 --app-file "$GITHUB_WORKSPACE/app/android/app/build/outputs/apk/debug/app-debug.apk" --app-id de.bahnsparer.app --set offline --out "$GITHUB_WORKSPACE/tmp/maestro/android"
+
+      - name: Upload Android failure evidence
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: native-e2e-android-${{ github.run_id }}
+          path: |
+            tmp/maestro/android
+            app/android/app/build/reports/androidTests/connected
+            app/android/app/build/outputs/androidTest-results/connected
+          if-no-files-found: warn
+          retention-days: 7
+
+  ios:
+    name: iOS - Maestro offline
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.platform == 'ios' || inputs.platform == 'all')
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build web assets and sync the iOS project
+        working-directory: app
+        env:
+          DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+        run: npm ci && npm run sync:ios
+
+      - name: Create a disposable iOS simulator
+        id: simulator
+        env:
+          DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+        run: |
+          set -euo pipefail
+          RUNTIME=$(xcrun simctl list runtimes available --json | jq -r '[.runtimes[] | select(.identifier | contains("SimRuntime.iOS"))] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier // empty')
+          if [ -z "$RUNTIME" ]; then
+            echo '::error::The runner has no available iOS runtime.'
+            exit 1
+          fi
+          DEVICE=''
+          for DEVICE_TYPE in $(xcrun simctl list devicetypes --json | jq -r '[.devicetypes[] | select(.productFamily == "iPhone")] | reverse[] | .identifier'); do
+            if DEVICE=$(xcrun simctl create 'Bahnsparer Native E2E' "$DEVICE_TYPE" "$RUNTIME" 2>/dev/null); then
+              break
+            fi
+          done
+          if [ -z "$DEVICE" ]; then
+            echo "::error::The runner has no iPhone simulator type compatible with $RUNTIME."
+            exit 1
+          fi
+          echo "device=$DEVICE" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+
+      - name: Build the current app for the simulator
+        id: app
+        working-directory: app
+        env:
+          DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+          DEVICE: ${{ steps.simulator.outputs.device }}
+        run: |
+          set -euo pipefail
+          DERIVED="$RUNNER_TEMP/bahnsparer-ios-maestro"
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App \
+            -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE" \
+            -derivedDataPath "$DERIVED" COMPILER_INDEX_STORE_ENABLE=NO build
+          APP_FILE=$(find "$DERIVED/Build/Products" -path '*/Debug-iphonesimulator/App.app' -type d -print -quit)
+          if [ -z "$APP_FILE" ]; then
+            echo '::error::The iOS simulator build produced no App.app.'
+            exit 1
+          fi
+          echo "file=$APP_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Install Maestro
+        run: |
+          export MAESTRO_VERSION=2.8.0
+          curl -fsSL --retry 5 --retry-all-errors --connect-timeout 10 --max-time 120 \
+            https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Run the offline packaged-app flows
+        working-directory: app
+        env:
+          DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+          DEVICE: ${{ steps.simulator.outputs.device }}
+          APP_FILE: ${{ steps.app.outputs.file }}
+          # Maestro documents 180 seconds for slower CI driver startup. Retry
+          # only its explicit startup-timeout failure, never a product-flow
+          # assertion, and reset only this job's disposable simulator.
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000'
+        run: |
+          set -euo pipefail
+          OUTPUT="$GITHUB_WORKSPACE/tmp/maestro/ios"
+          mkdir -p "$OUTPUT"
+          for ATTEMPT in 1 2; do
+            LOG="$OUTPUT/maestro-attempt-${ATTEMPT}.log"
+            set +e
+            node scripts/e2e.mjs --platform ios --target simulator \
+              --device "$DEVICE" --app-file "$APP_FILE" --set offline \
+              --allow-clear-state --out "$GITHUB_WORKSPACE/tmp/maestro/ios" \
+              2>&1 | tee "$LOG"
+            STATUS=${PIPESTATUS[0]}
+            set -e
+            if [ "$STATUS" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$ATTEMPT" -eq 2 ] || ! grep -Eq 'IOSDriverTimeoutException|iOS driver not ready in time|Maestro iOS driver did not start up in time' "$LOG"; then
+              exit "$STATUS"
+            fi
+            # Keep the simulator's completed OS setup. Erasing here restarts
+            # first-boot migrations; Maestro can then launch the freshly
+            # reinstalled WebView app before those services have settled and
+            # report a blank screen as an onboarding failure. The next runner
+            # invocation reinstalls APP_FILE, while each flow clears app state.
+            echo '::warning::Maestro timed out while starting its iOS driver; rebooting the disposable simulator for one retry.'
+            xcrun simctl shutdown "$DEVICE" || true
+            xcrun simctl boot "$DEVICE"
+            xcrun simctl bootstatus "$DEVICE" -b
+          done
+
+      - name: Upload iOS failure evidence
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: native-e2e-ios-${{ github.run_id }}
+          path: tmp/maestro/ios
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Delete the disposable simulator
+        if: always() && steps.simulator.outputs.device != ''
+        env:
+          DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+          DEVICE: ${{ steps.simulator.outputs.device }}
+        run: |
+          xcrun simctl shutdown "$DEVICE" || true
+          xcrun simctl delete "$DEVICE" || true

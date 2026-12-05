@@ -1,0 +1,1082 @@
+{
+  "verbindungen": [
+    {
+      "verbindung": {
+        "reiseDauer": 3300,
+        "alternative": false,
+        "umstiegeAnzahl": 0,
+        "schemaVersion": "1.24.12",
+        "schemaName": "trip",
+        "kontext": "fixture-coastal-1532",
+        "echtzeitNotizen": [],
+        "himNotizen": [],
+        "auslastungsInfos": [
+          {
+            "klasse": "KLASSE_1",
+            "stufe": 1,
+            "anzeigeTextKurz": "Geringe Auslastung erwartet"
+          },
+          {
+            "klasse": "KLASSE_2",
+            "stufe": 1,
+            "anzeigeTextKurz": "Geringe Auslastung erwartet"
+          }
+        ],
+        "serviceDays": [
+          {
+            "irregular": "nicht 30. Okt bis 5. Nov 2026",
+            "letztesDatumInZeitraum": "2026-12-12",
+            "planungsZeitraumAnfang": "2025-12-14",
+            "planungsZeitraumEnde": "2026-12-12",
+            "regular": "t\u00e4glich",
+            "wochentage": [
+              "MO",
+              "DI",
+              "MI",
+              "DO",
+              "FR",
+              "SA",
+              "SO"
+            ]
+          }
+        ],
+        "verbindungsAbschnitte": [
+          {
+            "administrationId": "80____",
+            "risZuglaufId": "ICE_1532",
+            "risAbfahrtId": "8010304_2026-10-09T17:01:00+02:00",
+            "kurztext": "ICE",
+            "mitteltext": "ICE 1532",
+            "langtext": "ICE 1532",
+            "reservierungsMeldungen": [],
+            "nummer": 0,
+            "abschnittsDauer": 3300,
+            "typ": "FAHRZEUG",
+            "halte": [
+              {
+                "abgangsDatum": "2026-10-09T17:01:00+02:00",
+                "ort": {
+                  "name": "Rostock Hbf",
+                  "locationId": "A=1@O=Rostock Hbf@X=12131078@Y=54078242@U=80@L=8010304@i=U\u00d7008027089@",
+                  "evaNr": "8010304",
+                  "position": {
+                    "latitude": 54.078197,
+                    "longitude": 12.131257
+                  },
+                  "stationId": "5365"
+                },
+                "gleis": "7",
+                "plattform": "7",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 1,
+                    "anzeigeTextKurz": "Geringe Auslastung erwartet"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 1,
+                    "anzeigeTextKurz": "Geringe Auslastung erwartet"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T17:20:00+02:00",
+                "abgangsDatum": "2026-10-09T17:22:00+02:00",
+                "ort": {
+                  "name": "Ribnitz-Damgarten West",
+                  "locationId": "A=1@O=Ribnitz-Damgarten West@X=12436963@Y=54239176@U=80@L=8012763@i=U\u00d7008027064@",
+                  "evaNr": "8012763",
+                  "position": {
+                    "latitude": 54.239178,
+                    "longitude": 12.437169
+                  },
+                  "stationId": "5265"
+                },
+                "gleis": "2",
+                "plattform": "2",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 1,
+                    "anzeigeTextKurz": "Geringe Auslastung erwartet"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 1,
+                    "anzeigeTextKurz": "Geringe Auslastung erwartet"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T17:41:00+02:00",
+                "abgangsDatum": "2026-10-09T17:42:00+02:00",
+                "ort": {
+                  "name": "Velgast",
+                  "locationId": "A=1@O=Velgast@X=12803138@Y=54277317@U=80@L=8010355@i=U\u00d7008028518@",
+                  "evaNr": "8010355",
+                  "position": {
+                    "latitude": 54.27747,
+                    "longitude": 12.803228
+                  },
+                  "stationId": "6405"
+                },
+                "gleis": "2",
+                "plattform": "2",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 1,
+                    "anzeigeTextKurz": "Geringe Auslastung erwartet"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 1,
+                    "anzeigeTextKurz": "Geringe Auslastung erwartet"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T17:56:00+02:00",
+                "ort": {
+                  "name": "Stralsund Hbf",
+                  "locationId": "A=1@O=Stralsund Hbf@X=13078019@Y=54308285@U=80@L=8010338@i=U\u00d7008028504@",
+                  "evaNr": "8010338",
+                  "position": {
+                    "latitude": 54.308437,
+                    "longitude": 13.078028
+                  },
+                  "stationId": "6049"
+                },
+                "gleis": "5",
+                "plattform": "5",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  }
+                ],
+                "istZusatzhalt": false
+              }
+            ],
+            "himNotizen": [],
+            "echtzeitNotizen": [],
+            "attributNotizen": [
+              {
+                "text": "DB-Nahverkehrsfahrkarten gelten mit Ausnahme von Sonderangeboten",
+                "key": "NG",
+                "priority": 100
+              },
+              {
+                "text": "Deutschlandticket g\u00fcltig (ohne 1.Klasse, ohne Mitnahmeregelung)",
+                "key": "9G",
+                "priority": 186
+              },
+              {
+                "text": "Komfort Check-in verf\u00fcgbar - wenn m\u00f6glich bitte einchecken",
+                "key": "CK",
+                "priority": 200
+              },
+              {
+                "text": "L\u00e4ndertickets gelten nicht",
+                "key": "LN",
+                "priority": 280
+              },
+              {
+                "text": "Quer-durchs-Land-Ticket gilt nicht",
+                "key": "QN",
+                "priority": 280
+              },
+              {
+                "text": "Bordrestaurant",
+                "key": "BR",
+                "priority": 450
+              },
+              {
+                "text": "DB Fernverkehr AG",
+                "key": "OP"
+              }
+            ],
+            "abgangsOrt": {
+              "name": "Rostock Hbf",
+              "locationId": "A=1@O=Rostock Hbf@X=12131078@Y=54078242@U=80@L=8010304@i=U\u00d7008027089@",
+              "evaNr": "8010304",
+              "position": {
+                "latitude": 54.078197,
+                "longitude": 12.131257
+              },
+              "stationId": "5365"
+            },
+            "abgangsDatum": "2026-10-09T17:01:00+02:00",
+            "ankunftsOrt": {
+              "name": "Stralsund Hbf",
+              "locationId": "A=1@O=Stralsund Hbf@X=13078019@Y=54308285@U=80@L=8010338@i=U\u00d7008028504@",
+              "evaNr": "8010338",
+              "position": {
+                "latitude": 54.308437,
+                "longitude": 13.078028
+              },
+              "stationId": "6049"
+            },
+            "ankunftsDatum": "2026-10-09T17:56:00+02:00",
+            "verkehrsmittelNummer": "1532",
+            "zugNummer": "1532",
+            "richtung": "Ostseebad Binz",
+            "produktGattung": "ICE",
+            "produktGattungen": "ICE",
+            "wagenreihung": true,
+            "auslastungsInfos": [
+              {
+                "klasse": "KLASSE_1",
+                "stufe": 1,
+                "anzeigeTextKurz": "Geringe Auslastung erwartet"
+              },
+              {
+                "klasse": "KLASSE_2",
+                "stufe": 1,
+                "anzeigeTextKurz": "Geringe Auslastung erwartet"
+              }
+            ],
+            "parallelZuege": [],
+            "weiterfahrtAmGleichenBahnsteig": false,
+            "weitereAbfahrten": false
+          }
+        ],
+        "zusaetzlicherZubringer": false
+      },
+      "angebote": {
+        "preise": {
+          "istTeilpreis": false,
+          "hinRueckPauschalpreis": false,
+          "gesamt": {
+            "klasse": "KLASSE_2",
+            "ab": {
+              "waehrung": "EUR",
+              "betrag": 35.98
+            }
+          }
+        }
+      }
+    },
+    {
+      "verbindung": {
+        "reiseDauer": 3480,
+        "alternative": false,
+        "umstiegeAnzahl": 0,
+        "schemaVersion": "1.24.12",
+        "schemaName": "trip",
+        "kontext": "fixture-coastal-63929",
+        "echtzeitNotizen": [],
+        "himNotizen": [],
+        "auslastungsInfos": [
+          {
+            "klasse": "KLASSE_1",
+            "stufe": 0,
+            "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+          },
+          {
+            "klasse": "KLASSE_2",
+            "stufe": 0,
+            "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+          }
+        ],
+        "serviceDays": [
+          {
+            "irregular": "nicht 31. Okt bis 5. Nov 2026",
+            "letztesDatumInZeitraum": "2026-12-12",
+            "planungsZeitraumAnfang": "2025-12-14",
+            "planungsZeitraumEnde": "2026-12-12",
+            "regular": "t\u00e4glich",
+            "wochentage": [
+              "MO",
+              "DI",
+              "MI",
+              "DO",
+              "FR",
+              "SA",
+              "SO"
+            ]
+          }
+        ],
+        "verbindungsAbschnitte": [
+          {
+            "administrationId": "OWRE__",
+            "risZuglaufId": "OE_63929",
+            "risAbfahrtId": "8010304_2026-10-09T17:58:00+02:00",
+            "kurztext": "OE",
+            "mitteltext": "RE9",
+            "langtext": "RE9 (63929)",
+            "reservierungsMeldungen": [],
+            "nummer": 0,
+            "abschnittsDauer": 3480,
+            "typ": "FAHRZEUG",
+            "halte": [
+              {
+                "abgangsDatum": "2026-10-09T17:58:00+02:00",
+                "ort": {
+                  "name": "Rostock Hbf",
+                  "locationId": "A=1@O=Rostock Hbf@X=12131078@Y=54078242@U=80@L=8010304@i=U\u00d7008027089@",
+                  "evaNr": "8010304",
+                  "position": {
+                    "latitude": 54.078197,
+                    "longitude": 12.131257
+                  },
+                  "stationId": "5365"
+                },
+                "gleis": "5",
+                "plattform": "5",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T18:09:00+02:00",
+                "abgangsDatum": "2026-10-09T18:09:00+02:00",
+                "ort": {
+                  "name": "R\u00f6vershagen",
+                  "locationId": "A=1@O=R\u00f6vershagen@X=12247443@Y=54175568@U=80@L=8010300@i=U\u00d7008027068@",
+                  "evaNr": "8010300",
+                  "position": {
+                    "latitude": 54.17552,
+                    "longitude": 12.247452
+                  },
+                  "stationId": "5406"
+                },
+                "gleis": "2",
+                "plattform": "2",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T18:14:00+02:00",
+                "abgangsDatum": "2026-10-09T18:14:00+02:00",
+                "ort": {
+                  "name": "Gelbensande",
+                  "locationId": "A=1@O=Gelbensande@X=12304812@Y=54198698@U=80@L=8011611@i=U\u00d7008027066@",
+                  "evaNr": "8011611",
+                  "position": {
+                    "latitude": 54.198734,
+                    "longitude": 12.304758
+                  },
+                  "stationId": "2049"
+                },
+                "gleis": "1",
+                "plattform": "1",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T18:21:00+02:00",
+                "abgangsDatum": "2026-10-09T18:22:00+02:00",
+                "ort": {
+                  "name": "Ribnitz-Damgarten West",
+                  "locationId": "A=1@O=Ribnitz-Damgarten West@X=12436963@Y=54239176@U=80@L=8012763@i=U\u00d7008027064@",
+                  "evaNr": "8012763",
+                  "position": {
+                    "latitude": 54.239178,
+                    "longitude": 12.437169
+                  },
+                  "stationId": "5265"
+                },
+                "gleis": "2",
+                "plattform": "2",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T18:25:00+02:00",
+                "abgangsDatum": "2026-10-09T18:27:00+02:00",
+                "ort": {
+                  "name": "Ribnitz-Damgarten Ost",
+                  "locationId": "A=1@O=Ribnitz-Damgarten Ost@X=12487015@Y=54251015@U=80@L=8012762@i=U\u00d7008027063@",
+                  "evaNr": "8012762",
+                  "position": {
+                    "latitude": 54.25097,
+                    "longitude": 12.487311
+                  },
+                  "stationId": "5264"
+                },
+                "gleis": "2",
+                "plattform": "2",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T18:31:00+02:00",
+                "abgangsDatum": "2026-10-09T18:32:00+02:00",
+                "ort": {
+                  "name": "Altenwillershagen",
+                  "locationId": "A=1@O=Altenwillershagen@X=12572817@Y=54259402@U=80@L=8011027@i=U\u00d7008028522@",
+                  "evaNr": "8011027",
+                  "position": {
+                    "latitude": 54.25933,
+                    "longitude": 12.572826
+                  },
+                  "stationId": "0113"
+                },
+                "gleis": "1",
+                "plattform": "1",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T18:37:00+02:00",
+                "abgangsDatum": "2026-10-09T18:38:00+02:00",
+                "ort": {
+                  "name": "Buchenhorst",
+                  "locationId": "A=1@O=Buchenhorst@X=12711529@Y=54268238@U=80@L=8011281@i=U\u00d7008028520@",
+                  "evaNr": "8011281",
+                  "position": {
+                    "latitude": 54.268284,
+                    "longitude": 12.712716
+                  },
+                  "stationId": "0936"
+                },
+                "gleis": "1",
+                "plattform": "1",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T18:42:00+02:00",
+                "abgangsDatum": "2026-10-09T18:42:00+02:00",
+                "ort": {
+                  "name": "Velgast",
+                  "locationId": "A=1@O=Velgast@X=12803138@Y=54277317@U=80@L=8010355@i=U\u00d7008028518@",
+                  "evaNr": "8010355",
+                  "position": {
+                    "latitude": 54.27747,
+                    "longitude": 12.803228
+                  },
+                  "stationId": "6405"
+                },
+                "gleis": "1",
+                "plattform": "1",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T18:47:00+02:00",
+                "abgangsDatum": "2026-10-09T18:48:00+02:00",
+                "ort": {
+                  "name": "Martensdorf",
+                  "locationId": "A=1@O=Martensdorf@X=12930255@Y=54300914@U=80@L=8012316@i=U\u00d7008028514@",
+                  "evaNr": "8012316",
+                  "position": {
+                    "latitude": 54.300934,
+                    "longitude": 12.930246
+                  },
+                  "stationId": "3989"
+                },
+                "gleis": "2",
+                "plattform": "2",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T18:52:00+02:00",
+                "abgangsDatum": "2026-10-09T18:53:00+02:00",
+                "ort": {
+                  "name": "Stralsund-Gr\u00fcnhufe",
+                  "locationId": "A=1@O=Stralsund-Gr\u00fcnhufe@X=13043932@Y=54304294@U=80@L=8011778@i=U\u00d7008063075@",
+                  "evaNr": "8011778",
+                  "position": {
+                    "latitude": 54.30425,
+                    "longitude": 13.044013
+                  },
+                  "stationId": "8014"
+                },
+                "gleis": "1",
+                "plattform": "1",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T18:56:00+02:00",
+                "ort": {
+                  "name": "Stralsund Hbf",
+                  "locationId": "A=1@O=Stralsund Hbf@X=13078019@Y=54308285@U=80@L=8010338@i=U\u00d7008028504@",
+                  "evaNr": "8010338",
+                  "position": {
+                    "latitude": 54.308437,
+                    "longitude": 13.078028
+                  },
+                  "stationId": "6049"
+                },
+                "gleis": "6",
+                "plattform": "6",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  }
+                ],
+                "istZusatzhalt": false
+              }
+            ],
+            "himNotizen": [],
+            "echtzeitNotizen": [],
+            "attributNotizen": [
+              {
+                "text": "Fahrradmitnahme begrenzt m\u00f6glich",
+                "key": "FB",
+                "priority": 260
+              },
+              {
+                "text": "Fahrzeuggebundene Einstiegshilfe vorhanden",
+                "key": "EH",
+                "priority": 560
+              },
+              {
+                "text": "SnackPoint/Imbiss im Zug",
+                "key": "SN",
+                "priority": 580
+              },
+              {
+                "text": "Ostdeutsche Eisenbahn GmbH",
+                "key": "OP"
+              }
+            ],
+            "abgangsOrt": {
+              "name": "Rostock Hbf",
+              "locationId": "A=1@O=Rostock Hbf@X=12131078@Y=54078242@U=80@L=8010304@i=U\u00d7008027089@",
+              "evaNr": "8010304",
+              "position": {
+                "latitude": 54.078197,
+                "longitude": 12.131257
+              },
+              "stationId": "5365"
+            },
+            "abgangsDatum": "2026-10-09T17:58:00+02:00",
+            "ankunftsOrt": {
+              "name": "Stralsund Hbf",
+              "locationId": "A=1@O=Stralsund Hbf@X=13078019@Y=54308285@U=80@L=8010338@i=U\u00d7008028504@",
+              "evaNr": "8010338",
+              "position": {
+                "latitude": 54.308437,
+                "longitude": 13.078028
+              },
+              "stationId": "6049"
+            },
+            "ankunftsDatum": "2026-10-09T18:56:00+02:00",
+            "verkehrsmittelNummer": "63929",
+            "zugNummer": "63929",
+            "richtung": "Sassnitz",
+            "produktGattung": "RB",
+            "produktGattungen": "RB",
+            "wagenreihung": true,
+            "auslastungsInfos": [
+              {
+                "klasse": "KLASSE_1",
+                "stufe": 0,
+                "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+              },
+              {
+                "klasse": "KLASSE_2",
+                "stufe": 0,
+                "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+              }
+            ],
+            "parallelZuege": [],
+            "weiterfahrtAmGleichenBahnsteig": false,
+            "weitereAbfahrten": false
+          }
+        ],
+        "zusaetzlicherZubringer": false
+      },
+      "angebote": {
+        "preise": {
+          "istTeilpreis": false,
+          "hinRueckPauschalpreis": false,
+          "gesamt": {
+            "klasse": "KLASSE_2",
+            "ab": {
+              "waehrung": "EUR",
+              "betrag": 33
+            }
+          }
+        }
+      }
+    },
+    {
+      "verbindung": {
+        "reiseDauer": 3240,
+        "alternative": false,
+        "umstiegeAnzahl": 0,
+        "schemaVersion": "1.24.12",
+        "schemaName": "trip",
+        "kontext": "fixture-coastal-1032",
+        "echtzeitNotizen": [],
+        "himNotizen": [],
+        "auslastungsInfos": [
+          {
+            "klasse": "KLASSE_1",
+            "stufe": 1,
+            "anzeigeTextKurz": "Geringe Auslastung erwartet"
+          },
+          {
+            "klasse": "KLASSE_2",
+            "stufe": 3,
+            "anzeigeTextKurz": "Hohe Auslastung erwartet",
+            "anzeigeTextLang": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+          }
+        ],
+        "serviceDays": [
+          {
+            "irregular": "nicht 26. Okt bis 5. Nov 2026, 7. bis 16. Nov 2026",
+            "letztesDatumInZeitraum": "2026-12-12",
+            "planungsZeitraumAnfang": "2025-12-14",
+            "planungsZeitraumEnde": "2026-12-12",
+            "regular": "t\u00e4glich",
+            "wochentage": [
+              "MO",
+              "DI",
+              "MI",
+              "DO",
+              "FR",
+              "SA",
+              "SO"
+            ]
+          }
+        ],
+        "verbindungsAbschnitte": [
+          {
+            "administrationId": "80____",
+            "risZuglaufId": "ICE_1032",
+            "risAbfahrtId": "8010304_2026-10-09T19:01:00+02:00",
+            "kurztext": "ICE",
+            "mitteltext": "ICE 1032",
+            "langtext": "ICE 1032",
+            "reservierungsMeldungen": [],
+            "nummer": 0,
+            "abschnittsDauer": 3240,
+            "typ": "FAHRZEUG",
+            "halte": [
+              {
+                "abgangsDatum": "2026-10-09T19:01:00+02:00",
+                "ort": {
+                  "name": "Rostock Hbf",
+                  "locationId": "A=1@O=Rostock Hbf@X=12131078@Y=54078242@U=80@L=8010304@i=U\u00d7008027089@",
+                  "evaNr": "8010304",
+                  "position": {
+                    "latitude": 54.078197,
+                    "longitude": 12.131257
+                  },
+                  "stationId": "5365"
+                },
+                "gleis": "7",
+                "plattform": "7",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 1,
+                    "anzeigeTextKurz": "Geringe Auslastung erwartet"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 3,
+                    "anzeigeTextKurz": "Hohe Auslastung erwartet",
+                    "anzeigeTextLang": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T19:19:00+02:00",
+                "abgangsDatum": "2026-10-09T19:21:00+02:00",
+                "ort": {
+                  "name": "Ribnitz-Damgarten West",
+                  "locationId": "A=1@O=Ribnitz-Damgarten West@X=12436963@Y=54239176@U=80@L=8012763@i=U\u00d7008027064@",
+                  "evaNr": "8012763",
+                  "position": {
+                    "latitude": 54.239178,
+                    "longitude": 12.437169
+                  },
+                  "stationId": "5265"
+                },
+                "gleis": "2",
+                "plattform": "2",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 1,
+                    "anzeigeTextKurz": "Geringe Auslastung erwartet"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 1,
+                    "anzeigeTextKurz": "Geringe Auslastung erwartet"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T19:40:00+02:00",
+                "abgangsDatum": "2026-10-09T19:42:00+02:00",
+                "ort": {
+                  "name": "Velgast",
+                  "locationId": "A=1@O=Velgast@X=12803138@Y=54277317@U=80@L=8010355@i=U\u00d7008028518@",
+                  "evaNr": "8010355",
+                  "position": {
+                    "latitude": 54.27747,
+                    "longitude": 12.803228
+                  },
+                  "stationId": "6405"
+                },
+                "gleis": "2",
+                "plattform": "2",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 1,
+                    "anzeigeTextKurz": "Geringe Auslastung erwartet"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 1,
+                    "anzeigeTextKurz": "Geringe Auslastung erwartet"
+                  }
+                ],
+                "istZusatzhalt": false
+              },
+              {
+                "ankunftsDatum": "2026-10-09T19:55:00+02:00",
+                "ort": {
+                  "name": "Stralsund Hbf",
+                  "locationId": "A=1@O=Stralsund Hbf@X=13078019@Y=54308285@U=80@L=8010338@i=U\u00d7008028504@",
+                  "evaNr": "8010338",
+                  "position": {
+                    "latitude": 54.308437,
+                    "longitude": 13.078028
+                  },
+                  "stationId": "6049"
+                },
+                "gleis": "6",
+                "plattform": "6",
+                "plattformTyp": "PL",
+                "attributNotizen": [],
+                "echtzeitNotizen": [],
+                "himNotizen": [],
+                "auslastungsInfos": [
+                  {
+                    "klasse": "KLASSE_1",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  },
+                  {
+                    "klasse": "KLASSE_2",
+                    "stufe": 0,
+                    "anzeigeTextKurz": "Keine Auslastungsinformation verf\u00fcgbar"
+                  }
+                ],
+                "istZusatzhalt": false
+              }
+            ],
+            "himNotizen": [],
+            "echtzeitNotizen": [],
+            "attributNotizen": [
+              {
+                "text": "DB-Nahverkehrsfahrkarten gelten mit Ausnahme von Sonderangeboten",
+                "key": "NG",
+                "priority": 100
+              },
+              {
+                "text": "Deutschlandticket g\u00fcltig (ohne 1.Klasse, ohne Mitnahmeregelung)",
+                "key": "9G",
+                "priority": 186
+              },
+              {
+                "text": "Komfort Check-in verf\u00fcgbar - wenn m\u00f6glich bitte einchecken",
+                "key": "CK",
+                "priority": 200
+              },
+              {
+                "text": "Fahrradmitnahme reservierungspflichtig",
+                "key": "FR",
+                "priority": 260
+              },
+              {
+                "text": "Fahrradmitnahme begrenzt m\u00f6glich",
+                "key": "FB",
+                "priority": 260
+              },
+              {
+                "text": "L\u00e4ndertickets gelten nicht",
+                "key": "LN",
+                "priority": 280
+              },
+              {
+                "text": "Quer-durchs-Land-Ticket gilt nicht",
+                "key": "QN",
+                "priority": 280
+              },
+              {
+                "text": "Bordrestaurant",
+                "key": "BR",
+                "priority": 450
+              },
+              {
+                "text": "DB Fernverkehr AG",
+                "key": "OP"
+              }
+            ],
+            "abgangsOrt": {
+              "name": "Rostock Hbf",
+              "locationId": "A=1@O=Rostock Hbf@X=12131078@Y=54078242@U=80@L=8010304@i=U\u00d7008027089@",
+              "evaNr": "8010304",
+              "position": {
+                "latitude": 54.078197,
+                "longitude": 12.131257
+              },
+              "stationId": "5365"
+            },
+            "abgangsDatum": "2026-10-09T19:01:00+02:00",
+            "ankunftsOrt": {
+              "name": "Stralsund Hbf",
+              "locationId": "A=1@O=Stralsund Hbf@X=13078019@Y=54308285@U=80@L=8010338@i=U\u00d7008028504@",
+              "evaNr": "8010338",
+              "position": {
+                "latitude": 54.308437,
+                "longitude": 13.078028
+              },
+              "stationId": "6049"
+            },
+            "ankunftsDatum": "2026-10-09T19:55:00+02:00",
+            "verkehrsmittelNummer": "1032",
+            "zugNummer": "1032",
+            "richtung": "Greifswald",
+            "produktGattung": "ICE",
+            "produktGattungen": "ICE",
+            "wagenreihung": true,
+            "auslastungsInfos": [
+              {
+                "klasse": "KLASSE_1",
+                "stufe": 1,
+                "anzeigeTextKurz": "Geringe Auslastung erwartet"
+              },
+              {
+                "klasse": "KLASSE_2",
+                "stufe": 3,
+                "anzeigeTextKurz": "Hohe Auslastung erwartet",
+                "anzeigeTextLang": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+              }
+            ],
+            "parallelZuege": [],
+            "weiterfahrtAmGleichenBahnsteig": false,
+            "weitereAbfahrten": false
+          }
+        ],
+        "zusaetzlicherZubringer": false
+      },
+      "angebote": {
+        "preise": {
+          "istTeilpreis": false,
+          "hinRueckPauschalpreis": false,
+          "gesamt": {
+            "klasse": "KLASSE_2",
+            "ab": {
+              "waehrung": "EUR",
+              "betrag": 35.98
+            }
+          }
+        }
+      }
+    }
+  ]
+}

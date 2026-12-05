@@ -1,0 +1,63 @@
+# The traveller who is flexible: the month calendar and a price limit.
+#
+# Deliberately the OTHER half of 02-fixed-date. Both personas have to keep
+# working, and a change that serves one at the cost of the other should fail
+# one of these two flows rather than pass silently.
+#
+# Run: npm run e2e -- --target emulator --device emulator-5554 --set network
+# TAG `network`: hits the real DB API, so it is kept OUT of CI. GitHub's
+# runners share an IP pool with the world, and spending fare requests from
+# there on every push is exactly the scanning bahnsparer-db-api.md forbids.
+appId: ${APP_ID}
+tags:
+  - network
+---
+- clearState
+- launchApp
+- tapOn: "Überspringen"
+- runFlow: subflows/enter-network-stations.yaml
+
+# This flow deliberately selects the range mode and proves its direct calendar
+# summary replaces the single-day field.
+- tapOn: "Zeitraum"
+- assertVisible: "Hinfahrt auswählen:.*"
+- assertNotVisible: "Reisetag"
+
+- tapOn: ".*Preise.*suchen.*"
+
+# Wait for the scan to FINISH, not for the first price. The statistics strip
+# appears as soon as ANY day resolves, so asserting on it races the scan and
+# fails intermittently against a live API behind an AIMD pool. The submit
+# button carries the running state, so its absence is the honest signal.
+# Wait for the scan to START before waiting for it to end. Without this the
+# notVisible assertion passes on the very first poll - React has not yet
+# swapped the button into its running state - and the flow races ahead to
+# assert on a grid that is still empty. `optional` because a fully cached
+# search can finish before the first poll ever sees the running label.
+- extendedWaitUntil:
+    visible: ".*Suche l.uft.*"
+    timeout: 15000
+    optional: true
+- extendedWaitUntil:
+    notVisible: ".*Suche l.uft.*"
+    timeout: 300000
+# Scrolled to, not asserted in place: assertVisible only sees what is on the
+# display, and after a search the statistics strip sits below the form.
+- scrollUntilVisible:
+    element: "Günstigste Tage"
+    direction: DOWN
+    centerElement: false
+    timeout: 30000
+
+- assertVisible: "Spanne"
+
+# The limit form, which is the flexible persona's way into a watch. The dated
+# persona gets "Diesen Tag beobachten" instead, and the two must never both
+# show - that pairing once stored all seven context days as a rolling watch.
+- scrollUntilVisible:
+    element: "Preis für diesen Zeitraum beobachten"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- tapOn: "Preis für diesen Zeitraum beobachten"
+- assertVisible: "Preis beobachten"

@@ -1,0 +1,65 @@
+version: 2
+
+# Pinning actions by commit SHA only helps if something raises the pins. Without
+# this file the SHAs in .github/workflows/ rot silently, which is strictly worse
+# than a floating tag: the pin freezes a version AND nobody hears about the fix.
+#
+# `github-actions` reads the trailing `# vX.Y.Z` comment beside each SHA to work
+# out what a pin currently is, so the comment is load-bearing rather than
+# decorative. Do not drop it when adding an action.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    # Grouped, and split by how much reading the diff needs. Ungrouped, seven
+    # actions across four workflows opened five separate pull requests in one
+    # morning - each one a two-line SHA swap, and the pile is what stops anybody
+    # reading any of them.
+    #
+    # The split is the point: a patch bump of setup-node is a rubber stamp, a
+    # jump from v4 to v7 can change inputs the release lane depends on. Mixing
+    # both into one pull request means the risky half rides in on the safe
+    # half's review.
+    groups:
+      actions:
+        update-types:
+          - minor
+          - patch
+      actions-major:
+        update-types:
+          - major
+    commit-message:
+      prefix: ci
+
+  - package-ecosystem: npm
+    directory: /app
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    # Capacitor's runtime, its CLI and the two native platform packages are
+    # released together and have to move together - a split bump leaves the CLI
+    # syncing a version of the plugin API the platform does not have. Grouped so
+    # they arrive as one reviewable change rather than six.
+    groups:
+      capacitor:
+        patterns:
+          - '@capacitor/*'
+      dev-tooling:
+        dependency-type: development
+      # Everything left over, which today is React and React DOM. They are
+      # released together and a split bump puts two React copies in one bundle,
+      # so they have the same reason to travel together as the Capacitor set -
+      # and without this group each one arrives as its own pull request.
+      runtime:
+        dependency-type: production
+        exclude-patterns:
+          - '@capacitor/*'
+    commit-message:
+      prefix: deps
+
+  # site/ is deliberately absent. It installs with `bun install
+  # --frozen-lockfile`, and a bump that edits package.json without regenerating
+  # bun.lock fails that check on every PR it opens. Add it only after confirming
+  # Dependabot updates `bun.lock` itself.

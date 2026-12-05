@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+	Required since spring 2024; without it App Store Connect rejects the upload
+	with ITMS-91053 (missing API declaration).
+
+	@capacitor/preferences and @capacitor/background-runner both read and write
+	UserDefaults.standard and neither ships a manifest of its own, so the app
+	target declares on their behalf. CA92.1 is the reason for defaults that only
+	this app can see, which is what UserDefaults.standard is - there is no app
+	group and no data shared with another app.
+
+	Nothing else is declared because nothing else is used: Capacitor's only
+	FileManager call passes includingPropertiesForKeys: nil, so it reads no file
+	timestamps, and there is no disk-space or boot-time access anywhere.
+
+	Both collection lists are empty because no data is sent to a Bahnsparer
+	backend or analytics service. Fare and optional account requests go directly
+	to DB. Optional sync uses the traveller's private CloudKit database; this
+	manifest documents required-reason API access and does not replace the
+	separate App Store Connect privacy questionnaire.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

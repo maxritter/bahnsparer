@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Bahnsparer</string>
+    <string name="title_activity_main">Bahnsparer</string>
+    <string name="package_name">de.bahnsparer.app</string>
+    <string name="custom_url_scheme">de.bahnsparer.app</string>
+    <!-- The in-app DB login header follows the SYSTEM language like Chrome's
+         Auth Tab does; German lives in values-de, everything else reads English. -->
+    <string name="db_login_title">Sign in to DB</string>
+    <string name="db_login_cancel">Cancel sign-in</string>
+</resources>

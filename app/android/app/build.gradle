@@ -1,0 +1,129 @@
+apply plugin: 'com.android.application'
+
+// Release signing. The credentials live in android/keystore.properties, which is
+// gitignored along with the keystore itself - see the root .gitignore.
+//
+// The file is deliberately optional: a fresh clone or CI without the keystore
+// must still be able to run `assembleDebug` and the test tasks. When it is
+// absent, `release` falls back to unsigned rather than silently signing with the
+// debug key, which is what `installDebug` does and what must never reach users.
+// Overridable from CI: -PversionCode=... -PversionName=...
+// Play refuses an upload whose versionCode is not strictly greater than the
+// last, so a hardcoded 1 makes the second release impossible.
+def releaseVersionCode = (project.findProperty('versionCode') ?: '1').toString() as Integer
+def releaseVersionName = (project.findProperty('versionName') ?: '1.0').toString()
+
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
+android {
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            release {
+                storeFile = rootProject.file(keystoreProperties['storeFile'])
+                storePassword = keystoreProperties['storePassword']
+                keyAlias = keystoreProperties['keyAlias']
+                keyPassword = keystoreProperties['keyPassword']
+                // v3 carries the proof-of-rotation record. Without it the key can
+                // never be rotated, so a leak would be unrecoverable - the app
+                // would have to ship under a new package name.
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+    // `=` throughout, not the bare space-assignment Capacitor's template used.
+    // Gradle deprecated that syntax; it is a warning today and an error in a
+    // future Gradle, and the Capacitor 8 upgrade guide converts it.
+    namespace = "de.bahnsparer.app"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId = "de.bahnsparer.app"
+        minSdkVersion = rootProject.ext.minSdkVersion
+        targetSdkVersion = rootProject.ext.targetSdkVersion
+        // Resolved above into locals on purpose: written inline, Groovy binds
+        // `versionCode (a ?: b) as Integer` as versionCode(a) and fails with
+        // "Value is null" whenever the property is absent.
+        versionCode = releaseVersionCode
+        versionName = releaseVersionName
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    buildTypes {
+        // Side-by-side physical-device build. A Play install is signed by Google
+        // and cannot be replaced by the debug key; using a distinct id proves
+        // the current tree without uninstalling it or deleting personal data.
+        deviceTest {
+            initWith debug
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            matchingFallbacks = ["debug"]
+        }
+        release {
+            // R8 obfuscates the third-party bulk (androidx, material, kotlin);
+            // Play flagged build 1055 for 2 % obfuscation. Everything the bridge
+            // reaches by name - Capacitor, every plugin package, this app and
+            // the Background Runner's JNI engine - stays intact through the keep
+            // rules in proguard-rules.pro, because reflection and JNI are not
+            // fully described by consumer ProGuard rules. Resources stay
+            // unshrunk: plugins resolve icons by name at runtime.
+            minifyEnabled = true
+            shrinkResources = false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.release
+            }
+        }
+    }
+}
+
+repositories {
+	flatDir{
+		dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+		// Required by @capacitor/background-runner: its JS engine ships as an
+        // .aar that `npx cap add` does not put on the repository path.
+        //
+        // @capacitor/cli 8 injects this same line on every `cap sync`, which
+        // shows up as a duplicate in the diff. Keep the documented copy and
+        // drop the injected one - the two are identical, so the build is
+        // unaffected either way.
+        dirs '../../node_modules/@capacitor/background-runner/android/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    // Auth Tabs keep OAuth in the user's browser while returning only the
+    // provider-declared callback URI to this app. Pin the direct API owner so a
+    // transitive dependency cannot silently remove or downgrade the contract.
+    implementation "androidx.browser:browser:1.9.0"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation "org.chromium.net:cronet-bundled:500.1.0"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    androidTestImplementation "androidx.test.uiautomator:uiautomator:2.4.0"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

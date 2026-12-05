@@ -1,0 +1,129 @@
+# The introduction, on a genuinely fresh install.
+# Assert only functional waypoints and the number of transitions here. Body
+# copy belongs to the visual/copy suites; changing one sentence must not break
+# the native workflow contract.
+#
+# `clearState` is what makes this test the real thing: the tour is shown only
+# when there is no stored state at all, so a run against an app that has already
+# been opened would pass while testing nothing.
+#
+# Run: npm run e2e -- --target emulator --device emulator-5554 --set offline
+# TAG `offline`: this flow never reaches the DB API. The native lane is an
+# explicit pre-release/diagnostic check rather than work added to every push.
+# Anything tagged `network` spends real fare requests and stays opt-in.
+appId: ${APP_ID}
+tags:
+  - offline
+---
+- clearState
+- launchApp
+
+# ⛔ Wait for the tour, do not assert it straight away. The panel renders only
+# after the load effect resolves - storage, the notification permission, and
+# since the account work the iCloud/DB-account probes too - so `assertVisible`
+# on its own is a race with first paint. Measured 2026-08-18 on a clean API 36
+# emulator: the identical flow passed in 13s and then failed in 18s with
+# "Assertion is false", which reads as a regression in the app and is not one.
+# The wait is what makes this fit for an explicit native gate.
+- extendedWaitUntil:
+    visible: "Weiter"
+    timeout: 30000
+
+- assertVisible: "Überspringen"
+
+- tapOn:
+    text: "Weiter"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: ".*14 Tage.*"
+    timeout: 10000
+
+- tapOn:
+    text: "Weiter"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: ".*Hin- und Rückfahrt.*"
+    timeout: 10000
+
+- tapOn:
+    text: "Weiter"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Fahrten begleiten"
+    timeout: 10000
+
+- tapOn:
+    text: "Weiter"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Preisalarme einrichten"
+    timeout: 10000
+
+- tapOn:
+    text: "Weiter"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "mail@maxritter.net"
+    timeout: 10000
+
+- tapOn:
+    text: "Weiter"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Mitteilungen"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "(Noch offen|Erlaubt|Blockiert)"
+    timeout: 10000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # Android's label since 1.20.0 (BackgroundSetup.tsx); iOS keeps its system name.
+      - assertVisible: "Pr.fung im Hintergrund"
+      - assertVisible: "Nicht gesperrt"
+      - assertVisible: ".*Akku.*Uneingeschr.nkt.*"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible: "Aktualisierung im Hintergrund"
+      - assertVisible: "Aktiv"
+# The last panel offers setup, but setup never owns the exit. Android's hardware
+# Back and iOS's visible "Später" action must both record completion and enter
+# the app without opening a permission prompt.
+- assertNotVisible: "Weiter"
+- assertVisible: "(Mitteilungen erlauben|Systemeinstellungen .ffnen|Zur Suche|Los geht.s)"
+- assertVisible: "Sp.ter"
+
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Sp.ter"
+
+# Dismissed for good: the search form is reachable and the tour is gone.
+- assertNotVisible: "Überspringen"
+- assertNotVisible: "Sp.ter"
+- extendedWaitUntil:
+    visible: "Fester Tag"
+    timeout: 10000
+- assertVisible: "Zeitraum"
+# The search button carries the window length, so its whole text is
+# "Preise für 14 Tage suchen" - and Maestro matches a selector against the WHOLE
+# text, not a substring. A bare ".*Preise suchen" therefore matched nothing once
+# the day count moved into the label, and the flow had gone stale unnoticed
+# because nothing ran it. `\d+` rather than a literal 14: the default window is a
+# setting, and asserting today's number would break the flow on a preference
+# change that is not a regression.
+- scrollUntilVisible:
+    element: "Preise f.r \\d+ Tage suchen"
+    direction: DOWN
+    centerElement: false
+    timeout: 15000
+- assertVisible: "Preise f.r \\d+ Tage suchen"

@@ -1,0 +1,155 @@
+# general
+.DS_Store
+*.log
+
+# node
+node_modules
+dist
+
+# python bytecode. `scripts/` is run with python3 directly, so importing one
+# script from another (test-build-delay-table.py does) writes a __pycache__
+# beside it; two .pyc files were staged that way on 2026-08-17.
+__pycache__/
+*.pyc
+
+# capacitor native projects ARE tracked - they carry hand-made edits
+# (background-runner gradle repositories, Info.plist task ids, AppDelegate
+# registration) that `npx cap add` does not regenerate.
+app/android/.gradle
+app/android/build
+app/android/app/build
+app/android/local.properties
+app/android/.idea
+
+# release signing. The keystore IS the app's identity on Play - losing it means
+# never being able to ship an update, and leaking it lets anyone publish as us.
+# Back it up somewhere safe; it must never be committed.
+app/android/keystore/
+app/android/keystore.properties
+app/ios/App/Pods
+app/ios/App/build
+app/ios/DerivedData
+app/vendor/
+app/fastlane/report.xml
+/app/test-results/
+/app/coverage/
+# Vitest Browser writes failure captures here; assertions live in tests/visual.
+/app/tests/browser/__screenshots__/
+
+# local tooling
+.codegraph
+.impeccable/*
+!.impeccable/config.json
+!.impeccable/design.json
+.vale
+**/.vitest-attachments/**
+.maestro
+!app/.maestro/
+!app/.maestro/**/*.yaml
+.agents/skills/impeccable/**
+.claude/skills/impeccable/**
+# local agent and MCP configs
+.mcp.json
+.codex/
+.pilot/
+# local scratch files
+tmp/
+
+# Local ML sources, caches and run reports. The tracked ml/README.md explains
+# what belongs here and how to rebuild or remove it safely.
+/ml/data/
+/ml/cache/
+/ml/runs/
+
+# built artifacts handed to the user, not source
+*.apk
+app/desktop-dist/
+app/desktop-release/
+# The tracked v1.0.0 website APK remains deployable despite this ignore rule.
+# The next release removes it only after its verified GitHub replacement exists;
+# later APKs must never re-enter source history.
+
+# browser-automation scratch, written during verification runs
+.playwright-cli/
+
+# deterministic press-kit build scratch; published artifacts live in site/public/presse
+site/.press-kit-build/
+site/test-results/
+
+# Generated brand intermediates. `brand/logo.png` is the source of truth and
+# `brand/cut-logo.py` produces every shipped size from it; what is ignored here
+# is the raw output of image and video models on the way to one asset - a 23 MB
+# mp4 and five ~2 MB reel frames, none of which anything reads. Git keeps a
+# binary forever, so 34 MB of intermediates is 34 MB in every future clone.
+# The finished assets (brand/beta.png, brand/og.png, the cut sizes) stay tracked.
+brand/*.mp4
+brand/reel/
+# byte-identical to brand/beta.png - same sha256, kept only as a working name
+brand/beta-v2.png
+
+# Local proof-of-concept build outputs
+poc/**/build/
+poc/**/.dart_tool/
+poc/**/.flutter_mcp/
+.flutter_mcp/
+poc/**/ios/Flutter/ephemeral/
+poc/**/ios/Pods/
+
+# Local RuleSync overrides
+/.rulesync.local/
+/rulesync.local.jsonc
+
+# Open-source exclusions (private local-only surfaces kept on disk, never tracked)
+/site/
+/video/
+/design/
+/brand/
+/benchmarks/
+/tools/
+/.agents/
+/.claude/
+/.rulesync/
+/rulesync.jsonc
+/AGENTS.md
+/CLAUDE.md
+/.impeccable/
+/.vale/
+/.vale.ini
+/.vercel/
+/.vercelignore
+/.open-claude-design/
+/.qualitylayer/
+/.scratch/
+/.qlty/
+/.vscode/
+/app/design/
+/app/.impeccable/
+/app/fastlane/
+/app/scripts/mcp-cost.mjs
+/app/tests/store/
+/app/playwright.store.config.ts
+/scripts/send-christmas-newsletter.mjs
+/scripts/check-agent-guidance.mjs
+/.github/agents/
+/.github/hooks/
+/.github/skills/
+/.github/workflows/*
+!/.github/workflows/ci-app.yml
+!/.github/workflows/native-e2e.yml
+/docs/*
+!/docs/img/
+!/docs/img/**
+!/docs/building.md
+!/docs/db-api-findings.md
+!/docs/desktop.md
+!/docs/design-system.md
+!/docs/merge/
+/docs/merge/*
+!/docs/merge/ARCHITECTURE.md
+!/docs/model-facts.json
+!/docs/model-refresh-status.json
+!/docs/model-refresh-status.md
+!/docs/model-refresh-surfaces.json
+!/docs/other-operators-findings.md
+!/docs/reliability-score.md
+!/docs/seat-reservation-findings.md

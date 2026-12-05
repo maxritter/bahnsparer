@@ -1,0 +1,2061 @@
+{
+	"intervalle": [
+		{
+			"ab": "2026-08-20T00:00:00",
+			"bis": "2026-08-20T07:00:00",
+			"preis": {
+				"betrag": 70.99,
+				"waehrung": "EUR",
+				"mwst": []
+			},
+			"bestpreis": false,
+			"teilpreis": false,
+			"verbindungen": [
+				{
+					"abPreis": {
+						"betrag": 70.99,
+						"waehrung": "EUR",
+						"mwst": []
+					},
+					"klasse": "KLASSE_2",
+					"teilpreis": false,
+					"verbindung": {
+						"tripId": "a4582270_3",
+						"ctxRecon": "¶HKI¶T$A=1@O=Berlin Hbf@X=13369549@Y=52525589@L=8098160@a=128@$A=1@O=München Hbf@X=11558339@Y=48140229@L=8000261@a=128@$202608200636$202608201045$ICE          1003$$1$$$$$$¶KC¶#VE#2#CF#100#CA#0#CM#0#SICT#0#AM#49#AM2#0#RT#7#¶KCC¶I1ZFIzEjRVJHIzEjSElOIzAjRUNLIzM2MTgzNnwzNjE4MzZ8MzYyMDg1fDM2MjA4NXwwfDB8NDg1fDM2MTc5N3wxfDB8MTA1MHwwfDB8LTIxNDc0ODM2NDgjR0FNIzIwMDgyNjA2MzYjClojVk4jMSNTVCMxNzg1Nzg2NjUwI1BJIzAjWkkjMjMxOTgwI1RBIzAjREEjMjAwODI2IzFTIzgwMTExMDIjMVQjNjI2I0xTIzgwMDAyNjEjTFQjMTA0NSNQVSM4MCNSVCMxI0NBI0lDRSNaRSMxMDAzI1pCI0lDRSAgICAgICAgICAxMDAzI1BDIzAjRlIjODA5ODE2MCNGVCM2MzYjVE8jODAwMDI2MSNUVCMxMDQ1Iw==¶KRCC¶#VE#1#¶SC¶1_H4sIAAAAAAACA21R0UrDMBT9FbnPcyTpVttCoW5lqExXREURH7I22yppM5N0WEr/bG/+mLcrjqEmEDjnXM6596aBndAQAB36HgxAfFoE8WT4FA8pQ0KLDwgaUJWNuRWoMcJc4jGCGpIPedGRxCV4kNoKnasMAnrh/4CpKpZ5iVUrLo34xSZaZVVqzVFdHQLP6QDey3omrZ5D8NqArbddTnK/iDGlUFmHru+mCHZcVh2ihDnQvh1mmG7WfWdkAJnYzlXa28gce4PLkEaLcCK0zMuzq+Uqeg6p47j+eORHL+GY4R17fvQYeiSa40MpdUmEUcb2O5gdcrjW/xrffu3LdCOO1hTdHKezHnl0RBg7sSa4TfrXei1somQtT/eG3I2qdCnqiarKzJwKCTdG5gb/zuoKKZGqhGteYFHTtu03nZswNOUBAAA=",
+						"verbindungsAbschnitte": [
+							{
+								"risNotizen": [],
+								"himMeldungen": [],
+								"priorisierteMeldungen": [],
+								"externeBahnhofsinfoIdOrigin": "1071",
+								"externeBahnhofsinfoIdDestination": "4234",
+								"iceSprinterNote": "ICE Sprinter",
+								"abfahrtsOrt": "Berlin Hbf",
+								"startHalt": {
+									"extId": "8098160",
+									"name": "Berlin Hbf",
+									"abfahrt": {
+										"sollzeit": "2026-08-20T06:36:00"
+									}
+								},
+								"zielHalt": {
+									"extId": "8000261",
+									"name": "München Hbf",
+									"ankunft": {
+										"sollzeit": "2026-08-20T10:45:00"
+									}
+								},
+								"destinationCancelled": false,
+								"originCancelled": false,
+								"abfahrtsOrtExtId": "8098160",
+								"abschnittsDauer": 14940,
+								"abschnittsAnteil": 100,
+								"ankunftsOrt": "München Hbf",
+								"ankunftsOrtExtId": "8000261",
+								"auslastungsmeldungen": [
+									{
+										"klasse": "KLASSE_1",
+										"stufe": 1
+									},
+									{
+										"klasse": "KLASSE_2",
+										"stufe": 2
+									}
+								],
+								"abfahrt": {
+									"sollzeit": "2026-08-20T06:36:00"
+								},
+								"ankunft": {
+									"sollzeit": "2026-08-20T10:45:00"
+								},
+								"halte": [
+									{
+										"id": "A=1@O=Berlin Hbf@X=13369549@Y=52525589@U=80@L=8098160@i=U×008031922@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 0
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 0
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T06:36:00"
+										},
+										"gleis": "4",
+										"haltTyp": "PL",
+										"name": "Berlin Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "1071",
+										"extId": "8098160",
+										"himMeldungen": [],
+										"adminID": "80",
+										"routeIdx": 1,
+										"priorisierteMeldungen": []
+									},
+									{
+										"id": "A=1@O=Berlin Südkreuz@X=13365315@Y=52475043@U=80@L=8011113@i=U×008065971@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 2
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T06:42:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T06:40:00"
+										},
+										"gleis": "5",
+										"haltTyp": "PL",
+										"name": "Berlin Südkreuz",
+										"risNotizen": [
+											{
+												"key": "text.realtime.stop.exit.disabled",
+												"value": "Hält nur zum Einsteigen"
+											}
+										],
+										"bahnhofsInfoId": "4859",
+										"extId": "8011113",
+										"adminID": "80",
+										"routeIdx": 2,
+										"priorisierteMeldungen": [
+											{
+												"prioritaet": "NIEDRIG",
+												"text": "Hält nur zum Einsteigen"
+											}
+										]
+									},
+									{
+										"id": "A=1@O=Halle(Saale)Hbf@X=11987088@Y=51477510@U=80@L=8010159@i=U×008023002@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 1
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T07:45:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T07:43:00"
+										},
+										"gleis": "6",
+										"haltTyp": "PL",
+										"name": "Halle(Saale)Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "2498",
+										"extId": "8010159",
+										"adminID": "80",
+										"routeIdx": 3,
+										"priorisierteMeldungen": []
+									},
+									{
+										"id": "A=1@O=Erfurt Hbf@X=11037989@Y=50972352@U=80@L=8010101@i=U×008016043@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 1
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T08:14:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T08:12:00"
+										},
+										"gleis": "1",
+										"haltTyp": "PL",
+										"name": "Erfurt Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "1634",
+										"extId": "8010101",
+										"adminID": "80",
+										"routeIdx": 4,
+										"priorisierteMeldungen": []
+									}
+								],
+								"idx": 0,
+								"journeyId": "2|#VN#1#ST#1785786650#PI#0#ZI#231980#TA#0#DA#200826#1S#8011102#1T#626#LS#8000261#LT#1045#PU#80#RT#1#CA#ICE#ZE#1003#ZB#ICE          1003#PC#0#FR#8011102#FT#626#TO#8000261#TT#1045#",
+								"samePlatform": false,
+								"verkehrsmittel": {
+									"produktGattung": "ICE",
+									"kategorie": "ICE",
+									"name": "ICE 1003",
+									"nummer": "1003",
+									"richtung": "München Hbf",
+									"typ": "PUBLICTRANSPORT",
+									"zugattribute": [
+										{
+											"kategorie": "BEFÖRDERER",
+											"key": "BEF",
+											"value": "DB Fernverkehr AG"
+										},
+										{
+											"kategorie": "BORDBISTRO",
+											"key": "BR",
+											"value": "Bordrestaurant",
+											"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+										},
+										{
+											"kategorie": "SPRINTER",
+											"key": "IT",
+											"value": "ICE Sprinter",
+											"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+										},
+										{
+											"kategorie": "INFORMATION",
+											"key": "CK",
+											"value": "Komfort Check-in verfügbar - wenn möglich bitte einchecken",
+											"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+										}
+									],
+									"kurzText": "ICE",
+									"mittelText": "ICE 1003",
+									"langText": "ICE 1003"
+								}
+							}
+						],
+						"umstiegsAnzahl": 0,
+						"verbindungsDauerInSeconds": 14940,
+						"isAlternativeVerbindung": false,
+						"auslastungsmeldungen": [
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 1
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 2
+							}
+						],
+						"auslastungstexte": [
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 0,
+								"kurzText": "Keine Auslastungsinformation verfügbar"
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 0,
+								"kurzText": "Keine Auslastungsinformation verfügbar"
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 1,
+								"kurzText": "Geringe Auslastung erwartet"
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 1,
+								"kurzText": "Geringe Auslastung erwartet"
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 2,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz.",
+								"kurzText": "Mittlere Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 2,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz.",
+								"kurzText": "Mittlere Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 3,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung.",
+								"kurzText": "Hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 3,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung.",
+								"kurzText": "Hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 4,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 1. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 2. Klasse.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 1. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 2. Klasse."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 4,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 2. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 1. Klasse.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 2. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 1. Klasse."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 99,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 99,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung."
+							}
+						],
+						"himMeldungen": [],
+						"risNotizen": [],
+						"priorisierteMeldungen": [],
+						"reservierungsMeldungen": [],
+						"isAngebotseinholungNachgelagert": false,
+						"isAlterseingabeErforderlich": false,
+						"serviceDays": [
+							{
+								"lastDateInPeriod": "2026-10-11",
+								"regular": "nicht täglich",
+								"irregular": "5. Aug bis 11. Okt 2026; nicht 8., 9. Aug",
+								"planningPeriodBegin": "2025-12-14",
+								"planningPeriodEnd": "2026-12-12",
+								"weekdays": [
+									"MO",
+									"DI",
+									"MI",
+									"DO",
+									"FR",
+									"SA",
+									"SO"
+								]
+							}
+						]
+					}
+				},
+				{
+					"abPreis": {
+						"betrag": 74.99,
+						"waehrung": "EUR",
+						"mwst": []
+					},
+					"klasse": "KLASSE_2",
+					"teilpreis": false,
+					"verbindung": {
+						"tripId": "e923c4b7_3",
+						"ctxRecon": "¶HKI¶T$A=1@O=Berlin Hbf@X=13369549@Y=52525589@L=8098160@a=128@$A=1@O=München Hbf@X=11558339@Y=48140229@L=8000261@a=128@$202608200536$202608200941$ICE          1501$$1$$$$$$¶KC¶#VE#2#CF#100#CA#0#CM#0#SICT#0#AM#49#AM2#0#RT#7#¶KCC¶I1ZFIzEjRVJHIzEjSElOIzAjRUNLIzM2MTc3NnwzNjE3NzZ8MzYyMDIxfDM2MjAyMXwwfDB8NXwzNjE2MTd8MXwwfDEwNTB8MHwwfC0yMTQ3NDgzNjQ4I0dBTSMyMDA4MjYwNTM2IwpaI1ZOIzEjU1QjMTc4NTc4NjY1MCNQSSMwI1pJIzIzMzk4OCNUQSMwI0RBIzIwMDgyNiMxUyM4MDExMTAyIzFUIzUyNiNMUyM4MDAwMjYxI0xUIzk0MSNQVSM4MCNSVCMxI0NBI0lDRSNaRSMxNTAxI1pCI0lDRSAgICAgICAgICAxNTAxI1BDIzAjRlIjODA5ODE2MCNGVCM1MzYjVE8jODAwMDI2MSNUVCM5NDEj¶KRCC¶#VE#1#¶SC¶1_H4sIAAAAAAACA21R0UrDMBT9FbnPcyRpN9tCoXZlqExXREURH7I22yppM5N0WEr/bG/+mLcbjqEmEDjnXM6596aFrdAQAB36HgxAfFoESTx8SoaUIaHFBwQtqNom3ArUGGFj4jGCGpIPRdmTxCF4kNoIXagcAnrh/4CJKhdFhVVLLo34xaZa5XVmzVFd7gPP6QDeq2YqrZ5B8NqCbTZ9Tno/TzClVHmPru8mCLZc1j2ihDnQve1nmKxXh87IAHKxmansYCML7A0uQxrNw1hoWVRnV4tl9BxSxxn7I9ePXsIRwzvy/Ogx9Eg0w4dSOiYRRhl72MF0n8O1/tf49mtXZWtxtKbo5ji9tetRlzB2Yk1wm/Sv9UrYVMlGnu4NuRtV60o0saqr3JwKKTdGFgb/zuoaKZGplGteYlHbdd03U9yKPOUBAAA=",
+						"verbindungsAbschnitte": [
+							{
+								"risNotizen": [],
+								"himMeldungen": [],
+								"priorisierteMeldungen": [],
+								"externeBahnhofsinfoIdOrigin": "1071",
+								"externeBahnhofsinfoIdDestination": "4234",
+								"iceSprinterNote": "ICE Sprinter",
+								"abfahrtsOrt": "Berlin Hbf",
+								"startHalt": {
+									"extId": "8098160",
+									"name": "Berlin Hbf",
+									"abfahrt": {
+										"sollzeit": "2026-08-20T05:36:00"
+									}
+								},
+								"zielHalt": {
+									"extId": "8000261",
+									"name": "München Hbf",
+									"ankunft": {
+										"sollzeit": "2026-08-20T09:41:00"
+									}
+								},
+								"destinationCancelled": false,
+								"originCancelled": false,
+								"abfahrtsOrtExtId": "8098160",
+								"abschnittsDauer": 14700,
+								"abschnittsAnteil": 100,
+								"ankunftsOrt": "München Hbf",
+								"ankunftsOrtExtId": "8000261",
+								"auslastungsmeldungen": [
+									{
+										"klasse": "KLASSE_1",
+										"stufe": 1
+									},
+									{
+										"klasse": "KLASSE_2",
+										"stufe": 1
+									}
+								],
+								"abfahrt": {
+									"sollzeit": "2026-08-20T05:36:00"
+								},
+								"ankunft": {
+									"sollzeit": "2026-08-20T09:41:00"
+								},
+								"halte": [
+									{
+										"id": "A=1@O=Berlin Hbf@X=13369549@Y=52525589@U=80@L=8098160@i=U×008031922@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 0
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 0
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T05:36:00"
+										},
+										"gleis": "4",
+										"haltTyp": "PL",
+										"name": "Berlin Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "1071",
+										"extId": "8098160",
+										"himMeldungen": [],
+										"adminID": "80",
+										"routeIdx": 1,
+										"priorisierteMeldungen": []
+									},
+									{
+										"id": "A=1@O=Berlin Südkreuz@X=13365315@Y=52475043@U=80@L=8011113@i=U×008065971@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 1
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T05:42:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T05:40:00"
+										},
+										"gleis": "5",
+										"haltTyp": "PL",
+										"name": "Berlin Südkreuz",
+										"risNotizen": [
+											{
+												"key": "text.realtime.stop.exit.disabled",
+												"value": "Hält nur zum Einsteigen"
+											}
+										],
+										"bahnhofsInfoId": "4859",
+										"extId": "8011113",
+										"adminID": "80",
+										"routeIdx": 2,
+										"priorisierteMeldungen": [
+											{
+												"prioritaet": "NIEDRIG",
+												"text": "Hält nur zum Einsteigen"
+											}
+										]
+									},
+									{
+										"id": "A=1@O=Halle(Saale)Hbf@X=11987088@Y=51477510@U=80@L=8010159@i=U×008023002@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 1
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T06:45:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T06:43:00"
+										},
+										"gleis": "6",
+										"haltTyp": "PL",
+										"name": "Halle(Saale)Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "2498",
+										"extId": "8010159",
+										"adminID": "80",
+										"routeIdx": 3,
+										"priorisierteMeldungen": []
+									},
+									{
+										"id": "A=1@O=Erfurt Hbf@X=11037989@Y=50972352@U=80@L=8010101@i=U×008016043@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 1
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T07:14:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T07:12:00"
+										},
+										"gleis": "1",
+										"haltTyp": "PL",
+										"name": "Erfurt Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "1634",
+										"extId": "8010101",
+										"adminID": "80",
+										"routeIdx": 4,
+										"priorisierteMeldungen": []
+									}
+								],
+								"idx": 0,
+								"journeyId": "2|#VN#1#ST#1785786650#PI#0#ZI#233988#TA#0#DA#200826#1S#8011102#1T#526#LS#8000261#LT#941#PU#80#RT#1#CA#ICE#ZE#1501#ZB#ICE          1501#PC#0#FR#8011102#FT#526#TO#8000261#TT#941#",
+								"samePlatform": false,
+								"verkehrsmittel": {
+									"produktGattung": "ICE",
+									"kategorie": "ICE",
+									"name": "ICE 1501",
+									"nummer": "1501",
+									"richtung": "München Hbf",
+									"typ": "PUBLICTRANSPORT",
+									"zugattribute": [
+										{
+											"kategorie": "BEFÖRDERER",
+											"key": "BEF",
+											"value": "DB Fernverkehr AG"
+										},
+										{
+											"kategorie": "BORDBISTRO",
+											"key": "BR",
+											"value": "Bordrestaurant",
+											"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+										},
+										{
+											"kategorie": "SPRINTER",
+											"key": "IT",
+											"value": "ICE Sprinter",
+											"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+										},
+										{
+											"kategorie": "INFORMATION",
+											"key": "CK",
+											"value": "Komfort Check-in verfügbar - wenn möglich bitte einchecken",
+											"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+										}
+									],
+									"kurzText": "ICE",
+									"mittelText": "ICE 1501",
+									"langText": "ICE 1501"
+								}
+							}
+						],
+						"umstiegsAnzahl": 0,
+						"verbindungsDauerInSeconds": 14700,
+						"isAlternativeVerbindung": false,
+						"auslastungsmeldungen": [
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 1
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 1
+							}
+						],
+						"auslastungstexte": [
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 0,
+								"kurzText": "Keine Auslastungsinformation verfügbar"
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 0,
+								"kurzText": "Keine Auslastungsinformation verfügbar"
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 1,
+								"kurzText": "Geringe Auslastung erwartet"
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 1,
+								"kurzText": "Geringe Auslastung erwartet"
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 2,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz.",
+								"kurzText": "Mittlere Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 2,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz.",
+								"kurzText": "Mittlere Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 3,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung.",
+								"kurzText": "Hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 3,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung.",
+								"kurzText": "Hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 4,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 1. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 2. Klasse.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 1. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 2. Klasse."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 4,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 2. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 1. Klasse.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 2. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 1. Klasse."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 99,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 99,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung."
+							}
+						],
+						"himMeldungen": [],
+						"risNotizen": [],
+						"priorisierteMeldungen": [],
+						"reservierungsMeldungen": [],
+						"isAngebotseinholungNachgelagert": false,
+						"isAlterseingabeErforderlich": false,
+						"serviceDays": [
+							{
+								"lastDateInPeriod": "2026-10-01",
+								"regular": "nicht täglich",
+								"irregular": "5. Aug bis 1. Okt 2026; nicht 8., 9. Aug",
+								"planningPeriodBegin": "2025-12-14",
+								"planningPeriodEnd": "2026-12-12",
+								"weekdays": [
+									"MO",
+									"DI",
+									"MI",
+									"DO",
+									"FR",
+									"SA",
+									"SO"
+								]
+							}
+						]
+					}
+				}
+			],
+			"nachrichten": []
+		},
+		{
+			"ab": "2026-08-20T07:00:00",
+			"bis": "2026-08-20T10:00:00",
+			"preis": {
+				"betrag": 75.99,
+				"waehrung": "EUR",
+				"mwst": []
+			},
+			"bestpreis": false,
+			"teilpreis": false,
+			"verbindungen": [
+				{
+					"abPreis": {
+						"betrag": 75.99,
+						"waehrung": "EUR",
+						"mwst": []
+					},
+					"klasse": "KLASSE_2",
+					"teilpreis": false,
+					"verbindung": {
+						"tripId": "adc6bddb_3",
+						"ctxRecon": "¶HKI¶T$A=1@O=Berlin Hbf@X=13369549@Y=52525589@L=8098160@a=128@$A=1@O=München Hbf@X=11558339@Y=48140229@L=8000261@a=128@$202608200836$202608201246$ICE          1005$$1$$$$$$¶KC¶#VE#2#CF#100#CA#0#CM#0#SICT#0#AM#49#AM2#0#RT#7#¶KCC¶I1ZFIzEjRVJHIzEjSElOIzAjRUNLIzM2MTk1NnwzNjE5NTZ8MzYyMjA2fDM2MjIwNnwwfDB8NjYwMjF8MzYxODk3fDN8MHwxMDQyfDB8MHwtMjE0NzQ4MzY0OCNHQU0jMjAwODI2MDgzNiMKWiNWTiMxI1NUIzE3ODU3ODY2NTAjUEkjMCNaSSMyMzIwMDIjVEEjMCNEQSMyMDA4MjYjMVMjODAxMTEwMiMxVCM4MjYjTFMjODAwMDI2MSNMVCMxMjQ2I1BVIzgwI1JUIzEjQ0EjSUNFI1pFIzEwMDUjWkIjSUNFICAgICAgICAgIDEwMDUjUEMjMCNGUiM4MDk4MTYwI0ZUIzgzNiNUTyM4MDAwMjYxI1RUIzEyNDYj¶KRCC¶#VE#1#¶SC¶1_H4sIAAAAAAACA21R0UrDMBT9FbnPcyTpVttCoW5lqExXREURH7I22yppM5N0WEr/bG/+mLcrjqEmEDjnXM6596aBndAQAB36HgxAfFoE8WT4FA8pQ0KLDwgaUJWNuRWoMcJc4jGCGpIPedGRxCV4kNoKnasMAnrh/4CpKpZ5iVUrLo34xSZaZVVqzVFdHQLP6QDey3omrZ5D8NqArbddTnK/iDGlUFmHru+mCHZcVh2ihDnQvh1mmG7WfWdkAJnYzlXa28gce4PLkEaLcCK0zMuzq+Uqeg6p47j+eORHL+GY4R17fvQYeiSa40MpdUmEUcb2O5gdcrjW/xrffu3LdCOO1hTdHKezHnl0RBg7sSa4TfrXei1somQtT/eG3I2qdCnqiarKzJwKCTdG5gb/zuoKKZGqhGteYFHTtu03nZswNOUBAAA=",
+						"verbindungsAbschnitte": [
+							{
+								"risNotizen": [],
+								"himMeldungen": [],
+								"priorisierteMeldungen": [],
+								"externeBahnhofsinfoIdOrigin": "1071",
+								"externeBahnhofsinfoIdDestination": "4234",
+								"iceSprinterNote": "ICE Sprinter",
+								"abfahrtsOrt": "Berlin Hbf",
+								"startHalt": {
+									"extId": "8098160",
+									"name": "Berlin Hbf",
+									"abfahrt": {
+										"sollzeit": "2026-08-20T08:36:00"
+									}
+								},
+								"zielHalt": {
+									"extId": "8000261",
+									"name": "München Hbf",
+									"ankunft": {
+										"sollzeit": "2026-08-20T12:46:00"
+									}
+								},
+								"destinationCancelled": false,
+								"originCancelled": false,
+								"abfahrtsOrtExtId": "8098160",
+								"abschnittsDauer": 15000,
+								"abschnittsAnteil": 100,
+								"ankunftsOrt": "München Hbf",
+								"ankunftsOrtExtId": "8000261",
+								"auslastungsmeldungen": [
+									{
+										"klasse": "KLASSE_1",
+										"stufe": 1
+									},
+									{
+										"klasse": "KLASSE_2",
+										"stufe": 2
+									}
+								],
+								"abfahrt": {
+									"sollzeit": "2026-08-20T08:36:00"
+								},
+								"ankunft": {
+									"sollzeit": "2026-08-20T12:46:00"
+								},
+								"halte": [
+									{
+										"id": "A=1@O=Berlin Hbf@X=13369549@Y=52525589@U=80@L=8098160@i=U×008031922@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 0
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 0
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T08:36:00"
+										},
+										"gleis": "4",
+										"haltTyp": "PL",
+										"name": "Berlin Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "1071",
+										"extId": "8098160",
+										"himMeldungen": [],
+										"adminID": "80",
+										"routeIdx": 1,
+										"priorisierteMeldungen": []
+									},
+									{
+										"id": "A=1@O=Berlin Südkreuz@X=13365315@Y=52475043@U=80@L=8011113@i=U×008065971@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 2
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T08:42:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T08:40:00"
+										},
+										"gleis": "5",
+										"haltTyp": "PL",
+										"name": "Berlin Südkreuz",
+										"risNotizen": [
+											{
+												"key": "text.realtime.stop.exit.disabled",
+												"value": "Hält nur zum Einsteigen"
+											}
+										],
+										"bahnhofsInfoId": "4859",
+										"extId": "8011113",
+										"adminID": "80",
+										"routeIdx": 2,
+										"priorisierteMeldungen": [
+											{
+												"prioritaet": "NIEDRIG",
+												"text": "Hält nur zum Einsteigen"
+											}
+										]
+									},
+									{
+										"id": "A=1@O=Halle(Saale)Hbf@X=11987088@Y=51477510@U=80@L=8010159@i=U×008023002@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 2
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T09:45:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T09:43:00"
+										},
+										"gleis": "6",
+										"haltTyp": "PL",
+										"name": "Halle(Saale)Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "2498",
+										"extId": "8010159",
+										"adminID": "80",
+										"routeIdx": 3,
+										"priorisierteMeldungen": []
+									},
+									{
+										"id": "A=1@O=Erfurt Hbf@X=11037989@Y=50972352@U=80@L=8010101@i=U×008016043@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 2
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T10:14:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T10:12:00"
+										},
+										"gleis": "1",
+										"haltTyp": "PL",
+										"name": "Erfurt Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "1634",
+										"extId": "8010101",
+										"adminID": "80",
+										"routeIdx": 4,
+										"priorisierteMeldungen": []
+									}
+								],
+								"idx": 0,
+								"journeyId": "2|#VN#1#ST#1785786650#PI#0#ZI#232002#TA#0#DA#200826#1S#8011102#1T#826#LS#8000261#LT#1246#PU#80#RT#1#CA#ICE#ZE#1005#ZB#ICE          1005#PC#0#FR#8011102#FT#826#TO#8000261#TT#1246#",
+								"samePlatform": false,
+								"verkehrsmittel": {
+									"produktGattung": "ICE",
+									"kategorie": "ICE",
+									"name": "ICE 1005",
+									"nummer": "1005",
+									"richtung": "München Hbf",
+									"typ": "PUBLICTRANSPORT",
+									"zugattribute": [
+										{
+											"kategorie": "BEFÖRDERER",
+											"key": "BEF",
+											"value": "DB Fernverkehr AG"
+										},
+										{
+											"kategorie": "BORDBISTRO",
+											"key": "BR",
+											"value": "Bordrestaurant",
+											"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+										},
+										{
+											"kategorie": "SPRINTER",
+											"key": "IT",
+											"value": "ICE Sprinter",
+											"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+										},
+										{
+											"kategorie": "INFORMATION",
+											"key": "CK",
+											"value": "Komfort Check-in verfügbar - wenn möglich bitte einchecken",
+											"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+										}
+									],
+									"kurzText": "ICE",
+									"mittelText": "ICE 1005",
+									"langText": "ICE 1005"
+								}
+							}
+						],
+						"umstiegsAnzahl": 0,
+						"verbindungsDauerInSeconds": 15000,
+						"isAlternativeVerbindung": false,
+						"auslastungsmeldungen": [
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 1
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 2
+							}
+						],
+						"auslastungstexte": [
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 0,
+								"kurzText": "Keine Auslastungsinformation verfügbar"
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 0,
+								"kurzText": "Keine Auslastungsinformation verfügbar"
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 1,
+								"kurzText": "Geringe Auslastung erwartet"
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 1,
+								"kurzText": "Geringe Auslastung erwartet"
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 2,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz.",
+								"kurzText": "Mittlere Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 2,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz.",
+								"kurzText": "Mittlere Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 3,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung.",
+								"kurzText": "Hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 3,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung.",
+								"kurzText": "Hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 4,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 1. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 2. Klasse.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 1. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 2. Klasse."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 4,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 2. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 1. Klasse.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 2. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 1. Klasse."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 99,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 99,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung."
+							}
+						],
+						"himMeldungen": [],
+						"risNotizen": [],
+						"priorisierteMeldungen": [],
+						"reservierungsMeldungen": [],
+						"isAngebotseinholungNachgelagert": false,
+						"isAlterseingabeErforderlich": false,
+						"serviceDays": [
+							{
+								"lastDateInPeriod": "2026-10-11",
+								"regular": "nicht täglich",
+								"irregular": "5. Aug bis 11. Okt 2026; nicht 8., 9. Aug",
+								"planningPeriodBegin": "2025-12-14",
+								"planningPeriodEnd": "2026-12-12",
+								"weekdays": [
+									"MO",
+									"DI",
+									"MI",
+									"DO",
+									"FR",
+									"SA",
+									"SO"
+								]
+							}
+						]
+					}
+				},
+				{
+					"abPreis": {
+						"betrag": 76.99,
+						"waehrung": "EUR",
+						"mwst": []
+					},
+					"klasse": "KLASSE_2",
+					"teilpreis": false,
+					"verbindung": {
+						"tripId": "95742e81_3",
+						"ctxRecon": "¶HKI¶T$A=1@O=Berlin Hbf@X=13369549@Y=52525589@L=8098160@a=128@$A=1@O=München Hbf@X=11558339@Y=48140229@L=8000261@a=128@$202608200736$202608201143$ICE          1503$$1$$$$$$¶KC¶#VE#2#CF#100#CA#0#CM#0#SICT#0#AM#49#AM2#0#RT#7#¶KCC¶I1ZFIzEjRVJHIzEjSElOIzAjRUNLIzM2MTg5NnwzNjE4OTZ8MzYyMTQzfDM2MjE0M3wwfDB8NDg1fDM2MTgzN3wyfDB8MTA1MHwwfDB8LTIxNDc0ODM2NDgjR0FNIzIwMDgyNjA3MzYjClojVk4jMSNTVCMxNzg1Nzg2NjUwI1BJIzAjWkkjMjM0MDI0I1RBIzAjREEjMjAwODI2IzFTIzgwMTExMDIjMVQjNzI2I0xTIzgwMDAyNjEjTFQjMTE0MyNQVSM4MCNSVCMxI0NBI0lDRSNaRSMxNTAzI1pCI0lDRSAgICAgICAgICAxNTAzI1BDIzAjRlIjODA5ODE2MCNGVCM3MzYjVE8jODAwMDI2MSNUVCMxMTQzIw==¶KRCC¶#VE#1#¶SC¶1_H4sIAAAAAAACA21R0UrDMBT9FbnPcyTpVttCoW5lqExXREURH7I22yppM5N0WEr/bG/+mLcrjqEmEDjnXM6596aBndAQAB36HgxAfFoE8WT4FA8pQ0KLDwgaUJWNuRWoMcJc4jGCGpIPedGRxCV4kNoKnasMAnrh/4CpKpZ5iVUrLo34xSZaZVVqzVFdHQLP6QDey3omrZ5D8NqArbddTnK/iDGlUFmHru+mCHZcVh2ihDnQvh1mmG7WfWdkAJnYzlXa28gce4PLkEaLcCK0zMuzq+Uqeg6p47j+eORHL+GY4R17fvQYeiSa40MpdUmEUcb2O5gdcrjW/xrffu3LdCOO1hTdHKezHnl0RBg7sSa4TfrXei1somQtT/eG3I2qdCnqiarKzJwKCTdG5gb/zuoKKZGqhGteYFHTtu03nZswNOUBAAA=",
+						"verbindungsAbschnitte": [
+							{
+								"risNotizen": [],
+								"himMeldungen": [],
+								"priorisierteMeldungen": [],
+								"externeBahnhofsinfoIdOrigin": "1071",
+								"externeBahnhofsinfoIdDestination": "4234",
+								"iceSprinterNote": "ICE Sprinter",
+								"abfahrtsOrt": "Berlin Hbf",
+								"startHalt": {
+									"extId": "8098160",
+									"name": "Berlin Hbf",
+									"abfahrt": {
+										"sollzeit": "2026-08-20T07:36:00"
+									}
+								},
+								"zielHalt": {
+									"extId": "8000261",
+									"name": "München Hbf",
+									"ankunft": {
+										"sollzeit": "2026-08-20T11:43:00"
+									}
+								},
+								"destinationCancelled": false,
+								"originCancelled": false,
+								"abfahrtsOrtExtId": "8098160",
+								"abschnittsDauer": 14820,
+								"abschnittsAnteil": 100,
+								"ankunftsOrt": "München Hbf",
+								"ankunftsOrtExtId": "8000261",
+								"auslastungsmeldungen": [
+									{
+										"klasse": "KLASSE_1",
+										"stufe": 1
+									},
+									{
+										"klasse": "KLASSE_2",
+										"stufe": 2
+									}
+								],
+								"abfahrt": {
+									"sollzeit": "2026-08-20T07:36:00"
+								},
+								"ankunft": {
+									"sollzeit": "2026-08-20T11:43:00"
+								},
+								"halte": [
+									{
+										"id": "A=1@O=Berlin Hbf@X=13369549@Y=52525589@U=80@L=8098160@i=U×008031922@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 0
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 0
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T07:36:00"
+										},
+										"gleis": "4",
+										"haltTyp": "PL",
+										"name": "Berlin Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "1071",
+										"extId": "8098160",
+										"himMeldungen": [],
+										"adminID": "80",
+										"routeIdx": 1,
+										"priorisierteMeldungen": []
+									},
+									{
+										"id": "A=1@O=Berlin Südkreuz@X=13365315@Y=52475043@U=80@L=8011113@i=U×008065971@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 1
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T07:42:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T07:40:00"
+										},
+										"gleis": "5",
+										"haltTyp": "PL",
+										"name": "Berlin Südkreuz",
+										"risNotizen": [
+											{
+												"key": "text.realtime.stop.exit.disabled",
+												"value": "Hält nur zum Einsteigen"
+											}
+										],
+										"bahnhofsInfoId": "4859",
+										"extId": "8011113",
+										"adminID": "80",
+										"routeIdx": 2,
+										"priorisierteMeldungen": [
+											{
+												"prioritaet": "NIEDRIG",
+												"text": "Hält nur zum Einsteigen"
+											}
+										]
+									},
+									{
+										"id": "A=1@O=Halle(Saale)Hbf@X=11987088@Y=51477510@U=80@L=8010159@i=U×008023002@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 2
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T08:45:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T08:43:00"
+										},
+										"gleis": "6",
+										"haltTyp": "PL",
+										"name": "Halle(Saale)Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "2498",
+										"extId": "8010159",
+										"adminID": "80",
+										"routeIdx": 3,
+										"priorisierteMeldungen": []
+									},
+									{
+										"id": "A=1@O=Erfurt Hbf@X=11037989@Y=50972352@U=80@L=8010101@i=U×008016043@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 2
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T09:14:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T09:12:00"
+										},
+										"gleis": "1",
+										"haltTyp": "PL",
+										"name": "Erfurt Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "1634",
+										"extId": "8010101",
+										"adminID": "80",
+										"routeIdx": 4,
+										"priorisierteMeldungen": []
+									}
+								],
+								"idx": 0,
+								"journeyId": "2|#VN#1#ST#1785786650#PI#0#ZI#234024#TA#0#DA#200826#1S#8011102#1T#726#LS#8000261#LT#1143#PU#80#RT#1#CA#ICE#ZE#1503#ZB#ICE          1503#PC#0#FR#8011102#FT#726#TO#8000261#TT#1143#",
+								"samePlatform": false,
+								"verkehrsmittel": {
+									"produktGattung": "ICE",
+									"kategorie": "ICE",
+									"name": "ICE 1503",
+									"nummer": "1503",
+									"richtung": "München Hbf",
+									"typ": "PUBLICTRANSPORT",
+									"zugattribute": [
+										{
+											"kategorie": "BEFÖRDERER",
+											"key": "BEF",
+											"value": "DB Fernverkehr AG"
+										},
+										{
+											"kategorie": "BORDBISTRO",
+											"key": "BR",
+											"value": "Bordrestaurant",
+											"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+										},
+										{
+											"kategorie": "SPRINTER",
+											"key": "IT",
+											"value": "ICE Sprinter",
+											"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+										},
+										{
+											"kategorie": "INFORMATION",
+											"key": "CK",
+											"value": "Komfort Check-in verfügbar - wenn möglich bitte einchecken",
+											"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+										}
+									],
+									"kurzText": "ICE",
+									"mittelText": "ICE 1503",
+									"langText": "ICE 1503"
+								}
+							}
+						],
+						"umstiegsAnzahl": 0,
+						"verbindungsDauerInSeconds": 14820,
+						"isAlternativeVerbindung": false,
+						"auslastungsmeldungen": [
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 1
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 2
+							}
+						],
+						"auslastungstexte": [
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 0,
+								"kurzText": "Keine Auslastungsinformation verfügbar"
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 0,
+								"kurzText": "Keine Auslastungsinformation verfügbar"
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 1,
+								"kurzText": "Geringe Auslastung erwartet"
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 1,
+								"kurzText": "Geringe Auslastung erwartet"
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 2,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz.",
+								"kurzText": "Mittlere Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 2,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz.",
+								"kurzText": "Mittlere Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 3,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung.",
+								"kurzText": "Hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 3,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung.",
+								"kurzText": "Hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 4,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 1. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 2. Klasse.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 1. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 2. Klasse."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 4,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 2. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 1. Klasse.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 2. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 1. Klasse."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 99,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 99,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung."
+							}
+						],
+						"himMeldungen": [],
+						"risNotizen": [],
+						"priorisierteMeldungen": [],
+						"reservierungsMeldungen": [],
+						"isAngebotseinholungNachgelagert": false,
+						"isAlterseingabeErforderlich": false,
+						"serviceDays": [
+							{
+								"lastDateInPeriod": "2026-10-01",
+								"regular": "nicht täglich",
+								"irregular": "5. Aug bis 1. Okt 2026; nicht 8., 9. Aug",
+								"planningPeriodBegin": "2025-12-14",
+								"planningPeriodEnd": "2026-12-12",
+								"weekdays": [
+									"MO",
+									"DI",
+									"MI",
+									"DO",
+									"FR",
+									"SA",
+									"SO"
+								]
+							}
+						]
+					}
+				}
+			],
+			"nachrichten": []
+		},
+		{
+			"ab": "2026-08-20T10:00:00",
+			"bis": "2026-08-20T13:00:00",
+			"preis": {
+				"betrag": 74.99,
+				"waehrung": "EUR",
+				"mwst": []
+			},
+			"bestpreis": false,
+			"teilpreis": false,
+			"verbindungen": [
+				{
+					"abPreis": {
+						"betrag": 74.99,
+						"waehrung": "EUR",
+						"mwst": []
+					},
+					"klasse": "KLASSE_2",
+					"teilpreis": false,
+					"verbindung": {
+						"tripId": "5b8073e8_3",
+						"ctxRecon": "¶HKI¶T$A=1@O=Berlin Hbf@X=13369549@Y=52525589@L=8098160@a=128@$A=1@O=München Hbf@X=11558339@Y=48140229@L=8000261@a=128@$202608201137$202608201543$ICE          1507$$1$$$$$$¶KC¶#VE#2#CF#100#CA#0#CM#0#SICT#0#AM#49#AM2#0#RT#7#¶KCC¶I1ZFIzEjRVJHIzEjSElOIzAjRUNLIzM2MjEzN3wzNjIxMzd8MzYyMzgzfDM2MjM4M3wwfDB8NDg1fDM2MjA3OHwzfDB8MTA1MHwwfDB8LTIxNDc0ODM2NDgjR0FNIzIwMDgyNjExMzcjClojVk4jMSNTVCMxNzg1Nzg2NjUwI1BJIzAjWkkjMjM0MDU0I1RBIzAjREEjMjAwODI2IzFTIzgwOTgxNjAjMVQjMTEzNyNMUyM4MDAwMjYxI0xUIzE1NDMjUFUjODAjUlQjMSNDQSNJQ0UjWkUjMTUwNyNaQiNJQ0UgICAgICAgICAgMTUwNyNQQyMwI0ZSIzgwOTgxNjAjRlQjMTEzNyNUTyM4MDAwMjYxI1RUIzE1NDMj¶KRCC¶#VE#1#¶SC¶1_H4sIAAAAAAACA21R0UrDMBT9FbnPcyRpN9tCoXZlqExXREURH7I22yppM5N0WEr/bG/+mLcbjqEmEDjnXM6596aFrdAQAB36HgxAfFoESTx8SoaUIaHFBwQtqNom3ArUGGFj4jGCGpIPRdmTxCd4kNoIXagcAnrh/4CJKhdFhVVLLo34xaZa5XVmzVFd7gPP6QDeq2YqrZ5B8NqCbTZ9Tno/TzClVHmPru8mCLZc1j2ihDnQve1nmKxXh87IAHKxmansYCML7A0uQxrNw1hoWVRnV4tl9BxSxxn7I9ePXsIRwzvy/Ogx9Eg0w4dSOiYRRhl72MF0n8O1/tf49mtXZWtxtKbo5ji9tetRlzB2Yk1wm/Sv9UrYVMlGnu4NuRtV60o0saqr3JwKKTdGFgb/zuoaKZGplGteYlHbdd03z1P+LeUBAAA=",
+						"verbindungsAbschnitte": [
+							{
+								"risNotizen": [],
+								"himMeldungen": [],
+								"priorisierteMeldungen": [],
+								"externeBahnhofsinfoIdOrigin": "1071",
+								"externeBahnhofsinfoIdDestination": "4234",
+								"iceSprinterNote": "ICE Sprinter",
+								"abfahrtsOrt": "Berlin Hbf",
+								"startHalt": {
+									"extId": "8098160",
+									"name": "Berlin Hbf",
+									"abfahrt": {
+										"sollzeit": "2026-08-20T11:37:00"
+									}
+								},
+								"zielHalt": {
+									"extId": "8000261",
+									"name": "München Hbf",
+									"ankunft": {
+										"sollzeit": "2026-08-20T15:43:00"
+									}
+								},
+								"destinationCancelled": false,
+								"originCancelled": false,
+								"abfahrtsOrtExtId": "8098160",
+								"abschnittsDauer": 14760,
+								"abschnittsAnteil": 100,
+								"ankunftsOrt": "München Hbf",
+								"ankunftsOrtExtId": "8000261",
+								"auslastungsmeldungen": [
+									{
+										"klasse": "KLASSE_1",
+										"stufe": 1
+									},
+									{
+										"klasse": "KLASSE_2",
+										"stufe": 2
+									}
+								],
+								"abfahrt": {
+									"sollzeit": "2026-08-20T11:37:00"
+								},
+								"ankunft": {
+									"sollzeit": "2026-08-20T15:43:00"
+								},
+								"halte": [
+									{
+										"id": "A=1@O=Berlin Hbf@X=13369549@Y=52525589@U=80@L=8098160@i=U×008031922@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 0
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 0
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T11:37:00"
+										},
+										"gleis": "4",
+										"haltTyp": "PL",
+										"name": "Berlin Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "1071",
+										"extId": "8098160",
+										"himMeldungen": [],
+										"adminID": "80",
+										"routeIdx": 0,
+										"priorisierteMeldungen": []
+									},
+									{
+										"id": "A=1@O=Berlin Südkreuz@X=13365315@Y=52475043@U=80@L=8011113@i=U×008065971@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 2
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T11:43:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T11:41:00"
+										},
+										"gleis": "5",
+										"haltTyp": "PL",
+										"name": "Berlin Südkreuz",
+										"risNotizen": [
+											{
+												"key": "text.realtime.stop.exit.disabled",
+												"value": "Hält nur zum Einsteigen"
+											}
+										],
+										"bahnhofsInfoId": "4859",
+										"extId": "8011113",
+										"adminID": "80",
+										"routeIdx": 1,
+										"priorisierteMeldungen": [
+											{
+												"prioritaet": "NIEDRIG",
+												"text": "Hält nur zum Einsteigen"
+											}
+										]
+									},
+									{
+										"id": "A=1@O=Halle(Saale)Hbf@X=11987088@Y=51477510@U=80@L=8010159@i=U×008023002@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 2
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T12:45:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T12:43:00"
+										},
+										"gleis": "6",
+										"haltTyp": "PL",
+										"name": "Halle(Saale)Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "2498",
+										"extId": "8010159",
+										"adminID": "80",
+										"routeIdx": 2,
+										"priorisierteMeldungen": []
+									},
+									{
+										"id": "A=1@O=Erfurt Hbf@X=11037989@Y=50972352@U=80@L=8010101@i=U×008016043@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 2
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T13:14:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T13:12:00"
+										},
+										"gleis": "1",
+										"haltTyp": "PL",
+										"name": "Erfurt Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "1634",
+										"extId": "8010101",
+										"adminID": "80",
+										"routeIdx": 3,
+										"priorisierteMeldungen": []
+									}
+								],
+								"idx": 0,
+								"journeyId": "2|#VN#1#ST#1785786650#PI#0#ZI#234054#TA#0#DA#200826#1S#8098160#1T#1137#LS#8000261#LT#1543#PU#80#RT#1#CA#ICE#ZE#1507#ZB#ICE          1507#PC#0#FR#8098160#FT#1137#TO#8000261#TT#1543#",
+								"samePlatform": false,
+								"verkehrsmittel": {
+									"produktGattung": "ICE",
+									"kategorie": "ICE",
+									"name": "ICE 1507",
+									"nummer": "1507",
+									"richtung": "München Hbf",
+									"typ": "PUBLICTRANSPORT",
+									"zugattribute": [
+										{
+											"kategorie": "BEFÖRDERER",
+											"key": "BEF",
+											"value": "DB Fernverkehr AG"
+										},
+										{
+											"kategorie": "BORDBISTRO",
+											"key": "BR",
+											"value": "Bordrestaurant"
+										},
+										{
+											"kategorie": "SPRINTER",
+											"key": "IT",
+											"value": "ICE Sprinter"
+										},
+										{
+											"kategorie": "INFORMATION",
+											"key": "CK",
+											"value": "Komfort Check-in verfügbar - wenn möglich bitte einchecken"
+										}
+									],
+									"kurzText": "ICE",
+									"mittelText": "ICE 1507",
+									"langText": "ICE 1507"
+								}
+							}
+						],
+						"umstiegsAnzahl": 0,
+						"verbindungsDauerInSeconds": 14760,
+						"isAlternativeVerbindung": false,
+						"auslastungsmeldungen": [
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 1
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 2
+							}
+						],
+						"auslastungstexte": [
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 0,
+								"kurzText": "Keine Auslastungsinformation verfügbar"
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 0,
+								"kurzText": "Keine Auslastungsinformation verfügbar"
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 1,
+								"kurzText": "Geringe Auslastung erwartet"
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 1,
+								"kurzText": "Geringe Auslastung erwartet"
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 2,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz.",
+								"kurzText": "Mittlere Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 2,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz.",
+								"kurzText": "Mittlere Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 3,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung.",
+								"kurzText": "Hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 3,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung.",
+								"kurzText": "Hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 4,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 1. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 2. Klasse.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 1. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 2. Klasse."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 4,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 2. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 1. Klasse.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 2. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 1. Klasse."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 99,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 99,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung."
+							}
+						],
+						"himMeldungen": [],
+						"risNotizen": [],
+						"priorisierteMeldungen": [],
+						"reservierungsMeldungen": [],
+						"isAngebotseinholungNachgelagert": false,
+						"isAlterseingabeErforderlich": false,
+						"serviceDays": [
+							{
+								"lastDateInPeriod": "2026-08-24",
+								"regular": "nicht täglich",
+								"irregular": "5. bis 24. Aug 2026; nicht 8., 9. Aug",
+								"planningPeriodBegin": "2025-12-14",
+								"planningPeriodEnd": "2026-12-12",
+								"weekdays": [
+									"MO",
+									"DO",
+									"FR",
+									"SA",
+									"SO"
+								]
+							}
+						]
+					}
+				},
+				{
+					"abPreis": {
+						"betrag": 74.99,
+						"waehrung": "EUR",
+						"mwst": []
+					},
+					"klasse": "KLASSE_2",
+					"teilpreis": false,
+					"verbindung": {
+						"tripId": "3936ddc6_3",
+						"ctxRecon": "¶HKI¶T$A=1@O=Berlin Hbf@X=13369549@Y=52525589@L=8098160@a=128@$A=1@O=München Hbf@X=11558339@Y=48140229@L=8000261@a=128@$202608201237$202608201645$ICE          1009$$1$$$$$$¶KC¶#VE#2#CF#100#CA#0#CM#0#SICT#0#AM#49#AM2#0#RT#7#¶KCC¶I1ZFIzEjRVJHIzEjSElOIzAjRUNLIzM2MjE5N3wzNjIxOTd8MzYyNDQ1fDM2MjQ0NXwwfDB8NDg1fDM2MjE1N3wxfDB8MTA1MHwwfDB8LTIxNDc0ODM2NDgjR0FNIzIwMDgyNjEyMzcjClojVk4jMSNTVCMxNzg1Nzg2NjUwI1BJIzAjWkkjMjMyMDQ4I1RBIzAjREEjMjAwODI2IzFTIzgwOTgxNjAjMVQjMTIzNyNMUyM4MDAwMjYxI0xUIzE2NDUjUFUjODAjUlQjMSNDQSNJQ0UjWkUjMTAwOSNaQiNJQ0UgICAgICAgICAgMTAwOSNQQyMwI0ZSIzgwOTgxNjAjRlQjMTIzNyNUTyM4MDAwMjYxI1RUIzE2NDUj¶KRCC¶#VE#1#¶SC¶1_H4sIAAAAAAACA21R0UrDMBT9FbnPcyTpNttCoW5lqExXREURH7I22yppM5N0WEr/bG/+mLctjqEmEDjnXM6596aGvdDgAx16LgxAfFoE0XT4FA0pQ0KLD/BrUKWNuBWoMcImxGUENSQfsrwlKSN4kNoJnakUfHrh/YCZyldZgVVrLo34xcZapWVizVFdd4HndADvRTWXVi/Af63BVrs2J75fRpiSq7RF13czBHsuy64Hwhxo3roZZttN3xkZQCp2C5X0NjLD3uAyoOEymAots+LsarUOnwPqOBNvPPLCl2DM8I5dL3wMXBIu8KGUTkiIUcb2O5h3OVzrf41vvw5FshVHa4pujtNaj1w6IoydWBPcJv1rvRE2VrKSp3tD7kaVuhDVVJVFak6FmBsjM4N/Z3WJlEhUzDXPsahumuYb9YxpJ+UBAAA=",
+						"verbindungsAbschnitte": [
+							{
+								"risNotizen": [],
+								"himMeldungen": [],
+								"priorisierteMeldungen": [],
+								"externeBahnhofsinfoIdOrigin": "1071",
+								"externeBahnhofsinfoIdDestination": "4234",
+								"iceSprinterNote": "ICE Sprinter",
+								"abfahrtsOrt": "Berlin Hbf",
+								"startHalt": {
+									"extId": "8098160",
+									"name": "Berlin Hbf",
+									"abfahrt": {
+										"sollzeit": "2026-08-20T12:37:00"
+									}
+								},
+								"zielHalt": {
+									"extId": "8000261",
+									"name": "München Hbf",
+									"ankunft": {
+										"sollzeit": "2026-08-20T16:45:00"
+									}
+								},
+								"destinationCancelled": false,
+								"originCancelled": false,
+								"abfahrtsOrtExtId": "8098160",
+								"abschnittsDauer": 14880,
+								"abschnittsAnteil": 100,
+								"ankunftsOrt": "München Hbf",
+								"ankunftsOrtExtId": "8000261",
+								"auslastungsmeldungen": [
+									{
+										"klasse": "KLASSE_1",
+										"stufe": 1
+									},
+									{
+										"klasse": "KLASSE_2",
+										"stufe": 2
+									}
+								],
+								"abfahrt": {
+									"sollzeit": "2026-08-20T12:37:00"
+								},
+								"ankunft": {
+									"sollzeit": "2026-08-20T16:45:00"
+								},
+								"halte": [
+									{
+										"id": "A=1@O=Berlin Hbf@X=13369549@Y=52525589@U=80@L=8098160@i=U×008031922@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 0
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 0
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T12:37:00"
+										},
+										"gleis": "4",
+										"haltTyp": "PL",
+										"name": "Berlin Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "1071",
+										"extId": "8098160",
+										"himMeldungen": [],
+										"adminID": "80",
+										"routeIdx": 0,
+										"priorisierteMeldungen": []
+									},
+									{
+										"id": "A=1@O=Berlin Südkreuz@X=13365315@Y=52475043@U=80@L=8011113@i=U×008065971@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 2
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T12:43:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T12:41:00"
+										},
+										"gleis": "5",
+										"haltTyp": "PL",
+										"name": "Berlin Südkreuz",
+										"risNotizen": [
+											{
+												"key": "text.realtime.stop.exit.disabled",
+												"value": "Hält nur zum Einsteigen"
+											}
+										],
+										"bahnhofsInfoId": "4859",
+										"extId": "8011113",
+										"adminID": "80",
+										"routeIdx": 1,
+										"priorisierteMeldungen": [
+											{
+												"prioritaet": "NIEDRIG",
+												"text": "Hält nur zum Einsteigen"
+											}
+										]
+									},
+									{
+										"id": "A=1@O=Halle(Saale)Hbf@X=11987088@Y=51477510@U=80@L=8010159@i=U×008023002@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 2
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T13:45:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T13:43:00"
+										},
+										"gleis": "6",
+										"haltTyp": "PL",
+										"name": "Halle(Saale)Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "2498",
+										"extId": "8010159",
+										"adminID": "80",
+										"routeIdx": 2,
+										"priorisierteMeldungen": []
+									},
+									{
+										"id": "A=1@O=Erfurt Hbf@X=11037989@Y=50972352@U=80@L=8010101@i=U×008016043@",
+										"auslastungsmeldungen": [
+											{
+												"klasse": "KLASSE_1",
+												"stufe": 1
+											},
+											{
+												"klasse": "KLASSE_2",
+												"stufe": 2
+											}
+										],
+										"abfahrt": {
+											"sollzeit": "2026-08-20T14:14:00"
+										},
+										"ankunft": {
+											"sollzeit": "2026-08-20T14:12:00"
+										},
+										"gleis": "1",
+										"haltTyp": "PL",
+										"name": "Erfurt Hbf",
+										"risNotizen": [],
+										"bahnhofsInfoId": "1634",
+										"extId": "8010101",
+										"adminID": "80",
+										"routeIdx": 3,
+										"priorisierteMeldungen": []
+									}
+								],
+								"idx": 0,
+								"journeyId": "2|#VN#1#ST#1785786650#PI#0#ZI#232048#TA#0#DA#200826#1S#8098160#1T#1237#LS#8000261#LT#1645#PU#80#RT#1#CA#ICE#ZE#1009#ZB#ICE          1009#PC#0#FR#8098160#FT#1237#TO#8000261#TT#1645#",
+								"samePlatform": false,
+								"verkehrsmittel": {
+									"produktGattung": "ICE",
+									"kategorie": "ICE",
+									"name": "ICE 1009",
+									"nummer": "1009",
+									"richtung": "München Hbf",
+									"typ": "PUBLICTRANSPORT",
+									"zugattribute": [
+										{
+											"kategorie": "BEFÖRDERER",
+											"key": "BEF",
+											"value": "DB Fernverkehr AG"
+										},
+										{
+											"kategorie": "BORDBISTRO",
+											"key": "BR",
+											"value": "Bordrestaurant"
+										},
+										{
+											"kategorie": "SPRINTER",
+											"key": "IT",
+											"value": "ICE Sprinter"
+										},
+										{
+											"kategorie": "INFORMATION",
+											"key": "CK",
+											"value": "Komfort Check-in verfügbar - wenn möglich bitte einchecken"
+										}
+									],
+									"kurzText": "ICE",
+									"mittelText": "ICE 1009",
+									"langText": "ICE 1009"
+								}
+							}
+						],
+						"umstiegsAnzahl": 0,
+						"verbindungsDauerInSeconds": 14880,
+						"isAlternativeVerbindung": false,
+						"auslastungsmeldungen": [
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 1
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 2
+							}
+						],
+						"auslastungstexte": [
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 0,
+								"kurzText": "Keine Auslastungsinformation verfügbar"
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 0,
+								"kurzText": "Keine Auslastungsinformation verfügbar"
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 1,
+								"kurzText": "Geringe Auslastung erwartet"
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 1,
+								"kurzText": "Geringe Auslastung erwartet"
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 2,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz.",
+								"kurzText": "Mittlere Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 2,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz.",
+								"kurzText": "Mittlere Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 3,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung.",
+								"kurzText": "Hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 3,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung.",
+								"kurzText": "Hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 4,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 1. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 2. Klasse.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 1. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 2. Klasse."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 4,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 2. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 1. Klasse.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 2. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 1. Klasse."
+							},
+							{
+								"klasse": "KLASSE_1",
+								"stufe": 99,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung."
+							},
+							{
+								"klasse": "KLASSE_2",
+								"stufe": 99,
+								"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung.",
+								"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+								"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung."
+							}
+						],
+						"himMeldungen": [],
+						"risNotizen": [],
+						"priorisierteMeldungen": [],
+						"reservierungsMeldungen": [],
+						"isAngebotseinholungNachgelagert": false,
+						"isAlterseingabeErforderlich": false,
+						"serviceDays": [
+							{
+								"lastDateInPeriod": "2026-10-11",
+								"regular": "nicht täglich",
+								"irregular": "5. Aug bis 11. Okt 2026; nicht 8., 9. Aug",
+								"planningPeriodBegin": "2025-12-14",
+								"planningPeriodEnd": "2026-12-12",
+								"weekdays": [
+									"MO",
+									"DI",
+									"MI",
+									"DO",
+									"FR",
+									"SA",
+									"SO"
+								]
+							}
+						]
+					}
+				}
+			],
+			"nachrichten": []
+		}
+	],
+	"nachrichten": []
+}

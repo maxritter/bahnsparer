@@ -1,0 +1,128 @@
+name: CI app
+
+# The app half of the dev lane. Split out of ci.yml so a commit that only touches
+# `site/`, `docs/` or the rules stops paying for app runners. The two automatic
+# jobs keep deterministic source and browser behavior checks. Pixel snapshots
+# live in visual-qa.yml and slow native UI work lives in native-e2e.yml, so a
+# deliberate visual or device run never repeats or cancels these required jobs.
+#
+# The same rules as ci.yml apply and are not repeated here: no secrets, never
+# `pull_request_target`, third-party actions pinned by commit SHA, and `push`
+# limited to main so a branch with an open PR is not billed twice.
+#
+# ⛔ `paths` MUST list this file itself. Without it, editing the workflow that
+# builds the app does not run the workflow that builds the app, and a broken
+# edit is only found on the next unrelated app commit.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/ci-app.yml'
+  pull_request:
+    paths:
+      - 'app/**'
+      - '.github/workflows/ci-app.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-app-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: App - source, unit, build, security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      # Keep this in an already billed app job. As a separate 16-second job it
+      # was rounded up to one full Actions minute on every app push.
+      - name: Capacitor security scan
+        run: npx -y @capgo/capgo-sec@1.1.3 scan
+
+      - run: npm ci
+
+      # Keep the repository commands visible here. The former Fastlane lane did
+      # nothing beyond forwarding these three commands, but booted Ruby and
+      # Bundler on every app push.
+      - run: npm run check:source && npm run images:check && npm run build
+
+      # When the private design and website mirrors exist in the checkout, verify
+      # they remain in sync with app/src.
+      - name: Design mirror in sync
+        working-directory: ${{ github.workspace }}
+        run: |
+          if [ -d design/app ] && [ -d site/src ] && [ -d .agents/skills/bahnsparer-design-sync/scripts ]; then
+            node .agents/skills/bahnsparer-design-sync/scripts/gallery-check.mjs design/app/*.dc.html
+            node .agents/skills/bahnsparer-design-sync/scripts/label-check.mjs design/app/*.dc.html
+            node .agents/skills/bahnsparer-design-sync/scripts/compare-tokens.mjs design/system/tokens/colors.css app/src/styles.css site/src/styles.css
+          fi
+
+  browser:
+    name: App - layout and browser E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci
+
+      # The hosted runner lists Azure's mirror before Ubuntu's canonical
+      # archive. If Azure stops responding, apt can keep package downloads on
+      # that dead mirror even after its metadata fallback succeeded. Verify the
+      # canonical fallback exists, then remove only the unreliable entry before
+      # Playwright asks apt for browser dependencies.
+      - name: Select stable Ubuntu mirror for browser dependencies
+        run: |
+          grep -Fq 'https://archive.ubuntu.com/ubuntu/' /etc/apt/apt-mirrors.txt
+          sudo sed -i '\|azure.archive.ubuntu.com/ubuntu/|d' /etc/apt/apt-mirrors.txt
+
+      - run: npx playwright install --with-deps chromium
+
+      # The browser-backed layout suite used to hide at the end of `check`.
+      # Keep it beside the only Chromium installation instead of making the
+      # source job install a second browser before both jobs can finish.
+      - run: npm run test:layout
+
+      # Deterministic browser E2E keeps the shared Suche -> Preise -> Fahrten
+      # contracts independent of DB availability and request budgets.
+      - run: npm run test:e2e:browser
+
+      # The browser configuration already captures traces and screenshots only
+      # on failure. Upload that bounded evidence then; green-run artifacts add
+      # storage and time without helping a release decision.
+      - name: Upload browser E2E evidence
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: app-browser-e2e-${{ github.run_id }}
+          path: tmp/playwright/app-e2e-results
+          if-no-files-found: warn
+          retention-days: 7

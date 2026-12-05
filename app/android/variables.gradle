@@ -1,0 +1,33 @@
+ext {
+    // Android 7.0. Capacitor 8's own floor - @capacitor/android 8 and
+    // @capacitor/background-runner 3 both default to 24 and neither is built
+    // against anything lower. It drops Android 6.0 Marshmallow (2015).
+    minSdkVersion = 24
+    // Android 16. Play refuses an update whose target API level is more than a
+    // year behind the newest Android release, and from 2026-08-31 that floor is
+    // 36 - so this is a shipping requirement, not a modernisation.
+    //
+    // Every Capacitor module reads these off rootProject.ext (see
+    // node_modules/@capacitor/android/capacitor/build.gradle), so the app and
+    // its plugins move together and there is nothing else to bump.
+    //
+    // Raising them means adopting Android 16's targetSdk behaviour changes; the
+    // three that touch this app are recorded in bahnsparer-android.md.
+    compileSdkVersion = 36
+    targetSdkVersion = 36
+    // Everything below is Capacitor 8's published minimum set. They are not
+    // independent preferences: capacitor-android 8 and the v8 plugins declare
+    // these same numbers as their own defaults, so lowering one here silently
+    // downgrades a dependency the plugin was compiled against.
+    androidxActivityVersion = '1.11.0'
+    androidxAppCompatVersion = '1.7.1'
+    androidxCoordinatorLayoutVersion = '1.3.0'
+    androidxCoreVersion = '1.17.0'
+    androidxFragmentVersion = '1.8.9'
+    coreSplashScreenVersion = '1.2.0'
+    androidxWebkitVersion = '1.14.0'
+    junitVersion = '4.13.2'
+    androidxJunitVersion = '1.3.0'
+    androidxEspressoCoreVersion = '3.7.0'
+    cordovaAndroidVersion = '14.0.1'
+}

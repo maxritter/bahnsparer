@@ -1,0 +1,840 @@
+{
+	"verbindungen": [
+		{
+			"ctxRecon": "¶HKI¶T$A=1@O=Berlin Hbf@X=13369549@Y=52525589@L=8098160@a=128@$A=1@O=München Hbf@X=11558339@Y=48140229@L=8000261@a=128@$202608200836$202608201246$ICE          1005$$1$$$$$$¶KC¶#VE#2#CF#100#CA#0#CM#0#SICT#0#AM#81#AM2#0#RT#7#¶KCC¶I1ZFIzEjRVJHIzEjSElOIzAjRUNLIzM2MTk1NnwzNjE5NTZ8MzYyMjA2fDM2MjIwNnwwfDB8NjYwMjF8MzYxOTE3fDF8MHwxMDQyfDB8MHwtMjE0NzQ4MzY0OCNHQU0jMjAwODI2MDgzNiMKWiNWTiMxI1NUIzE3ODU3ODY2NTAjUEkjMCNaSSMyMzIwMDIjVEEjMCNEQSMyMDA4MjYjMVMjODAxMTEwMiMxVCM4MjYjTFMjODAwMDI2MSNMVCMxMjQ2I1BVIzgwI1JUIzEjQ0EjSUNFI1pFIzEwMDUjWkIjSUNFICAgICAgICAgIDEwMDUjUEMjMCNGUiM4MDk4MTYwI0ZUIzgzNiNUTyM4MDAwMjYxI1RUIzEyNDYj¶KRCC¶#VE#1#MRTF#¶SC¶1_H4sIAAAAAAACA22Q0UrDMBSGX0XOdR1J2o62UKhdGSrTlTFFES/imm2VtJlpOiylb7Y7X8zTFmWgCYT8f/585yQtHIWGAOjE98AC8WlQJPHkMZlQhoYWHxC0UNbFHALX6jcxBMQCVZuEG4FpRtiUeIzAYK7zojeJR3CgtR0Il9SC97KZS6MXELy0YJpDH0tXywRDhcp6dXM/Q3Hksu4VJcyG7nVoarbfjWCsnInDQm1GjMwzTF6FNFqGsdAyLy+u37bRU0hte+q7jh89hy7D6Xp+9BB6JFrgQimdkghLVWZ8wnyow7X+F3z3dSo3e/GLpkiz7R7teNQhjJ2hCX4G/YveCZOs1hAYXYtBpUo22C0mtlxWo3eral2KJlZ1mVXnBymvKplX5ue+2KiUa15gqO267hvrqc6exAEAAA==",
+			"umstiegsAnzahl": 0,
+			"verbindungsDauerInSeconds": 15000,
+			"hasTeilpreis": false,
+			"verbindungsAbschnitte": [
+				{
+					"startHalt": {
+						"extId": "8098160",
+						"name": "Berlin Hbf",
+						"abfahrt": {
+							"sollzeit": "2026-08-20T08:36:00"
+						}
+					},
+					"zielHalt": {
+						"extId": "8000261",
+						"name": "München Hbf",
+						"ankunft": {
+							"sollzeit": "2026-08-20T12:46:00"
+						}
+					},
+					"auslastungsmeldungen": [
+						{
+							"klasse": "KLASSE_1",
+							"stufe": 1
+						},
+						{
+							"klasse": "KLASSE_2",
+							"stufe": 2
+						}
+					],
+					"halte": [
+						{
+							"id": "A=1@O=Berlin Hbf@X=13369549@Y=52525589@U=80@L=8098160@i=U×008031922@",
+							"auslastungsmeldungen": [
+								{
+									"klasse": "KLASSE_1",
+									"stufe": 0
+								},
+								{
+									"klasse": "KLASSE_2",
+									"stufe": 0
+								}
+							],
+							"abfahrt": {
+								"sollzeit": "2026-08-20T08:36:00"
+							},
+							"gleis": "4",
+							"haltTyp": "PL",
+							"name": "Berlin Hbf",
+							"risNotizen": [],
+							"bahnhofsInfoId": "1071",
+							"extId": "8098160",
+							"himMeldungen": [],
+							"adminID": "80",
+							"routeIdx": 1,
+							"priorisierteMeldungen": []
+						},
+						{
+							"id": "A=1@O=Berlin Südkreuz@X=13365315@Y=52475043@U=80@L=8011113@i=U×008065971@",
+							"auslastungsmeldungen": [
+								{
+									"klasse": "KLASSE_1",
+									"stufe": 1
+								},
+								{
+									"klasse": "KLASSE_2",
+									"stufe": 2
+								}
+							],
+							"abfahrt": {
+								"sollzeit": "2026-08-20T08:42:00"
+							},
+							"ankunft": {
+								"sollzeit": "2026-08-20T08:40:00"
+							},
+							"gleis": "5",
+							"haltTyp": "PL",
+							"name": "Berlin Südkreuz",
+							"risNotizen": [
+								{
+									"key": "text.realtime.stop.exit.disabled",
+									"value": "Hält nur zum Einsteigen"
+								}
+							],
+							"bahnhofsInfoId": "4859",
+							"extId": "8011113",
+							"adminID": "80",
+							"routeIdx": 2,
+							"priorisierteMeldungen": [
+								{
+									"prioritaet": "NIEDRIG",
+									"text": "Hält nur zum Einsteigen"
+								}
+							]
+						}
+					],
+					"verkehrsmittel": {
+						"produktGattung": "ICE",
+						"kategorie": "ICE",
+						"name": "ICE 1005",
+						"nummer": "1005",
+						"richtung": "München Hbf",
+						"typ": "PUBLICTRANSPORT",
+						"zugattribute": [
+							{
+								"kategorie": "BEFÖRDERER",
+								"key": "BEF",
+								"value": "DB Fernverkehr AG"
+							},
+							{
+								"kategorie": "BORDBISTRO",
+								"key": "BR",
+								"value": "Bordrestaurant",
+								"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+							},
+							{
+								"kategorie": "SPRINTER",
+								"key": "IT",
+								"value": "ICE Sprinter",
+								"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+							},
+							{
+								"kategorie": "INFORMATION",
+								"key": "CK",
+								"value": "Komfort Check-in verfügbar - wenn möglich bitte einchecken",
+								"teilstreckenHinweis": "(Berlin Hbf - München Hbf)"
+							}
+						],
+						"kurzText": "ICE",
+						"mittelText": "ICE 1005",
+						"langText": "ICE 1005"
+					}
+				}
+			],
+			"reiseAngebote": [
+				{
+					"name": "Super Sparpreis",
+					"klasse": "KLASSE_2",
+					"preis": {
+						"betrag": 75.99,
+						"waehrung": "EUR",
+						"mwst": [
+							{
+								"betrag": {
+									"betrag": 4.97,
+									"waehrung": "EUR"
+								},
+								"brutto": {
+									"betrag": 75.99,
+									"waehrung": "EUR"
+								},
+								"netto": {
+									"betrag": 71.02,
+									"waehrung": "EUR"
+								},
+								"literal": "D",
+								"satz": 7
+							}
+						]
+					},
+					"teilpreis": false,
+					"konditionsAnzeigen": [
+						{
+							"anzeigeUeberschrift": "Zugwahl",
+							"iconId": "202",
+							"prioritaet": 1,
+							"textKurz": "Zugbindung",
+							"textLang": "Sie können alle Züge nutzen, die auf Ihrer Fahrkarte angegeben sind. Ihre Fahrkarte stellt einen durchgehenden Beförderungsvertrag (Durchgangsfahrkarte) je Richtung dar. Im Fahrgastrechtsfall werden Ansprüche grundsätzlich für das gesamte Ticket betrachtet. Für Fahrkarten inklusive City-Ticket gelten Sonderregeln, siehe dort."
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "202",
+							"prioritaet": 2,
+							"textKurz": "Stornierung ausgeschlossen",
+							"textLang": "Eine Stornierung Ihrer Fahrkarte ist ausgeschlossen."
+						},
+						{
+							"anzeigeUeberschrift": "Kein City-Ticket",
+							"iconId": "202",
+							"prioritaet": 3,
+							"textKurz": "Kein City-Ticket",
+							"textLang": "Ihre Fahrkarte enthält kein City-Ticket."
+						}
+					]
+				},
+				{
+					"name": "Super Sparpreis",
+					"klasse": "KLASSE_1",
+					"preis": {
+						"betrag": 99.99,
+						"waehrung": "EUR",
+						"mwst": [
+							{
+								"betrag": {
+									"betrag": 6.54,
+									"waehrung": "EUR"
+								},
+								"brutto": {
+									"betrag": 99.99,
+									"waehrung": "EUR"
+								},
+								"netto": {
+									"betrag": 93.45,
+									"waehrung": "EUR"
+								},
+								"literal": "D",
+								"satz": 7
+							}
+						]
+					},
+					"teilpreis": false,
+					"konditionsAnzeigen": [
+						{
+							"anzeigeUeberschrift": "Zugwahl",
+							"iconId": "202",
+							"prioritaet": 1,
+							"textKurz": "Zugbindung",
+							"textLang": "Sie können alle Züge nutzen, die auf Ihrer Fahrkarte angegeben sind. Ihre Fahrkarte stellt einen durchgehenden Beförderungsvertrag (Durchgangsfahrkarte) je Richtung dar. Im Fahrgastrechtsfall werden Ansprüche grundsätzlich für das gesamte Ticket betrachtet. Für Fahrkarten inklusive City-Ticket gelten Sonderregeln, siehe dort."
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "202",
+							"prioritaet": 2,
+							"textKurz": "Stornierung ausgeschlossen",
+							"textLang": "Eine Stornierung Ihrer Fahrkarte ist ausgeschlossen."
+						},
+						{
+							"anzeigeUeberschrift": "Kein City-Ticket",
+							"iconId": "202",
+							"prioritaet": 3,
+							"textKurz": "Kein City-Ticket",
+							"textLang": "Ihre Fahrkarte enthält kein City-Ticket."
+						},
+						{
+							"anzeigeUeberschrift": "Kein Zutritt zur DB Lounge",
+							"iconId": "202",
+							"prioritaet": 5,
+							"textKurz": "Kein Zutritt zur DB Lounge",
+							"textLang": "Ihre Fahrkarte berechtigt nicht zur Nutzung der DB Lounge."
+						}
+					]
+				},
+				{
+					"name": "Sparpreis",
+					"klasse": "KLASSE_2",
+					"preis": {
+						"betrag": 84.99,
+						"waehrung": "EUR",
+						"mwst": [
+							{
+								"betrag": {
+									"betrag": 5.56,
+									"waehrung": "EUR"
+								},
+								"brutto": {
+									"betrag": 84.99,
+									"waehrung": "EUR"
+								},
+								"netto": {
+									"betrag": 79.43,
+									"waehrung": "EUR"
+								},
+								"literal": "D",
+								"satz": 7
+							}
+						]
+					},
+					"teilpreis": false,
+					"konditionsAnzeigen": [
+						{
+							"anzeigeUeberschrift": "Zugwahl",
+							"iconId": "202",
+							"prioritaet": 1,
+							"textKurz": "Zugbindung",
+							"textLang": "Sie können alle Züge nutzen, die auf Ihrer Fahrkarte angegeben sind. Ihre Fahrkarte stellt einen durchgehenden Beförderungsvertrag (Durchgangsfahrkarte) je Richtung dar. Im Fahrgastrechtsfall werden Ansprüche grundsätzlich für das gesamte Ticket betrachtet. Für Fahrkarten inklusive City-Ticket gelten Sonderregeln, siehe dort."
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "201",
+							"prioritaet": 2,
+							"textKurz": "Stornierung vor 1. Geltungstag kostenpflichtig",
+							"textLang": "Sie können Ihre Fahrkarte bis einschließlich 19.08.2026 gegen 10,00 € Entgelt stornieren. Über den verbleibenden Betrag erhalten Sie einen Gutschein. Danach ist eine Stornierung ausgeschlossen."
+						},
+						{
+							"anzeigeUeberschrift": "Kein City-Ticket",
+							"iconId": "202",
+							"prioritaet": 3,
+							"textKurz": "Kein City-Ticket",
+							"textLang": "Ihre Fahrkarte enthält kein City-Ticket."
+						}
+					]
+				},
+				{
+					"name": "Sparpreis",
+					"klasse": "KLASSE_1",
+					"preis": {
+						"betrag": 112.99,
+						"waehrung": "EUR",
+						"mwst": [
+							{
+								"betrag": {
+									"betrag": 7.39,
+									"waehrung": "EUR"
+								},
+								"brutto": {
+									"betrag": 112.99,
+									"waehrung": "EUR"
+								},
+								"netto": {
+									"betrag": 105.6,
+									"waehrung": "EUR"
+								},
+								"literal": "D",
+								"satz": 7
+							}
+						]
+					},
+					"teilpreis": false,
+					"konditionsAnzeigen": [
+						{
+							"anzeigeUeberschrift": "Zugwahl",
+							"iconId": "202",
+							"prioritaet": 1,
+							"textKurz": "Zugbindung",
+							"textLang": "Sie können alle Züge nutzen, die auf Ihrer Fahrkarte angegeben sind. Ihre Fahrkarte stellt einen durchgehenden Beförderungsvertrag (Durchgangsfahrkarte) je Richtung dar. Im Fahrgastrechtsfall werden Ansprüche grundsätzlich für das gesamte Ticket betrachtet. Für Fahrkarten inklusive City-Ticket gelten Sonderregeln, siehe dort."
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "201",
+							"prioritaet": 2,
+							"textKurz": "Stornierung vor 1. Geltungstag kostenpflichtig",
+							"textLang": "Sie können Ihre Fahrkarte bis einschließlich 19.08.2026 gegen 10,00 € Entgelt stornieren. Über den verbleibenden Betrag erhalten Sie einen Gutschein. Danach ist eine Stornierung ausgeschlossen."
+						},
+						{
+							"anzeigeUeberschrift": "Kein City-Ticket",
+							"iconId": "202",
+							"prioritaet": 3,
+							"textKurz": "Kein City-Ticket",
+							"textLang": "Ihre Fahrkarte enthält kein City-Ticket."
+						},
+						{
+							"anzeigeUeberschrift": "Kein Zutritt zur DB Lounge",
+							"iconId": "202",
+							"prioritaet": 5,
+							"textKurz": "Kein Zutritt zur DB Lounge",
+							"textLang": "Ihre Fahrkarte berechtigt nicht zur Nutzung der DB Lounge."
+						}
+					]
+				},
+				{
+					"name": "Super Sparpreis",
+					"klasse": "KLASSE_2",
+					"preis": {
+						"betrag": 56.99,
+						"waehrung": "EUR",
+						"mwst": [
+							{
+								"betrag": {
+									"betrag": 3.73,
+									"waehrung": "EUR"
+								},
+								"brutto": {
+									"betrag": 56.99,
+									"waehrung": "EUR"
+								},
+								"netto": {
+									"betrag": 53.26,
+									"waehrung": "EUR"
+								},
+								"literal": "D",
+								"satz": 7
+							}
+						]
+					},
+					"teilpreis": false,
+					"konditionsAnzeigen": [
+						{
+							"kategorie": "STREICHPREIS",
+							"anzeigeUeberschrift": "Rabatt",
+							"iconId": "STREICHPREIS",
+							"prioritaet": 0,
+							"textKurz": "19,00 € Ersparnis durch BahnCard Rabatt",
+							"textLang": "19,00 € Ersparnis durch BahnCard Rabatt"
+						},
+						{
+							"anzeigeUeberschrift": "Zugwahl",
+							"iconId": "202",
+							"prioritaet": 1,
+							"textKurz": "Zugbindung",
+							"textLang": "Sie können alle Züge nutzen, die auf Ihrer Fahrkarte angegeben sind. Ihre Fahrkarte stellt einen durchgehenden Beförderungsvertrag (Durchgangsfahrkarte) je Richtung dar. Im Fahrgastrechtsfall werden Ansprüche grundsätzlich für das gesamte Ticket betrachtet. Für Fahrkarten inklusive City-Ticket gelten Sonderregeln, siehe dort."
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "202",
+							"prioritaet": 2,
+							"textKurz": "Stornierung ausgeschlossen",
+							"textLang": "Eine Stornierung Ihrer Fahrkarte ist ausgeschlossen."
+						},
+						{
+							"anzeigeUeberschrift": "Kein City-Ticket",
+							"iconId": "202",
+							"prioritaet": 3,
+							"textKurz": "Kein City-Ticket",
+							"textLang": "Ihre Fahrkarte enthält kein City-Ticket."
+						}
+					]
+				},
+				{
+					"name": "Probe BahnCard 25",
+					"klasse": "KLASSE_2",
+					"preis": {
+						"betrag": 19.9,
+						"waehrung": "EUR",
+						"mwst": [
+							{
+								"betrag": {
+									"betrag": 1.3,
+									"waehrung": "EUR"
+								},
+								"brutto": {
+									"betrag": 19.9,
+									"waehrung": "EUR"
+								},
+								"netto": {
+									"betrag": 18.6,
+									"waehrung": "EUR"
+								},
+								"literal": "D",
+								"satz": 7
+							}
+						]
+					},
+					"teilpreis": false,
+					"konditionsAnzeigen": [
+						{
+							"anzeigeUeberschrift": "Sofort sparen",
+							"iconId": "201",
+							"prioritaet": 0,
+							"textKurz": "Sofort und für 3 Monate sparen: die Probe BahnCard lohnt sich oft schon ab der 1. Fahrt",
+							"textLang": "Sofort und für 3 Monate sparen: die Probe BahnCard lohnt sich oft schon ab der 1. Fahrt"
+						},
+						{
+							"anzeigeUeberschrift": "25 % Rabatt",
+							"iconId": "201",
+							"prioritaet": 1,
+							"textKurz": "25 % Rabatt auf alle Super Spar-, Spar- und Flexpreise",
+							"textLang": "25 % Rabatt auf alle Super Spar-, Spar- und Flexpreise"
+						},
+						{
+							"anzeigeUeberschrift": "Digitale BahnCard",
+							"iconId": "201",
+							"prioritaet": 2,
+							"textKurz": "BahnCard digital in den Navigator laden und sofort nutzen",
+							"textLang": "BahnCard digital in den Navigator laden und sofort nutzen"
+						},
+						{
+							"anzeigeUeberschrift": "Kündigungsfrist",
+							"iconId": "202",
+							"prioritaet": 4,
+							"textKurz": "Kündigungsfrist 4 Wochen vor Laufzeitende in Textform",
+							"textLang": "Kündigungsfrist 4 Wochen vor Laufzeitende in Textform"
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "202",
+							"prioritaet": 7,
+							"textKurz": "Stornierung ausgeschlossen",
+							"textLang": "Eine Stornierung Ihrer BahnCard ist ausgeschlossen"
+						}
+					]
+				},
+				{
+					"name": "Flexpreis",
+					"klasse": "KLASSE_2",
+					"preis": {
+						"betrag": 173.9,
+						"waehrung": "EUR",
+						"mwst": [
+							{
+								"betrag": {
+									"betrag": 11.38,
+									"waehrung": "EUR"
+								},
+								"brutto": {
+									"betrag": 173.9,
+									"waehrung": "EUR"
+								},
+								"netto": {
+									"betrag": 162.52,
+									"waehrung": "EUR"
+								},
+								"literal": "D",
+								"satz": 7
+							}
+						]
+					},
+					"teilpreis": false,
+					"konditionsAnzeigen": [
+						{
+							"anzeigeUeberschrift": "Zugwahl",
+							"iconId": "201",
+							"prioritaet": 1,
+							"textKurz": "Freie Zugwahl",
+							"textLang": "Mit Ihrer ICE-Fahrkarte können Sie alle Züge nutzen. Ihre Fahrkarte stellt einen durchgehenden Beförderungsvertrag (Durchgangsfahrkarte) je Richtung dar. Im Fahrgastrechtsfall werden Ansprüche grundsätzlich für das gesamte Ticket betrachtet. Für Fahrkarten inklusive City-Ticket gelten Sonderregeln; siehe dort."
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "201",
+							"prioritaet": 2,
+							"textKurz": "Stornierung vor 1. Geltungstag kostenfrei",
+							"textLang": "Sie können Ihre Fahrkarte bis einschließlich 19.08.2026 kostenfrei stornieren. Danach ist eine Stornierung gegen 30,00 € Entgelt möglich."
+						},
+						{
+							"kategorie": "PLUS_CITY",
+							"anzeigeUeberschrift": "City-Ticket",
+							"iconId": "201",
+							"prioritaet": 3,
+							"textKurz": "City-Ticket in Berlin und München inklusive",
+							"textLang": "Ihre Fahrkarte enthält ein City-Ticket in Berlin, Tarifbereiche A und B und München, Stadtgebiet München (Zone M). Das City-Ticket gilt in Verbindung mit Ihrem Fernverkehrsticket nur bei ausschließlicher und durchgehender Nutzung des SPNV (z.B. S-Bahn-, RE-, RB-Züge) als Durchgangsfahrkarte."
+						}
+					]
+				},
+				{
+					"name": "Flexpreis",
+					"klasse": "KLASSE_1",
+					"preis": {
+						"betrag": 321.7,
+						"waehrung": "EUR",
+						"mwst": [
+							{
+								"betrag": {
+									"betrag": 21.05,
+									"waehrung": "EUR"
+								},
+								"brutto": {
+									"betrag": 321.7,
+									"waehrung": "EUR"
+								},
+								"netto": {
+									"betrag": 300.65,
+									"waehrung": "EUR"
+								},
+								"literal": "D",
+								"satz": 7
+							}
+						]
+					},
+					"teilpreis": false,
+					"konditionsAnzeigen": [
+						{
+							"anzeigeUeberschrift": "Zugwahl",
+							"iconId": "201",
+							"prioritaet": 1,
+							"textKurz": "Freie Zugwahl",
+							"textLang": "Mit Ihrer ICE-Fahrkarte können Sie alle Züge nutzen. Ihre Fahrkarte stellt einen durchgehenden Beförderungsvertrag (Durchgangsfahrkarte) je Richtung dar. Im Fahrgastrechtsfall werden Ansprüche grundsätzlich für das gesamte Ticket betrachtet. Für Fahrkarten inklusive City-Ticket gelten Sonderregeln; siehe dort."
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "201",
+							"prioritaet": 2,
+							"textKurz": "Stornierung vor 1. Geltungstag kostenfrei",
+							"textLang": "Sie können Ihre Fahrkarte bis einschließlich 19.08.2026 kostenfrei stornieren. Danach ist eine Stornierung gegen 30,00 € Entgelt möglich."
+						},
+						{
+							"kategorie": "PLUS_CITY",
+							"anzeigeUeberschrift": "City-Ticket",
+							"iconId": "201",
+							"prioritaet": 3,
+							"textKurz": "City-Ticket in Berlin und München inklusive",
+							"textLang": "Ihre Fahrkarte enthält ein City-Ticket in Berlin, Tarifbereiche A und B und München, Stadtgebiet München (Zone M). Das City-Ticket gilt in Verbindung mit Ihrem Fernverkehrsticket nur bei ausschließlicher und durchgehender Nutzung des SPNV (z.B. S-Bahn-, RE-, RB-Züge) als Durchgangsfahrkarte."
+						},
+						{
+							"anzeigeUeberschrift": "Zutritt zur DB Lounge",
+							"iconId": "201",
+							"prioritaet": 5,
+							"textKurz": "Zutritt zur DB Lounge",
+							"textLang": "Ihre Fahrkarte berechtigt zur Nutzung der DB Lounge."
+						},
+						{
+							"kategorie": "RESERVIERUNG_INKLUSIVE",
+							"anzeigeUeberschrift": "Sitzplatz",
+							"iconId": "201",
+							"prioritaet": 10,
+							"textKurz": "Sitzplatz inklusive",
+							"textLang": "Ihre Fahrkarte enthält eine kostenfreie Sitzplatzreservierung."
+						}
+					]
+				},
+				{
+					"name": "Sparpreis",
+					"klasse": "KLASSE_2",
+					"preis": {
+						"betrag": 63.74,
+						"waehrung": "EUR",
+						"mwst": [
+							{
+								"betrag": {
+									"betrag": 4.17,
+									"waehrung": "EUR"
+								},
+								"brutto": {
+									"betrag": 63.74,
+									"waehrung": "EUR"
+								},
+								"netto": {
+									"betrag": 59.57,
+									"waehrung": "EUR"
+								},
+								"literal": "D",
+								"satz": 7
+							}
+						]
+					},
+					"teilpreis": false,
+					"konditionsAnzeigen": [
+						{
+							"kategorie": "STREICHPREIS",
+							"anzeigeUeberschrift": "Rabatt",
+							"iconId": "STREICHPREIS",
+							"prioritaet": 0,
+							"textKurz": "21,25 € Ersparnis durch BahnCard Rabatt",
+							"textLang": "21,25 € Ersparnis durch BahnCard Rabatt"
+						},
+						{
+							"anzeigeUeberschrift": "Zugwahl",
+							"iconId": "202",
+							"prioritaet": 1,
+							"textKurz": "Zugbindung",
+							"textLang": "Sie können alle Züge nutzen, die auf Ihrer Fahrkarte angegeben sind. Ihre Fahrkarte stellt einen durchgehenden Beförderungsvertrag (Durchgangsfahrkarte) je Richtung dar. Im Fahrgastrechtsfall werden Ansprüche grundsätzlich für das gesamte Ticket betrachtet. Für Fahrkarten inklusive City-Ticket gelten Sonderregeln, siehe dort."
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "201",
+							"prioritaet": 2,
+							"textKurz": "Stornierung vor 1. Geltungstag kostenpflichtig",
+							"textLang": "Sie können Ihre Fahrkarte bis einschließlich 19.08.2026 gegen 10,00 € Entgelt stornieren. Über den verbleibenden Betrag erhalten Sie einen Gutschein. Danach ist eine Stornierung ausgeschlossen."
+						},
+						{
+							"anzeigeUeberschrift": "Kein City-Ticket",
+							"iconId": "202",
+							"prioritaet": 3,
+							"textKurz": "Kein City-Ticket",
+							"textLang": "Ihre Fahrkarte enthält kein City-Ticket."
+						}
+					]
+				},
+				{
+					"name": "Probe BahnCard 25",
+					"klasse": "KLASSE_2",
+					"preis": {
+						"betrag": 19.9,
+						"waehrung": "EUR",
+						"mwst": [
+							{
+								"betrag": {
+									"betrag": 1.3,
+									"waehrung": "EUR"
+								},
+								"brutto": {
+									"betrag": 19.9,
+									"waehrung": "EUR"
+								},
+								"netto": {
+									"betrag": 18.6,
+									"waehrung": "EUR"
+								},
+								"literal": "D",
+								"satz": 7
+							}
+						]
+					},
+					"teilpreis": false,
+					"konditionsAnzeigen": [
+						{
+							"anzeigeUeberschrift": "Sofort sparen",
+							"iconId": "201",
+							"prioritaet": 0,
+							"textKurz": "Sofort und für 3 Monate sparen: die Probe BahnCard lohnt sich oft schon ab der 1. Fahrt",
+							"textLang": "Sofort und für 3 Monate sparen: die Probe BahnCard lohnt sich oft schon ab der 1. Fahrt"
+						},
+						{
+							"anzeigeUeberschrift": "25 % Rabatt",
+							"iconId": "201",
+							"prioritaet": 1,
+							"textKurz": "25 % Rabatt auf alle Super Spar-, Spar- und Flexpreise",
+							"textLang": "25 % Rabatt auf alle Super Spar-, Spar- und Flexpreise"
+						},
+						{
+							"anzeigeUeberschrift": "Digitale BahnCard",
+							"iconId": "201",
+							"prioritaet": 2,
+							"textKurz": "BahnCard digital in den Navigator laden und sofort nutzen",
+							"textLang": "BahnCard digital in den Navigator laden und sofort nutzen"
+						},
+						{
+							"anzeigeUeberschrift": "Kündigungsfrist",
+							"iconId": "202",
+							"prioritaet": 4,
+							"textKurz": "Kündigungsfrist 4 Wochen vor Laufzeitende in Textform",
+							"textLang": "Kündigungsfrist 4 Wochen vor Laufzeitende in Textform"
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "202",
+							"prioritaet": 7,
+							"textKurz": "Stornierung ausgeschlossen",
+							"textLang": "Eine Stornierung Ihrer BahnCard ist ausgeschlossen"
+						}
+					]
+				},
+				{
+					"name": "Flexpreis",
+					"klasse": "KLASSE_2",
+					"preis": {
+						"betrag": 86.95,
+						"waehrung": "EUR",
+						"mwst": [
+							{
+								"betrag": {
+									"betrag": 5.69,
+									"waehrung": "EUR"
+								},
+								"brutto": {
+									"betrag": 86.95,
+									"waehrung": "EUR"
+								},
+								"netto": {
+									"betrag": 81.26,
+									"waehrung": "EUR"
+								},
+								"literal": "D",
+								"satz": 7
+							}
+						]
+					},
+					"teilpreis": false,
+					"konditionsAnzeigen": [
+						{
+							"kategorie": "STREICHPREIS",
+							"anzeigeUeberschrift": "Rabatt",
+							"iconId": "STREICHPREIS",
+							"prioritaet": 0,
+							"textKurz": "86,95 € Ersparnis durch BahnCard Rabatt",
+							"textLang": "86,95 € Ersparnis durch BahnCard Rabatt"
+						},
+						{
+							"anzeigeUeberschrift": "Zugwahl",
+							"iconId": "201",
+							"prioritaet": 1,
+							"textKurz": "Freie Zugwahl",
+							"textLang": "Mit Ihrer ICE-Fahrkarte können Sie alle Züge nutzen. Ihre Fahrkarte stellt einen durchgehenden Beförderungsvertrag (Durchgangsfahrkarte) je Richtung dar. Im Fahrgastrechtsfall werden Ansprüche grundsätzlich für das gesamte Ticket betrachtet. Für Fahrkarten inklusive City-Ticket gelten Sonderregeln; siehe dort."
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "201",
+							"prioritaet": 2,
+							"textKurz": "Stornierung vor 1. Geltungstag kostenfrei",
+							"textLang": "Sie können Ihre Fahrkarte bis einschließlich 19.08.2026 kostenfrei stornieren. Danach ist eine Stornierung gegen 30,00 € Entgelt möglich."
+						},
+						{
+							"kategorie": "PLUS_CITY",
+							"anzeigeUeberschrift": "City-Ticket",
+							"iconId": "201",
+							"prioritaet": 3,
+							"textKurz": "City-Ticket in Berlin und München inklusive",
+							"textLang": "Ihre Fahrkarte enthält ein City-Ticket in Berlin, Tarifbereiche A und B und München, Stadtgebiet München (Zone M). Das City-Ticket gilt in Verbindung mit Ihrem Fernverkehrsticket nur bei ausschließlicher und durchgehender Nutzung des SPNV (z.B. S-Bahn-, RE-, RB-Züge) als Durchgangsfahrkarte."
+						}
+					]
+				},
+				{
+					"name": "Probe BahnCard 50",
+					"klasse": "KLASSE_2",
+					"preis": {
+						"betrag": 76.9,
+						"waehrung": "EUR",
+						"mwst": [
+							{
+								"betrag": {
+									"betrag": 5.03,
+									"waehrung": "EUR"
+								},
+								"brutto": {
+									"betrag": 76.9,
+									"waehrung": "EUR"
+								},
+								"netto": {
+									"betrag": 71.87,
+									"waehrung": "EUR"
+								},
+								"literal": "D",
+								"satz": 7
+							}
+						]
+					},
+					"teilpreis": false,
+					"konditionsAnzeigen": [
+						{
+							"anzeigeUeberschrift": "Sofort sparen",
+							"iconId": "201",
+							"prioritaet": 0,
+							"textKurz": "Sofort und für 3 Monate sparen: die Probe BahnCard lohnt sich oft schon ab der 1. Fahrt",
+							"textLang": "Sofort und für 3 Monate sparen: die Probe BahnCard lohnt sich oft schon ab der 1. Fahrt"
+						},
+						{
+							"anzeigeUeberschrift": "50% bzw. 25% Rabatt",
+							"iconId": "201",
+							"prioritaet": 1,
+							"textKurz": "50 % Rabatt auf die Flexpreise sowie 25 % auf die Super Spar- und Sparpreise",
+							"textLang": "50 % Rabatt auf die Flexpreise sowie 25 % auf die Super Spar- und Sparpreise"
+						},
+						{
+							"anzeigeUeberschrift": "Digitale BahnCard",
+							"iconId": "201",
+							"prioritaet": 2,
+							"textKurz": "BahnCard digital in den Navigator laden und sofort nutzen",
+							"textLang": "BahnCard digital in den Navigator laden und sofort nutzen"
+						},
+						{
+							"anzeigeUeberschrift": "Kündigungsfrist",
+							"iconId": "202",
+							"prioritaet": 4,
+							"textKurz": "Kündigungsfrist 4 Wochen vor Laufzeitende in Textform",
+							"textLang": "Kündigungsfrist 4 Wochen vor Laufzeitende in Textform"
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "202",
+							"prioritaet": 7,
+							"textKurz": "Stornierung ausgeschlossen",
+							"textLang": "Eine Stornierung Ihrer BahnCard ist ausgeschlossen"
+						}
+					]
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,28 @@
+# Shared live-station setup for network-tagged parent flows. Keeping this file
+# below subflows/ prevents the runner from treating it as a standalone test.
+appId: ${APP_ID}
+---
+# Select suggestion ROWS rather than the input's exact station text. Wait for
+# the complete input first because Android inputText can return before its last
+# characters arrive; the same waits are harmless on iOS.
+- tapOn: "Startbahnhof"
+- inputText: "Berlin Hbf"
+- extendedWaitUntil:
+    visible: "Berlin Hbf"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Berlin Hbf .*"
+    timeout: 25000
+- tapOn: "Berlin Hbf .*"
+
+# ASCII input avoids Android IME umlaut corruption. The result selector accepts
+# the rendered umlaut on both platforms.
+- tapOn: "Zielbahnhof"
+- inputText: "Muenchen Hbf"
+- extendedWaitUntil:
+    visible: "Muenchen Hbf"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "M.nchen Hbf .*"
+    timeout: 25000
+- tapOn: "M.nchen Hbf .*"

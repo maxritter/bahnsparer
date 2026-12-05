@@ -1,0 +1,48 @@
+# The two manual entry points must remain usable when no API result exists.
+# This flow stops at validation, so it neither calls DB nor creates data.
+#
+# Run: npm run e2e -- --target emulator --device emulator-5554 --set offline
+appId: ${APP_ID}
+tags:
+  - offline
+---
+- clearState
+- launchApp
+- extendedWaitUntil:
+    visible: "Überspringen"
+    timeout: 30000
+- tapOn: "Überspringen"
+
+- tapOn: "Preise"
+- assertVisible: "Preisalarme"
+- tapOn: "Preisalarm hinzufügen"
+- scrollUntilVisible:
+    element: "Reisetage"
+    direction: DOWN
+    centerElement: true
+    timeout: 10000
+- assertVisible: "Preisalarm anlegen"
+- tapOn: "Preisalarm anlegen"
+- assertVisible: "Bitte Start- und Zielbahnhof aus der Liste auswählen."
+- tapOn: "Schließen"
+- assertNotVisible: "Reisetage"
+
+- tapOn: "Fahrten"
+- assertVisible: "Begleitet bis zur Ankunft."
+- tapOn: "Fahrt hinzufügen"
+- assertVisible: "Buchungs-Link einfügen"
+- scrollUntilVisible:
+    element: "Ohne Link.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 10000
+- tapOn: "Ohne Link.*"
+- scrollUntilVisible:
+    element: "Verbindungen anzeigen"
+    direction: DOWN
+    centerElement: false
+    timeout: 10000
+- tapOn: "Verbindungen anzeigen"
+- assertVisible: "Bitte Start- und Zielbahnhof aus der Liste auswählen."
+- tapOn: "Schließen"
+- assertNotVisible: "Verbindungen anzeigen"

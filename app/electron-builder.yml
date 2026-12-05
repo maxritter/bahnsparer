@@ -1,0 +1,71 @@
+appId: de.bahnsparer.app
+productName: Bahnsparer
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+
+publish:
+  provider: github
+  owner: maxritter
+  repo: bahnsparer-releases
+
+directories:
+  output: desktop-release
+  buildResources: assets
+
+files:
+  - dist/**/*
+  - desktop-dist/**/*
+  - assets/icon.png
+  - package.json
+  - '!node_modules/**/*'
+
+asar: true
+npmRebuild: false
+
+electronFuses:
+  resetAdHocDarwinSignature: true
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+
+mac:
+  category: public.app-category.travel
+  hardenedRuntime: true
+  notarize: true
+  entitlements: assets/entitlements.mac.plist
+  entitlementsInherit: assets/entitlements.mac.plist
+  icon: assets/icon.png
+  target:
+    - target: dmg
+      arch: [universal]
+    - target: zip
+      arch: [universal]
+
+win:
+  icon: assets/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+
+linux:
+  category: Utility
+  description: Bahnpreise, Fahrten und Zuverlässigkeit vergleichen
+  synopsis: Bahnpreise und Verbindungen vergleichen
+  icon: assets/icon.png
+  syncDesktopName: true
+  desktop:
+    entry:
+      Name: Bahnsparer
+      Keywords: Bahn;Zug;Reise;Fahrplan;Preis;
+      StartupNotify: 'true'
+  target:
+    - target: AppImage
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  differentialPackage: true

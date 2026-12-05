@@ -1,0 +1,251 @@
+// Recent searches, pinned favourites, and the fare cache.
+//
+// All three exist for the same reason: the request budget. Reopening a route
+// you looked at ten minutes ago should cost nothing, and re-typing two station
+// names on a phone is the friction that stops people checking at all.
+
+import type { FareInterval, FareOptions, Station } from './types.js'
+import type { SearchWindow } from './calendar.js'
+
+export interface SavedRouteSearch {
+	outbound: SearchWindow
+	/** Null for a one-way search; otherwise the return leg's own dates. */
+	inbound: SearchWindow | null
+}
+
+export interface RouteEntry {
+	id: string
+	origin: Station
+	destination: Station
+	lastUsedAt: number
+	/** Pinned entries are never evicted and sort first. */
+	pinned: boolean
+	/** Cheapest fare last seen for this route, purely as a hint. */
+	lastCheapest?: number | null
+	/** Last dates searched for this route. Missing on entries saved by older builds. */
+	lastSearch?: SavedRouteSearch
+}
+
+export const MAX_RECENT_ROUTES = 12
+
+export const routeId = (origin: Station, destination: Station): string => `${origin.id}>${destination.id}`
+
+/**
+ * Records a search. Pinned entries survive eviction, so a favourite route stays
+ * put no matter how much else the user looks at.
+ */
+export const rememberRoute = (
+	routes: RouteEntry[],
+	origin: Station,
+	destination: Station,
+	at: number,
+	lastCheapest?: number | null,
+	lastSearch?: SavedRouteSearch,
+): RouteEntry[] => {
+	const id = routeId(origin, destination)
+	const existing = routes.find(route => route.id === id)
+	const entry: RouteEntry = {
+		id,
+		origin,
+		destination,
+		lastUsedAt: at,
+		pinned: existing?.pinned === true,
+		lastCheapest: lastCheapest === undefined ? existing?.lastCheapest : lastCheapest,
+		lastSearch: lastSearch ?? existing?.lastSearch,
+	}
+	const rest = routes.filter(route => route.id !== id)
+	const next = [entry, ...rest].sort((a, b) =>
+		(Number(b.pinned) - Number(a.pinned)) || (b.lastUsedAt - a.lastUsedAt))
+
+	const kept: RouteEntry[] = []
+	let unpinned = 0
+	for (const route of next) {
+		if (route.pinned) { kept.push(route); continue }
+		if (unpinned < MAX_RECENT_ROUTES) { kept.push(route); unpinned++ }
+	}
+	return kept
+}
+
+export const togglePinned = (routes: RouteEntry[], id: string): RouteEntry[] =>
+	routes.map(route => (route.id === id ? { ...route, pinned: !route.pinned } : route))
+		.sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (b.lastUsedAt - a.lastUsedAt))
+
+// ---------------------------------------------------------------------------
+// Fare cache
+// ---------------------------------------------------------------------------
+
+/**
+ * What a cached day remembers.
+ *
+ * Summaries only, deliberately. A single day of full fare data measures 215 KB
+ * on the wire and about 67 KB parsed, so a cached four-week scan would be 1.8 MB
+ * and six of them would blow past what localStorage accepts and what Android's
+ * SharedPreferences should ever be asked to hold. The summary is a few hundred
+ * bytes a day, which is the whole month grid for the price of a rounding error.
+ *
+ * The trade is explicit: the grid, the statistics and the time-of-day strip come
+ * back for free, and opening one day costs one request instead of the
+ * twenty-eight a rescan would.
+ */
+export interface CachedDay {
+	firstClassFareChecked?: boolean
+	fareUnavailable?: boolean
+	price: number | null
+	durationMs: number | null
+	changes: number | null
+	partial: boolean
+	/**
+	 * The grid's two context values for the connection this price belongs to.
+	 *
+	 * Two small numbers against a measured ~710 bytes a day, which is what buys
+	 * a cached month its markers back. The notice TEXTS stay out deliberately -
+	 * those are what the day detail fetches when it is opened, and caching them
+	 * is how a summary turns back into the 67 KB day it exists to avoid.
+	 *
+	 * Optional because an entry written before this existed has neither, and
+	 * `undefined` has to keep meaning unknown rather than "nothing to report".
+	 */
+	occupancy?: number | null
+	disruption?: 'HOCH' | 'MITTEL' | 'NIEDRIG' | null
+	/** Headline price per time-of-day window, for the day-detail strip. */
+	intervals: Array<{ from: string, to: string, price: number | null, isBest: boolean, partial: boolean }>
+}
+
+/**
+ * How long a scanned day stays usable.
+ *
+ * A constant rather than a setting: an hour is short enough that a Sparpreis
+ * contingent selling out is noticed on the next search, and long enough that
+ * flipping between two routes costs nothing. Nobody can pick a better number
+ * without knowing how often DB reprices, and the app already knows that.
+ */
+export const CACHE_MINUTES = 60
+
+export interface CacheEntry {
+	storedAt: number
+	days: Record<string, CachedDay>
+}
+
+export type FareCache = Record<string, CacheEntry>
+
+/**
+ * A cache key has to include every option that changes the answer, or a search
+ * with a BahnCard would silently reuse a scan made without one. Client-side
+ * filters are deliberately absent: they never produce a *different* answer from
+ * DB, they narrow one - and `readCache` refuses to serve a summary while a
+ * filter is active, which is where that case is actually handled.
+ */
+export const cacheKey = (from: string, to: string, options: FareOptions): string => {
+	const travellers = options.travellers
+		.map(traveller => `${traveller.type === 'KIND' ? 'FAMILIENKIND' : traveller.type}:${traveller.bahncard ?? '-'}`)
+		.sort((a, b) => a.localeCompare(b))
+		.join(',')
+	const via = options.via.map(stop => `${stop.id}:${stop.dwellMinutes ?? '-'}`).join(',')
+	return [
+		from, to,
+		// Older first-class summaries may contain an unconfirmed regional upgrade.
+		options.firstClass ? `1-complete-fares${options.travellers.some(traveller => traveller.deutschlandTicket) ? '-dt' : ''}` : '2',
+		travellers,
+		[...options.products].sort((a, b) => a.localeCompare(b)).join(','),
+		options.bikeCarriage ? 'bike' : '',
+		options.deutschlandTicketOnly ? 'dtv' : '',
+		options.maxTransfers ?? '-',
+		options.minTransferMinutes ?? '-',
+		options.arriveBy ? 'arr' : 'dep',
+		via,
+	].join('|')
+}
+
+/** Reduces a scanned day to what the cache keeps. */
+export const toCachedDay = (
+	intervals: FareInterval[],
+	best: {
+		price: number, durationMs: number | null, changes: number | null, partial: boolean,
+		occupancy?: number | null, disruption?: CachedDay['disruption'],
+	} | null,
+): CachedDay => ({
+	firstClassFareChecked: intervals.some(interval => interval.connections.some(connection => connection.firstClassFareChecked)),
+	fareUnavailable: best === null && intervals.some(interval => interval.connections.some(connection =>
+		connection.firstClassFareChecked && typeof connection.fareQuotedPrice === 'number')),
+	price: best?.price ?? null,
+	durationMs: best?.durationMs ?? null,
+	changes: best?.changes ?? null,
+	partial: best?.partial === true,
+	occupancy: best?.occupancy ?? null,
+	disruption: best?.disruption ?? null,
+	intervals: intervals.map(interval => ({
+		from: interval.from,
+		to: interval.to,
+		price: interval.price,
+		isBest: interval.isBest,
+		partial: interval.partial,
+	})),
+})
+
+/**
+ * Cached days that are still inside the TTL, or an empty map.
+ *
+ * A summary carries no connections, so it cannot answer a filtered question -
+ * "cheapest under four hours" needs the durations the summary threw away.
+ * Rather than quietly showing an unfiltered price under an active filter, the
+ * cache steps aside and the scan runs.
+ */
+export const readCache = (
+	cache: FareCache,
+	key: string,
+	now: number,
+	ttlMinutes: number,
+	filtered = false,
+): Record<string, CachedDay> => {
+	if (ttlMinutes <= 0 || filtered) return {}
+	const entry = cache[key]
+	if (!entry) return {}
+	if (now - entry.storedAt > ttlMinutes * 60_000) return {}
+	return entry.days
+}
+
+export const MAX_CACHED_ROUTES = 6
+
+/**
+ * Folds freshly scanned days into the cache, evicting the least recently stored
+ * route.
+ *
+ * Days are MERGED rather than replaced: widening a four-week search to eight
+ * scans only the new four, and replacing would throw away twenty-eight days that
+ * were already paid for in requests. `storedAt` deliberately keeps the OLDEST
+ * contributing timestamp, so a trickle of new days can never keep a stale entry
+ * alive past its TTL.
+ */
+export const writeCache = (
+	cache: FareCache,
+	key: string,
+	days: Record<string, CachedDay>,
+	now: number,
+): FareCache => {
+	const previous = cache[key]
+	const next: FareCache = {
+		...cache,
+		[key]: {
+			storedAt: previous ? Math.min(previous.storedAt, now) : now,
+			days: { ...previous?.days, ...days },
+		},
+	}
+	const keys = Object.keys(next)
+	if (keys.length <= MAX_CACHED_ROUTES) return next
+	const oldest = keys.sort((a, b) => next[a].storedAt - next[b].storedAt).slice(0, keys.length - MAX_CACHED_ROUTES)
+	for (const key of oldest) delete next[key]
+	return next
+}
+
+/** Days a scan still has to fetch, given what the cache already holds. */
+export const missingDays = (cached: Record<string, CachedDay>, days: string[]): string[] =>
+	days.filter(day => cached[day] === undefined)
+
+/** Drops entries past their TTL, so a stale blob does not grow forever. */
+export const pruneCache = (cache: FareCache, now: number, ttlMinutes: number): FareCache => {
+	const next: FareCache = {}
+	for (const key of Object.keys(cache)) {
+		if (now - cache[key].storedAt <= ttlMinutes * 60_000) next[key] = cache[key]
+	}
+	return next
+}

@@ -1,0 +1,38 @@
+# The traveller who already knows the date.
+#
+# This is the flow that must stay fast: naming a day costs seven requests, and
+# the day's own panel is expected to open by itself. If either regresses, this
+# persona is back to hunting through a month they cannot use.
+#
+# Hits the real DB API, so it needs network and is not a unit test.
+# Run: npm run e2e -- --target emulator --device emulator-5554 --set network
+# TAG `network`: hits the real DB API, so it is kept OUT of CI. GitHub's
+# runners share an IP pool with the world, and spending fare requests from
+# there on every push is exactly the scanning bahnsparer-db-api.md forbids.
+appId: ${APP_ID}
+tags:
+  - network
+---
+- clearState
+- launchApp
+- tapOn: "Überspringen"
+- runFlow: subflows/enter-network-stations.yaml
+
+- tapOn: "Fester Tag"
+- assertVisible: "Reisetag auswählen:.*"
+# The range summary must be gone, or both modes are on screen at once and the
+# choice reads as decoration.
+- assertNotVisible: "Hinfahrt auswählen:.*"
+
+- tapOn: "Verbindungen am Reisetag zeigen"
+- assertVisible: "Suche läuft ..."
+- assertVisible: "Verbindungen werden geladen"
+
+# A named day skips the calendar and opens its trains directly.
+- extendedWaitUntil:
+    visible: "Weiter zur Übersicht"
+    timeout: 300000
+- tapOn: "Weiter zur Übersicht"
+- extendedWaitUntil:
+    visible: "Deine Fahrt"
+    timeout: 30000

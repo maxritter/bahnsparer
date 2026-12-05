@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Ciphertext is useless without this device's Keystore key and must not
+         be restored as a broken signed-in state on another device. -->
+    <exclude domain="sharedpref" path="db-account-secure.xml" />
+</full-backup-content>

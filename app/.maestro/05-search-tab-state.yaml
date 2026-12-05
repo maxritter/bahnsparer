@@ -1,0 +1,41 @@
+# Search choices live in the mounted search surface while another primary tab
+# is open. Losing that state makes a short visit to Preise or Fahrten erase the
+# trip the traveller was preparing.
+#
+# Run: npm run e2e -- --target emulator --device emulator-5554 --set offline
+appId: ${APP_ID}
+tags:
+  - offline
+---
+- clearState
+- launchApp
+- extendedWaitUntil:
+    visible: "Überspringen"
+    timeout: 30000
+- tapOn: "Überspringen"
+
+- tapOn: "Fester Tag"
+- assertVisible: "Reisetag auswählen:.*"
+- assertNotVisible: "Hinfahrt auswählen:.*"
+- tapOn: "Zeitraum"
+- assertVisible: "Hinfahrt auswählen:.*"
+- assertNotVisible: "Reisetag auswählen:.*"
+
+- tapOn: "Preise"
+- assertVisible: "Preisalarme"
+- tapOn: "Fahrten"
+- assertVisible: "Begleitet bis zur Ankunft."
+- tapOn: "Suche"
+- assertVisible: "Hinfahrt auswählen:.*"
+
+# Missing stations must stop before a network request starts.
+- scrollUntilVisible:
+    element: "Preise f.r \\d+ Tage suchen"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn: "Preise f.r \\d+ Tage suchen"
+# API 36 can omit the inserted live region from Android's accessibility tree.
+# NavigationSmokeTest verifies its actual DOM text; Maestro proves no request starts.
+- assertVisible: "Preise f.r \\d+ Tage suchen"
+- assertNotVisible: ".*Suche l.uft.*"

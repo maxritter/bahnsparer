@@ -1,0 +1,244 @@
+// Wagenreihung: which carriage stops where on the platform.
+//
+// ⛔ This is a THIRD DB host, and that is deliberate rather than sloppy. The
+// Vendo backend does carry a `zuglaeufe/halte/by-abfahrt/wagenreihung`
+// (media type `application/x.db.vendo.mob.wagenreihung.v4+json`), but its
+// request body could not be resolved without guessing - probed 2026-08-17, it
+// answers `400 {"domain":"MOB","code":"VALIDIERUNG"}` to every shape tried.
+// `www.bahn.de`'s vehicle-sequence takes plain query parameters, was verified
+// end to end against ICE 604 out of Berlin Hbf the same day, and returns more
+// (the planned platform beside the actual one). `www.bahn.de` is therefore in
+// `vite.config.ts`'s relay allowlist alongside the other two.
+//
+// Everything in `bahnsparer-db-api.md` still applies: no CORS on any DB host,
+// so this only works on the native stack (or through the dev relay), and the
+// query is spent ONCE per departure, at the moment a traveller is standing on
+// a platform - never in a scan loop.
+//
+// ⛔ The parameters are not interchangeable. `date` is the LOCAL travel day and
+// `time` is the departure instant in UTC with milliseconds; sending a datetime
+// in `date` answers 422, and deriving the day from UTC asks about yesterday's
+// train for anything leaving before 02:00 Berlin time.
+
+import type { Transport } from './types.js'
+
+const BASE = 'https://www.bahn.de/web/api/reisebegleitung/wagenreihung/vehicle-sequence'
+
+/** DB Fernverkehr's operator id, which is what the endpoint expects here. */
+const ADMINISTRATION_ID = '80'
+
+export interface SequenceRequest {
+	/** DB's product category, e.g. `ICE`. */
+	category: string
+	/** The train number, as the board reports it. */
+	number: string
+	/** EVA number of the station the traveller boards at. */
+	evaNumber: string
+	/** Scheduled departure from that station, ISO with its own offset. */
+	departure: string
+}
+
+/** The amenities worth putting on a carriage strip, in our own words. */
+export type WagonAmenity =
+	| 'bike' | 'quiet' | 'family' | 'wheelchair' | 'wheelchairToilet'
+	| 'comfort' | 'infant' | 'info'
+
+/** DB's amenity codes, mapped only where we render something. */
+const AMENITIES: Record<string, WagonAmenity> = {
+	BIKE_SPACE: 'bike',
+	ZONE_QUIET: 'quiet',
+	ZONE_FAMILY: 'family',
+	WHEELCHAIR_SPACE: 'wheelchair',
+	TOILET_WHEELCHAIR: 'wheelchairToilet',
+	SEATS_BAHN_COMFORT: 'comfort',
+	CABIN_INFANT: 'infant',
+	INFO: 'info',
+}
+
+export type WagonKind = 'controlcar' | 'dining' | 'locomotive' | 'carriage'
+
+/**
+ * DB's vehicle categories, mapped to the four shapes worth drawing.
+ *
+ * Matched on a PREFIX because the category folds the class into the same
+ * string (`CONTROLCAR_ECONOMY_CLASS`, `CONTROLCAR_FIRST_CLASS`), and the class
+ * is already read separately from `hasFirstClass`. An unmeasured category
+ * falls back to a plain carriage rather than to a guess.
+ */
+const KINDS: Array<[string, WagonKind]> = [
+	['CONTROLCAR', 'controlcar'],
+	['DININGCAR', 'dining'],
+	['HALFDININGCAR', 'dining'],
+	['LOCOMOTIVE', 'locomotive'],
+	['POWERCAR', 'locomotive'],
+]
+
+export interface Wagon {
+	/** The number printed on the carriage, or null where it carries none. */
+	number: number | null
+	/** Platform sector letter, e.g. "C", or null when the platform has none. */
+	sector: string | null
+	/** Metres along the platform, so a strip can be drawn in proportion. */
+	start: number
+	end: number
+	firstClass: boolean
+	economyClass: boolean
+	kind: WagonKind
+	amenities: WagonAmenity[]
+	/** Not boardable - DB reports the vehicle closed. */
+	closed: boolean
+}
+
+export interface CoachSequence {
+	/** The platform the train will actually use, when stated. */
+	platform: string | null
+	/** What the timetable said, when it differs from `platform`. */
+	plannedPlatform: string | null
+	platformChanged: boolean
+	/** Carriages in platform order, first sector first. */
+	wagons: Wagon[]
+}
+
+/**
+ * The query for one departure.
+ *
+ * Exported so the parameter construction - the part that answers 422 when it
+ * is wrong - is testable without a transport.
+ */
+export const vehicleSequenceUrl = (request: SequenceRequest): string => {
+	const at = new Date(request.departure)
+	const params = new URLSearchParams({
+		administrationId: ADMINISTRATION_ID,
+		category: request.category,
+		// The LOCAL travel day, taken off the ISO string rather than off `at`,
+		// which would be this machine's zone and not the train's.
+		date: request.departure.slice(0, 10),
+		evaNumber: request.evaNumber,
+		number: request.number,
+		time: `${at.toISOString().slice(0, 19)}.000Z`,
+	})
+	return `${BASE}?${params.toString()}`
+}
+
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+	(typeof value === 'object' && value !== null ? value as Record<string, unknown> : null)
+
+const kindOf = (category: string): WagonKind => {
+	for (const [prefix, kind] of KINDS) if (category.startsWith(prefix)) return kind
+	return 'carriage'
+}
+
+const parseWagon = (raw: unknown): Wagon | null => {
+	const vehicle = asRecord(raw)
+	const type = asRecord(vehicle?.type)
+	const position = asRecord(vehicle?.platformPosition)
+	if (!vehicle || !type) return null
+
+	const amenities: WagonAmenity[] = []
+	for (const entry of Array.isArray(vehicle.amenities) ? vehicle.amenities : []) {
+		const amenity = asRecord(entry)
+		// Only AVAILABLE counts. Every vehicle carries AIR_CONDITION with status
+		// UNDEFINED and amount 0; rendering that would state a fact DB did not.
+		if (amenity?.status !== 'AVAILABLE') continue
+		const mapped = AMENITIES[String(amenity.type)]
+		if (mapped && !amenities.includes(mapped)) amenities.push(mapped)
+	}
+
+	return {
+		number: typeof vehicle.wagonIdentificationNumber === 'number'
+			? vehicle.wagonIdentificationNumber
+			: null,
+		sector: typeof position?.sector === 'string' ? position.sector : null,
+		start: typeof position?.start === 'number' ? position.start : 0,
+		end: typeof position?.end === 'number' ? position.end : 0,
+		firstClass: type.hasFirstClass === true,
+		economyClass: type.hasEconomyClass === true,
+		kind: kindOf(String(type.category ?? '')),
+		amenities,
+		closed: vehicle.status === 'CLOSED',
+	}
+}
+
+export interface WagenreihungApi {
+	/** The carriage order for one departure, or null when DB has none. */
+	sequence: (request: SequenceRequest) => Promise<CoachSequence | null>
+}
+
+/**
+ * A carriage-order client.
+ *
+ * Answers are cached per departure for the life of the instance: the journey
+ * companion re-renders on a 30 s poll, and the carriage order of a train that
+ * is already at the platform does not change on that timescale. The cache
+ * holds successes AND the "DB has none" answer, because a 404 for a regional
+ * train is a stable fact rather than a transient one - but it deliberately
+ * does not cache a transport failure, which should be retried.
+ */
+export const createWagenreihungApi = ({ transport }: { transport: Transport }): WagenreihungApi => {
+	const cache = new Map<string, CoachSequence | null>()
+
+	const sequence = async (request: SequenceRequest): Promise<CoachSequence | null> => {
+		const url = vehicleSequenceUrl(request)
+		const hit = cache.get(url)
+		if (hit !== undefined) return hit
+
+		const response = await transport({
+			url,
+			method: 'GET',
+			headers: { Accept: 'application/json', 'Accept-Language': 'de' },
+			body: null,
+		})
+		// 404 is the ordinary answer for a train with no carriage order; anything
+		// else non-200 is treated the same way, because the companion has a
+		// journey to render either way.
+		if (response.status !== 200) {
+			if (response.status === 404) cache.set(url, null)
+			return null
+		}
+
+		let parsed: unknown
+		try {
+			parsed = JSON.parse(response.body)
+		} catch {
+			return null
+		}
+
+		const body = asRecord(parsed)
+		const groups = body?.groups
+		if (!Array.isArray(groups)) return null
+
+		const wagons = groups
+			.flatMap(group => {
+				const vehicles = asRecord(group)?.vehicles
+				return Array.isArray(vehicles) ? vehicles : []
+			})
+			.map(parseWagon)
+			.filter((wagon): wagon is Wagon => wagon !== null)
+			// `groups` is one entry per coupled unit, and nothing states that DB
+			// orders the groups along the platform - only that the vehicles inside
+			// one are ordered (measured: sectors G, F, D, B against ascending
+			// metres). Sorting on the metres is what makes `wagons` actually be
+			// the platform order the type promises, so the sector row underneath
+			// cannot end up telling the traveller the wrong end of the platform.
+			.sort((left, right) => left.start - right.start)
+		if (wagons.length === 0) {
+			cache.set(url, null)
+			return null
+		}
+
+		const platform = typeof body?.departurePlatform === 'string' ? body.departurePlatform : null
+		const planned = typeof body?.departurePlatformSchedule === 'string'
+			? body.departurePlatformSchedule
+			: null
+		const result: CoachSequence = {
+			platform,
+			plannedPlatform: planned,
+			platformChanged: platform !== null && planned !== null && platform !== planned,
+			wagons,
+		}
+		cache.set(url, result)
+		return result
+	}
+
+	return { sequence }
+}

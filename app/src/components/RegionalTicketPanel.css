@@ -1,0 +1,19 @@
+.regional-ticket-check { border-top: 1px solid var(--line); }
+.regional-ticket-offers { display: flex; flex-direction: column; gap: var(--space-3); }
+.regional-ticket-offer { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.regional-ticket-offer + .regional-ticket-offer { padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.regional-ticket-offer p { margin: 0; }
+.regional-ticket-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2) var(--space-3); width: 100%; }
+.regional-ticket-head > strong:first-child { min-width: 0; overflow-wrap: anywhere; }
+.regional-ticket-price { color: var(--fare); font-size: inherit; white-space: nowrap; }
+.regional-ticket-book { min-height: 48px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.regional-ticket-book svg { flex: none; }
+.regional-ticket-info { display: inline-flex; align-items: center; min-height: 48px; }
+.regional-ticket-directory { min-height: 48px; text-align: start; margin: var(--space-1) 0; }
+.regional-ticket-state { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-3); }
+.regional-ticket-state select { width: 100%; min-height: 48px; }
+.regional-ticket-catalog { list-style: none; padding: 0 0 32px; margin: 0; }
+.regional-ticket-catalog li { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+.regional-ticket-catalog li > strong { overflow-wrap: anywhere; }
+
+.regional-ticket-offer > .sparcheck-offer { width: 100%; }

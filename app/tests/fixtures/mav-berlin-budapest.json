@@ -1,0 +1,2096 @@
+{
+	"isOfDetailedSearch": false,
+	"route": [
+		{
+			"domesticSeasonTicket": false,
+			"hungaryPass": false,
+			"sameOfferId": 105334921,
+			"offerGroupCode": "CSCSAZON#99437c5c-289e-4513-7420-b9cfa4d50833",
+			"offerIdentity": "CSCSAZON#99437c5c-289e-4513-7420-b9cfa4d50833-4200537342501826582#-136776990601105334921",
+			"routeServices": [
+				{
+					"code": "SZOLGALTATAS#94345",
+					"listOrder": "16",
+					"description": "Seat reservation can be made",
+					"restrictiveStartStationCode": "",
+					"restrictiveEndStationCode": "",
+					"sign": {
+						"fontName": "MNR2007",
+						"character": "Ã"
+					},
+					"trainStopKind": null
+				},
+				{
+					"code": "SZOLGALTATAS#3870",
+					"listOrder": "19",
+					"description": "In domestic traffic seat Reservation compulsory, seat Reservation in international traffic can be made.",
+					"restrictiveStartStationCode": "",
+					"restrictiveEndStationCode": "",
+					"sign": {
+						"fontName": "MNR2007",
+						"character": "É"
+					},
+					"trainStopKind": null
+				},
+				{
+					"code": "SZOLGALTATAS#9199819",
+					"listOrder": "48",
+					"description": "Air conditioned vehicle",
+					"restrictiveStartStationCode": "",
+					"restrictiveEndStationCode": "",
+					"sign": {
+						"fontName": "MNR2007",
+						"character": "ń"
+					},
+					"trainStopKind": null
+				}
+			],
+			"transfersCount": 3,
+			"travelRouteLength": null,
+			"departure": {
+				"time": "2026-09-23T05:36:00+02:00",
+				"timeExpected": null,
+				"timeFact": null,
+				"delayMin": 0,
+				"timeZone": null
+			},
+			"arrival": {
+				"time": "2026-09-23T17:29:00+02:00",
+				"timeExpected": null,
+				"timeFact": null,
+				"delayMin": 0,
+				"timeZone": null
+			},
+			"travelTimeMin": "12:02",
+			"name": "1501 - 115 - 19911 - LEHÁR FERENC",
+			"lastStation": "Budapest-Keleti",
+			"departureTrack": {
+				"name": null,
+				"type": null,
+				"changedTrackName": null
+			},
+			"arrivalTrack": {
+				"name": null,
+				"type": null,
+				"changedTrackName": null
+			},
+			"services": {
+				"train": null,
+				"station": null
+			},
+			"travelClasses": [
+				{
+					"name": "2",
+					"fullness": 0,
+					"price": {
+						"amount": 68,
+						"amountInDefaultCurrency": 25160,
+						"currency": {
+							"name": "EUR",
+							"uicCode": "EUR"
+						}
+					}
+				}
+			],
+			"details": {
+				"distance": 1498,
+				"trainFullName": "1501, 115, 19911, 147 (LEHÁR FERENC)",
+				"days": null,
+				"tickets": [
+					{
+						"offerId": "START_EUROPA_DE_OBB_TRANZIT_MUNCHENEN_TUL_2KO_1DSZ_PENZTAR_IK_20260209",
+						"sameOfferId": 105334921,
+						"serviceId": "50",
+						"serverServiceInformation": "6e99424f-7484-456a-57d5-73db3e6fb4ec",
+						"name": "START Europa DE",
+						"price1stClass": 68,
+						"price2ndClass": 68,
+						"fullness": 50,
+						"passengerId": 0,
+						"takeOverModes": [
+							"HomePrinted",
+							"Mobile"
+						],
+						"offerValidFrom": "2026-09-23T00:00:00+02:00",
+						"namedAdditionals": [],
+						"offerValidTo": "2026-09-24T23:59:59+02:00",
+						"clientDiscounts": [],
+						"customerCountDiscountName": "",
+						"carClassNumber": "2",
+						"carClassIndependent": false,
+						"placeReservationNeeded": false,
+						"quotaReservationNeeded": true,
+						"allowedInvoiceKind": "KorlNelkul",
+						"discountedGrossPrice": {
+							"amountInDefaultCurrency": 25160,
+							"amount": 68,
+							"currency": {
+								"key": "EUR",
+								"name": "EUR",
+								"isDefault": false
+							}
+						},
+						"grossPrice": {
+							"amountInDefaultCurrency": 25160,
+							"amount": 68,
+							"currency": {
+								"key": "EUR",
+								"name": "EUR",
+								"isDefault": false
+							}
+						},
+						"grossUnitPrice": {
+							"amountInDefaultCurrency": 25160,
+							"amount": 68,
+							"currency": {
+								"key": "EUR",
+								"name": "EUR",
+								"isDefault": false
+							}
+						},
+						"grossPriceExchanged": {
+							"amountInDefaultCurrency": 25160,
+							"amount": 25160,
+							"currency": {
+								"key": "HUF",
+								"name": "HUF",
+								"isDefault": null
+							}
+						},
+						"grossUnitPriceExchanged": {
+							"amountInDefaultCurrency": 25160,
+							"amount": 25160,
+							"currency": {
+								"key": "HUF",
+								"name": "HUF",
+								"isDefault": null
+							}
+						},
+						"isGroup": false,
+						"direction": "OneWay",
+						"directionDescription": "Oda útra",
+						"customerTypeDiscountName": "Adult",
+						"discountName": "",
+						"trainDependent": true,
+						"refundable": false,
+						"cacheRenewParams": {
+							"reserved": true,
+							"reservationFixed": false,
+							"reservationCode": "6e99424f-7484-456a-57d5-73db3e6fb4ec",
+							"allowedOvertime": 2147483647,
+							"lastReservationTime": "2026-09-02T10:53:28.6926337+02:00",
+							"paymentDeadline": "2026-09-02T11:08:28.6926408+02:00",
+							"reservationID": "-4200537342501826582#-1367769906"
+						},
+						"clientDiscount": [],
+						"isInternational": true,
+						"placeTicket": {
+							"ticketId": null,
+							"certificateID": null,
+							"placeReservationServices": null,
+							"nearCarriageNumber": null,
+							"nearSeatPosition": null,
+							"reservationType": "0",
+							"reservationKind": null,
+							"placeReservationServicesFilled": false,
+							"uicReservationCode": null,
+							"carriageNumber": null,
+							"seatPosition": null,
+							"location": null,
+							"customerTypeDiscountName": null,
+							"isGroup": false,
+							"forGrouppedFareTicket": false,
+							"train": null,
+							"trainCode": null,
+							"startStationCode": null,
+							"endStationCode": null,
+							"startTime": null,
+							"arriveTime": null,
+							"specialisHelyAdatok": null,
+							"serviceCode": null,
+							"trainCategory": null,
+							"verificationNumber": null,
+							"hkGuid": "00000000-0000-0000-0000-000000000000",
+							"tarifa": null,
+							"isInternational": false,
+							"kapcsoltHelyfoglalasID": null,
+							"kapcsoltAjanlat": null,
+							"globalDij": false,
+							"vacantPlaceCount": null,
+							"vacantPlaceCountUpdateTime": null,
+							"quotaReservationHandlingParams": null,
+							"reserved": false,
+							"reservationFixed": false,
+							"reservationCode": null,
+							"allowedOvertime": 0,
+							"lastReservationTime": null,
+							"paymentDeadline": "0001-01-01T00:00:00+01:00",
+							"reservationID": null
+						},
+						"placeTicketSerialized": null,
+						"ticketReferenceCode": "A#54bc8514-82c2-26f1-3a25-de57e3ab3d26",
+						"startStation": {
+							"id": 2676,
+							"isAlias": false,
+							"name": "Berlin Hbf (S-Bahn)",
+							"code": "008033452",
+							"baseCode": "",
+							"isInternational": true,
+							"canUseForOfferRequest": true,
+							"canUseForPassengerInformation": true,
+							"country": "Németország",
+							"coutryIso": "DE",
+							"modalities": [
+								{
+									"code": 100,
+									"name": null,
+									"description": null,
+									"order": 0,
+									"isDefault": false,
+									"defaultColor": "#1C4281",
+									"inkColor": "#FEFEFE",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ȧ"
+									},
+									"foreignNames": null,
+									"foreignDescriptions": null
+								}
+							],
+							"nameWithoutComma": "Berlin Hbf (S-Bahn)",
+							"isIn108_1": false
+						},
+						"touchedStations": [
+							{
+								"id": 0,
+								"isAlias": false,
+								"name": "",
+								"code": "",
+								"baseCode": null,
+								"isInternational": true,
+								"canUseForOfferRequest": false,
+								"canUseForPassengerInformation": false,
+								"country": null,
+								"coutryIso": null,
+								"modalities": null,
+								"nameWithoutComma": "",
+								"isIn108_1": false
+							},
+							{
+								"id": 15413,
+								"isAlias": false,
+								"name": "Leipzig Hbf",
+								"code": "008023179",
+								"baseCode": "",
+								"isInternational": true,
+								"canUseForOfferRequest": true,
+								"canUseForPassengerInformation": true,
+								"country": "Németország",
+								"coutryIso": "DE",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Leipzig Hbf",
+								"isIn108_1": false
+							},
+							{
+								"id": 14612,
+								"isAlias": false,
+								"name": "Köthen",
+								"code": "008024137",
+								"baseCode": "",
+								"isInternational": true,
+								"canUseForOfferRequest": true,
+								"canUseForPassengerInformation": true,
+								"country": "Németország",
+								"coutryIso": "DE",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Köthen",
+								"isIn108_1": false
+							},
+							{
+								"id": 7790,
+								"isAlias": false,
+								"name": "Erfurt Hbf",
+								"code": "008016043",
+								"baseCode": "",
+								"isInternational": true,
+								"canUseForOfferRequest": true,
+								"canUseForPassengerInformation": true,
+								"country": "Németország",
+								"coutryIso": "DE",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Erfurt Hbf",
+								"isIn108_1": false
+							},
+							{
+								"id": 19764,
+								"isAlias": false,
+								"name": "Nürnberg Hbf",
+								"code": "008022193",
+								"baseCode": "",
+								"isInternational": true,
+								"canUseForOfferRequest": true,
+								"canUseForPassengerInformation": true,
+								"country": "Németország",
+								"coutryIso": "DE",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Nürnberg Hbf",
+								"isIn108_1": false
+							},
+							{
+								"id": 18604,
+								"isAlias": false,
+								"name": "München Hbf",
+								"code": "008020347",
+								"baseCode": "",
+								"isInternational": true,
+								"canUseForOfferRequest": true,
+								"canUseForPassengerInformation": true,
+								"country": "Németország",
+								"coutryIso": "DE",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "München Hbf",
+								"isIn108_1": false
+							},
+							{
+								"id": 25069,
+								"isAlias": false,
+								"name": "Salzburg Hbf",
+								"code": "008020060",
+								"baseCode": "",
+								"isInternational": true,
+								"canUseForOfferRequest": false,
+								"canUseForPassengerInformation": true,
+								"country": "Németország",
+								"coutryIso": "DE",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Salzburg Hbf",
+								"isIn108_1": false
+							},
+							{
+								"id": 31336,
+								"isAlias": false,
+								"name": "Wels Hbf",
+								"code": "008101081",
+								"baseCode": "",
+								"isInternational": true,
+								"canUseForOfferRequest": true,
+								"canUseForPassengerInformation": true,
+								"country": "Ausztria",
+								"coutryIso": "AT",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Wels Hbf",
+								"isIn108_1": false
+							},
+							{
+								"id": 3923,
+								"isAlias": false,
+								"name": "Bruck/Leitha",
+								"code": "008102974",
+								"baseCode": "",
+								"isInternational": true,
+								"canUseForOfferRequest": true,
+								"canUseForPassengerInformation": true,
+								"country": "Ausztria",
+								"coutryIso": "AT",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Bruck/Leitha",
+								"isIn108_1": false
+							},
+							{
+								"id": 10867,
+								"isAlias": false,
+								"name": "Hegyeshalom(Gr)",
+								"code": "008102980",
+								"baseCode": "",
+								"isInternational": true,
+								"canUseForOfferRequest": false,
+								"canUseForPassengerInformation": true,
+								"country": "Ausztria",
+								"coutryIso": "AT",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Hegyeshalom(Gr)",
+								"isIn108_1": false
+							},
+							{
+								"id": 6090,
+								"isAlias": false,
+								"name": "Győr",
+								"code": "005501289",
+								"baseCode": "3661",
+								"isInternational": false,
+								"canUseForOfferRequest": true,
+								"canUseForPassengerInformation": true,
+								"country": "Magyarország",
+								"coutryIso": "HU",
+								"modalities": [
+									{
+										"code": 100,
+										"name": null,
+										"description": null,
+										"order": 0,
+										"isDefault": false,
+										"defaultColor": "#1C4281",
+										"inkColor": "#FEFEFE",
+										"sign": {
+											"fontName": "MNR2007",
+											"character": "ȧ"
+										},
+										"foreignNames": null,
+										"foreignDescriptions": null
+									}
+								],
+								"nameWithoutComma": "Győr",
+								"isIn108_1": false
+							}
+						],
+						"endStation": {
+							"id": 622,
+							"isAlias": false,
+							"name": "BUDAPEST*",
+							"code": "005510009",
+							"baseCode": "3638",
+							"isInternational": false,
+							"canUseForOfferRequest": true,
+							"canUseForPassengerInformation": false,
+							"country": "Magyarország",
+							"coutryIso": "HU",
+							"modalities": [
+								{
+									"code": 100,
+									"name": null,
+									"description": null,
+									"order": 0,
+									"isDefault": false,
+									"defaultColor": "#1C4281",
+									"inkColor": "#FEFEFE",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ȧ"
+									},
+									"foreignNames": null,
+									"foreignDescriptions": null
+								}
+							],
+							"nameWithoutComma": "BUDAPEST*",
+							"isIn108_1": false
+						},
+						"amount": 1,
+						"companyCode": null,
+						"distance": 1498,
+						"memoString": "START Europa DE",
+						"memo": "START Europa DE",
+						"seasonTicket": false,
+						"requiredPassCard": false,
+						"seasonTicketId": null,
+						"cuponCodeDetails": null
+					}
+				],
+				"routes": [
+					{
+						"serviceIds": null,
+						"trainDetails": {
+							"modality": null,
+							"viszonylatiJel": null,
+							"trainKind": null,
+							"name": null,
+							"trainNumber": null,
+							"trainId": null,
+							"jeId": "",
+							"kozlekedesiTarsasagKod": null
+						},
+						"departure": {
+							"time": "2026-09-23T05:27:00+02:00",
+							"timeExpected": null,
+							"timeFact": null,
+							"delayMin": 0,
+							"timeZone": null
+						},
+						"arrival": {
+							"time": "2026-09-23T05:36:00+02:00",
+							"timeExpected": null,
+							"timeFact": null,
+							"delayMin": 0,
+							"timeZone": null
+						},
+						"services": null,
+						"departureTrack": null,
+						"arrivalTrack": null,
+						"sameCar": false,
+						"travelClasses": null,
+						"startStation": {
+							"name": "Berlin Hbf",
+							"code": "008065969",
+							"coordinates": null,
+							"arrivalTime": null,
+							"departureTime": "27:00"
+						},
+						"destionationStation": {
+							"name": "Berlin Hbf (Tief)",
+							"code": "008031922",
+							"coordinates": null,
+							"arrivalTime": "36:00",
+							"departureTime": null
+						},
+						"touchedStationsString": null,
+						"touchedStations": null,
+						"havariaInfo": null,
+						"distance": 0,
+						"description": "on place [9 min.]",
+						"masodlagosEszkozSzolgaltatasok": null,
+						"travelTime": null,
+						"closedTrackWay": false,
+						"connectedToPrevious": false,
+						"startDate": null
+					},
+					{
+						"serviceIds": [
+							10000736,
+							50,
+							49,
+							10037586,
+							25,
+							62,
+							61
+						],
+						"trainDetails": {
+							"modality": {
+								"kind": "InternalTicket",
+								"code": 100,
+								"order": 1,
+								"isOtherButton": false,
+								"isDefault": true,
+								"defaultColor": "#1C4281",
+								"inkColor": "#FEFEFE",
+								"sign": {
+									"fontName": "MNR2007",
+									"character": "ȧ",
+									"characterCode": 551,
+									"pictogramCode": null
+								},
+								"cacheKey": "100",
+								"validFrom": null,
+								"validTo": null,
+								"isSelected": true,
+								"canChangeSelection": true,
+								"name": "Vasút",
+								"description": "Vasút. Intercity vagy nagy távolságú járat.",
+								"foreignNames": {
+									"en": "Rail"
+								},
+								"foreignDescriptions": {
+									"en": "Rail. Used for intercity or long-distance travel."
+								}
+							},
+							"viszonylatiJel": {
+								"piktogramFullName": null,
+								"fontSzinKod": null,
+								"hatterSzinKod": null,
+								"sign": null,
+								"jel": null
+							},
+							"trainKind": {
+								"name": "ICE",
+								"sortName": null,
+								"foreignNames": {
+									"en": "ICE"
+								},
+								"code": "2995",
+								"priority": 1,
+								"backgroundColorCode": "FFFFFF",
+								"foregroundColorCode": "000000",
+								"sign": {
+									"fontName": "MNR2007",
+									"character": "Ǜ"
+								},
+								"startStation": {
+									"id": 2677,
+									"isAlias": false,
+									"name": "Berlin Hbf (Tief)",
+									"code": "008031922",
+									"baseCode": "",
+									"isInternational": true,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Németország",
+									"coutryIso": "DE",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "Berlin Hbf (Tief)",
+									"isIn108_1": false
+								},
+								"endStation": {
+									"id": 18604,
+									"isAlias": false,
+									"name": "München Hbf",
+									"code": "008020347",
+									"baseCode": "",
+									"isInternational": true,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Németország",
+									"coutryIso": "DE",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "München Hbf",
+									"isIn108_1": false
+								}
+							},
+							"name": null,
+							"trainNumber": "1501",
+							"trainId": "23690158",
+							"jeId": "3577103",
+							"kozlekedesiTarsasagKod": "2480"
+						},
+						"departure": {
+							"time": "2026-09-23T05:36:00+02:00",
+							"timeExpected": null,
+							"timeFact": null,
+							"delayMin": 0,
+							"timeZone": "KözEI"
+						},
+						"arrival": {
+							"time": "2026-09-23T09:41:00+02:00",
+							"timeExpected": null,
+							"timeFact": null,
+							"delayMin": 0,
+							"timeZone": "KözEI"
+						},
+						"services": {
+							"train": [
+								{
+									"code": "SZOLGALTATAS#3889",
+									"listOrder": "1",
+									"description": "First class in the train",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ý"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3872",
+									"listOrder": "2",
+									"description": "Second Class",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Þ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#94345",
+									"listOrder": "16",
+									"description": "Seat reservation can be made",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ã"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3864",
+									"listOrder": "44",
+									"description": "Restaurant car",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "¿"
+									},
+									"trainStopKind": null
+								}
+							],
+							"station": [
+								{
+									"code": null,
+									"listOrder": null,
+									"description": "Időszakos jegykiadás korlátozás",
+									"restrictiveStartStationCode": null,
+									"restrictiveEndStationCode": null,
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ē"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": null,
+									"listOrder": null,
+									"description": "mozgáskorlátozottak részére emelő",
+									"restrictiveStartStationCode": null,
+									"restrictiveEndStationCode": null,
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ß"
+									},
+									"trainStopKind": null
+								}
+							]
+						},
+						"departureTrack": {
+							"name": null,
+							"type": "Plan",
+							"changedTrackName": null
+						},
+						"arrivalTrack": {
+							"name": null,
+							"type": "Plan",
+							"changedTrackName": null
+						},
+						"sameCar": false,
+						"travelClasses": [
+							{
+								"name": "2",
+								"fullness": 0,
+								"price": null
+							}
+						],
+						"startStation": {
+							"name": "Berlin Hbf (Tief)",
+							"code": "008031922",
+							"coordinates": null,
+							"arrivalTime": null,
+							"departureTime": "05:36"
+						},
+						"destionationStation": {
+							"name": "München Hbf",
+							"code": "008020347",
+							"coordinates": null,
+							"arrivalTime": "09:41",
+							"departureTime": null
+						},
+						"touchedStationsString": "<1080>(Leipzig/Koethen)*Erfurt*Nuernberg*Muenchen*Salzburg Hbf<1181>Wels*Bruck/Leitha*Hegyeshalom(Gr)<1155>Gyoer",
+						"touchedStations": [],
+						"havariaInfo": null,
+						"distance": 726,
+						"description": null,
+						"masodlagosEszkozSzolgaltatasok": [
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "23690158",
+								"kozlekedesiTarsasagKod": "2480"
+							},
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "23908222",
+								"kozlekedesiTarsasagKod": "2480"
+							},
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "23610336",
+								"kozlekedesiTarsasagKod": "1181"
+							},
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "20951841",
+								"kozlekedesiTarsasagKod": "1155"
+							}
+						],
+						"travelTime": "04:05",
+						"closedTrackWay": false,
+						"connectedToPrevious": false,
+						"startDate": "2026-09-23T00:00:00+02:00"
+					},
+					{
+						"serviceIds": [
+							10000736,
+							50,
+							49,
+							10037586,
+							25,
+							32,
+							10123558,
+							10123557,
+							62,
+							61
+						],
+						"trainDetails": {
+							"modality": {
+								"kind": "InternalTicket",
+								"code": 100,
+								"order": 1,
+								"isOtherButton": false,
+								"isDefault": true,
+								"defaultColor": "#1C4281",
+								"inkColor": "#FEFEFE",
+								"sign": {
+									"fontName": "MNR2007",
+									"character": "ȧ",
+									"characterCode": 551,
+									"pictogramCode": null
+								},
+								"cacheKey": "100",
+								"validFrom": null,
+								"validTo": null,
+								"isSelected": true,
+								"canChangeSelection": true,
+								"name": "Vasút",
+								"description": "Vasút. Intercity vagy nagy távolságú járat.",
+								"foreignNames": {
+									"en": "Rail"
+								},
+								"foreignDescriptions": {
+									"en": "Rail. Used for intercity or long-distance travel."
+								}
+							},
+							"viszonylatiJel": {
+								"piktogramFullName": null,
+								"fontSzinKod": null,
+								"hatterSzinKod": null,
+								"sign": null,
+								"jel": null
+							},
+							"trainKind": {
+								"name": "EuroCity",
+								"sortName": "EC",
+								"foreignNames": {
+									"en": "EuroCity"
+								},
+								"code": "3033",
+								"priority": 1,
+								"backgroundColorCode": "FEFEFE",
+								"foregroundColorCode": "274F96",
+								"sign": {
+									"fontName": "MNR2007",
+									"character": "Ǔ"
+								},
+								"startStation": {
+									"id": 18604,
+									"isAlias": false,
+									"name": "München Hbf",
+									"code": "008020347",
+									"baseCode": "",
+									"isInternational": true,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Németország",
+									"coutryIso": "DE",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "München Hbf",
+									"isIn108_1": false
+								},
+								"endStation": {
+									"id": 25070,
+									"isAlias": false,
+									"name": "Salzburg Hbf",
+									"code": "008101114",
+									"baseCode": "",
+									"isInternational": true,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Ausztria",
+									"coutryIso": "AT",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "Salzburg Hbf",
+									"isIn108_1": false
+								}
+							},
+							"name": null,
+							"trainNumber": "115",
+							"trainId": "23908222",
+							"jeId": "3532943",
+							"kozlekedesiTarsasagKod": "2480"
+						},
+						"departure": {
+							"time": "2026-09-23T10:16:00+02:00",
+							"timeExpected": null,
+							"timeFact": null,
+							"delayMin": 0,
+							"timeZone": "KözEI"
+						},
+						"arrival": {
+							"time": "2026-09-23T11:59:00+02:00",
+							"timeExpected": null,
+							"timeFact": null,
+							"delayMin": 0,
+							"timeZone": "KözEI"
+						},
+						"services": {
+							"train": [
+								{
+									"code": "SZOLGALTATAS#3889",
+									"listOrder": "1",
+									"description": "First class in the train",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ý"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3872",
+									"listOrder": "2",
+									"description": "Second Class",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Þ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#8595415",
+									"listOrder": "9",
+									"description": "Bicycles can be transported in the designated place. Booking a bicycle space is mandatory.",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ō"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#94345",
+									"listOrder": "16",
+									"description": "Seat reservation can be made",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ã"
+									},
+									"trainStopKind": null
+								}
+							],
+							"station": [
+								{
+									"code": null,
+									"listOrder": null,
+									"description": "Időszakos jegykiadás korlátozás",
+									"restrictiveStartStationCode": null,
+									"restrictiveEndStationCode": null,
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ē"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": null,
+									"listOrder": null,
+									"description": "mozgáskorlátozottak részére emelő",
+									"restrictiveStartStationCode": null,
+									"restrictiveEndStationCode": null,
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ß"
+									},
+									"trainStopKind": null
+								}
+							]
+						},
+						"departureTrack": {
+							"name": null,
+							"type": "Plan",
+							"changedTrackName": null
+						},
+						"arrivalTrack": {
+							"name": null,
+							"type": "Plan",
+							"changedTrackName": null
+						},
+						"sameCar": false,
+						"travelClasses": [
+							{
+								"name": "2",
+								"fullness": 0,
+								"price": null
+							}
+						],
+						"startStation": {
+							"name": "München Hbf",
+							"code": "008020347",
+							"coordinates": null,
+							"arrivalTime": null,
+							"departureTime": "10:16"
+						},
+						"destionationStation": {
+							"name": "Salzburg Hbf",
+							"code": "008101114",
+							"coordinates": null,
+							"arrivalTime": "11:59",
+							"departureTime": null
+						},
+						"touchedStationsString": "<1080>(Leipzig/Koethen)*Erfurt*Nuernberg*Muenchen*Salzburg Hbf<1181>Wels*Bruck/Leitha*Hegyeshalom(Gr)<1155>Gyoer",
+						"touchedStations": [],
+						"havariaInfo": null,
+						"distance": 151,
+						"description": null,
+						"masodlagosEszkozSzolgaltatasok": [
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "23690158",
+								"kozlekedesiTarsasagKod": "2480"
+							},
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "23908222",
+								"kozlekedesiTarsasagKod": "2480"
+							},
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "23610336",
+								"kozlekedesiTarsasagKod": "1181"
+							},
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "20951841",
+								"kozlekedesiTarsasagKod": "1155"
+							}
+						],
+						"travelTime": "01:43",
+						"closedTrackWay": false,
+						"connectedToPrevious": false,
+						"startDate": "2026-09-23T00:00:00+02:00"
+					},
+					{
+						"serviceIds": [
+							10000736,
+							50,
+							49,
+							10037586,
+							25,
+							32,
+							62,
+							10123557,
+							61,
+							10123558
+						],
+						"trainDetails": {
+							"modality": {
+								"kind": "InternalTicket",
+								"code": 100,
+								"order": 1,
+								"isOtherButton": false,
+								"isDefault": true,
+								"defaultColor": "#1C4281",
+								"inkColor": "#FEFEFE",
+								"sign": {
+									"fontName": "MNR2007",
+									"character": "ȧ",
+									"characterCode": 551,
+									"pictogramCode": null
+								},
+								"cacheKey": "100",
+								"validFrom": null,
+								"validTo": null,
+								"isSelected": true,
+								"canChangeSelection": true,
+								"name": "Vasút",
+								"description": "Vasút. Intercity vagy nagy távolságú járat.",
+								"foreignNames": {
+									"en": "Rail"
+								},
+								"foreignDescriptions": {
+									"en": "Rail. Used for intercity or long-distance travel."
+								}
+							},
+							"viszonylatiJel": {
+								"piktogramFullName": null,
+								"fontSzinKod": null,
+								"hatterSzinKod": null,
+								"sign": null,
+								"jel": null
+							},
+							"trainKind": {
+								"name": "railjet xpress",
+								"sortName": "rjx",
+								"foreignNames": {
+									"en": "railjet xpress"
+								},
+								"code": "3095",
+								"priority": 1,
+								"backgroundColorCode": "FEFEFE",
+								"foregroundColorCode": "274F96",
+								"sign": {
+									"fontName": "MNR2007",
+									"character": "ǡ"
+								},
+								"startStation": {
+									"id": 25070,
+									"isAlias": false,
+									"name": "Salzburg Hbf",
+									"code": "008101114",
+									"baseCode": "",
+									"isInternational": true,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Ausztria",
+									"coutryIso": "AT",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "Salzburg Hbf",
+									"isIn108_1": false
+								},
+								"endStation": {
+									"id": 31452,
+									"isAlias": false,
+									"name": "Wien Hbf",
+									"code": "008101003",
+									"baseCode": "",
+									"isInternational": true,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Ausztria",
+									"coutryIso": "AT",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "Wien Hbf",
+									"isIn108_1": false
+								}
+							},
+							"name": null,
+							"trainNumber": "19911",
+							"trainId": "23610336",
+							"jeId": "3526162",
+							"kozlekedesiTarsasagKod": "1181"
+						},
+						"departure": {
+							"time": "2026-09-23T12:07:00+02:00",
+							"timeExpected": null,
+							"timeFact": null,
+							"delayMin": 0,
+							"timeZone": "KözEI"
+						},
+						"arrival": {
+							"time": "2026-09-23T14:32:00+02:00",
+							"timeExpected": null,
+							"timeFact": null,
+							"delayMin": 0,
+							"timeZone": "KözEI"
+						},
+						"services": {
+							"train": [
+								{
+									"code": "SZOLGALTATAS#3889",
+									"listOrder": "1",
+									"description": "First class in the train",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ý"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3872",
+									"listOrder": "2",
+									"description": "Second Class",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Þ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3879",
+									"listOrder": "3",
+									"description": "A wagon suitable for wheelchair travel with a lifting device",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ß"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#8595415",
+									"listOrder": "9",
+									"description": "Bicycles can be transported in the designated place. Booking a bicycle space is mandatory.",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ō"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#94345",
+									"listOrder": "16",
+									"description": "Seat reservation can be made",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ã"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3864",
+									"listOrder": "44",
+									"description": "Restaurant car",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "¿"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#9494425",
+									"listOrder": "99",
+									"description": "Silent zone",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ɩ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#6299040",
+									"listOrder": "101",
+									"description": "Dedicated toilet together with dedicated space for wheelchair",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ɩ"
+									},
+									"trainStopKind": null
+								}
+							],
+							"station": [
+								{
+									"code": null,
+									"listOrder": null,
+									"description": "Időszakos jegykiadás korlátozás",
+									"restrictiveStartStationCode": null,
+									"restrictiveEndStationCode": null,
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ē"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": null,
+									"listOrder": null,
+									"description": "mozgáskorlátozottak részére emelő",
+									"restrictiveStartStationCode": null,
+									"restrictiveEndStationCode": null,
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ß"
+									},
+									"trainStopKind": null
+								}
+							]
+						},
+						"departureTrack": {
+							"name": null,
+							"type": "Plan",
+							"changedTrackName": null
+						},
+						"arrivalTrack": {
+							"name": null,
+							"type": "Plan",
+							"changedTrackName": null
+						},
+						"sameCar": false,
+						"travelClasses": [
+							{
+								"name": "2",
+								"fullness": 0,
+								"price": null
+							}
+						],
+						"startStation": {
+							"name": "Salzburg Hbf",
+							"code": "008101114",
+							"coordinates": null,
+							"arrivalTime": null,
+							"departureTime": "12:07"
+						},
+						"destionationStation": {
+							"name": "Wien Hbf",
+							"code": "008101003",
+							"coordinates": null,
+							"arrivalTime": "14:32",
+							"departureTime": null
+						},
+						"touchedStationsString": "<1080>(Leipzig/Koethen)*Erfurt*Nuernberg*Muenchen*Salzburg Hbf<1181>Wels*Bruck/Leitha*Hegyeshalom(Gr)<1155>Gyoer",
+						"touchedStations": [],
+						"havariaInfo": null,
+						"distance": 353,
+						"description": null,
+						"masodlagosEszkozSzolgaltatasok": [
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "23690158",
+								"kozlekedesiTarsasagKod": "2480"
+							},
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "23908222",
+								"kozlekedesiTarsasagKod": "2480"
+							},
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "23610336",
+								"kozlekedesiTarsasagKod": "1181"
+							},
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "20951841",
+								"kozlekedesiTarsasagKod": "1155"
+							}
+						],
+						"travelTime": "02:25",
+						"closedTrackWay": false,
+						"connectedToPrevious": false,
+						"startDate": "2026-09-23T00:00:00+02:00"
+					},
+					{
+						"serviceIds": [
+							10000736,
+							50,
+							49,
+							10037586,
+							25,
+							32,
+							62,
+							61,
+							10123557,
+							10123558
+						],
+						"trainDetails": {
+							"modality": {
+								"kind": "InternalTicket",
+								"code": 100,
+								"order": 1,
+								"isOtherButton": false,
+								"isDefault": true,
+								"defaultColor": "#1C4281",
+								"inkColor": "#FEFEFE",
+								"sign": {
+									"fontName": "MNR2007",
+									"character": "ȧ",
+									"characterCode": 551,
+									"pictogramCode": null
+								},
+								"cacheKey": "100",
+								"validFrom": null,
+								"validTo": null,
+								"isSelected": true,
+								"canChangeSelection": true,
+								"name": "Vasút",
+								"description": "Vasút. Intercity vagy nagy távolságú járat.",
+								"foreignNames": {
+									"en": "Rail"
+								},
+								"foreignDescriptions": {
+									"en": "Rail. Used for intercity or long-distance travel."
+								}
+							},
+							"viszonylatiJel": {
+								"piktogramFullName": null,
+								"fontSzinKod": null,
+								"hatterSzinKod": null,
+								"sign": null,
+								"jel": null
+							},
+							"trainKind": {
+								"name": "EuroCity",
+								"sortName": "EC",
+								"foreignNames": {
+									"en": "EuroCity"
+								},
+								"code": "3033",
+								"priority": 1,
+								"backgroundColorCode": "FEFEFE",
+								"foregroundColorCode": "274F96",
+								"sign": {
+									"fontName": "MNR2007",
+									"character": "Ǔ"
+								},
+								"startStation": {
+									"id": 31452,
+									"isAlias": false,
+									"name": "Wien Hbf",
+									"code": "008101003",
+									"baseCode": "",
+									"isInternational": true,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Ausztria",
+									"coutryIso": "AT",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "Wien Hbf",
+									"isIn108_1": false
+								},
+								"endStation": {
+									"id": 2223,
+									"isAlias": false,
+									"name": "Budapest-Keleti",
+									"code": "005510017",
+									"baseCode": "267",
+									"isInternational": false,
+									"canUseForOfferRequest": true,
+									"canUseForPassengerInformation": true,
+									"country": "Magyarország",
+									"coutryIso": "HU",
+									"modalities": [
+										{
+											"code": 100,
+											"name": null,
+											"description": null,
+											"order": 0,
+											"isDefault": false,
+											"defaultColor": "#1C4281",
+											"inkColor": "#FEFEFE",
+											"sign": {
+												"fontName": "MNR2007",
+												"character": "ȧ"
+											},
+											"foreignNames": null,
+											"foreignDescriptions": null
+										}
+									],
+									"nameWithoutComma": "Budapest-Keleti",
+									"isIn108_1": false
+								}
+							},
+							"name": "LEHÁR FERENC",
+							"trainNumber": "147",
+							"trainId": "20951841",
+							"jeId": "2824303",
+							"kozlekedesiTarsasagKod": "1155"
+						},
+						"departure": {
+							"time": "2026-09-23T14:40:00+02:00",
+							"timeExpected": null,
+							"timeFact": null,
+							"delayMin": 0,
+							"timeZone": "KözEI"
+						},
+						"arrival": {
+							"time": "2026-09-23T17:29:00+02:00",
+							"timeExpected": null,
+							"timeFact": null,
+							"delayMin": 0,
+							"timeZone": "KözEI"
+						},
+						"services": {
+							"train": [
+								{
+									"code": "SZOLGALTATAS#3889",
+									"listOrder": "1",
+									"description": "First class in the train",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ý"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3872",
+									"listOrder": "2",
+									"description": "Second Class",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Þ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3879",
+									"listOrder": "3",
+									"description": "A wagon suitable for wheelchair travel with a lifting device",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ß"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#8163379",
+									"listOrder": "5",
+									"description": "HungaryPass accepted",
+									"restrictiveStartStationCode": "005501362",
+									"restrictiveEndStationCode": "005510017",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ȭ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#8595415",
+									"listOrder": "9",
+									"description": "Bicycles can be transported in the designated place. Booking a bicycle space is mandatory.",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ō"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3887",
+									"listOrder": "12",
+									"description": "Long distance train",
+									"restrictiveStartStationCode": "005501362",
+									"restrictiveEndStationCode": "005510017",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "œ"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3883",
+									"listOrder": "15",
+									"description": "A cabin or places reserved for disabled person",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Î"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3870",
+									"listOrder": "19",
+									"description": "In domestic traffic seat Reservation compulsory, seat Reservation in international traffic can be made.",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "É"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#8586013",
+									"listOrder": "23",
+									"description": "Domestic travel without reservation on the assigned destination.",
+									"restrictiveStartStationCode": "005501024",
+									"restrictiveEndStationCode": "005510017",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "È"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#8586011",
+									"listOrder": "33",
+									"description": "BudapestPass accepted.",
+									"restrictiveStartStationCode": "005501024",
+									"restrictiveEndStationCode": "005510017",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ù"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3868",
+									"listOrder": "34",
+									"description": "Train does not wait for connection",
+									"restrictiveStartStationCode": "005501362",
+									"restrictiveEndStationCode": "005501362",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "¨"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3868",
+									"listOrder": "34",
+									"description": "Train does not wait for connection",
+									"restrictiveStartStationCode": "005501289",
+									"restrictiveEndStationCode": "005501289",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "¨"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3868",
+									"listOrder": "34",
+									"description": "Train does not wait for connection",
+									"restrictiveStartStationCode": "005501131",
+									"restrictiveEndStationCode": "005501131",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "¨"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#3864",
+									"listOrder": "44",
+									"description": "Restaurant car",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "¿"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#9199819",
+									"listOrder": "48",
+									"description": "Air conditioned vehicle",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ń"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": "SZOLGALTATAS#9098289",
+									"listOrder": "55",
+									"description": "In case of cross border travel international ticket is required for the entire journey.",
+									"restrictiveStartStationCode": "",
+									"restrictiveEndStationCode": "",
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "Ɩ"
+									},
+									"trainStopKind": null
+								}
+							],
+							"station": [
+								{
+									"code": null,
+									"listOrder": null,
+									"description": "Időszakos jegykiadás korlátozás",
+									"restrictiveStartStationCode": null,
+									"restrictiveEndStationCode": null,
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ē"
+									},
+									"trainStopKind": null
+								},
+								{
+									"code": null,
+									"listOrder": null,
+									"description": "mozgáskorlátozottak részére emelő",
+									"restrictiveStartStationCode": null,
+									"restrictiveEndStationCode": null,
+									"sign": {
+										"fontName": "MNR2007",
+										"character": "ß"
+									},
+									"trainStopKind": null
+								}
+							]
+						},
+						"departureTrack": {
+							"name": null,
+							"type": "Plan",
+							"changedTrackName": null
+						},
+						"arrivalTrack": {
+							"name": null,
+							"type": "Plan",
+							"changedTrackName": null
+						},
+						"sameCar": false,
+						"travelClasses": [
+							{
+								"name": "2",
+								"fullness": 0,
+								"price": null
+							}
+						],
+						"startStation": {
+							"name": "Wien Hbf",
+							"code": "008101003",
+							"coordinates": null,
+							"arrivalTime": null,
+							"departureTime": "14:40"
+						},
+						"destionationStation": {
+							"name": "Budapest-Keleti",
+							"code": "005510017",
+							"coordinates": null,
+							"arrivalTime": "17:29",
+							"departureTime": null
+						},
+						"touchedStationsString": "<1080>(Leipzig/Koethen)*Erfurt*Nuernberg*Muenchen*Salzburg Hbf<1181>Wels*Bruck/Leitha*Hegyeshalom(Gr)<1155>Gyoer",
+						"touchedStations": [],
+						"havariaInfo": null,
+						"distance": 268,
+						"description": null,
+						"masodlagosEszkozSzolgaltatasok": [
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "23690158",
+								"kozlekedesiTarsasagKod": "2480"
+							},
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "23908222",
+								"kozlekedesiTarsasagKod": "2480"
+							},
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "23610336",
+								"kozlekedesiTarsasagKod": "1181"
+							},
+							{
+								"services": [
+									"49"
+								],
+								"eszkozSzam": "20951841",
+								"kozlekedesiTarsasagKod": "1155"
+							}
+						],
+						"travelTime": "02:49",
+						"closedTrackWay": true,
+						"connectedToPrevious": false,
+						"startDate": "2026-09-23T00:00:00+02:00"
+					}
+				],
+				"hasPlaceTicket": false,
+				"placeTicketDutyDeviceNumber": 0,
+				"offerTakeOverModes": [
+					"HomePrinted",
+					"Mobile"
+				],
+				"offerTakeOverModeForOrder": "HomePrinted"
+			},
+			"serializedOfferData": "7L1Zr+PImiD2V4RzB/Dtq3OS+5boboASSW0kRXHRdnFRwyUkUlzFTSIb/dCAH2zAMDAwMG+20U9jP/i1ATcGMOBCe+ZnGdRy...truncated-for-fixture",
+			"szabadHelyAllapot": null,
+			"onlyForRegisteredUser": false,
+			"aggregatedServiceIds": [
+				10000736,
+				50,
+				49,
+				10037586,
+				25,
+				62,
+				61,
+				32,
+				10123558,
+				10123557
+			],
+			"orderDisabled": false,
+			"orderDisabledReason": "",
+			"direction": "OneWay",
+			"directionDescription": "Oda útra",
+			"closedTrackWay": true,
+			"pricingFailed": false
+		}
+	],
+	"warningMessages": [],
+	"maintenance": null
+}

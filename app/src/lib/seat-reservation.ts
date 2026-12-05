@@ -1,0 +1,46 @@
+import type { ReservationRequest } from './reservation-providers.js'
+import type { Connection, Leg } from './types.js'
+import { sellerExplicitInstant } from './seller-request.js'
+
+const RESERVABLE_CATEGORIES = new Set(['ICE', 'IC', 'EC', 'RJ', 'RJX'])
+
+const requestFor = (train: Leg, firstClass: boolean): ReservationRequest | null => {
+	const departure = sellerExplicitInstant(train.departure)
+	const arrival = sellerExplicitInstant(train.arrival)
+	if (train.product === 'WALK' || !train.category || !train.number ||
+		!RESERVABLE_CATEGORIES.has(train.category) ||
+		!train.fromExtId || !train.toExtId || !departure || !arrival) return null
+	return { train: { ...train, departure, arrival }, firstClass, seats: 1 }
+}
+
+/**
+ * One exact request per reservable train of the connection, in travel order.
+ *
+ * Providers reserve per train, so a journey with a transfer is two requests;
+ * regional legs and walks carry no reservation and are skipped rather than
+ * blocking the long-distance leg beside them (Max, 2026-09-05: the ICE of
+ * RE 71 -> RB 13 -> ICE 1000 must still be checked).
+ */
+export const seatReservationRequests = (
+	connection: Connection | null,
+	firstClass: boolean,
+): ReservationRequest[] => {
+	if (!connection || connection.cancelled) return []
+	const requests: ReservationRequest[] = []
+	for (const train of connection.legs) {
+		const request = requestFor(train, firstClass)
+		if (request) requests.push(request)
+	}
+	return requests
+}
+
+/** The single request of a direct connection, for callers that compare one train. */
+export const seatReservationRequest = (
+	connection: Connection | null,
+	firstClass: boolean,
+): ReservationRequest | null => {
+	if (!connection || connection.changes !== 0) return null
+	const trains = connection.legs.filter(part => part.product !== 'WALK')
+	if (trains.length !== 1) return null
+	return seatReservationRequests(connection, firstClass)[0] ?? null
+}

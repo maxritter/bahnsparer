@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+    <application
+        android:name=".BahnsparerApplication"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+        <!--
+          `density` in configChanges is Capacitor 8's addition. Without it a
+          display-density change counts as an unhandled configuration change,
+          Android recreates the activity, and the WebView reloads - which throws
+          away the search the traveller is in the middle of.
+        -->
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Opens the validated search hand-off from bahnsparer.de/teilen. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="bahnsparer" android:host="search" />
+            </intent-filter>
+
+            <!--
+              Where a tapped price alert lands.
+
+              @capacitor/background-runner posts every alert fired while the app
+              is closed, and sets the notification's content intent to an
+              IMPLICIT intent with this exact action, scoped to our package
+              (Notifications.kt). Without a filter for it Android resolves the
+              tap to nothing and the app never opens - measured on a Pixel 7a,
+              API 37. The leading dot is the plugin's literal action string, not
+              a package-relative name.
+
+              MainActivity turns the intent into a local-notification tap from
+              here on; see the comment there.
+            -->
+            <intent-filter>
+                <action android:name=".NOTIFICATION_CLICKED" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <!--
+              Puts Bahnsparer in the share sheet for plain text.
+
+              bahn.de's own pages and the DB apps share a journey as text with a
+              link in it. Receiving that here saves the traveller copying the
+              link, switching apps and pasting it into the search form - which
+              is the only way to import one today.
+
+              MainActivity rewrites the ACTION_SEND intent into a
+              `bahnsparer://import` view intent before Capacitor loads, so the
+              WebView sees it through the ordinary appUrlOpen path; see the
+              comment there. A share carrying no bahn.de link is left alone and
+              simply opens the app.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          In-app DB login for phones without an Auth Tab browser; see
+          DbAccountLoginActivity. Rotation and theme changes must not recreate
+          it, or the half-typed login page reloads.
+        -->
+        <activity
+            android:name=".DbAccountLoginActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:exported="false"
+            android:theme="@style/AppTheme.NoActionBar" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+
+    <!-- Required to find the installed browser that implements Auth Tabs. -->
+    <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
+
+    <!-- Permissions -->
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+      Location is NOT ours, and must never reach a release.
+
+      @capacitor/background-runner declares all three in its own manifest
+      because it ships a Geolocation API (CapacitorAPI/Geolocation.swift on
+      iOS, the same surface here), and the manifest merger folds them into the
+      app. Nothing in this codebase calls it - no permission is ever requested
+      and no location is ever read.
+
+      Left in, Play refuses the release until we file a background-location
+      declaration naming a location feature. There is none, so the declaration
+      would be false. It is the same plugin that forced a location purpose
+      string on iOS; see bahnsparer-ios.md.
+
+      Removing them changes no behaviour. Do not "fix" a future Play warning by
+      declaring these instead.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove" />
+</manifest>
