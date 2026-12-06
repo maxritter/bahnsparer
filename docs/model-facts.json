@@ -84,85 +84,92 @@
 		"arrivalHoldoutRows": 250000,
 		"arrivalPopulation": "one-deterministic-direct-segment-per-train-run",
 		"arrivalQuality": {
-			"brier": 0.1504,
-			"logLoss": 0.4702,
-			"rocAuc": 0.689
+			"brier": 0.1491,
+			"logLoss": 0.4665,
+			"rocAuc": 0.6884
 		},
-		"arrivalTrainingRows": 750000,
-		"brier": 0.2177,
+		"arrivalTrainingRows": 500000,
+		"brier": 0.2155,
 		"calibration": [
 			{
 				"band": "0-9",
 				"midpoint": 5,
-				"n": 4290,
-				"observed": 12.6,
-				"predicted": 6.3
+				"n": 3922,
+				"observed": 13.5,
+				"predicted": 6.1
 			},
 			{
 				"band": "10-19",
 				"midpoint": 15,
-				"n": 11525,
-				"observed": 20.9,
-				"predicted": 15.6
+				"n": 8830,
+				"observed": 19.8,
+				"predicted": 15.4
 			},
 			{
 				"band": "20-29",
 				"midpoint": 25,
-				"n": 17691,
-				"observed": 30.5,
+				"n": 13976,
+				"observed": 27.8,
 				"predicted": 25.3
 			},
 			{
 				"band": "30-39",
 				"midpoint": 35,
-				"n": 26130,
-				"observed": 40.5,
+				"n": 20267,
+				"observed": 37.1,
 				"predicted": 35.4
 			},
 			{
 				"band": "40-49",
 				"midpoint": 45,
-				"n": 45028,
-				"observed": 50.1,
-				"predicted": 45.4
+				"n": 34310,
+				"observed": 45.5,
+				"predicted": 45.6
 			},
 			{
 				"band": "50-59",
 				"midpoint": 55,
-				"n": 59639,
-				"observed": 59.2,
-				"predicted": 55.0
+				"n": 56200,
+				"observed": 54.7,
+				"predicted": 55.2
 			},
 			{
 				"band": "60-69",
 				"midpoint": 65,
-				"n": 46915,
-				"observed": 70.9,
-				"predicted": 64.6
+				"n": 54542,
+				"observed": 65.8,
+				"predicted": 64.8
 			},
 			{
 				"band": "70-79",
 				"midpoint": 75,
-				"n": 23663,
-				"observed": 80.7,
-				"predicted": 74.1
+				"n": 36210,
+				"observed": 76.6,
+				"predicted": 74.4
 			},
 			{
 				"band": "80-89",
 				"midpoint": 85,
-				"n": 6416,
-				"observed": 87.7,
-				"predicted": 83.4
+				"n": 12583,
+				"observed": 85.1,
+				"predicted": 83.6
 			},
 			{
 				"band": "90-99",
 				"midpoint": 95,
-				"n": 399,
-				"observed": 95.0,
-				"predicted": 91.7
+				"n": 856,
+				"observed": 93.3,
+				"predicted": 92.3
 			}
 		],
-		"calibrationErrorPoints": 5.2,
+		"calibrationErrorPoints": 1.34,
+		"calibrationMonths": [
+			"2024-07",
+			"2024-08",
+			"2024-09",
+			"2024-10",
+			"2024-11"
+		],
 		"calibrationProvenance": "verified-promoted-artifact",
 		"calibrationRows": 241696,
 		"evaluationSourceFiles": 27,
@@ -170,20 +177,27 @@
 			"2026-10",
 			"2026-11"
 		],
-		"freshCalibrationErrorPoints": 5.2,
-		"freshWorstTransferBandPoints": 6.64,
+		"freshCalibrationErrorPoints": 1.34,
+		"freshWorstTransferBandPoints": 2.2,
 		"holdoutRows": 241696,
-		"logLoss": 0.6253,
-		"modelBytes": 341546,
-		"modelSha256": "a208ce035718291c06f1d07d306627546f5144c26cb3c0e7a47b274d38a7058b",
+		"logLoss": 0.6204,
+		"modelBytes": 323535,
+		"modelSha256": "304d4c8396048df9174f69bb2548290895b6e4bb21049dc5675ef72fc0fd945d",
 		"replacementStatus": "promoted",
-		"rocAuc": 0.7045,
+		"rocAuc": 0.7038,
+		"seasonalCorrectionMonths": [
+			"07",
+			"08",
+			"09",
+			"10",
+			"11"
+		],
 		"staleAfter": "2027-01-01",
-		"trainingFrom": "2024-07",
+		"trainingFrom": "2025-01",
 		"trainingProvenanceVerified": true,
-		"trainingRows": 603634,
+		"trainingRows": 424474,
 		"trainingThrough": "2026-09",
-		"worstTransferBandPoints": 6.64
+		"worstTransferBandPoints": 2.2
 	},
 	"schemaVersion": 2
 }

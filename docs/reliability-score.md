@@ -366,6 +366,60 @@ Ausgewaehlt wurde auf der eingefrorenen 2025-Validierung, wo 200x31 auch bei
 der Kalibrierung vorn lag (1,58 gegen 1,63) - der finale Test misst die
 Entscheidung nur noch, er trifft sie nicht.
 
+## Saisonale Korrektur seit 2026-12-06
+
+Die Platt-Korrektur wurde bis Dezember 2026 auf einem einzigen Sommer gelernt
+(Juni bis August des Vorjahres). Die Quote gehaltener Umstiege schwankt aber
+von Monat zu Monat deutlich: Juni/Juli 2026 hielten 79,7 Prozent, August/
+September 87,7 Prozent. Der Refit vom 2026-12-05 sagte deshalb im Oktober und
+November in jedem Pufferband 5 bis 6,6 Punkte zu wenig voraus.
+
+Seit 2026-12-06 traegt das Modell zusaetzlich `korrekturNachMonat`: eine
+Korrektur je Kalendermonat, gelernt auf demselben Monat eines Jahres, das die
+Baeume nie gesehen haben (`--calibration monthly-older-year`). Die App waehlt
+sie nach dem Reisemonat; ein Monat ohne eigene Korrektur nutzt die gemeinsame
+`korrektur`, die auch aeltere App-Versionen lesen.
+
+Welche Variante, wurde vorab auf 2026-08/09 entschieden (Fit bis 2026-07,
+2026-10/11 unberuehrt). Die Entscheidungsregel stand jeweils fest, bevor ein
+Ergebnis vorlag. Alle Arme auf denselben 242.054 Reiseketten:
+
+| Korrektur gelernt auf | Kalibrierung | Umstiegsband | Brier | ROC AUC | Regel |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Sommer 2025 (bisher) | 3,31 | 4,55 | 0,2143 | 0,7160 | Basis |
+| letzte zwei Monate vor dem Test | 2,46 | 5,24 | 0,2139 | 0,7153 | verworfen (Band) |
+| je Monat aus ganz 2025 (2025 nicht im Fit) | 1,73 | 2,41 | 0,2143 | 0,7127 | verworfen (AUC -0,0034) |
+| **je Monat aus 2024 (2025 im Fit)** | **2,43** | **2,84** | 0,2143 | 0,7142 | **bestanden** |
+
+Der Abschlusstest auf 2026-10/11 gegen das am 2026-12-05 promotete Modell, auf
+denselben 241.696 Reiseketten:
+
+| Messwert | promotet 2026-12-05 | saisonal |
+| --- | ---: | ---: |
+| Kalibrierungsfehler | 5,20 | **1,34** |
+| schlechtestes Umstiegsband | 6,64 | **2,20** |
+| Brier | 0,2177 | **0,2155** |
+| Log Loss | 0,6253 | **0,6204** |
+| ROC AUC | 0,7045 | 0,7038 |
+| Direct-Arrival-Brier | 0,1504 | **0,1491** |
+
+Alle Qualitaets-, Herkunfts- und Groessengates bestanden. Das Gate
+"new-training-data" scheiterte erwartungsgemaess: beide Kandidaten enden mit
+2026-09, nur die Korrektur unterscheidet sich. Max hat dieses eine Gate am
+2026-12-06 fuer diese reine Verfahrensaenderung ausgesetzt; im Artefakt steht
+die Freigabe unter `freigabe`.
+
+2024 liefert nur Juli bis November. Dezember bis Juni nutzen bis zum naechsten
+Refit die gemeinsame Korrektur. Ein Kalendermonat als Baum-Merkmal bleibt
+verworfen (siehe oben); die Korrektur aendert nur die Wahrscheinlichkeitsskala,
+nicht die Rangfolge innerhalb eines Monats.
+
+Derselbe Gedanke beim Ankunftsmodell: Eine Korrektur auf den letzten zwei
+Monaten traf die 90-Prozent-Grenze im Oktober/November mit 90,1 Prozent
+(ausgeliefert: 91,6 Prozent), verlor aber beim Median knapp gegen das
+ausgelieferte Modell (p50-Pinball 1,5746 gegen 1,5712). Es bleibt
+ausgeliefert.
+
 ## Merkmale
 
 Nur Informationen, die fuer einen zukuenftigen Reisetag bereits bekannt sind,

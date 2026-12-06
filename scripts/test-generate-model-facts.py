@@ -371,6 +371,16 @@ class ModelFactsContractTest(unittest.TestCase):
         # No manifest finalHoldout: the stored holdout months stand in for it.
         self.assertEqual(reliability["finalHoldout"], ["2026-06", "2026-07"])
 
+    def test_seasonal_correction_months_are_reported_from_the_artifact(self) -> None:
+        plain = MODULE.reliability_facts(promoted_score())
+        self.assertEqual(plain["seasonalCorrectionMonths"], [])
+        score = promoted_score()
+        score["kalibrierungsmonate"] = ["2024-10", "2024-11"]
+        score["korrekturNachMonat"] = {"11": {}, "10": {}}
+        seasonal = MODULE.reliability_facts(score)
+        self.assertEqual(seasonal["calibrationMonths"], ["2024-10", "2024-11"])
+        self.assertEqual(seasonal["seasonalCorrectionMonths"], ["10", "11"])
+
     def test_manifest_final_holdout_wins_over_the_stored_holdout_months(self) -> None:
         score = promoted_score()
         score["manifest"]["finalHoldout"] = ["2026-08"]

@@ -56,6 +56,10 @@ def reliability_facts(score: dict[str, object]) -> dict[str, object]:
             "trainingFrom": score["von"],
             "trainingThrough": score["bis"],
             "finalHoldout": final_holdout,
+            # Months the probability correction was learned on, and the calendar
+            # months corrected on their own (empty: one pooled correction).
+            "calibrationMonths": list(score.get("kalibrierungsmonate", [])),
+            "seasonalCorrectionMonths": sorted(score.get("korrekturNachMonat", {})),
         }
     )
     return reliability
