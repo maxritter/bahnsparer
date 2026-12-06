@@ -10,7 +10,9 @@ import { MIN_TRANSFER_MIN } from './journey-delay-alert.js'
 import { negativeNotificationId } from './journeys-notification-id.js'
 
 /** Most severe first: the order the notification title and the card use. */
-export const PLAN_CHANGE_ORDER = ['cancelled', 'message', 'departure-time', 'arrival-time', 'platform'] as const
+const DEPARTURE_TIME = 'departure-time'
+
+export const PLAN_CHANGE_ORDER = ['cancelled', 'message', DEPARTURE_TIME, 'arrival-time', 'platform'] as const
 
 export type JourneyPlanChangeKind = typeof PLAN_CHANGE_ORDER[number]
 
@@ -69,7 +71,7 @@ export const bySeverity = (changes: JourneyPlanChange[]): JourneyPlanChange[] =>
 export const currentPlanChanges = (
 	check: JourneyPlanCheck | undefined, legs: ReadonlyArray<{ line: string, departure: string }>,
 ): JourneyPlanChange[] =>
-	check && check.route === planRouteOf(legs) ? bySeverity(check.changes) : []
+	check?.route === planRouteOf(legs) ? bySeverity(check.changes) : []
 
 export const planNotificationId = (journeyId: string): number => negativeNotificationId(`plan:${journeyId}`)
 
@@ -100,10 +102,10 @@ export const wallMs = (iso: string): number => Date.parse(`${wallClock(iso)}Z`)
 type PlannedLeg = { line: string, to: string, departure: string, arrival: string }
 
 const plannedTime = (
-	changes: JourneyPlanChange[], leg: PlannedLeg, kind: 'departure-time' | 'arrival-time',
+	changes: JourneyPlanChange[], leg: PlannedLeg, kind: typeof DEPARTURE_TIME | 'arrival-time',
 ): number => {
 	const moved = changes.find(change => change.kind === kind && change.legKey === legKeyOf(leg))
-	return wallMs(moved?.current ?? (kind === 'departure-time' ? leg.departure : leg.arrival))
+	return wallMs(moved?.current ?? (kind === DEPARTURE_TIME ? leg.departure : leg.arrival))
 }
 
 /**
@@ -115,7 +117,7 @@ export const brokenTransfers = (changes: JourneyPlanChange[], legs: ReadonlyArra
 	legs.slice(0, -1).flatMap((leg, index) => {
 		const next = legs[index + 1]
 		const booked = (wallMs(next.departure) - wallMs(leg.arrival)) / 60_000
-		const planned = (plannedTime(changes, next, 'departure-time') - plannedTime(changes, leg, 'arrival-time')) / 60_000
+		const planned = (plannedTime(changes, next, DEPARTURE_TIME) - plannedTime(changes, leg, 'arrival-time')) / 60_000
 		return planned < booked && planned < Math.min(MIN_TRANSFER_MIN, booked) ? [leg.to] : []
 	})
 
@@ -131,7 +133,7 @@ const titleOf = (change: JourneyPlanChange): string => {
 			return `${change.line} f\u00e4llt aus`
 		case 'message':
 			return `DB-Meldung zu ${change.line}`
-		case 'departure-time':
+		case DEPARTURE_TIME:
 			return `${change.line} ab ${hhmm(change.current)} statt ${hhmm(change.previous)}`
 		default:
 			return `${change.line} an ${hhmm(change.current)} statt ${hhmm(change.previous)}`

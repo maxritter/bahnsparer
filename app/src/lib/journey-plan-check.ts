@@ -48,7 +48,7 @@ const asWallInstant = (iso: string): string => `${wallClock(iso)}Z`
 
 const needsRead = (journey: TrackedJourney, nowMs: number): boolean => {
 	const check = journey.planCheck
-	if (!check || check.route !== planRouteOf(journey.legs)) {
+	if (check?.route !== planRouteOf(journey.legs)) {
 		return true
 	}
 	return check.checkedAt === null && check.attemptedAt + PLAN_RETRY_MS <= nowMs

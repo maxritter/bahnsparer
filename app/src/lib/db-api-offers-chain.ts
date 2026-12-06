@@ -43,10 +43,12 @@ const carrierName = (part: RawTicketPart): string =>
 	part.issuer?.toUpperCase() === 'FLIXTRAIN' ? 'FlixTrain' : (part.issuer ?? 'DB')
 
 /** "2 Fahrkarten: FlixTrain bis Heidelberg Hbf, DB ab Heidelberg Hbf". */
+const ticketEnd = (part: RawTicketPart, index: number): string => (index === 0
+	? `${carrierName(part)} bis ${part.haltIntervall?.ankunftHalt ?? ''}`
+	: `${carrierName(part)} ab ${part.haltIntervall?.abfahrtHalt ?? ''}`)
+
 const chainTicketsLine = (parts: RawTicketPart[]): string =>
-	`${parts.length} Fahrkarten: ${parts.map((part, index) => (index === 0
-		? `${carrierName(part)} bis ${part.haltIntervall?.ankunftHalt ?? ''}`
-		: `${carrierName(part)} ab ${part.haltIntervall?.abfahrtHalt ?? ''}`)).join(', ')}`
+	`${parts.length} Fahrkarten: ${parts.map(ticketEnd).join(', ')}`
 
 /**
  * A carrier chain as the traveller can buy it: null while any of its tickets is
