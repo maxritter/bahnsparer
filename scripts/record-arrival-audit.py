@@ -8,8 +8,10 @@ from pathlib import Path
 
 
 def predictive_hash(model):
-    predictive = {key: value for key, value in model.items()
-                  if key not in ('manifest', 'evaluation', 'audit')}
+    predictive = {
+        key: value for key, value in model.items()
+        if key not in ('manifest', 'evaluation', 'audit')
+    }
     encoded = json.dumps(predictive, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()
     return hashlib.sha256(encoded).hexdigest()
 
@@ -46,8 +48,11 @@ def build_audited_production(production, candidate):
         'featureCodeSha256': manifest['featureCodeSha256'],
         'freshEvaluation': {'metrics': deployed, 'baseline': final['baseline']},
         'replacementStatus': 'rejected',
-        'rejectedCandidate': {'modelSha256': manifest['modelSha256'],
-                              'metrics': final['metrics'], 'failedGates': failures},
+        'rejectedCandidate': {
+            'modelSha256': manifest['modelSha256'],
+            'metrics': final['metrics'],
+            'failedGates': failures,
+        },
     }
     if predictive_hash(audited) != before:
         raise AssertionError('arrival audit changed the predictive payload')
@@ -59,10 +64,12 @@ def main():
     parser.add_argument('--production', type=Path, required=True)
     parser.add_argument('--candidate', type=Path, required=True)
     args = parser.parse_args()
-    audited = build_audited_production(json.loads(args.production.read_text()),
-                                       json.loads(args.candidate.read_text()))
-    args.production.write_text(json.dumps(audited, sort_keys=True, separators=(',', ':'),
-                                          ensure_ascii=False) + '\n')
+    audited = build_audited_production(
+        json.loads(args.production.read_text()),
+        json.loads(args.candidate.read_text()),
+    )
+    encoded = json.dumps(audited, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    args.production.write_text(encoded + '\n')
     print(args.production)
 
 

@@ -32,7 +32,9 @@ export interface LongDistancePart {
 const coordinates = (id: string): { lat: number, lon: number } | null => {
 	const x = /@X=(-?\d+)@/.exec(id)
 	const y = /@Y=(-?\d+)@/.exec(id)
-	if (!x || !y) return null
+	if (!x || !y) {
+		return null
+	}
 	return { lat: Number(y[1]) / 1_000_000, lon: Number(x[1]) / 1_000_000 }
 }
 
@@ -44,7 +46,7 @@ const stationAt = (connection: Connection, extId: string | null, name: string): 
 		id: stop?.id || extId || name,
 		extId: extId ?? '',
 		name: stop?.name || name,
-		...(geo ?? {}),
+		...geo,
 	}
 }
 
@@ -55,15 +57,24 @@ const stationAt = (connection: Connection, extId: string | null, name: string): 
 export const longDistancePart = (connection: Connection): LongDistancePart | null => {
 	const trains = connection.legs.filter(leg => leg.product !== 'WALK')
 	const first = trains.findIndex(leg => LONG_DISTANCE.has(leg.product))
-	if (first === -1) return null
+	if (first === -1) {
+		return null
+	}
 	let last = trains.length - 1
-	while (!LONG_DISTANCE.has(trains[last].product)) last--
+	while (!LONG_DISTANCE.has(trains[last].product)) {
+		last--
+	}
 	const access = trains.slice(0, first)
 	const egress = trains.slice(last + 1)
-	if (access.length === 0 && egress.length === 0) return null
+	if (access.length === 0 && egress.length === 0) {
+		return null
+	}
 	const legs = trains.slice(first, last + 1)
 	const head = legs[0]
-	const tail = legs[legs.length - 1]
+	const tail = legs.at(-1)
+	if (!tail) {
+		return null
+	}
 	return {
 		legs,
 		origin: stationAt(connection, head.fromExtId, head.from),

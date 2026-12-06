@@ -96,7 +96,7 @@ const response = (status: number, body: object | string): TransportResponse => (
 	body: typeof body === 'string' ? body : JSON.stringify(body),
 })
 
-const booking = (): EuropeanSleeperExactBookingResolver => vi.fn(async context => ({
+const booking = (): EuropeanSleeperExactBookingResolver => vi.fn<EuropeanSleeperExactBookingResolver>(async context => ({
 	href: createAutomatedSellerBookingLink(
 		'european-sleeper', context.request, 'seat-second-class:easy-night',
 		'Easy Night Seat', '01'.repeat(32),

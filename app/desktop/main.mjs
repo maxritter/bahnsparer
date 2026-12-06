@@ -1,21 +1,14 @@
 import { readFile } from 'node:fs/promises'
-import { randomBytes } from 'node:crypto'
 import { extname, join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, powerMonitor, protocol, session, shell } from 'electron'
 import electronUpdater from 'electron-updater'
-import {
-	DESKTOP_CHECKOUT_IPC, desktopCheckoutAllowsNavigation, desktopCheckoutCanSettleAbortedLoad,
-	desktopCheckoutIsReadyUrl,
-	desktopCheckoutMessageMatchesProvider, desktopCheckoutProviderForEntry,
-	validateDesktopCheckoutChildMessage, validateDesktopCheckoutExecuteOptions,
-	validateDesktopCheckoutIdOptions, validateDesktopCheckoutOpenOptions, wrapDesktopCheckoutScript,
-} from '../src/lib/seller-checkout-desktop.ts'
 import {
 	DB_COOKIE_DOMAIN, isTrustedAppUrl, resolveAppAsset, safeExternalUrl,
 	validateDbRequest,
 } from './security.mjs'
 import { isDbOfferUrl, requestDbOffer } from './bahn-request.mjs'
 import { startDesktopUpdater } from './updater.mjs'
+import { closeAllSellerCheckouts, registerSellerCheckout } from './main-seller-checkout.mjs'
 
 const APP_URL = 'app://bahnsparer/'
 const IPC_REQUEST = 'bahnsparer:db-request'
@@ -24,7 +17,6 @@ const MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 // Matches the renderer's per-attempt deadline (src/lib/request-policy.ts), so a
 // request the renderer has given up on is also cancelled here.
 const REQUEST_TIMEOUT_MS = 20_000
-const MAX_ACTIVE_CHECKOUTS = 4
 const appWindowBackground = () => nativeTheme.shouldUseDarkColors ? '#0e1116' : '#f5f4f1'
 const CONTENT_SECURITY_POLICY = [
 	"default-src 'self'",
@@ -60,11 +52,12 @@ app.setName('Bahnsparer')
 
 let mainWindow = null
 let stopDesktopUpdater = () => {}
-const sellerCheckouts = new Map()
 
 const openExternal = async value => {
 	const url = safeExternalUrl(value)
-	if (!url) return
+	if (!url) {
+		return
+	}
 	try {
 		await shell.openExternal(url)
 	} catch (error) {
@@ -95,29 +88,35 @@ const trustedIpcSender = event =>
 	event.senderFrame === event.sender.mainFrame &&
 	isTrustedAppUrl(event.senderFrame.url)
 
-const trustedCheckoutSender = event =>
-	trustedIpcSender(event) && mainWindow !== null && !mainWindow.isDestroyed() &&
-	event.sender === mainWindow.webContents
+const assertTrustedIpcSender = event => {
+	if (!trustedIpcSender(event)) {
+		throw new Error('untrusted desktop IPC sender')
+	}
+}
 
 const registerDbTransport = () => {
 	ipcMain.handle(IPC_REQUEST, async (event, value) => {
-		if (!trustedIpcSender(event)) throw new Error('untrusted desktop IPC sender')
+		assertTrustedIpcSender(event)
 		const request = validateDbRequest(value)
 		if (isDbOfferUrl(request.url)) {
 			const response = await requestDbOffer(request, REQUEST_TIMEOUT_MS)
-			if (Buffer.byteLength(response.body) > MAX_RESPONSE_BYTES) throw new Error('DB response is too large')
+			if (Buffer.byteLength(response.body) > MAX_RESPONSE_BYTES) {
+				throw new Error('DB response is too large')
+			}
 			return response
 		}
 		const response = await session.defaultSession.fetch(request.url, {
 			method: request.method,
 			headers: request.headers,
-			body: request.method !== 'GET' && request.method !== 'HEAD' && request.body !== null
-				? request.body : undefined,
+			body: request.method === 'GET' || request.method === 'HEAD' || request.body === null
+				? undefined : request.body,
 			redirect: 'error',
 			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 		})
 		const body = await response.text()
-		if (Buffer.byteLength(body) > MAX_RESPONSE_BYTES) throw new Error('DB response is too large')
+		if (Buffer.byteLength(body) > MAX_RESPONSE_BYTES) {
+			throw new Error('DB response is too large')
+		}
 		return { status: response.status, body }
 	})
 }
@@ -132,7 +131,7 @@ const registerDbTransport = () => {
  */
 const registerCookieReset = () => {
 	ipcMain.handle(IPC_CLEAR_COOKIES, async event => {
-		if (!trustedIpcSender(event)) throw new Error('untrusted desktop IPC sender')
+		assertTrustedIpcSender(event)
 		const jar = session.defaultSession.cookies
 		const cookies = await jar.get({ domain: DB_COOKIE_DOMAIN })
 		for (const cookie of cookies) {
@@ -141,231 +140,6 @@ const registerCookieReset = () => {
 			await jar.remove(url, cookie.name)
 		}
 	})
-}
-
-const checkoutEvent = (record, type, value = {}) => {
-	if (record.owner.isDestroyed()) return
-	record.owner.send(DESKTOP_CHECKOUT_IPC.event, { type, id: record.id, ...value })
-}
-
-const cleanupSellerCheckout = (record, notify = true) => {
-	if (record.cleanupStarted) return record.cleanupPromise ?? Promise.resolve()
-	record.cleanupStarted = true
-	sellerCheckouts.delete(record.id)
-	record.capabilities.clear()
-	const lastUrl = record.window.isDestroyed()
-		? record.lastUrl
-		: record.window.webContents.getURL() || record.lastUrl
-	if (!record.window.isDestroyed()) record.window.destroy()
-	if (notify && !record.closeNotified) {
-		record.closeNotified = true
-		checkoutEvent(record, 'closeEvent', { url: lastUrl })
-	}
-	record.checkoutSession.setPermissionRequestHandler(null)
-	record.checkoutSession.setPermissionCheckHandler(null)
-	record.cleanupPromise = Promise.allSettled([
-		record.checkoutSession.clearStorageData(),
-		record.checkoutSession.clearCache(),
-		record.checkoutSession.clearAuthCache(),
-	]).then(() => undefined)
-	return record.cleanupPromise
-}
-
-const sellerCheckoutFor = (event, value) => {
-	if (!trustedCheckoutSender(event)) throw new Error('untrusted seller checkout IPC sender')
-	const { id } = validateDesktopCheckoutIdOptions(value)
-	const record = sellerCheckouts.get(id)
-	if (!record || record.owner !== event.sender) throw new Error('seller checkout is not available')
-	return record
-}
-
-const allowedCheckoutAfterAbortedLoad = async (record, error) => {
-	if (record.cleanupStarted || record.window.isDestroyed()) return false
-	const currentUrl = record.window.webContents.getURL()
-	if (!desktopCheckoutCanSettleAbortedLoad(record.providerId, error, currentUrl)) return false
-	await new Promise(resolve => setTimeout(resolve, 250))
-	if (record.cleanupStarted || record.window.isDestroyed()) return false
-	const settledUrl = record.window.webContents.getURL()
-	return desktopCheckoutCanSettleAbortedLoad(record.providerId, error, settledUrl)
-}
-
-const wireSellerCheckoutWindow = (window, record) => {
-	const navigation = (navigationEvent, url, isMainFrame = true) => {
-		if (!isMainFrame || record.cleanupStarted) return
-		record.lastUrl = url
-		checkoutEvent(record, 'urlChangeEvent', { url })
-		if (desktopCheckoutAllowsNavigation(record.providerId, url, record.revealed)) return
-		navigationEvent?.preventDefault?.()
-		void cleanupSellerCheckout(record)
-	}
-	window.webContents.on('will-navigate', (navigationEvent, url) => { navigation(navigationEvent, url) })
-	window.webContents.on('will-redirect', (navigationEvent, url, _inPlace, isMainFrame) => {
-		navigation(navigationEvent, url, isMainFrame)
-	})
-	window.webContents.on('did-navigate', (_navigationEvent, url) => {
-		record.capabilities.clear()
-		record.readinessProved = false
-		navigation(null, url)
-	})
-	window.webContents.on('did-navigate-in-page', (_navigationEvent, url, isMainFrame) => {
-		navigation(null, url, isMainFrame)
-	})
-	window.webContents.on('did-finish-load', () => {
-		if (record.cleanupStarted) return
-		const url = window.webContents.getURL() || record.lastUrl
-		record.lastUrl = url
-		checkoutEvent(record, 'browserPageLoaded', { url })
-	})
-	window.webContents.on('will-attach-webview', childEvent => childEvent.preventDefault())
-	window.webContents.setWindowOpenHandler(({ url }) => {
-		if (desktopCheckoutAllowsNavigation(record.providerId, url, record.revealed)) {
-			void window.loadURL(url).catch(() => cleanupSellerCheckout(record))
-		} else {
-			checkoutEvent(record, 'urlChangeEvent', { url })
-			void cleanupSellerCheckout(record)
-		}
-		return { action: 'deny' }
-	})
-	window.webContents.on('render-process-gone', () => { void cleanupSellerCheckout(record) })
-	window.on('unresponsive', () => { void cleanupSellerCheckout(record) })
-	window.on('closed', () => { void cleanupSellerCheckout(record) })
-}
-
-const handleSellerCheckoutOpen = async (event, value) => {
-	if (!trustedCheckoutSender(event)) throw new Error('untrusted seller checkout IPC sender')
-	const options = validateDesktopCheckoutOpenOptions(value)
-	if (sellerCheckouts.size >= MAX_ACTIVE_CHECKOUTS) throw new Error('too many seller checkouts')
-	const providerId = desktopCheckoutProviderForEntry(options.url)
-	if (!providerId) throw new Error('seller checkout provider is not available')
-	const id = randomBytes(16).toString('hex')
-	const checkoutSession = session.fromPartition(`bahnsparer-checkout-${id}`, { cache: false })
-	checkoutSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
-	checkoutSession.setPermissionCheckHandler(() => false)
-	const window = new BrowserWindow({
-		parent: mainWindow ?? undefined,
-		title: options.title ?? 'Anbieter',
-		width: 1040,
-		height: 780,
-		minWidth: 360,
-		minHeight: 600,
-		show: false,
-		backgroundColor: appWindowBackground(),
-		webPreferences: {
-			contextIsolation: true,
-			devTools: false,
-			navigateOnDragDrop: false,
-			nodeIntegration: false,
-			sandbox: true,
-			safeDialogs: true,
-			webSecurity: true,
-			session: checkoutSession,
-			preload: join(app.getAppPath(), 'desktop-dist', 'checkout-preload.cjs'),
-		},
-	})
-	const record = {
-		id,
-		providerId,
-		owner: event.sender,
-		window,
-		checkoutSession,
-		lastUrl: options.url,
-		revealed: false,
-		readinessProved: false,
-		capabilities: new Set(),
-		cleanupStarted: false,
-		cleanupPromise: null,
-		closeNotified: false,
-	}
-	sellerCheckouts.set(id, record)
-	wireSellerCheckoutWindow(window, record)
-
-	try {
-		await window.loadURL(options.url)
-		if (record.cleanupStarted) throw new Error('seller checkout closed while loading')
-		return { id }
-	} catch (error) {
-		if (await allowedCheckoutAfterAbortedLoad(record, error)) return { id }
-		await cleanupSellerCheckout(record)
-		throw error
-	}
-}
-
-const handleSellerCheckoutExecute = async (event, value) => {
-	if (!trustedCheckoutSender(event)) throw new Error('untrusted seller checkout IPC sender')
-	const options = validateDesktopCheckoutExecuteOptions(value)
-	const record = sellerCheckoutFor(event, { id: options.id })
-	if (record.revealed || record.window.isDestroyed()) throw new Error('seller checkout is not hidden')
-	const currentUrl = record.window.webContents.getURL() || record.lastUrl
-	if (!desktopCheckoutAllowsNavigation(record.providerId, currentUrl, false)) {
-		await cleanupSellerCheckout(record)
-		throw new Error('seller checkout left the preparation flow')
-	}
-	// Electron defers executeJavaScript until a pending main-frame load ends.
-	// Its did-navigate event would invalidate a capability minted now, while
-	// the delayed script could still set a provider's one-shot ready flag.
-	// The runtime retries on browserPageLoaded with a fresh capability.
-	if (record.window.webContents.isLoadingMainFrame()) return
-	const capability = randomBytes(32).toString('hex')
-	while (record.capabilities.size >= 8) {
-		const oldest = record.capabilities.values().next().value
-		if (!oldest) break
-		record.capabilities.delete(oldest)
-	}
-	record.capabilities.add(capability)
-	try {
-		await record.window.webContents.executeJavaScript(
-			wrapDesktopCheckoutScript(options.code, capability),
-			true,
-		)
-	} catch (error) {
-		record.capabilities.delete(capability)
-		throw error
-	}
-}
-
-const handleSellerCheckoutShow = async (event, value) => {
-	const record = sellerCheckoutFor(event, value)
-	if (record.window.isDestroyed()) throw new Error('seller checkout is not available')
-	const currentUrl = record.window.webContents.getURL() || record.lastUrl
-	if (!record.readinessProved || !desktopCheckoutIsReadyUrl(record.providerId, currentUrl)) {
-		await cleanupSellerCheckout(record)
-		throw new Error('seller checkout is not ready')
-	}
-	record.capabilities.clear()
-	record.revealed = true
-	record.window.show()
-	record.window.focus()
-}
-
-const handleSellerCheckoutChildMessage = (event, value) => {
-	if (event.senderFrame === null || event.senderFrame !== event.sender.mainFrame) return
-	const record = [...sellerCheckouts.values()].find(candidate =>
-		!candidate.cleanupStarted && candidate.window.webContents === event.sender)
-	if (!record) return
-	const message = validateDesktopCheckoutChildMessage(value, record.capabilities)
-	if (!message) return
-	record.capabilities.delete(message.capability)
-	if (!desktopCheckoutMessageMatchesProvider(record.providerId, message.detail.providerId)) return
-	if (message.detail.kind === 'bahnsparer-seller-ready') {
-		if (!desktopCheckoutIsReadyUrl(record.providerId, record.lastUrl)) return
-		record.readinessProved = true
-	}
-	checkoutEvent(record, 'messageFromWebview', { detail: message.detail })
-}
-
-const registerSellerCheckout = () => {
-	ipcMain.handle(DESKTOP_CHECKOUT_IPC.open, handleSellerCheckoutOpen)
-	ipcMain.handle(DESKTOP_CHECKOUT_IPC.execute, handleSellerCheckoutExecute)
-	ipcMain.handle(DESKTOP_CHECKOUT_IPC.show, handleSellerCheckoutShow)
-	ipcMain.handle(DESKTOP_CHECKOUT_IPC.close, async (event, value) => {
-		const record = sellerCheckoutFor(event, value)
-		await cleanupSellerCheckout(record)
-	})
-	ipcMain.on(DESKTOP_CHECKOUT_IPC.childMessage, handleSellerCheckoutChildMessage)
-}
-
-const closeAllSellerCheckouts = () => {
-	for (const record of [...sellerCheckouts.values()]) void cleanupSellerCheckout(record, false)
 }
 
 const createWindow = async () => {
@@ -388,10 +162,16 @@ const createWindow = async () => {
 	})
 	mainWindow = window
 	window.once('ready-to-show', () => window.show())
-	window.on('closed', () => { if (mainWindow === window) mainWindow = null })
+	window.on('closed', () => {
+		if (mainWindow === window) {
+			mainWindow = null
+		}
+	})
 	window.webContents.on('will-attach-webview', event => event.preventDefault())
 	window.webContents.on('will-navigate', (event, url) => {
-		if (isTrustedAppUrl(url)) return
+		if (isTrustedAppUrl(url)) {
+			return
+		}
 		event.preventDefault()
 		void openExternal(url)
 	})
@@ -402,42 +182,65 @@ const createWindow = async () => {
 	await window.loadURL(APP_URL)
 }
 
-const hasLock = app.requestSingleInstanceLock()
-if (!hasLock) {
-	app.quit()
-} else {
-	app.on('second-instance', () => {
-		if (!mainWindow) return
-		if (mainWindow.isMinimized()) mainWindow.restore()
-		mainWindow.focus()
+const startApp = async () => {
+	app.setAppUserModelId('de.bahnsparer.app')
+	session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
+	await registerAppProtocol()
+	registerDbTransport()
+	registerCookieReset()
+	registerSellerCheckout({
+		getMainWindow: () => mainWindow,
+		trustedIpcSender,
+		windowBackground: appWindowBackground,
+	})
+	await createWindow()
+	const { autoUpdater } = electronUpdater
+	stopDesktopUpdater = startDesktopUpdater({
+		autoUpdater,
+		app,
+		dialog,
+		powerMonitor,
+		getWindow: () => mainWindow,
 	})
 
-	app.whenReady().then(async () => {
-		app.setAppUserModelId('de.bahnsparer.app')
-		session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
-		await registerAppProtocol()
-		registerDbTransport()
-		registerCookieReset()
-		registerSellerCheckout()
-		await createWindow()
-		const { autoUpdater } = electronUpdater
-		stopDesktopUpdater = startDesktopUpdater({
-			autoUpdater,
-			app,
-			dialog,
-			powerMonitor,
-			getWindow: () => mainWindow,
-		})
+	app.on('activate', () => {
+		if (BrowserWindow.getAllWindows().length === 0) {
+			void createWindow()
+		}
+	})
+}
 
-		app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) void createWindow() })
-	}).catch(error => {
+const focusExistingWindow = () => {
+	if (!mainWindow) {
+		return
+	}
+	if (mainWindow.isMinimized()) {
+		mainWindow.restore()
+	}
+	mainWindow.focus()
+}
+
+// The bundle is CommonJS (package.json "main": desktop-dist/main.cjs), so
+// top-level await is unavailable; a second instance hands focus to the first
+// and quits.
+const startSingleInstance = () => {
+	if (!app.requestSingleInstanceLock()) {
+		app.quit()
+		return
+	}
+	app.on('second-instance', focusExistingWindow)
+	app.whenReady().then(startApp).catch(error => {
 		console.error('[desktop] startup failed', error)
 		app.quit()
 	})
 }
 
+startSingleInstance()
+
 app.on('window-all-closed', () => {
-	if (process.platform !== 'darwin') app.quit()
+	if (process.platform !== 'darwin') {
+		app.quit()
+	}
 })
 
 app.on('will-quit', () => {

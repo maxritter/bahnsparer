@@ -3,11 +3,15 @@ import type { OperatorTrip } from './operators.js'
 import type { Connection, Leg, Stopover } from './types.js'
 
 const stationExtId = (station: SellerStationIdentity | null): string | null => {
-	if (!station) return null
+	if (!station) {
+		return null
+	}
 	for (const prefix of ['eva:', 'db:']) {
 		const value = station.identifiers.find(identifier => identifier.startsWith(prefix))
 			?.slice(prefix.length)
-		if (value && /^\d{5,12}$/.test(value)) return value
+		if (value && /^\d{5,12}$/.test(value)) {
+			return value
+		}
 	}
 	return null
 }
@@ -21,9 +25,13 @@ const legFrom = (
 	index: number,
 	total: number,
 ): Leg | null => {
-	if (value.mode !== 'rail' || !value.departure || !value.arrival) return null
+	if (value.mode !== 'rail' || !value.departure || !value.arrival) {
+		return null
+	}
 	if (!Number.isFinite(Date.parse(value.departure)) || !Number.isFinite(Date.parse(value.arrival)) ||
-		Date.parse(value.arrival) <= Date.parse(value.departure)) return null
+		Date.parse(value.arrival) <= Date.parse(value.departure)) {
+		return null
+	}
 	const category = value.trainCategory?.trim() || null
 	const number = value.trainNumber?.trim() || null
 	const fallbackFrom = index === 0 ? trip.departureStation : `Halt ${index + 1}`
@@ -64,9 +72,13 @@ export const operatorTripConnection = (trip: OperatorTrip): Connection | null =>
 		const rail = itinerary.legs.filter(value => value.mode === 'rail')
 		legs = rail.map((value, index) => legFrom(trip, value, index, rail.length))
 			.filter((value): value is Leg => value !== null)
-		if (legs.length !== rail.length || legs.length === 0) return null
+		if (legs.length !== rail.length || legs.length === 0) {
+			return null
+		}
 	} else {
-		if (trip.changes !== 0) return null
+		if (trip.changes !== 0) {
+			return null
+		}
 		legs = [{
 			line: trip.operator,
 			product: 'EC_IC',
@@ -102,10 +114,15 @@ export const operatorTripConnection = (trip: OperatorTrip): Connection | null =>
 		arrival: leg.arrival,
 		departure: legs[index + 1]?.departure ?? null,
 	}))
+	const firstLeg = legs[0]
+	const lastLeg = legs.at(-1)
+	if (!firstLeg || !lastLeg) {
+		return null
+	}
 	return {
-		departure: legs[0]!.departure,
-		arrival: legs.at(-1)!.arrival,
-		durationMs: Date.parse(legs.at(-1)!.arrival) - Date.parse(legs[0]!.departure),
+		departure: firstLeg.departure,
+		arrival: lastLeg.arrival,
+		durationMs: Date.parse(lastLeg.arrival) - Date.parse(firstLeg.departure),
 		changes: Math.max(0, legs.length - 1),
 		// A converted display amount is not what the traveller paid. Keep it out
 		// of compensation and history until the actual charged EUR amount is known.

@@ -36,7 +36,9 @@ const SEMVER = /^\d+\.\d+\.\d+$/
 let failures = 0
 
 const check = (ok, label, detail) => {
-	if (!ok) failures++
+	if (!ok) {
+		failures++
+	}
 	console.log(`  ${ok ? 'pass' : 'FAIL'}  ${label}${detail ? `  ${detail}` : ''}`)
 }
 

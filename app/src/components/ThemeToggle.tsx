@@ -37,7 +37,7 @@ export const ThemeToggle = () => {
 			<p className="caption">
 				{preference === 'system' ? 'Folgt der Einstellung deines Ger\u00e4ts.' : 'Gilt sofort f\u00fcr die ganze App.'}
 			</p>
-			<div className="segmented is-wrap preference-options" role="group" aria-label="Farbschema">
+			<fieldset className="segmented is-wrap preference-options" aria-label="Farbschema">
 				{CHOICES.map(choice => (
 					<button
 						key={choice.value}
@@ -48,7 +48,7 @@ export const ThemeToggle = () => {
 						{choice.label}
 					</button>
 				))}
-			</div>
+			</fieldset>
 		</div>
 	)
 }

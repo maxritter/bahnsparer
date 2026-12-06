@@ -1,7 +1,4 @@
 import {
-	createAutomatedSellerBookingLink, type AutomatedSellerCheckoutState,
-} from './seller-checkout-link.js'
-import {
 	sellerCheckoutErrorScript, type SellerCheckoutFlow,
 } from './seller-checkout-runtime.js'
 import {
@@ -9,15 +6,17 @@ import {
 	EUROPEAN_SLEEPER_SELLER_ID, type EuropeanSleeperExactBookingContext,
 	type EuropeanSleeperExactBookingLink, type EuropeanSleeperExactBookingResolver,
 } from './seller-european-sleeper.js'
+import {
+	createHandoffClaims, createOneUseHandoffStore, scriptJson, storeAutomatedHandoffLink,
+	type OneUseHandoffStore, type OneUseHandoffStoreOptions,
+} from './seller-checkout-handoff.js'
+import {
+	LOCAL_DATE_TIME, MAX_FARE_EUR, STATION_ID, trainNumbersMatch,
+} from './seller-european-sleeper-shared.js'
 
 const BOOKING_ORIGIN = 'https://booking.europeansleeper.eu'
 const ENTRY_URL = `${BOOKING_ORIGIN}/en`
 const FARE_URL = `${BOOKING_ORIGIN}/en/fare-selection`
-const DEFAULT_TTL_MS = 5 * 60_000
-const DEFAULT_MAX_ENTRIES = 8
-const TOKEN = /^[a-f0-9]{64}$/
-const STATION_ID = /^\d{7}$/
-const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/
 
 export interface EuropeanSleeperCheckoutHandoff {
 	searchRequest: EuropeanSleeperExactBookingContext['searchRequest']
@@ -34,53 +33,51 @@ export interface EuropeanSleeperCheckoutHandoff {
 	totalEur: number
 }
 
-export interface EuropeanSleeperCheckoutHandoffStore {
-	put (handoff: EuropeanSleeperCheckoutHandoff): string | null
-	take (token: string): EuropeanSleeperCheckoutHandoff | null
-	discard (token: string): void
-}
+export type EuropeanSleeperCheckoutHandoffStore = OneUseHandoffStore<EuropeanSleeperCheckoutHandoff>
 
-export interface EuropeanSleeperCheckoutHandoffStoreOptions {
-	now?: () => number
-	randomBytes?: (length: number) => Uint8Array
-	ttlMs?: number
-	maxEntries?: number
-}
+export type EuropeanSleeperCheckoutHandoffStoreOptions = OneUseHandoffStoreOptions
 
-interface StoredHandoff {
-	expiresAt: number
-	handoff: EuropeanSleeperCheckoutHandoff
-}
+type SellerItineraryLeg = EuropeanSleeperExactBookingContext['request']['itinerary']['legs'][number]
 
-const defaultRandomBytes = (length: number): Uint8Array => {
-	const bytes = new Uint8Array(length)
-	globalThis.crypto.getRandomValues(bytes)
-	return bytes
-}
+const requestSupported = ({ request }: EuropeanSleeperExactBookingContext): boolean =>
+	request.itinerary.legs.length === 1 && request.travelClass === 'second' &&
+	request.travellers.length === 1 && !request.bikeCarriage
 
-const hexToken = (bytes: Uint8Array): string =>
-	Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+const searchStationsValid = ({ request, searchRequest }: EuropeanSleeperExactBookingContext): boolean =>
+	searchRequest.fromLocationId.length === 7 && searchRequest.toLocationId.length === 7 &&
+	searchRequest.departureDate === request.isoDay
+
+const searchPartyValid = ({ searchRequest }: EuropeanSleeperExactBookingContext): boolean =>
+	searchRequest.passengerTypes.length === 1 && searchRequest.passengerTypes[0] === 72 &&
+	searchRequest.bicycleCount === 0 && searchRequest.petsCount === 0
+
+const tripFormatValid = (context: EuropeanSleeperExactBookingContext): boolean =>
+	STATION_ID.test(context.actualFromLocationId) && STATION_ID.test(context.actualToLocationId) &&
+	LOCAL_DATE_TIME.test(context.departureTime) && LOCAL_DATE_TIME.test(context.arrivalTime)
+
+const tripMatchesLeg = (context: EuropeanSleeperExactBookingContext, leg: SellerItineraryLeg): boolean =>
+	context.travelDate === context.request.isoDay &&
+	context.departureTime.slice(0, 16) === leg.departure?.slice(0, 16) &&
+	context.arrivalTime.slice(0, 16) === leg.arrival?.slice(0, 16) &&
+	trainNumbersMatch(context.trainNumber, leg)
+
+const totalValid = (totalEur: number): boolean =>
+	Number.isFinite(totalEur) && totalEur > 0 && totalEur <= MAX_FARE_EUR
+
+const fareValid = (context: EuropeanSleeperExactBookingContext): boolean =>
+	context.placeTypeKey === 'seat-second-class' && context.fareId === 'easy-night' &&
+	context.fareName === 'Easy Night' && totalValid(context.totalEur)
 
 const handoffFrom = (
 	context: EuropeanSleeperExactBookingContext,
 ): EuropeanSleeperCheckoutHandoff | null => {
 	const leg = context.request.itinerary.legs[0]
-	if (!leg || context.request.itinerary.legs.length !== 1 || context.request.travelClass !== 'second' ||
-		context.request.travellers.length !== 1 || context.request.bikeCarriage ||
-		context.searchRequest.fromLocationId.length !== 7 ||
-		context.searchRequest.toLocationId.length !== 7 ||
-		context.searchRequest.departureDate !== context.request.isoDay ||
-		context.searchRequest.passengerTypes.length !== 1 ||
-		context.searchRequest.passengerTypes[0] !== 72 || context.searchRequest.bicycleCount !== 0 ||
-		context.searchRequest.petsCount !== 0 || !STATION_ID.test(context.actualFromLocationId) ||
-		!STATION_ID.test(context.actualToLocationId) || !LOCAL_DATE_TIME.test(context.departureTime) ||
-		!LOCAL_DATE_TIME.test(context.arrivalTime) || context.travelDate !== context.request.isoDay ||
-		context.departureTime.slice(0, 16) !== leg.departure?.slice(0, 16) ||
-		context.arrivalTime.slice(0, 16) !== leg.arrival?.slice(0, 16) ||
-		context.trainNumber.replace(/^0+/, '') !== leg.trainNumber?.trim().replace(/^0+/, '') ||
-		context.placeTypeKey !== 'seat-second-class' || context.fareId !== 'easy-night' ||
-		context.fareName !== 'Easy Night' || !Number.isFinite(context.totalEur) ||
-		context.totalEur <= 0 || context.totalEur > 10_000) return null
+	if (!leg || !requestSupported(context) || !searchStationsValid(context) || !searchPartyValid(context)) {
+		return null
+	}
+	if (!tripFormatValid(context) || !tripMatchesLeg(context, leg) || !fareValid(context)) {
+		return null
+	}
 	return {
 		searchRequest: {
 			...context.searchRequest,
@@ -101,55 +98,13 @@ const handoffFrom = (
 }
 
 /** Create a bounded one-use store for European Sleeper's fare handoff. */
-export const createEuropeanSleeperCheckoutHandoffStore = ({
-	now = Date.now,
-	randomBytes = defaultRandomBytes,
-	ttlMs = DEFAULT_TTL_MS,
-	maxEntries = DEFAULT_MAX_ENTRIES,
-}: EuropeanSleeperCheckoutHandoffStoreOptions = {}): EuropeanSleeperCheckoutHandoffStore => {
-	if (!Number.isFinite(ttlMs) || ttlMs < 1_000 || ttlMs > 15 * 60_000 ||
-		!Number.isInteger(maxEntries) || maxEntries < 1 || maxEntries > 32) {
-		throw new Error('Invalid European Sleeper checkout store bounds')
-	}
-	const entries = new Map<string, StoredHandoff>()
-	const purgeExpired = (): void => {
-		const current = now()
-		for (const [token, stored] of entries) {
-			if (stored.expiresAt <= current) entries.delete(token)
-		}
-	}
-	return {
-		put (handoff) {
-			purgeExpired()
-			while (entries.size >= maxEntries) {
-				const oldest = entries.keys().next().value as string | undefined
-				if (!oldest) break
-				entries.delete(oldest)
-			}
-			for (let attempt = 0; attempt < 3; attempt += 1) {
-				let token: string
-				try {
-					token = hexToken(randomBytes(32))
-				} catch {
-					return null
-				}
-				if (!TOKEN.test(token) || entries.has(token)) continue
-				entries.set(token, { expiresAt: now() + ttlMs, handoff })
-				return token
-			}
-			return null
-		},
-		take (token) {
-			purgeExpired()
-			const stored = entries.get(token)
-			entries.delete(token)
-			return stored?.handoff ?? null
-		},
-		discard (token) {
-			entries.delete(token)
-		},
-	}
-}
+export const createEuropeanSleeperCheckoutHandoffStore = (
+	options: EuropeanSleeperCheckoutHandoffStoreOptions = {},
+): EuropeanSleeperCheckoutHandoffStore =>
+	createOneUseHandoffStore<EuropeanSleeperCheckoutHandoff>(
+		options,
+		'Invalid European Sleeper checkout store bounds',
+	)
 
 /** Convert a verified quote into a one-use automatic official handoff. */
 export const createEuropeanSleeperAutomatedBookingResolver = (
@@ -158,29 +113,16 @@ export const createEuropeanSleeperAutomatedBookingResolver = (
 	context,
 ): Promise<EuropeanSleeperExactBookingLink | null> => {
 	const handoff = handoffFrom(context)
-	if (!handoff) return null
-	const token = store.put(handoff)
-	if (!token) return null
-	const link = createAutomatedSellerBookingLink(
-		EUROPEAN_SLEEPER_SELLER_ID,
-		context.request,
-		`${context.placeTypeKey}:${context.fareId}`,
-		`${context.fareName} Seat`,
-		token,
-	)
-	if (!link) {
-		store.discard(token)
+	if (!handoff) {
 		return null
 	}
-	return { ...link, precision: 'fare', automation: 'same-origin-webview' }
+	return storeAutomatedHandoffLink(store, handoff, {
+		sellerId: EUROPEAN_SLEEPER_SELLER_ID,
+		request: context.request,
+		fareId: `${context.placeTypeKey}:${context.fareId}`,
+		fareName: `${context.fareName} Seat`,
+	})
 }
-
-const scriptJson = (value: unknown): string => JSON.stringify(value)
-	.replace(/</g, '\\u003c')
-	.replace(/>/g, '\\u003e')
-	.replace(/&/g, '\\u0026')
-	.replace(/\u2028/g, '\\u2028')
-	.replace(/\u2029/g, '\\u2029')
 
 const pageScript = (handoff: EuropeanSleeperCheckoutHandoff, body: string): string =>
 	`void (async () => {
@@ -248,7 +190,7 @@ const ENTRY_BODY = `
 	sessionStorage.setItem('esBookingStore',JSON.stringify(bookingState));
 	location.replace(${JSON.stringify(FARE_URL)});`
 
-const FARE_BODY = `
+const FARE_BODY = String.raw`
 	if(window.__bahnsparerEuropeanSleeperReady)return;
 	const stored=JSON.parse(sessionStorage.getItem('esBookingStore')||'null');
 	const reservation=stored&&stored.outwardReservation;
@@ -257,7 +199,7 @@ const FARE_BODY = `
 		reservation.fareType?.id!==expected.fareId||Math.abs(reservation.fareType?.prices?.eur-expected.totalEur)>0.005)
 		throw new Error('state');
 	const deadline=Date.now()+15000;const wait=()=>{const normalized=String(document.body.textContent||
-		document.body.innerText||'').normalize('NFKC').replace(/\\s+/g,' ').toLowerCase();
+		document.body.innerText||'').normalize('NFKC').replace(/\s+/g,' ').toLowerCase();
 		const fareVisible=normalized.includes(String(expected.fareName).normalize('NFKC').toLowerCase());
 		const priceVisible=normalized.replace(/,/g,'.').includes(expected.totalEur.toFixed(2));
 		if(fareVisible&&priceVisible){window.__bahnsparerEuropeanSleeperReady=true;
@@ -265,42 +207,36 @@ const FARE_BODY = `
 		if(Date.now()>=deadline){fail('European Sleeper hat den exakten Tarif nicht angezeigt');return;}
 		setTimeout(wait,150);};wait();`
 
+const PAGE_BODIES = new Map([
+	[ENTRY_URL, ENTRY_BODY],
+	[FARE_URL, FARE_BODY],
+])
+
 /** Create the strict read-only European Sleeper checkout flow. */
 export const createEuropeanSleeperSellerCheckoutFlow = (
 	store: EuropeanSleeperCheckoutHandoffStore,
 ): SellerCheckoutFlow => {
-	const claimed = new Map<string, EuropeanSleeperCheckoutHandoff>()
-	const claim = (state: AutomatedSellerCheckoutState): EuropeanSleeperCheckoutHandoff | null => {
-		const token = state.handoffToken
-		if (!token) return null
-		const existing = claimed.get(token)
-		if (existing) return existing
-		const handoff = store.take(token)
-		if (!handoff) return null
-		claimed.set(token, handoff)
-		return handoff
-	}
+	const claims = createHandoffClaims(store)
 	return {
 		providerId: EUROPEAN_SLEEPER_SELLER_ID,
 		title: 'European Sleeper',
 		persistWebViewData: true,
 		entryUrl: () => ENTRY_URL,
-		allowsUrl: url => url === ENTRY_URL || url === FARE_URL,
+		allowsUrl: url => PAGE_BODIES.has(url),
 		scriptFor: (url, state) => {
-			const handoff = claim(state)
-			if (!handoff) return sellerCheckoutErrorScript(
-				EUROPEAN_SLEEPER_SELLER_ID,
-				'Die European-Sleeper-Auswahl ist abgelaufen',
-			)
-			if (url === ENTRY_URL) return pageScript(handoff, ENTRY_BODY)
-			if (url === FARE_URL) return pageScript(handoff, FARE_BODY)
-			return null
+			const handoff = claims.claim(state)
+			if (!handoff) {
+				return sellerCheckoutErrorScript(
+					EUROPEAN_SLEEPER_SELLER_ID,
+					'Die European-Sleeper-Auswahl ist abgelaufen',
+				)
+			}
+			const body = PAGE_BODIES.get(url)
+			return body ? pageScript(handoff, body) : null
 		},
 		isReadyUrl: url => url === FARE_URL,
 		finish: state => {
-			if (!state.handoffToken) return
-			claimed.delete(state.handoffToken)
-			store.discard(state.handoffToken)
+			claims.release(state)
 		},
 	}
 }

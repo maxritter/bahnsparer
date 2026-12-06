@@ -146,71 +146,110 @@ export interface SellerQuoteProvider {
 const isMoney = (money: SellerMoney): boolean =>
 	Number.isFinite(money.amount) && money.amount >= 0 && /^[A-Z]{3}$/.test(money.currency)
 
+const knownValidity = (validity: SellerFareValidity): boolean =>
+	validity.kind !== 'unknown' &&
+	(validity.kind !== 'period' || (Number.isInteger(validity.days) && validity.days > 0))
+
 const termsAreKnown = (terms: SellerFareTerms): boolean =>
-	terms.trainBinding !== 'unknown' &&
-	terms.validity.kind !== 'unknown' &&
-	(terms.validity.kind !== 'period' || (Number.isInteger(terms.validity.days) && terms.validity.days > 0)) &&
-	terms.refund !== 'unknown' &&
-	terms.exchange !== 'unknown' &&
-	terms.seatReservation !== 'unknown' &&
-	terms.localTransit !== 'unknown'
+	knownValidity(terms.validity) &&
+	[
+		terms.trainBinding, terms.refund, terms.exchange, terms.seatReservation, terms.localTransit,
+	].every(term => term !== 'unknown')
+
+const settledCost = (term: SellerQuoteCompleteness['requiredFees']): boolean =>
+	term === 'included' || term === 'none'
+
+const completenessIsComplete = (completeness: SellerQuoteCompleteness): boolean =>
+	completeness.partyTotal === 'complete' &&
+	completeness.itinerary === 'complete' &&
+	settledCost(completeness.requiredFees) &&
+	settledCost(completeness.requiredAddOns)
+
+const discountsAreKnown = (discounts: SellerDiscountTreatments): boolean =>
+	discounts.bahnCard !== 'unknown' && discounts.deutschlandTicket !== 'unknown'
+
+const fareFactsAreKnown = (quote: SellerFareQuote): boolean =>
+	completenessIsComplete(quote.completeness) &&
+	discountsAreKnown(quote.discounts) &&
+	termsAreKnown(quote.terms)
+
+const hasText = (value: string): boolean => value.trim().length > 0
 
 /** Whether a quote contains a complete, actionable party total. */
 export const isCompleteSellerFareQuote = (quote: SellerFareQuote): boolean =>
 	isMoney(quote.total) &&
-	quote.fareName.trim().length > 0 &&
-	quote.completeness.partyTotal === 'complete' &&
-	quote.completeness.itinerary === 'complete' &&
-	(quote.completeness.requiredFees === 'included' || quote.completeness.requiredFees === 'none') &&
-	(quote.completeness.requiredAddOns === 'included' || quote.completeness.requiredAddOns === 'none') &&
-	quote.discounts.bahnCard !== 'unknown' &&
-	quote.discounts.deutschlandTicket !== 'unknown' &&
-	termsAreKnown(quote.terms) &&
-	quote.booking.href.trim().length > 0
+	hasText(quote.fareName) &&
+	fareFactsAreKnown(quote) &&
+	hasText(quote.booking.href)
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 
 /** Whether the quote is for the request's exact endpoints, day, class and itinerary. */
 export const sellerQuoteMatchesRequest = (
 	quote: SellerFareQuote,
 	request: SellerQuoteRequest,
 ): boolean =>
-	/^\d{4}-\d{2}-\d{2}$/.test(request.isoDay) &&
+	ISO_DAY.test(request.isoDay) &&
 	quote.quotedFor.isoDay === request.isoDay &&
 	quote.quotedFor.travelClass === request.travelClass &&
+	sellerQuoteRouteMatches(quote, request)
+
+const sellerQuoteRouteMatches = (quote: SellerFareQuote, request: SellerQuoteRequest): boolean =>
 	sellerStationsMatch(quote.quotedFor.origin, request.origin) &&
 	sellerStationsMatch(quote.quotedFor.destination, request.destination) &&
 	sellerItinerariesMatch(quote.itinerary, request.itinerary)
+
+const sameValidity = (left: SellerFareValidity, right: SellerFareValidity): boolean => {
+	if (left.kind !== right.kind) {
+		return false
+	}
+	return left.kind !== 'period' || (right.kind === 'period' && left.days === right.days)
+}
+
+const EQUIVALENT_TERM_KEYS = [
+	'trainBinding', 'refund', 'exchange', 'seatReservation', 'localTransit',
+] as const satisfies ReadonlyArray<keyof SellerFareTerms>
 
 /** Fare terms are equivalent only when every relevant term is known and equal. */
 export const sellerFareTermsEquivalent = (left: SellerFareTerms, right: SellerFareTerms): boolean =>
 	termsAreKnown(left) &&
 	termsAreKnown(right) &&
-	left.trainBinding === right.trainBinding &&
-	left.validity.kind === right.validity.kind &&
-	(left.validity.kind !== 'period' ||
-		(right.validity.kind === 'period' && left.validity.days === right.validity.days)) &&
-	left.refund === right.refund &&
-	left.exchange === right.exchange &&
-	left.seatReservation === right.seatReservation &&
-	left.localTransit === right.localTransit
+	sameValidity(left.validity, right.validity) &&
+	EQUIVALENT_TERM_KEYS.every(key => left[key] === right[key])
 
-const bindingQuality = (term: SellerFareTrainBinding): number | null =>
-	term === 'bound' ? 0 : term === 'unbound' ? 1 : null
+const BINDING_QUALITY: ReadonlyMap<SellerFareTrainBinding, number> = new Map([
+	['bound', 0], ['unbound', 1],
+])
+
+const bindingQuality = (term: SellerFareTrainBinding): number | null => BINDING_QUALITY.get(term) ?? null
 
 const validityQuality = (term: SellerFareValidity): number | null => {
-	if (term.kind === 'unknown') return null
-	if (term.kind === 'itinerary') return 0
-	if (term.kind === 'day') return 1
-	if (term.kind === 'period') return 1 + term.days
+	if (term.kind === 'unknown') {
+		return null
+	}
+	if (term.kind === 'itinerary') {
+		return 0
+	}
+	if (term.kind === 'day') {
+		return 1
+	}
+	if (term.kind === 'period') {
+		return 1 + term.days
+	}
 	return Number.POSITIVE_INFINITY
 }
 
-const changeQuality = (term: SellerFareChangeTerm): number | null =>
-	term === 'not-permitted' ? 0 :
-		term === 'permitted-with-fee' ? 1 :
-			term === 'permitted-free' ? 2 : null
+const CHANGE_QUALITY: ReadonlyMap<SellerFareChangeTerm, number> = new Map([
+	['not-permitted', 0], ['permitted-with-fee', 1], ['permitted-free', 2],
+])
 
-const inclusionQuality = (term: SellerFareInclusion): number | null =>
-	term === 'not-included' ? 0 : term === 'not-applicable' ? 1 : term === 'included' ? 2 : null
+const changeQuality = (term: SellerFareChangeTerm): number | null => CHANGE_QUALITY.get(term) ?? null
+
+const INCLUSION_QUALITY: ReadonlyMap<SellerFareInclusion, number> = new Map([
+	['not-included', 0], ['not-applicable', 1], ['included', 2],
+])
+
+const inclusionQuality = (term: SellerFareInclusion): number | null => INCLUSION_QUALITY.get(term) ?? null
 
 const atLeast = (reference: number | null, candidate: number | null): boolean =>
 	reference !== null && candidate !== null && candidate >= reference
@@ -228,60 +267,69 @@ export interface SellerFareTradeoff {
 const validityValue = (value: SellerFareValidity): string =>
 	value.kind === 'period' ? `period:${value.days}` : value.kind
 
+interface SellerFareTermDimension {
+	kind: SellerFareTradeoffKind
+	referenceQuality: number | null
+	candidateQuality: number | null
+	reference: string
+	candidate: string
+}
+
+const termDimensions = (
+	reference: SellerFareTerms,
+	candidate: SellerFareTerms,
+): SellerFareTermDimension[] => [{
+	kind: 'train-binding',
+	referenceQuality: bindingQuality(reference.trainBinding),
+	candidateQuality: bindingQuality(candidate.trainBinding),
+	reference: reference.trainBinding,
+	candidate: candidate.trainBinding,
+}, {
+	kind: 'validity',
+	referenceQuality: validityQuality(reference.validity),
+	candidateQuality: validityQuality(candidate.validity),
+	reference: validityValue(reference.validity),
+	candidate: validityValue(candidate.validity),
+}, {
+	kind: 'refund',
+	referenceQuality: changeQuality(reference.refund),
+	candidateQuality: changeQuality(candidate.refund),
+	reference: reference.refund,
+	candidate: candidate.refund,
+}, {
+	kind: 'exchange',
+	referenceQuality: changeQuality(reference.exchange),
+	candidateQuality: changeQuality(candidate.exchange),
+	reference: reference.exchange,
+	candidate: candidate.exchange,
+}, {
+	kind: 'seat-reservation',
+	referenceQuality: inclusionQuality(reference.seatReservation),
+	candidateQuality: inclusionQuality(candidate.seatReservation),
+	reference: reference.seatReservation,
+	candidate: candidate.seatReservation,
+}, {
+	kind: 'local-transit',
+	referenceQuality: inclusionQuality(reference.localTransit),
+	candidateQuality: inclusionQuality(candidate.localTransit),
+	reference: reference.localTransit,
+	candidate: candidate.localTransit,
+}]
+
+const isTradeoff = ({ referenceQuality, candidateQuality }: SellerFareTermDimension): boolean =>
+	referenceQuality !== null && candidateQuality !== null && candidateQuality < referenceQuality
+
 /** Return known disadvantages separately; null means the terms themselves are incomplete. */
 export const sellerFareTermTradeoffs = (
 	reference: SellerFareTerms,
 	candidate: SellerFareTerms,
 ): SellerFareTradeoff[] | null => {
-	if (!termsAreKnown(reference) || !termsAreKnown(candidate)) return null
-	const dimensions: Array<{
-		kind: SellerFareTradeoffKind
-		referenceQuality: number | null
-		candidateQuality: number | null
-		reference: string
-		candidate: string
-	}> = [{
-		kind: 'train-binding',
-		referenceQuality: bindingQuality(reference.trainBinding),
-		candidateQuality: bindingQuality(candidate.trainBinding),
-		reference: reference.trainBinding,
-		candidate: candidate.trainBinding,
-	}, {
-		kind: 'validity',
-		referenceQuality: validityQuality(reference.validity),
-		candidateQuality: validityQuality(candidate.validity),
-		reference: validityValue(reference.validity),
-		candidate: validityValue(candidate.validity),
-	}, {
-		kind: 'refund',
-		referenceQuality: changeQuality(reference.refund),
-		candidateQuality: changeQuality(candidate.refund),
-		reference: reference.refund,
-		candidate: candidate.refund,
-	}, {
-		kind: 'exchange',
-		referenceQuality: changeQuality(reference.exchange),
-		candidateQuality: changeQuality(candidate.exchange),
-		reference: reference.exchange,
-		candidate: candidate.exchange,
-	}, {
-		kind: 'seat-reservation',
-		referenceQuality: inclusionQuality(reference.seatReservation),
-		candidateQuality: inclusionQuality(candidate.seatReservation),
-		reference: reference.seatReservation,
-		candidate: candidate.seatReservation,
-	}, {
-		kind: 'local-transit',
-		referenceQuality: inclusionQuality(reference.localTransit),
-		candidateQuality: inclusionQuality(candidate.localTransit),
-		reference: reference.localTransit,
-		candidate: candidate.localTransit,
-	}]
-	return dimensions.flatMap(dimension =>
-		dimension.referenceQuality !== null && dimension.candidateQuality !== null &&
-			dimension.candidateQuality < dimension.referenceQuality
-			? [{ kind: dimension.kind, reference: dimension.reference, candidate: dimension.candidate }]
-			: [])
+	if (!termsAreKnown(reference) || !termsAreKnown(candidate)) {
+		return null
+	}
+	return termDimensions(reference, candidate)
+		.filter(isTradeoff)
+		.map(dimension => ({ kind: dimension.kind, reference: dimension.reference, candidate: dimension.candidate }))
 }
 
 /** Whether the candidate preserves or improves every known part of the reference fare. */
@@ -291,16 +339,15 @@ export const sellerFareTermsAtLeastAsGood = (
 ): boolean =>
 	termsAreKnown(reference) &&
 	termsAreKnown(candidate) &&
-	atLeast(bindingQuality(reference.trainBinding), bindingQuality(candidate.trainBinding)) &&
-	atLeast(validityQuality(reference.validity), validityQuality(candidate.validity)) &&
-	atLeast(changeQuality(reference.refund), changeQuality(candidate.refund)) &&
-	atLeast(changeQuality(reference.exchange), changeQuality(candidate.exchange)) &&
-	atLeast(inclusionQuality(reference.seatReservation), inclusionQuality(candidate.seatReservation)) &&
-	atLeast(inclusionQuality(reference.localTransit), inclusionQuality(candidate.localTransit))
+	termDimensions(reference, candidate)
+		.every(dimension => atLeast(dimension.referenceQuality, dimension.candidateQuality))
 
 /** Monetary values can be compared only when both are valid and use one currency. */
 export const sellerMoneyIsComparable = (left: SellerMoney, right: SellerMoney): boolean =>
 	isMoney(left) && isMoney(right) && left.currency === right.currency
+
+const completeQuoteForRequest = (request: SellerQuoteRequest, quote: SellerFareQuote): boolean =>
+	isCompleteSellerFareQuote(quote) && sellerQuoteMatchesRequest(quote, request)
 
 /** Whether two complete quotes can support a same-itinerary price claim. */
 export const sellerQuotesAreComparable = (
@@ -308,10 +355,8 @@ export const sellerQuotesAreComparable = (
 	left: SellerFareQuote,
 	right: SellerFareQuote,
 ): boolean =>
-	isCompleteSellerFareQuote(left) &&
-	isCompleteSellerFareQuote(right) &&
-	sellerQuoteMatchesRequest(left, request) &&
-	sellerQuoteMatchesRequest(right, request) &&
+	completeQuoteForRequest(request, left) &&
+	completeQuoteForRequest(request, right) &&
 	sellerMoneyIsComparable(left.total, right.total) &&
 	sellerFareTermsAtLeastAsGood(left.terms, right.terms)
 
@@ -326,16 +371,22 @@ export interface SellerQuoteComparison {
 
 const PRICE_NOISE = 0.01
 
+const comparisonKind = (amount: number): SellerQuoteComparisonKind => {
+	if (amount > PRICE_NOISE) {
+		return 'cheaper'
+	}
+	return amount < -PRICE_NOISE ? 'dearer' : 'level'
+}
+
 /** Compare complete equivalent quotes, returning null whenever proof is incomplete. */
 export const compareSellerQuotes = (
 	request: SellerQuoteRequest,
 	reference: SellerFareQuote,
 	candidate: SellerFareQuote,
 ): SellerQuoteComparison | null => {
-	if (!sellerQuotesAreComparable(request, reference, candidate)) return null
+	if (!sellerQuotesAreComparable(request, reference, candidate)) {
+		return null
+	}
 	const amount = Number((reference.total.amount - candidate.total.amount).toFixed(2))
-	const kind: SellerQuoteComparisonKind = amount > PRICE_NOISE
-		? 'cheaper'
-		: amount < -PRICE_NOISE ? 'dearer' : 'level'
-	return { kind, saving: { amount, currency: reference.total.currency } }
+	return { kind: comparisonKind(amount), saving: { amount, currency: reference.total.currency } }
 }

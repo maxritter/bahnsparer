@@ -1,5 +1,4 @@
-import type { ChildProcess } from 'node:child_process'
-import { EventEmitter } from 'node:events'
+import { ChildProcess } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { packagedLaunchArgs, stopPackagedProcess } from '../electron/packaged-launch'
 
@@ -15,11 +14,10 @@ describe('packaged Electron launch arguments', () => {
 	})
 
 	it('waits for the packaged process to exit before cleanup continues', async () => {
-		const child = Object.assign(new EventEmitter(), {
-			exitCode: null,
-			signalCode: null,
-			kill: () => true,
-		}) as unknown as ChildProcess
+		// An unspawned ChildProcess: exitCode and signalCode start null, and kill
+		// reports success without touching a real process.
+		const child = new ChildProcess()
+		child.kill = () => true
 		let stopped = false
 		const stopping = stopPackagedProcess(child).then(() => {
 			stopped = true
@@ -27,7 +25,8 @@ describe('packaged Electron launch arguments', () => {
 
 		await Promise.resolve()
 		expect(stopped).toBe(false)
-		child.exitCode = 0
+		// exitCode is read-only in the typings; Node sets it just before 'exit'.
+		Object.defineProperty(child, 'exitCode', { value: 0 })
 		child.emit('exit', 0, null)
 		await stopping
 		expect(stopped).toBe(true)

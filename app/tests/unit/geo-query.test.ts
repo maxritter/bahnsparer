@@ -41,6 +41,9 @@ describe('parseGeoQuery', () => {
 	it('reads an Organic Maps / ll= link, incl. ccp= and a %2C separator', () => {
 		expect(parseGeoQuery('https://omaps.app/route?ll=52.5,13.4&x=1')).toMatchObject({ lat: 52.5, lon: 13.4 })
 		expect(parseGeoQuery('https://magicearth.com/?ccp=48.14%2C11.58')).toMatchObject({ lat: 48.14, lon: 11.58 })
+		// A longitude starting with 2 stays whole: the separator is ',' or '%2C', not a set of characters.
+		expect(parseGeoQuery('https://omaps.app/route?ll=48.1,22.5')).toMatchObject({ lat: 48.1, lon: 22.5 })
+		expect(parseGeoQuery('https://magicearth.com/?ccp=48.1%2C22.5')).toMatchObject({ lat: 48.1, lon: 22.5 })
 	})
 
 	it('does not read an ll=/ccp= pair from a non-map URL', () => {

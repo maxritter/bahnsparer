@@ -104,65 +104,103 @@ const manifestPath = join(repoDir, 'docs/store/composition-receipt.json')
 const previous = only && existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : { outputs: {} }
 const outputs = previous.outputs
 const compositorSha256 = digest(readFileSync(fileURLToPath(import.meta.url)))
+const scenarioSha256 = digest(readFileSync(join(repoDir, 'docs/web-media/marketing-scenario.json')))
+
+/** The verified capture receipt and the captioned slots of one store locale. */
+const localeCaptures = locale => {
+	const rawDir = join(repoDir, 'tmp/store-raw', locale === 'en-US' ? 'phone-en' : 'phone')
+	const receipt = JSON.parse(readFileSync(join(rawDir, 'capture-receipt.json'), 'utf8'))
+	assertCurrentCapture(repoDir, receipt)
+	if (receipt.locale !== (locale === 'en-US' ? 'en' : 'de')) {
+		throw new Error(`${locale}: wrong capture language`)
+	}
+	if (receipt.scenarioSha256 !== scenarioSha256) {
+		throw new Error('Recapture after scenario changes')
+	}
+	const slots = SLOTS.map((slot, index) => locale === 'en-US'
+		? { ...slot, kicker: ENGLISH_CAPTIONS[index][0], headline: ENGLISH_CAPTIONS[index][1] }
+		: slot)
+	return { rawDir, receipt, slots }
+}
+
+// A smaller store canvas must not chop a fare, condition or action.
+// Fit the complete phone proportionally; captions retain their size.
+const fitDevice = (page, height) => page.locator('.device').evaluate((device, canvasHeight) => {
+	const rect = device.getBoundingClientRect()
+	const bezel = Number.parseFloat(getComputedStyle(device).paddingTop)
+	const available = canvasHeight - rect.top - 28
+	if (rect.height > available) {
+		device.style.width = `${(available - 2 * bezel) * 1080 / 2400 + 2 * bezel}px`
+	}
+}, height)
+
+/** The rendered screen's bounds, after proving no evidence line falls off the canvas. */
+const checkedScreenBounds = async (page, preset, slot, proof, receipt) => {
+	const image = await page.locator('.screen img').boundingBox()
+	if (!image || Math.abs(image.width / image.height - 1080 / 2400) > 0.001) {
+		throw new Error(`${preset.id}/${slot.id}: stretched source`)
+	}
+	for (const evidence of proof.evidence) {
+		const bottom = image.y + (evidence.y + evidence.height) * image.width / receipt.viewport.width
+		if (bottom > preset.h) {
+			throw new Error(`${preset.id}/${slot.id}: crop hides ${evidence.text.slice(0, 60)}`)
+		}
+	}
+	return image
+}
+
+/** Render one slot on one preset, write the control and results-first images, and record both. */
+const composeSlot = async ({ page, preset, slot, locale, outDir, rawDir, receipt }) => {
+	const shotB64 = readFileSync(join(rawDir, slot.raw)).toString('base64')
+	const proof = receipt.images[slot.raw]
+	if (!proof || digest(Buffer.from(shotB64, 'base64')) !== proof.sha256) {
+		throw new Error(`${slot.raw}: stale or missing receipt`)
+	}
+	await page.setContent(page1(preset, slot, shotB64), { waitUntil: 'networkidle' })
+	await page.evaluate(() => document.fonts.ready)
+	await fitDevice(page, preset.h)
+	const image = await checkedScreenBounds(page, preset, slot, proof, receipt)
+	const out = join(outDir, `${slot.id}.png`)
+	const bytes = await page.screenshot({ clip: { x: 0, y: 0, width: preset.w, height: preset.h } })
+	writeFileSync(out, bytes)
+	outputs[out.slice(repoDir.length + 1)] = {
+		sha256: digest(bytes), width: preset.w, height: preset.h,
+		raw: slot.raw, rawSha256: proof.sha256, compositorSha256,
+		locale, variant: 'control', sourceSha256: receipt.sourceSha256,
+		screenBounds: image, evidence: proof.evidence,
+	}
+	console.log(`${locale}/${preset.id}/${slot.id}.png`)
+	// The treatment changes order only. Copy the exact control bytes so
+	// neither captions nor capture geometry confound the experiment.
+	const position = String(RESULT_FIRST_ORDER.indexOf(slot.id) + 1).padStart(2, '0')
+	const variantDir = storeImageDirectory(repoDir, preset.id, locale, 'results-first')
+	mkdirSync(variantDir, { recursive: true })
+	const variantPath = join(variantDir, `${position}.png`)
+	writeFileSync(variantPath, bytes)
+	outputs[variantPath.slice(repoDir.length + 1)] = {
+		...outputs[out.slice(repoDir.length + 1)], variant: 'results-first', controlSlot: slot.id,
+	}
+}
+
+/** Every requested slot of one locale on one preset, in one page. */
+const composePreset = async (browser, preset, locale, captures) => {
+	const outDir = storeImageDirectory(repoDir, preset.id, locale)
+	mkdirSync(outDir, { recursive: true })
+	const page = await browser.newPage({ viewport: { width: preset.w, height: preset.h }, deviceScaleFactor: 1 })
+	const slots = captures.slots.filter(slot => !only || slot.id === only)
+	for (const slot of slots) {
+		await composeSlot({ page, preset, slot, locale, outDir, rawDir: captures.rawDir, receipt: captures.receipt })
+	}
+	await page.close()
+}
+
 const browser = await chromium.launch()
 try {
 	for (const locale of STORE_LOCALES) {
-		const rawDir = join(repoDir, 'tmp/store-raw', locale === 'en-US' ? 'phone-en' : 'phone')
-		const receipt = JSON.parse(readFileSync(join(rawDir, 'capture-receipt.json'), 'utf8'))
-		assertCurrentCapture(repoDir, receipt)
-		if (receipt.locale !== (locale === 'en-US' ? 'en' : 'de')) throw new Error(`${locale}: wrong capture language`)
-		if (receipt.scenarioSha256 !== digest(readFileSync(join(repoDir, 'docs/web-media/marketing-scenario.json')))) throw new Error('Recapture after scenario changes')
-		const slots = SLOTS.map((slot, index) => locale === 'en-US'
-			? { ...slot, kicker: ENGLISH_CAPTIONS[index][0], headline: ENGLISH_CAPTIONS[index][1] }
-			: slot)
-	for (const preset of PRESETS) {
-		const outDir = storeImageDirectory(repoDir, preset.id, locale)
-		mkdirSync(outDir, { recursive: true })
-		const page = await browser.newPage({ viewport: { width: preset.w, height: preset.h }, deviceScaleFactor: 1 })
-		for (const slot of slots) {
-			if (only && slot.id !== only) continue
-			const shotB64 = readFileSync(join(rawDir, slot.raw)).toString('base64')
-			const proof = receipt.images[slot.raw]
-			if (!proof || digest(Buffer.from(shotB64, 'base64')) !== proof.sha256) throw new Error(`${slot.raw}: stale or missing receipt`)
-			await page.setContent(page1(preset, slot, shotB64), { waitUntil: 'networkidle' })
-			await page.evaluate(() => document.fonts.ready)
-			// A smaller store canvas must not chop a fare, condition or action.
-			// Fit the complete phone proportionally; captions retain their size.
-			await page.locator('.device').evaluate((device, height) => {
-				const rect = device.getBoundingClientRect()
-				const bezel = Number.parseFloat(getComputedStyle(device).paddingTop)
-				const available = height - rect.top - 28
-				if (rect.height > available) device.style.width = `${(available - 2 * bezel) * 1080 / 2400 + 2 * bezel}px`
-			}, preset.h)
-			const image = await page.locator('.screen img').boundingBox()
-			if (!image || Math.abs(image.width / image.height - 1080 / 2400) > 0.001) throw new Error(`${preset.id}/${slot.id}: stretched source`)
-			for (const evidence of proof.evidence) {
-				const bottom = image.y + (evidence.y + evidence.height) * image.width / receipt.viewport.width
-				if (bottom > preset.h) throw new Error(`${preset.id}/${slot.id}: crop hides ${evidence.text.slice(0, 60)}`)
-			}
-			const out = join(outDir, `${slot.id}.png`)
-			const bytes = await page.screenshot({ clip: { x: 0, y: 0, width: preset.w, height: preset.h } })
-			writeFileSync(out, bytes)
-			outputs[out.slice(repoDir.length + 1)] = {
-				sha256: digest(bytes), width: preset.w, height: preset.h,
-				raw: slot.raw, rawSha256: proof.sha256, compositorSha256,
-				locale, variant: 'control', sourceSha256: receipt.sourceSha256,
-				screenBounds: image, evidence: proof.evidence,
-			}
-			console.log(`${locale}/${preset.id}/${slot.id}.png`)
-			// The treatment changes order only. Copy the exact control bytes so
-			// neither captions nor capture geometry confound the experiment.
-			const position = String(RESULT_FIRST_ORDER.indexOf(slot.id) + 1).padStart(2, '0')
-			const variantDir = storeImageDirectory(repoDir, preset.id, locale, 'results-first')
-			mkdirSync(variantDir, { recursive: true })
-			const variantPath = join(variantDir, `${position}.png`)
-			writeFileSync(variantPath, bytes)
-			outputs[variantPath.slice(repoDir.length + 1)] = {
-				...outputs[out.slice(repoDir.length + 1)], variant: 'results-first', controlSlot: slot.id,
-			}
+		const captures = localeCaptures(locale)
+		for (const preset of PRESETS) {
+			await composePreset(browser, preset, locale, captures)
 		}
-		await page.close()
-	}
 	}
 } finally {
 	await browser.close()

@@ -15,15 +15,22 @@ export function captureSourceFingerprint(root) {
 	]
 	const walk = dir => {
 		for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
-			if (entry.name === '.DS_Store') continue
+			if (entry.name === '.DS_Store') {
+				continue
+			}
 			const path = `${dir}/${entry.name}`
-			if (entry.isDirectory()) walk(path)
-			else if (entry.isFile()) files.push(path)
+			if (entry.isDirectory()) {
+				walk(path)
+			} else if (entry.isFile()) {
+				files.push(path)
+			}
 		}
 	}
 	walk('app/src')
 	const hash = createHash('sha256')
-	for (const file of files.sort()) hash.update(`${file}\0${sha256(readFileSync(join(root, file)))}\n`)
+	for (const file of files.sort()) {
+		hash.update(`${file}\0${sha256(readFileSync(join(root, file)))}\n`)
+	}
 	return hash.digest('hex')
 }
 

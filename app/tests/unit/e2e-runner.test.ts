@@ -102,6 +102,16 @@ describe('Maestro E2E runner', () => {
 		expect(parsed.destructive).toBe(true)
 	})
 
+	it('detects destructive commands and tags whose list value sits on the next line', () => {
+		const parsed = parseFlow('wrapped.yaml', '/flows/wrapped.yaml', `appId: \${APP_ID}\ntags:\n  -\n    offline\n---\n-\n  clearState\n`)
+
+		expect(parsed.tags).toEqual(['offline'])
+		expect(parsed.destructive).toBe(true)
+		expect(destructiveReusableFlows([
+			{ name: 'subflows/wrapped.yaml', text: '-\n  clearKeychain\n' },
+		])).toEqual(['subflows/wrapped.yaml'])
+	})
+
 	it('refuses reusable subflows that hide destructive state changes', () => {
 		expect(destructiveReusableFlows([
 			{ name: 'subflows/setup.yaml', text: '- tapOn: "Weiter"\n' },

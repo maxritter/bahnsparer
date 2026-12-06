@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-	buildCrosswalk, distinctiveTokens, matchProviderStation,
+	buildCrosswalk, distinctiveTokens, matchProviderStation, type DbCandidate,
 } from '../../scripts/stations/db-crosswalk.mjs'
 
-const db = (extId, name, lat, lon) => ({ extId, name, lat, lon })
+const db = (extId: string, name: string, lat: number, lon: number): DbCandidate =>
+	({ extId, name, lat, lon })
 
 describe('the distinctive part of a station name', () => {
 	it.each([
@@ -61,7 +62,7 @@ describe('matching one provider station to one DB station', () => {
 
 describe('building a crosswalk from a provider station list', () => {
 	it('keeps every identified station and records every dropped one', async () => {
-		const locations = async query => query.includes('Praha') || query === '5400014'
+		const locations = async (query: string) => query.includes('Praha') || query === '5400014'
 			? [db('5400014', 'Praha hl.n.', 50.083057, 14.436038)]
 			: []
 		const { rows, dropped } = await buildCrosswalk([

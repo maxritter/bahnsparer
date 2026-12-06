@@ -5,17 +5,19 @@ import type { ProviderStation } from './operator-route.js'
 
 export interface GoVoltaStationRecord extends ProviderStation { packageSlug: string }
 
+const BERLIN_ID = 'GV_BER_S, GV_BER_G'
+
 export const GOVOLTA_STATIONS: readonly GoVoltaStationRecord[] = [
 	{ id: 'GV_DEV', name: 'Deventer', lat: 52.2574, lon: 6.1603, packageSlug: 'deventer' },
 	{ id: 'GV_HEN', name: 'Hengelo', lat: 52.2622, lon: 6.7931, packageSlug: 'hengelo' },
 	{ id: 'GV_AME', name: 'Amersfoort Centraal', lat: 52.1539, lon: 5.3746, packageSlug: 'amersfoort' },
 	{ id: 'GV_AMS', name: 'Amsterdam Centraal', lat: 52.3791, lon: 4.9003, packageSlug: 'amsterdam' },
-	{ id: 'GV_BER_S, GV_BER_G', name: 'Berlin', lat: 52.525, lon: 13.369, packageSlug: 'berlin' },
+	{ id: BERLIN_ID, name: 'Berlin', lat: 52.525, lon: 13.369, packageSlug: 'berlin' },
 ]
 
 export const GOVOLTA_CONNECTIONS: Readonly<Record<string, readonly string[]>> = {
-	'GV_AME': ['GV_BER_S, GV_BER_G'],
-	'GV_AMS': ['GV_BER_S, GV_BER_G'],
-	'GV_DEV': ['GV_BER_S, GV_BER_G'],
-	'GV_HEN': ['GV_BER_S, GV_BER_G'],
+	'GV_AME': [BERLIN_ID],
+	'GV_AMS': [BERLIN_ID],
+	'GV_DEV': [BERLIN_ID],
+	'GV_HEN': [BERLIN_ID],
 }

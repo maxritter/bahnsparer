@@ -8,7 +8,12 @@ import {
 	MAV_RESERVATION_HANDOFF_FARE_NAME, MAV_RESERVATION_PROVIDER_ID,
 	type MavReservationBookingContext, type MavReservationBookingResolver,
 } from './mav-reservation-provider.js'
+import { allEqual, offsetMinutes } from './mav-reservation-provider-values.js'
 import type { SellerQuoteRequest } from './seller-quotes.js'
+import {
+	createExpiringHandoffStore, createHandoffClaims, defaultRandomBytes,
+	type ExpiringHandoffStore, type ExpiringHandoffStoreOptions,
+} from './mav-reservation-checkout-store.js'
 
 const MAV_ORIGIN = 'https://jegy.mav.hu'
 const MAV_ENTRY = `${MAV_ORIGIN}/`
@@ -17,7 +22,6 @@ const MAV_LOGIN = `${MAV_ORIGIN}/bejelentkezes?ticketPurchaseInProgress=true&red
 	encodeURIComponent('/jegy/ajanlatok?step=5')
 const DEFAULT_TTL_MS = 5 * 60_000
 const DEFAULT_MAX_ENTRIES = 8
-const TOKEN = /^[a-f0-9]{64}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const STATION = /^\d{9}$/
 
@@ -38,100 +42,63 @@ export interface MavReservationCheckoutHandoff {
 	nativeEur: number
 }
 
-interface StoredHandoff { expiresAt: number, handoff: MavReservationCheckoutHandoff }
+export type MavReservationCheckoutStore = ExpiringHandoffStore<MavReservationCheckoutHandoff>
 
-export interface MavReservationCheckoutStore {
-	put (handoff: MavReservationCheckoutHandoff): string | null
-	take (token: string): MavReservationCheckoutHandoff | null
-	discard (token: string): void
-}
-
-export interface MavReservationCheckoutStoreOptions {
-	now?: () => number
-	randomBytes?: (length: number) => Uint8Array
-	ttlMs?: number
-	maxEntries?: number
-}
-
-const defaultRandomBytes = (length: number): Uint8Array => {
-	const bytes = new Uint8Array(length)
-	globalThis.crypto.getRandomValues(bytes)
-	return bytes
-}
-
-const tokenFor = (bytes: Uint8Array): string =>
-	Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+export type MavReservationCheckoutStoreOptions = Partial<ExpiringHandoffStoreOptions>
 
 export const createMavReservationCheckoutStore = ({
 	now = Date.now,
 	randomBytes = defaultRandomBytes,
 	ttlMs = DEFAULT_TTL_MS,
 	maxEntries = DEFAULT_MAX_ENTRIES,
-}: MavReservationCheckoutStoreOptions = {}): MavReservationCheckoutStore => {
-	if (!Number.isFinite(ttlMs) || ttlMs < 1_000 || ttlMs > 15 * 60_000 ||
-		!Number.isInteger(maxEntries) || maxEntries < 1 || maxEntries > 32) {
-		throw new Error('Invalid MAV reservation checkout bounds')
-	}
-	const entries = new Map<string, StoredHandoff>()
-	const purge = (): void => {
-		for (const [token, value] of entries) if (value.expiresAt <= now()) entries.delete(token)
-	}
-	return {
-		put (handoff) {
-			purge()
-			while (entries.size >= maxEntries) {
-				const first = entries.keys().next().value as string | undefined
-				if (!first) break
-				entries.delete(first)
-			}
-			for (let attempt = 0; attempt < 3; attempt += 1) {
-				let token: string
-				try { token = tokenFor(randomBytes(32)) } catch { return null }
-				if (!TOKEN.test(token) || entries.has(token)) continue
-				entries.set(token, { expiresAt: now() + ttlMs, handoff })
-				return token
-			}
-			return null
-		},
-		take (token) {
-			purge()
-			const value = entries.get(token)
-			entries.delete(token)
-			return value?.handoff ?? null
-		},
-		discard (token) { entries.delete(token) },
-	}
-}
+}: MavReservationCheckoutStoreOptions = {}): MavReservationCheckoutStore =>
+	createExpiringHandoffStore<MavReservationCheckoutHandoff>({ now, randomBytes, ttlMs, maxEntries })
 
 const normalizedTrain = (value: string): string =>
-	value.toLowerCase().replace(/[^a-z0-9]/g, '')
+	value.toLowerCase().replaceAll(/[^a-z0-9]/g, '')
 
 const shiftedWallInstant = (value: string, minutes: number): string | null => {
 	const suffix = /(?:Z|[+-]\d{2}:\d{2})$/.exec(value)?.[0]
 	const parsed = Date.parse(value)
-	if (!suffix || !Number.isFinite(parsed)) return null
-	const offset = suffix === 'Z' ? 0 :
-		(Number(suffix.slice(1, 3)) * 60 + Number(suffix.slice(4, 6))) *
-		(suffix.startsWith('+') ? 1 : -1)
-	const shifted = new Date(parsed + (offset + minutes) * 60_000)
+	if (!suffix || !Number.isFinite(parsed)) {
+		return null
+	}
+	const shifted = new Date(parsed + (offsetMinutes(suffix) + minutes) * 60_000)
 	return Number.isFinite(shifted.getTime()) ? `${shifted.toISOString().slice(0, 19)}${suffix}` : null
 }
+
+const MAX_TEXT_LENGTH = 180
+
+const boundedText = (value: string): boolean =>
+	value.trim().length > 0 && value.length <= MAX_TEXT_LENGTH
+
+const identifiersFit = (context: MavReservationBookingContext): boolean =>
+	UUID.test(context.sessionId) && STATION.test(context.origin.code) && STATION.test(context.destination.code)
+
+/** Only one second-class seat on a train that still runs can be handed off. */
+const requestFits = ({ request }: MavReservationBookingContext): boolean =>
+	!request.firstClass && request.seats === 1 && !request.train.cancelled
+
+const scheduleFits = (context: MavReservationBookingContext): boolean =>
+	context.bookingFareName === MAV_RESERVATION_HANDOFF_FARE_NAME &&
+	context.departure === context.request.train.departure &&
+	context.arrival === context.request.train.arrival
+
+const priceFits = ({ checkoutHuf, nativeEur }: MavReservationBookingContext): boolean =>
+	checkoutHuf > 0 && Number.isSafeInteger(checkoutHuf) && Number.isFinite(nativeEur) && nativeEur > 0
+
+const textsFit = (context: MavReservationBookingContext): boolean =>
+	[context.fareId, context.fareName, context.trainId].every(boundedText)
+
+const CONTEXT_CHECKS = [identifiersFit, requestFits, scheduleFits, priceFits, textsFit]
 
 const handoffFrom = (context: MavReservationBookingContext): MavReservationCheckoutHandoff | null => {
 	const category = context.request.train.category?.trim()
 	const number = context.request.train.number?.trim()
 	const returnDate = shiftedWallInstant(context.departure, 30)
-	if (!UUID.test(context.sessionId) || !STATION.test(context.origin.code) ||
-		!STATION.test(context.destination.code) || !category || !number ||
-		context.request.firstClass || context.request.seats !== 1 || context.request.train.cancelled || !returnDate ||
-		context.bookingFareName !== MAV_RESERVATION_HANDOFF_FARE_NAME ||
-		context.departure !== context.request.train.departure ||
-		context.arrival !== context.request.train.arrival ||
-		context.checkoutHuf <= 0 || !Number.isSafeInteger(context.checkoutHuf) ||
-		!Number.isFinite(context.nativeEur) || context.nativeEur <= 0 ||
-		context.fareId.trim().length === 0 || context.fareId.length > 180 ||
-		context.fareName.trim().length === 0 || context.fareName.length > 180 ||
-		context.trainId.trim().length === 0 || context.trainId.length > 180) return null
+	if (!category || !number || !returnDate || !CONTEXT_CHECKS.every(check => check(context))) {
+		return null
+	}
 	return {
 		sessionId: context.sessionId,
 		originId: context.origin.code,
@@ -168,14 +135,18 @@ const quoteRequest = (handoff: MavReservationCheckoutHandoff): SellerQuoteReques
 	}] },
 })
 
-/** Bind a fresh MÁV quote to one expiring automatic reservation handoff. */
+/** Bind a fresh M\u00c1V quote to one expiring automatic reservation handoff. */
 export const createMavReservationBookingResolver = (
 	store: MavReservationCheckoutStore,
 ): MavReservationBookingResolver => async context => {
 	const handoff = handoffFrom(context)
-	if (!handoff) return null
+	if (!handoff) {
+		return null
+	}
 	const token = store.put(handoff)
-	if (!token) return null
+	if (!token) {
+		return null
+	}
 	const link = createAutomatedSellerBookingLink(
 		MAV_RESERVATION_PROVIDER_ID,
 		quoteRequest(handoff),
@@ -183,16 +154,19 @@ export const createMavReservationBookingResolver = (
 		MAV_RESERVATION_HANDOFF_FARE_NAME,
 		token,
 	)
-	if (!link) { store.discard(token); return null }
+	if (!link) {
+		store.discard(token)
+		return null
+	}
 	return { url: link.href, precision: 'fare', automation: 'same-origin-webview' }
 }
 
 const scriptJson = (value: unknown): string => JSON.stringify(value)
-	.replace(/</g, '\\u003c')
-	.replace(/>/g, '\\u003e')
-	.replace(/&/g, '\\u0026')
-	.replace(/\u2028/g, '\\u2028')
-	.replace(/\u2029/g, '\\u2029')
+	.replaceAll('<', String.raw`\u003c`)
+	.replaceAll('>', String.raw`\u003e`)
+	.replaceAll('&', String.raw`\u0026`)
+	.replaceAll('\u2028', String.raw`\u2028`)
+	.replaceAll('\u2029', String.raw`\u2029`)
 
 const pageScript = (handoff: MavReservationCheckoutHandoff, token: string, body: string): string =>
 	`void (async()=>{const expected=${scriptJson({ ...handoff, token })};` +
@@ -279,7 +253,8 @@ const ENTRY_BODY = `
 		fareId:expected.fareId,checkoutHuf:expected.checkoutHuf,nativeEur:expected.nativeEur,stage:'seeded'}));
 	location.replace('https://jegy.mav.hu/jegy/ajanlatok?step=5');`
 
-const OFFERS_BODY = `
+// OFFERS_BODY and LOGIN_BODY are String.raw so the emitted `\s+` is a real whitespace class.
+const OFFERS_BODY = String.raw`
 	if(window.__bahnsparerMavReservationStage==='offers')return;
 	window.__bahnsparerMavReservationStage='offers';
 	let proof=null;try{proof=JSON.parse(sessionStorage.getItem('bahnsparerMavReservation'));}catch(_){}
@@ -297,7 +272,7 @@ const OFFERS_BODY = `
 		if(Date.now()>=deadline){fail('MAV hat den exakten Reservierungstarif nicht angezeigt');return;}
 		setTimeout(wait,150);};wait();`
 
-const LOGIN_BODY = `
+const LOGIN_BODY = String.raw`
 	if(window.__bahnsparerMavReservationStage==='login')return;
 	window.__bahnsparerMavReservationStage='login';
 	let proof=null;try{proof=JSON.parse(sessionStorage.getItem('bahnsparerMavReservation'));}catch(_){}
@@ -311,41 +286,53 @@ const LOGIN_BODY = `
 		if(Date.now()>=deadline){fail('MAV hat den vorbereiteten Gastzugang nicht angezeigt');return;}
 		setTimeout(wait,150);};wait();`
 
-const page = (value: string): 'entry' | 'offers' | 'login' | null => {
-	if (value === MAV_ENTRY) return 'entry'
-	if (value === MAV_OFFERS) return 'offers'
-	if (value === MAV_LOGIN) return 'login'
-	return null
+type Stage = 'entry' | 'offers' | 'login'
+
+const STAGE_BY_URL = new Map<string, Stage>([
+	[MAV_ENTRY, 'entry'],
+	[MAV_OFFERS, 'offers'],
+	[MAV_LOGIN, 'login'],
+])
+
+const STAGE_BODIES: Record<Stage, string> = {
+	entry: ENTRY_BODY,
+	offers: OFFERS_BODY,
+	login: LOGIN_BODY,
 }
+
+const page = (value: string): Stage | null => STAGE_BY_URL.get(value) ?? null
+
+type CheckoutLeg = AutomatedSellerCheckoutState['legs'][number]
+
+const offerMatches = (handoff: MavReservationCheckoutHandoff, state: AutomatedSellerCheckoutState): boolean => allEqual([
+	[state.providerId, MAV_RESERVATION_PROVIDER_ID],
+	[state.originId, handoff.originId],
+	[state.destinationId, handoff.destinationId],
+	[state.isoDay, handoff.isoDay],
+	[state.travelClass, 'second'],
+	[state.fareId, handoff.fareId],
+	[state.fareName, MAV_RESERVATION_HANDOFF_FARE_NAME],
+])
+
+const legMatches = (handoff: MavReservationCheckoutHandoff, leg: CheckoutLeg | undefined): boolean => allEqual([
+	[leg?.originId, handoff.originId],
+	[leg?.destinationId, handoff.destinationId],
+	[leg?.departure, handoff.departure],
+	[leg?.arrival, handoff.arrival],
+	[normalizedTrain(leg?.trainCategory ?? ''), normalizedTrain(handoff.trainCategory)],
+	[leg?.trainNumber, handoff.trainNumber],
+])
 
 const stateMatches = (
 	handoff: MavReservationCheckoutHandoff,
 	state: AutomatedSellerCheckoutState,
-): boolean => state.providerId === MAV_RESERVATION_PROVIDER_ID &&
-	state.originId === handoff.originId && state.destinationId === handoff.destinationId &&
-	state.isoDay === handoff.isoDay && state.travelClass === 'second' &&
-	state.fareId === handoff.fareId && state.fareName === MAV_RESERVATION_HANDOFF_FARE_NAME &&
-	state.legs.length === 1 && state.legs[0]?.originId === handoff.originId &&
-	state.legs[0]?.destinationId === handoff.destinationId &&
-	state.legs[0]?.departure === handoff.departure && state.legs[0]?.arrival === handoff.arrival &&
-	normalizedTrain(state.legs[0]?.trainCategory ?? '') === normalizedTrain(handoff.trainCategory) &&
-	state.legs[0]?.trainNumber === handoff.trainNumber
+): boolean => offerMatches(handoff, state) && state.legs.length === 1 && legMatches(handoff, state.legs[0])
 
 /** Requote and select the exact seat fare, stopping before PlaceTicketsReservation. */
 export const createMavReservationCheckoutFlow = (
 	store: MavReservationCheckoutStore,
 ): SellerCheckoutFlow => {
-	const claimed = new Map<string, MavReservationCheckoutHandoff>()
-	const claim = (state: AutomatedSellerCheckoutState): MavReservationCheckoutHandoff | null => {
-		const token = state.handoffToken
-		if (!token) return null
-		const existing = claimed.get(token)
-		if (existing) return stateMatches(existing, state) ? existing : null
-		const handoff = store.take(token)
-		if (!handoff || !stateMatches(handoff, state)) return null
-		claimed.set(token, handoff)
-		return handoff
-	}
+	const claims = createHandoffClaims(store, stateMatches)
 	return {
 		providerId: MAV_RESERVATION_PROVIDER_ID,
 		title: 'M\u00c1V',
@@ -353,18 +340,22 @@ export const createMavReservationCheckoutFlow = (
 		entryUrl: () => MAV_ENTRY,
 		allowsUrl: url => page(url) !== null,
 		scriptFor: (url, state) => {
-			const handoff = claim(state)
+			const handoff = claims.claim(state)
 			const stage = page(url)
-			if (!handoff || !stage || !state.handoffToken) return sellerCheckoutErrorScript(
-				MAV_RESERVATION_PROVIDER_ID, 'Die MAV-Sitzplatzauswahl ist abgelaufen',
-			)
-			return pageScript(handoff, state.handoffToken,
-				stage === 'entry' ? ENTRY_BODY : stage === 'offers' ? OFFERS_BODY : LOGIN_BODY)
+			const token = state.handoffToken
+			if (!handoff || !stage || !token) {
+				return sellerCheckoutErrorScript(
+					MAV_RESERVATION_PROVIDER_ID, 'Die MAV-Sitzplatzauswahl ist abgelaufen',
+				)
+			}
+			return pageScript(handoff, token, STAGE_BODIES[stage])
 		},
 		isReadyUrl: url => page(url) === 'login',
 		finish: state => {
-			if (!state.handoffToken) return
-			claimed.delete(state.handoffToken)
+			if (!state.handoffToken) {
+				return
+			}
+			claims.release(state.handoffToken)
 			store.discard(state.handoffToken)
 		},
 	}

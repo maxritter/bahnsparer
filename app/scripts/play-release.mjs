@@ -76,9 +76,13 @@ const b64url = buf => Buffer.from(buf).toString('base64url')
 
 const credentials = async () => {
 	const inline = process.env.GOOGLE_SERVICE_ACCOUNT_JSON
-	if (inline) return JSON.parse(inline)
+	if (inline) {
+		return JSON.parse(inline)
+	}
 	const path = process.env.GOOGLE_SERVICE_ACCOUNT_PATH
-	if (path) return JSON.parse(await readFile(path, 'utf8'))
+	if (path) {
+		return JSON.parse(await readFile(path, 'utf8'))
+	}
 	throw new Error('Set GOOGLE_SERVICE_ACCOUNT_JSON or GOOGLE_SERVICE_ACCOUNT_PATH.')
 }
 
@@ -149,7 +153,9 @@ const releaseNote = async (language, suffix = '') => {
 		}
 		return note
 	} catch (error) {
-		if (error.code !== 'ENOENT') throw error
+		if (error.code !== 'ENOENT') {
+			throw error
+		}
 		console.warn(`::warning::no docs/release-notes/${file} - ${language} release note omitted`)
 		return null
 	}

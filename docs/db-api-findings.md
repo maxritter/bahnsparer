@@ -575,8 +575,8 @@ already carries returns every purchasable offer for that exact connection:
 
 ```json
 {"ctxRecon":"...","klasse":"KLASSE_2","reisende":[...],"anfrageZeitpunkt":"...",
- "reservierungsKontingenteVorhanden":false,"deutschlandTicketVorhanden":false,
- "nurDeutschlandTicketVerbindungen":false,"autonomeReservierungOnly":false}
+  "reservierungsKontingenteVorhanden":false,"deutschlandTicketVorhanden":false,
+  "nurDeutschlandTicketVerbindungen":false,"autonomeReservierungOnly":false}
 ```
 
 Measured for one ICE Berlin -> Muenchen: Super Sparpreis 76.99 (KL2) / 100.99
@@ -590,6 +590,48 @@ rather than a guess.
 **Trap:** those savings are per fare. The largest one in the response belongs to
 the Flexpreis; quoting it next to a Sparpreis overstates a BahnCard by more than
 ten times. Pair the saving with the fare the traveller is actually buying.
+
+## FlixTrain tickets in DB answers - measured 2026-12-06
+
+DB and FlixTrain announced on 25 November 2026 that bahn.de sells FlixTrain
+tickets from 7 December 2026, for travel from 13 December. Measured through the
+desktop app's DB bridge on 6 December, 09:20, for travel on 14 and 19 December
+(Berlin Hbf -> Koeln Hbf, Berlin Hbf -> Stuttgart Hbf, Hamburg Hbf -> Koeln Hbf):
+
+- FlixTrain sections carry `verkehrsmittel.name: "FLX 1237"`, `kategorie: DRF`,
+  `produktGattung: IR` and the attribute `BEF` = "FlixTrain". Until sales open
+  they also say "DB-Fahrscheine gelten nicht" and "Tickets unter
+  www.flixtrain.de".
+- A FlixTrain-only journey has no price on `tagesbestpreis` or `fahrplan`
+  (`MDA-AK-MSG-2000` "Preisauskunft nicht moeglich"), and recon returns no offer.
+- Most journeys with a FlixTrain section and a DB train still came back as
+  `teilpreis: true` priced for the DB section only (FLX 1239 + ICE 1554 + ICE 512,
+  39,99).
+- One journey was already priced whole: Berlin Hbf 13:52 -> Stuttgart Hbf, FLX
+  1237 to Heidelberg Hbf then ICE 1097. `fahrplan` gives `angebotsPreis` 85,37
+  with `hasTeilpreis: false`; `tagesbestpreis` lists it without a price
+  (deferred to recon). Recon returns each offer with `klammerTyp: REISEKETTE`
+  and the code `MDA-MEHRERE-BEFOERDERER-REISEKETTE` ("Fuer jedes dieser Angebote
+  wird eine eigene Fahrkarte ausgegeben"). The second-class bundles are named
+  for their flexibility: "Nicht flexibel" 85,37 = FlixTrain "Standard-Ticket"
+  67,38 (`issuer: FLIXTRAIN`, `buchbarkeit: NICHT_BUCHBAR`) to Heidelberg Hbf +
+  DB Super Sparpreis 17,99 from Heidelberg Hbf; "Teilweise flexibel" 89,37;
+  "Beste Flexibilitaet" 109,28.
+- **Trap:** the same answer lists first-class "Super Sparpreis" 23,99, "Sparpreis"
+  29,99 and "Flexpreis" 77,40 with `kontextTyp: UPSELL_VERKNUEPFT` and
+  `teilpreis: false`. Their one ticket covers only Heidelberg Hbf -> Stuttgart
+  Hbf. Read as whole fares they made a 23,99 first-class Berlin -> Stuttgart.
+
+How the app reads it (`db-api-offers.ts`): a REISEKETTE offer whose tickets do
+not run from the journey's first stop to its last without a gap is partial; one
+with a ticket not `BUCHBAR` is left out; a whole bundle leads its conditions
+with "2 Fahrkarten: FlixTrain bis Heidelberg Hbf, DB ab Heidelberg Hbf". The
+booking stays at bahn.de; the FlixTrain profile switch still hides these trains
+together with the Flix shop. Fixture: `tests/fixtures/recon-flixtrain-reisekette.json`.
+
+Not yet measured: the answers after sales open on 7 December, a FlixTrain-only
+journey priced by DB, the effect of a BahnCard or Deutschland-Ticket on the
+FlixTrain ticket, and the DB Navigator (Vendo) offer shape.
 
 ## DB Navigator share import - measured 2026-08-17
 

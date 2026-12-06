@@ -38,7 +38,9 @@ export const resolveStation = async (name: string): Promise<string> => {
 	const body = await curl([`${LOCATIONS_URL}?suchbegriff=${encodeURIComponent(name)}&typ=ALL&limit=1`])
 	const hits = JSON.parse(body) as { id?: string }[]
 	const id = hits?.[0]?.id
-	if (typeof id !== 'string') throw new Error(`no station found for ${JSON.stringify(name)}`)
+	if (typeof id !== 'string') {
+		throw new Error(`no station found for ${JSON.stringify(name)}`)
+	}
 	return id.split('@p=')[0] + '@'
 }
 
@@ -55,7 +57,9 @@ export const fareRequestBody = (fromId: string, toId: string, day: string, profi
 	}
 	// `maxUmstiege` is the working spelling (`maximaleUmstiege` is silently
 	// ignored). Omitted when null, so an unconstrained profile stays unconstrained.
-	if (profile.maxTransfers !== null) body.maxUmstiege = profile.maxTransfers
+	if (profile.maxTransfers !== null) {
+		body.maxUmstiege = profile.maxTransfers
+	}
 	return JSON.stringify(body)
 }
 
@@ -77,10 +81,14 @@ export const fetchDay = async (fromId: string, toId: string, day: string, profil
 	} catch (e) {
 		return { status: `curl:${(e as { code?: string }).code ?? 'err'}`, buckets: null }
 	}
-	if (!is2xx(status)) return { status, buckets: null }
+	if (!is2xx(status)) {
+		return { status, buckets: null }
+	}
 	const { buckets } = decode(body)
 	// A 2xx whose body will not parse (a block page slipped through) is an error,
 	// not an empty day.
-	if (buckets === null) return { status: 'parse', buckets: null }
+	if (buckets === null) {
+		return { status: 'parse', buckets: null }
+	}
 	return { status, buckets }
 }

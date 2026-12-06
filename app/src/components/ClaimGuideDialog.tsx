@@ -1,27 +1,15 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { DB_CLAIM_HELP_URL, DB_PAST_JOURNEYS_URL } from '../lib/share.js'
+import { useModalDialog } from './ConfirmationDialogModal.js'
 import { CloseIcon } from './Icons.js'
 
 /** Guides the traveller into DB's official claim flow without submitting anything. */
 export const ClaimGuideDialog = () => {
 	const [open, setOpen] = useState(false)
-	const dialogRef = useRef<HTMLDialogElement>(null)
+	const close = (): void => setOpen(false)
+	const { dialogRef, dismissProps } = useModalDialog(open, close)
 	const titleId = useId()
 	const descriptionId = useId()
-
-	useEffect(() => {
-		const dialog = dialogRef.current
-		if (!dialog) return
-		if (open && !dialog.open) {
-			if (typeof dialog.showModal === 'function') dialog.showModal()
-			else dialog.setAttribute('open', '')
-		} else if (!open && dialog.open) {
-			if (typeof dialog.close === 'function') dialog.close()
-			else dialog.removeAttribute('open')
-		}
-	}, [open])
-
-	const close = (): void => setOpen(false)
 
 	return (
 		<>
@@ -33,10 +21,12 @@ export const ClaimGuideDialog = () => {
 				className="claim-dialog"
 				aria-labelledby={titleId}
 				aria-describedby={descriptionId}
-				onCancel={event => { event.preventDefault(); close() }}
+				onCancel={event => {
+					event.preventDefault()
+					close()
+				}}
 				onClose={close}
-				onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); close() } }}
-				onClick={event => { if (event.target === event.currentTarget) close() }}
+				{...dismissProps}
 			>
 				<div className="claim-dialog-shell">
 					<header className="claim-dialog-head">

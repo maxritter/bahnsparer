@@ -33,7 +33,9 @@ export const resolveMavOperatorStation = (
 	}
 	const uic = identifierValue(station, 'uic')
 	const code = uic ? mavStationCode(uic) : null
-	if (!code || !NETWORK.has(code)) return null
+	if (!code || !NETWORK.has(code)) {
+		return null
+	}
 	return { code, name: station.displayName ?? code }
 }
 

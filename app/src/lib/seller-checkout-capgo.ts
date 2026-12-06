@@ -31,40 +31,89 @@ const wrapCapgoScript = (code: string, capability: string): string => `void(()=>
 	${code}
 })()`
 
+type CheckoutEventName = 'urlChangeEvent' | 'browserPageLoaded' | 'closeEvent' | 'messageFromWebview'
+type CheckoutEvent = { id?: string, url?: string, detail?: Record<string, unknown> }
+type CheckoutListener = (event: CheckoutEvent) => void
+type Capabilities = Map<string, Set<string>>
+type WebviewMessage = { id?: string, detail?: unknown }
+
+const MAX_CAPABILITIES_PER_VIEW = 8
+
+const withinMessageLimit = (message: Record<string, unknown>): boolean => {
+	let serialized: string
+	try {
+		serialized = JSON.stringify(message)
+	} catch {
+		return false
+	}
+	return new TextEncoder().encode(serialized).byteLength <= MAX_MESSAGE_BYTES
+}
+
+/** Accept one authenticated message per capability; anything else is dropped. */
+const authenticatedMessage = (
+	capabilities: Capabilities,
+	event: WebviewMessage,
+): { id: string, detail: Record<string, unknown> } | null => {
+	if (!event.id || !record(event.detail)) {
+		return null
+	}
+	const { capability, message } = event.detail
+	if (typeof capability !== 'string' || !CAPABILITY.test(capability)) {
+		return null
+	}
+	const allowed = capabilities.get(event.id)
+	if (!allowed?.has(capability) || !record(message) || !withinMessageLimit(message)) {
+		return null
+	}
+	allowed.delete(capability)
+	return { id: event.id, detail: { ...message } }
+}
+
+const createListenerAdapter = (plugin: CapgoCheckoutPlugin, capabilities: Capabilities) => (
+	eventName: CheckoutEventName,
+	listener: CheckoutListener,
+): Promise<PluginListenerHandle> => {
+	if (eventName === 'messageFromWebview') {
+		return plugin.addListener('messageFromWebview', event => {
+			const accepted = authenticatedMessage(capabilities, event)
+			if (accepted) {
+				listener(accepted)
+			}
+		})
+	}
+	if (eventName === 'urlChangeEvent') {
+		return plugin.addListener('urlChangeEvent', event => {
+			listener({ id: event.id, url: event.url })
+		})
+	}
+	if (eventName === 'browserPageLoaded') {
+		return plugin.addListener('browserPageLoaded', event => {
+			listener({ id: event.id })
+		})
+	}
+	return plugin.addListener('closeEvent', event => {
+		listener({ id: event.id, url: event.url })
+	})
+}
+
+/** Grant a fresh capability, evicting the oldest ones beyond the per-view limit. */
+const grantCapability = (capabilities: Capabilities, id: string): { allowed: Set<string>, capability: string } => {
+	const capability = randomCapability()
+	const allowed = capabilities.get(id) ?? new Set<string>()
+	for (const oldest of [...allowed].slice(0, Math.max(0, allowed.size - MAX_CAPABILITIES_PER_VIEW + 1))) {
+		allowed.delete(oldest)
+	}
+	allowed.add(capability)
+	capabilities.set(id, allowed)
+	return { allowed, capability }
+}
+
 /** Adapt Capgo's managed native WebView without exposing any broader browser API. */
 export const createCapgoSellerCheckoutBrowserClient = (
 	plugin: CapgoCheckoutPlugin = InAppBrowser,
 ): SellerCheckoutBrowserClient => {
-	const capabilities = new Map<string, Set<string>>()
-	const addListener = ((
-		eventName: 'urlChangeEvent' | 'browserPageLoaded' | 'closeEvent' | 'messageFromWebview',
-		listener: (event: { id?: string, url?: string, detail?: Record<string, unknown> }) => void,
-	): Promise<PluginListenerHandle> => {
-		if (eventName === 'messageFromWebview') {
-			return plugin.addListener('messageFromWebview', event => {
-				if (!event.id || !record(event.detail)) return
-				const capability = event.detail.capability
-				const message = event.detail.message
-				const allowed = typeof capability === 'string' ? capabilities.get(event.id) : null
-				if (!CAPABILITY.test(typeof capability === 'string' ? capability : '') ||
-					!allowed?.has(capability as string) || !record(message)) return
-				let serialized: string
-				try { serialized = JSON.stringify(message) } catch { return }
-				if (new TextEncoder().encode(serialized).byteLength > MAX_MESSAGE_BYTES) return
-				allowed.delete(capability as string)
-				listener({ id: event.id, detail: { ...message } })
-			})
-		}
-		if (eventName === 'urlChangeEvent') return plugin.addListener('urlChangeEvent', event => {
-			listener({ id: event.id, url: event.url })
-		})
-		if (eventName === 'browserPageLoaded') return plugin.addListener('browserPageLoaded', event => {
-			listener({ id: event.id })
-		})
-		return plugin.addListener('closeEvent', event => {
-			listener({ id: event.id, url: event.url })
-		})
-	}) as SellerCheckoutBrowserClient['addListener']
+	const capabilities: Capabilities = new Map()
+	const addListener = createListenerAdapter(plugin, capabilities) as SellerCheckoutBrowserClient['addListener']
 
 	return {
 		openWebView: async options => {
@@ -80,15 +129,7 @@ export const createCapgoSellerCheckoutBrowserClient = (
 			return opened
 		},
 		executeScript: async options => {
-			const capability = randomCapability()
-			const allowed = capabilities.get(options.id) ?? new Set<string>()
-			while (allowed.size >= 8) {
-				const oldest = allowed.values().next().value
-				if (!oldest) break
-				allowed.delete(oldest)
-			}
-			allowed.add(capability)
-			capabilities.set(options.id, allowed)
+			const { allowed, capability } = grantCapability(capabilities, options.id)
 			try {
 				await plugin.executeScript({ ...options, code: wrapCapgoScript(options.code, capability) })
 			} catch (error) {

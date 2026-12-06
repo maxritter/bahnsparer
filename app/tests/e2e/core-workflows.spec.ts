@@ -296,7 +296,9 @@ const OPTIONS = {
 	arriveBy: false,
 }
 
-const FILTERS = {
+// The older stored shape, without departureBeforeMinutes and
+// arrivalAfterMinutes: loading it must still work, so the seed keeps it.
+const STORED_FILTERS: Omit<WatchConfig['filters'], 'departureBeforeMinutes' | 'arrivalAfterMinutes'> = {
 	maxDurationHours: null,
 	maxExtraDurationMinutes: null,
 	departureAfterMinutes: null,
@@ -310,6 +312,7 @@ const FILTERS = {
 	overnight: 'any' as const,
 	excludeDisrupted: false,
 }
+const FILTERS = STORED_FILTERS as WatchConfig['filters']
 
 const WATCHES = [{
 	id: 'e2e-watch',
@@ -361,6 +364,8 @@ const openApp = async (page: Page, data: {
 	journeys?: TrackedJourney[]
 	routes?: RouteEntry[]
 	freshDefaults?: boolean
+	/** Stored settings instead of the default seed, e.g. a profile Deutschlandticket. */
+	settings?: Record<string, unknown>
 	journeyRefresh?: { board: unknown, run: unknown, arrivals?: unknown }
 } = {}) => {
 	const externalRequests: string[] = []
@@ -400,7 +405,7 @@ const openApp = async (page: Page, data: {
 		watches: data.watches ?? [],
 		journeys: data.journeys ?? [],
 		routes: data.routes ?? [],
-		settings: data.freshDefaults ? undefined : { version: 10, defaults: { filters: noFilters() } },
+		settings: data.settings ?? (data.freshDefaults ? undefined : { version: 10, defaults: { filters: noFilters() } }),
 	})
 	await page.goto(`${E2E_ORIGIN}/`)
 	await expect(page.getByRole('tab', { name: 'Suche' })).toHaveAttribute('aria-selected', 'true')
@@ -2569,6 +2574,63 @@ test('Fahrten hides a cancelled DB booking while preserving stored and manual jo
 	await expect(page.locator('.journey-row').filter({ hasText: 'M\u00fcnchen Hbf → N\u00fcrnberg Hbf' })).toBeVisible()
 	const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('bahnsparer.journeys') ?? '[]'))
 	expect(stored.map((journey: { id: string }) => journey.id)).toEqual(['cancelled-order', 'manual-trip'])
+})
+
+test('Fahrten turns a travelled D-Ticket commute into a weekly alert from the node', async ({ page }) => {
+	const commute = {
+		id: 'commute', createdAt: Date.parse('2026-08-01T09:00:00+02:00'), farePaidEur: 34.99, lastCheckedAt: null,
+		legs: [{
+			line: 'RE 1', category: 'RE', number: '1', from: 'Erkner', to: 'Berlin Hbf',
+			fromExtId: '8010113', toExtId: '8011160',
+			departure: '2026-08-10T06:52:00+02:00', arrival: '2026-08-10T07:16:00+02:00',
+			actualArrival: '2026-08-10T07:16:00+02:00', cancelled: false,
+		}, {
+			line: 'ICE 1507', category: 'ICE', number: '1507', from: 'Berlin Hbf', to: 'Nürnberg Hbf',
+			fromExtId: '8011160', toExtId: '8000284',
+			departure: '2026-08-10T07:30:00+02:00', arrival: '2026-08-10T10:24:00+02:00',
+			actualArrival: '2026-08-10T10:24:00+02:00', cancelled: false,
+		}],
+	} satisfies TrackedJourney
+	const relayed: string[] = []
+	page.on('request', request => {
+		if (request.url().includes('/__db_relay')) relayed.push(request.url())
+	})
+	const external = await openApp(page, {
+		journeys: [commute],
+		settings: { version: 10, defaults: {
+			filters: noFilters(),
+			travellers: [{ type: 'ERWACHSENER', bahncard: 'BC25_2', deutschlandTicket: true }],
+		} },
+	})
+	await page.getByRole('tab', { name: /Fahrten/ }).click()
+	const row = page.locator('.journey-row').filter({ hasText: 'Erkner → Nürnberg Hbf' })
+	await row.locator('> summary').click()
+	await row.getByRole('button', { name: 'Preis ab Berlin Hbf beobachten' }).click()
+
+	const sheet = page.getByRole('dialog', { name: 'Preisalarm ab Berlin Hbf' })
+	await expect(sheet.getByText('ab 07:00 Uhr')).toBeVisible()
+	await expect(sheet.getByText('Abfahrt bis 08:00 Uhr')).toBeVisible()
+	await expect(sheet.getByRole('button', { name: 'Mo' })).toHaveAttribute('aria-pressed', 'true')
+	relayed.length = 0
+	await sheet.getByRole('button', { name: 'Preisalarm anlegen' }).click()
+
+	await expect(page.getByRole('tab', { name: /Preise/ })).toHaveAttribute('aria-selected', 'true')
+	await expect(page.getByText(
+		'Aus deiner Fahrt Erkner → Nürnberg Hbf. Dein Deutschlandticket deckt den RE 1 bis Berlin Hbf.',
+	)).toBeVisible()
+	const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('bahnsparer.watches') ?? '[]'))
+	expect(stored).toHaveLength(1)
+	expect(stored[0]).toMatchObject({
+		origin: { name: 'Berlin Hbf', extId: '8011160' },
+		destination: { name: 'Nürnberg Hbf', extId: '8000284' },
+		repeat: { weekdays: [0], weeks: 8 },
+		threshold: null,
+		filters: { departureAfterMinutes: 420, departureBeforeMinutes: 480 },
+		options: { firstClass: false, travellers: [{ bahncard: 'BC25_2' }] },
+	})
+	// Creating it asks DB nothing; the background run prices it later.
+	expect(relayed).toEqual([])
+	expect(external).toEqual([])
 })
 
 test('Fahrten rejects a malformed fare and persists a corrected fare', async ({ page }) => {

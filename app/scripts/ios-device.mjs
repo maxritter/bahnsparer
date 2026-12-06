@@ -10,7 +10,9 @@ import { buildIosAgentRunner } from './ios-agent-runner.mjs'
 
 const valueAfter = (args, name) => {
 	const direct = args.find(argument => argument.startsWith(`${name}=`))
-	if (direct) return direct.slice(name.length + 1)
+	if (direct) {
+		return direct.slice(name.length + 1)
+	}
 	const index = args.indexOf(name)
 	return index === -1 ? null : args[index + 1]
 }
@@ -23,7 +25,9 @@ const removeOption = (args, name) => {
 			index += 1
 			continue
 		}
-		if (argument.startsWith(`${name}=`)) continue
+		if (argument.startsWith(`${name}=`)) {
+			continue
+		}
 		next.push(argument)
 	}
 	return next

@@ -17,36 +17,26 @@
 // at most 14 requests for one connection. Because the budget is fixed, WHICH
 // stops it is spent on matters more than how many there are - see `pickStops`.
 
-import { runPool, type RequestPool } from './throttle.js'
+import type { RequestPool } from './throttle.js'
 import type { DbApi } from './db-api.js'
 import { deutschlandTicketOfferForConnection } from './dticket.js'
-import { uicFromLid } from './provider-network.js'
 import type { SplitSellerOffer, SplitSellerResolver } from './split-seller.js'
-import { sellerQuoteRequestForConnection } from './seller-request.js'
-import { sellerItinerariesMatch } from './seller-match.js'
-import { applyVoucher, type DbVoucher } from './voucher.js'
+import type { DbVoucher } from './voucher.js'
 import {
-	hasDeutschlandTicket, LONG_DISTANCE_PRODUCTS, REGIONAL_PRODUCTS,
-	type Connection, type FareOptions, type Station, type Stopover,
-} from './types.js'
+	DEFAULT_MAX_CANDIDATES, pickStops, splitCandidates, usableStopCount,
+} from './split-ticket-candidates.js'
+import { splitNodes, type NodePair, type SplitNode } from './split-ticket-chains.js'
+import { candidateChains, segmentPairs } from './split-ticket-dp.js'
+import {
+	priceDbPairs, throughReference, type PriceTable, type SplitSearch,
+} from './split-ticket-pricing.js'
+import { applySellerOffers, sellerPairsFor } from './split-ticket-sellers.js'
+import type { Connection, FareOptions, Station } from './types.js'
 
-// Four split candidates -> six nodes -> C(6,2) - 1 = 14 priced pairs, comparable
-// to the old single-split scan's 12 requests, but now feeding the full DP.
-export const DEFAULT_MAX_CANDIDATES = 4
+export { DEFAULT_MAX_CANDIDATES, splitCandidates, type SplitStop } from './split-ticket-candidates.js'
+
 /** Exact web-shop quotes are much more expensive than DB fare requests. */
 export const MAX_SELLER_SPLIT_CANDIDATES = 2
-
-/** A stopover the journey could be split at. */
-export interface SplitStop extends Stopover {
-	/**
-	 * The original journey already changes trains here. Such a split needs no
-	 * same-train argument at all, which is why the budget goes to these first.
-	 */
-	transfer: boolean
-	/** Country boundary or regional/long-distance transition. */
-	deutschlandTicketPriority: boolean
-	internationalBoundary?: boolean
-}
 
 export interface SplitSegment {
 	from: string
@@ -88,127 +78,6 @@ export interface SplitResult {
 	sellerFailures?: string[]
 }
 
-/**
- * Stops the journey passes, with a change's two records folded into one.
- *
- * DB lists a change twice: the arriving leg's last stop carries only an arrival,
- * the departing leg's first stop only the onward departure. Read separately,
- * neither half has both times - so the change, the one split point that needs no
- * same-train proof, would be dropped. Only ADJACENT records are folded: a train
- * that returns to a station later in the journey is not a change, and pairing
- * the first arrival with the second departure would leave the stretch between
- * them covered by neither ticket.
- */
-const mergeStops = (stopovers: Stopover[]): SplitStop[] => {
-	const stops: SplitStop[] = []
-	for (const stop of stopovers) {
-		if (!stop.id) continue
-		const previous = stops[stops.length - 1]
-		if (previous && previous.id === stop.id) {
-			previous.arrival = previous.arrival ?? stop.arrival
-			previous.departure = stop.departure ?? previous.departure
-			previous.transfer = true
-			continue
-		}
-		stops.push({ ...stop, transfer: false, deutschlandTicketPriority: false })
-	}
-	return stops
-}
-
-/** `count` entries spread evenly across `list`, both ends kept. */
-const spread = <T>(list: T[], count: number): T[] => {
-	if (count <= 0) return []
-	if (list.length <= count) return list
-	if (count === 1) return [list[0]]
-	const step = (list.length - 1) / (count - 1)
-	return Array.from({ length: count }, (_, index) => list[Math.round(index * step)])
-}
-
-/**
- * Which stops get the request budget. Changes come first - a split there is
- * always usable, and DB prices the two halves independently anyway - then the
- * remaining through-stops evenly spread, so a long route is sampled across its
- * length rather than only near the origin.
- */
-const pickStops = (stops: SplitStop[], max: number): SplitStop[] => {
-	if (stops.length <= max) return stops
-	const chosen = new Set([
-		...stops.filter(stop => stop.transfer),
-		...stops.filter(stop => !stop.transfer && (stop.internationalBoundary || stop.deutschlandTicketPriority)),
-	].slice(0, max))
-	const rest = stops.filter(stop => !chosen.has(stop))
-	for (const stop of spread(rest, max - chosen.size)) chosen.add(stop)
-	// Journey order, not selection order, so the UI can list them front to back.
-	return stops.filter(stop => chosen.has(stop))
-}
-
-/**
- * Intermediate stops that could serve as a split point. The first and last stop
- * are excluded - splitting there is the original journey.
- */
-export const splitCandidates = (connection: Connection, max = DEFAULT_MAX_CANDIDATES): SplitStop[] => {
-	const stops = mergeStops(connection.stopovers)
-	const regional = new Set<string>(REGIONAL_PRODUCTS)
-	const longDistance = new Set<string>(LONG_DISTANCE_PRODUCTS)
-	const trainLegs = connection.legs.filter(one => one.product !== 'WALK')
-	for (let index = 0; index < trainLegs.length - 1; index++) {
-		const left = trainLegs[index]
-		const right = trainLegs[index + 1]
-		const targetedTransition =
-			(regional.has(left.product) && longDistance.has(right.product)) ||
-			(longDistance.has(left.product) && regional.has(right.product))
-		if (!targetedTransition) continue
-		const extId = left.toExtId ?? right.fromExtId
-		if (!extId) continue
-		const stop = stops.find(candidate => candidate.extId === extId)
-		if (stop) stop.deutschlandTicketPriority = true
-	}
-	for (let index = 0; index < stops.length - 1; index++) {
-		const left = stops[index].extId.slice(0, 2)
-		const right = stops[index + 1].extId.slice(0, 2)
-		if (/^\d{7}$/.test(stops[index].extId) && /^\d{7}$/.test(stops[index + 1].extId) && left !== right) {
-			stops[index].internationalBoundary = true
-			stops[index + 1].internationalBoundary = true
-		}
-		if (left === right || (left !== '80' && right !== '80')) continue
-		stops[index].deutschlandTicketPriority = true
-		stops[index + 1].deutschlandTicketPriority = true
-	}
-	const seen = new Set<string>()
-	const candidates: SplitStop[] = []
-	for (const stop of stops) {
-		if (!stop.arrival || !stop.departure) continue
-		// Endpoints of the whole journey are not split points.
-		if (stop.arrival <= connection.departure || stop.departure >= connection.arrival) continue
-		if (seen.has(stop.id)) continue
-		seen.add(stop.id)
-		candidates.push(stop)
-	}
-	return pickStops(candidates, max)
-}
-
-/** Every stop the journey could in principle be split at, before the budget. */
-const usableStopCount = (connection: Connection): number =>
-	splitCandidates(connection, Number.MAX_SAFE_INTEGER).length
-
-/** Two ISO timestamps referring to the same minute. */
-const sameMinute = (a: string, b: string): boolean =>
-	Math.abs(new Date(a).getTime() - new Date(b).getTime()) < 60_000
-
-/**
- * Finds the journey in `candidates` that is the same train movement as the
- * original: identical departure and arrival instants.
- */
-const matchSegment = (candidates: Connection[], departure: string, arrival: string): Connection | null =>
-	candidates.find(candidate =>
-		sameMinute(candidate.departure, departure) &&
-		sameMinute(candidate.arrival, arrival) &&
-		candidate.price !== null &&
-		// A partial fare covers only the stretch DB can sell. Adding two of them
-		// up and calling the result a saving is exactly how a split-ticket
-		// feature sends someone to a checkout that charges more.
-		!candidate.hasPartialPrice) ?? null
-
 export interface FindSplitOptions {
 	maxCandidates?: number
 	concurrency?: number
@@ -221,55 +90,94 @@ export interface FindSplitOptions {
 	vouchers?: readonly DbVoucher[]
 }
 
-/** One node of the DP: an endpoint or a split point, with its through times. */
-interface SplitNode {
-	id: string
-	extId: string
-	name: string
-	uic?: string
-	/** When a ticket STARTING here leaves, on the original journey. */
-	departure: string
-	/** When a ticket ENDING here arrives, on the original journey. */
-	arrival: string
-	/** The original journey changes trains here (so a split here is always usable). */
-	transfer: boolean
-	deutschlandTicketPriority: boolean
+/** A Deutschlandticket fare beats a seller that asks more for the same stretch. */
+const preferredSeller = (seller: SplitSellerOffer | null, offer: { price: number } | null): SplitSellerOffer | null => {
+	if (seller && offer && offer.price < seller.price) {
+		return null
+	}
+	return seller
 }
 
-const nodeStation = (node: SplitNode): Station => ({
-	id: node.id, extId: node.extId, name: node.name,
-	...(node.uic || uicFromLid(node.id) ? { uic: node.uic ?? uicFromLid(node.id) as string } : {}),
-})
-
-/** Slice the selected movement, never a different cheaper departure from a day search. */
-const exactPart = (connection: Connection, from: SplitNode, to: SplitNode): Connection | null => {
-	const start = Date.parse(from.departure)
-	const end = Date.parse(to.arrival)
-	if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null
-	const legs = connection.legs.filter(leg =>
-		Date.parse(leg.departure) < end && Date.parse(leg.arrival) > start)
-	const first = legs[0]
-	const last = legs.at(-1)
-	if (!first || !last || first.product === 'WALK' || last.product === 'WALK' ||
-		Date.parse(first.departure) > start || Date.parse(last.arrival) < end) return null
-	const origin = nodeStation(from)
-	const destination = nodeStation(to)
+const buildSegment = async (
+	search: SplitSearch,
+	table: PriceTable,
+	[i, j]: NodePair,
+	useDticket: boolean,
+): Promise<SplitSegment | null> => {
+	const { api, nodes, options, pool } = search
+	const segmentPrice = table.price[i][j]
+	if (segmentPrice === null || table.matched[i][j] === null) {
+		return null
+	}
+	const dbConnection = table.dbMatched[i][j]
+	const offer = useDticket && dbConnection
+		? await deutschlandTicketOfferForConnection({
+			api, from: nodes[i].id, to: nodes[j].id, selected: dbConnection, options, pool,
+		})
+		: null
+	const seller = preferredSeller(table.sellers[i][j], offer)
+	const actualPrice = seller?.price ?? offer?.price ?? segmentPrice
+	const covered = offer !== null && segmentPrice - actualPrice > 0.01
 	return {
-		...connection, departure: from.departure, arrival: to.arrival, durationMs: end - start,
-		price: null, hasPartialPrice: false, refreshToken: undefined,
-		endpoints: { origin, destination },
-		legs: legs.map((leg, index) => ({
-			...leg,
-			...(index === 0 ? { from: from.name, fromExtId: from.extId, fromUic: origin.uic ?? null, departure: from.departure } : {}),
-			...(index === legs.length - 1 ? { to: to.name, toExtId: to.extId, toUic: destination.uic ?? null, arrival: to.arrival } : {}),
-		})),
-		changes: Math.max(0, legs.filter(leg => leg.product !== 'WALK').length - 1),
-		stopovers: connection.stopovers.filter(stop => {
-			const time = Date.parse(stop.arrival ?? stop.departure ?? '')
-			return time >= start && time <= end
-		}),
+		from: nodes[i].name, to: nodes[j].name,
+		fromId: nodes[i].id, toId: nodes[j].id,
+		departure: nodes[i].departure, arrival: nodes[j].arrival,
+		regularPrice: seller?.price ?? table.dbPrices[i][j] ?? segmentPrice,
+		price: actualPrice,
+		deutschlandTicketCoveredTravellers: covered ? search.holders : 0,
+		...(seller ? { seller } : {}),
 	}
 }
+
+const buildOption = async (search: SplitSearch, table: PriceTable, chain: NodePair[]): Promise<SplitOption | null> => {
+	// A single segment is the through journey, not a split.
+	if (chain.length < 2) {
+		return null
+	}
+	const useDticket = search.holders > 0 && chain.length === 2 && search.dticketNodes.has(chain[0][1])
+	const segments: SplitSegment[] = []
+	for (const pair of chain) {
+		const segment = await buildSegment(search, table, pair, useDticket)
+		if (!segment) {
+			return null
+		}
+		segments.push(segment)
+	}
+	const total = segments.reduce((sum, segment) => sum + segment.price, 0)
+	if (search.originalPrice - total <= 0.01) {
+		return null
+	}
+	return {
+		vias: chain.slice(0, -1).map(([, j]) => search.nodes[j].name),
+		segments,
+		total,
+		saving: search.originalPrice - total,
+		allTransfers: chain.slice(1).every(([start]) => search.nodes[start].transfer),
+	}
+}
+
+/** One option per set of split points, the cheaper when two chains share them, cheapest first. */
+const viableOptions = async (search: SplitSearch, table: PriceTable, chains: NodePair[][]): Promise<SplitOption[]> => {
+	const viable = new Map<string, SplitOption>()
+	for (const chain of chains) {
+		const option = await buildOption(search, table, chain)
+		if (!option) {
+			continue
+		}
+		const key = option.vias.join('|')
+		const previous = viable.get(key)
+		if (!previous || option.total < previous.total) {
+			viable.set(key, option)
+		}
+	}
+	return [...viable.values()].sort((a, b) => a.total - b.total)
+}
+
+const priorityNodes = (nodes: SplitNode[]): Set<number> => new Set(nodes
+	.map((node, index) => ({ node, index }))
+	.filter(entry => entry.node.deutschlandTicketPriority)
+	.slice(0, 2)
+	.map(entry => entry.index))
 
 /**
  * Finds the cheapest way to cover one connection with a chain of tickets, of any
@@ -290,206 +198,50 @@ const exactPart = (connection: Connection, from: SplitNode, to: SplitNode): Conn
 export const findSplit = async (
 	api: DbApi,
 	connection: Connection,
-	origin: Station,
-	destination: Station,
+	{ origin, destination }: { origin: Station, destination: Station },
 	options: FareOptions,
 	{ maxCandidates = DEFAULT_MAX_CANDIDATES, concurrency = 2, spacingMs = 400, pool, onProgress, sellerResolver, vouchers = [] }: FindSplitOptions = {},
 ): Promise<SplitResult | null> => {
 	// Comparing against a price that does not cover the whole journey would
 	// manufacture a saving out of nothing.
-	if (connection.price === null || connection.hasPartialPrice) return null
-	const candidates = splitCandidates(connection, maxCandidates)
-	if (candidates.length === 0) return null
-	const holders = options.travellers.filter(traveller => traveller.deutschlandTicket === true).length
-	const throughOffer = hasDeutschlandTicket(options.travellers)
-		? await deutschlandTicketOfferForConnection(
-			api, origin.id, destination.id, connection, options, pool,
-		)
-		: null
-	const throughPrice = throughOffer?.price ?? connection.price
-	const originalPrice = applyVoucher(throughPrice, vouchers)?.price ?? throughPrice
-
-	const nodes: SplitNode[] = [
-		{
-			id: origin.id, extId: origin.extId, name: origin.name,
-			...(origin.uic ? { uic: origin.uic } : {}),
-			departure: connection.departure, arrival: connection.departure,
-			transfer: false, deutschlandTicketPriority: false,
-		},
-		...candidates.map((stop): SplitNode => ({
-			id: stop.id, extId: stop.extId, name: stop.name,
-			departure: stop.departure as string, arrival: stop.arrival as string,
-			transfer: stop.transfer,
-			deutschlandTicketPriority: stop.deutschlandTicketPriority,
-		})),
-		{
-			id: destination.id, extId: destination.extId, name: destination.name,
-			...(destination.uic ? { uic: destination.uic } : {}),
-			departure: connection.arrival, arrival: connection.arrival,
-			transfer: false, deutschlandTicketPriority: false,
-		},
-	]
-	const n = nodes.length
-	const last = n - 1
-
-	// Every pair except the through fare (0 -> last), which is already known.
-	const pairs: Array<[number, number]> = []
-	for (let i = 0; i < n; i++) {
-		for (let j = i + 1; j < n; j++) {
-			if (i === 0 && j === last) continue
-			pairs.push([i, j])
-		}
+	if (connection.price === null || connection.hasPartialPrice) {
+		return null
 	}
-	const sellerCandidates = sellerResolver ? pickStops(candidates, MAX_SELLER_SPLIT_CANDIDATES) : []
-	const sellerPairs = sellerCandidates.flatMap(stop => {
-		const index = nodes.findIndex(node => node.id === stop.id)
-		return [[0, index], [index, last]] as Array<[number, number]>
+	const candidates = splitCandidates(connection, maxCandidates)
+	if (candidates.length === 0) {
+		return null
+	}
+	const holders = options.travellers.filter(traveller => traveller.deutschlandTicket === true).length
+	const originalPrice = await throughReference({
+		api, connection, throughFare: connection.price, origin, destination, options, pool, vouchers,
 	})
+	const nodes = splitNodes(connection, origin, destination, candidates)
+	const search: SplitSearch = {
+		api, connection, options, nodes, pool, sellerResolver, holders,
+		dticketNodes: priorityNodes(nodes),
+		originalPrice,
+	}
+
+	const pairs = segmentPairs(nodes.length)
+	const sellerCandidates = sellerResolver ? pickStops(candidates, MAX_SELLER_SPLIT_CANDIDATES) : []
+	const sellerPairs = sellerPairsFor(nodes, sellerCandidates)
 	const checksTotal = pairs.length + sellerPairs.length
 
-	const price: Array<Array<number | null>> = nodes.map(() => nodes.map(() => null))
-	const matched: Array<Array<Connection | null>> = nodes.map(() => nodes.map(() => null))
-	price[0][last] = originalPrice
-	matched[0][last] = connection
-
 	let checked = 0
-	const results = await runPool<{ i: number, j: number, match: Connection | null }>(
-		pairs.map(([i, j]) => async () => {
-			const legs = await api.journeysAt(nodes[i].id, nodes[j].id, nodes[i].departure, options)
+	const table = await priceDbPairs(search, pairs, {
+		concurrency, spacingMs,
+		onChecked: () => {
 			checked++
 			onProgress?.(checked, checksTotal)
-			// Same movement as the original: the sub-journey with these exact
-			// endpoints. A partial fare is excluded inside matchSegment.
-			const expected = exactPart(connection, nodes[i], nodes[j])
-			const expectedRequest = expected && sellerQuoteRequestForConnection(expected, nodeStation(nodes[i]), nodeStation(nodes[j]), options)
-			const exactLegs = expectedRequest ? legs.filter(candidate => {
-				const request = sellerQuoteRequestForConnection(candidate, nodeStation(nodes[i]), nodeStation(nodes[j]), options)
-				return request !== null && sellerItinerariesMatch(request.itinerary, expectedRequest.itinerary)
-			}) : legs
-			const match = matchSegment(exactLegs, nodes[i].departure, nodes[j].arrival)
-			return { i, j, match }
-		}),
-		{ concurrency, spacingMs, pool },
-	)
-	for (const result of results) {
-		if (!result.ok) continue
-		matched[result.value.i][result.value.j] = result.value.match
-		price[result.value.i][result.value.j] = result.value.match?.price ?? null
-	}
-
-	const dbMatched = matched.map(row => [...row])
-	const dbPrices = price.map(row => [...row])
-	const sellers: Array<Array<SplitSellerOffer | null>> = nodes.map(() => nodes.map(() => null))
-	const sellerFailures = new Set<string>()
-	// Provider adapters own their pacing. Never hold a DB pool slot while a
-	// seller opens its official quote flow; that can deadlock nested requests.
-	const sellerResults = await runPool(sellerPairs.map(([i, j]) => async () => {
-		const part = exactPart(connection, nodes[i], nodes[j])
-		if (!part || !sellerResolver) return { i, j, part, offer: null, failures: [] as string[] }
-		const result = await sellerResolver({ connection: part, origin: nodeStation(nodes[i]), destination: nodeStation(nodes[j]), options })
-		return { i, j, part, ...result }
-	}), {
-		concurrency: 2, spacingMs: 0, retries: 0,
-		onProgress: done => onProgress?.(pairs.length + done, checksTotal),
+		},
 	})
-	for (const result of sellerResults) {
-		if (!result.ok) { sellerFailures.add('Ticket-Shops'); continue }
-		const { i, j, part, offer, failures } = result.value
-		for (const name of failures) sellerFailures.add(name)
-		if (!part || !offer || !Number.isFinite(offer.price) || offer.price <= 0 ||
-			(price[i][j] !== null && offer.price >= (price[i][j] as number))) continue
-		sellers[i][j] = offer
-		price[i][j] = offer.price
-		matched[i][j] = part
-	}
-
-	// Shortest-path DP: dp[j] is the cheapest total to reach node j from the origin.
-	const dp = Array(n).fill(Number.POSITIVE_INFINITY)
-	const prev = Array(n).fill(-1)
-	dp[0] = 0
-	for (let j = 1; j < n; j++) {
-		for (let i = 0; i < j; i++) {
-			const segmentPrice = price[i][j]
-			if (segmentPrice === null) continue
-			if (dp[i] + segmentPrice < dp[j]) { dp[j] = dp[i] + segmentPrice; prev[j] = i }
-		}
-	}
-
-	const dticketNodes = new Set(nodes
-		.map((node, index) => ({ node, index }))
-		.filter(entry => entry.node.deutschlandTicketPriority)
-		.slice(0, 2)
-		.map(entry => entry.index))
-
-	const buildOption = async (chain: Array<[number, number]>): Promise<SplitOption | null> => {
-		// A single segment is the through journey, not a split.
-		if (chain.length < 2) return null
-		const useDticket = holders > 0 && chain.length === 2 && dticketNodes.has(chain[0][1])
-		const segments: SplitSegment[] = []
-		for (const [i, j] of chain) {
-			const segmentPrice = price[i][j]
-			const segmentConnection = matched[i][j]
-			if (segmentPrice === null || segmentConnection === null) return null
-			let seller = sellers[i][j]
-			const offer = useDticket && dbMatched[i][j]
-				? await deutschlandTicketOfferForConnection(
-					api,
-					nodes[i].id,
-					nodes[j].id,
-					dbMatched[i][j] as Connection,
-					options,
-					pool,
-				)
-				: null
-			if (seller && offer && offer.price < seller.price) seller = null
-			const actualPrice = seller?.price ?? offer?.price ?? segmentPrice
-			segments.push({
-				from: nodes[i].name, to: nodes[j].name,
-				fromId: nodes[i].id, toId: nodes[j].id,
-				departure: nodes[i].departure, arrival: nodes[j].arrival,
-				regularPrice: seller ? seller.price : dbPrices[i][j] ?? segmentPrice,
-				price: actualPrice,
-				deutschlandTicketCoveredTravellers:
-					offer && segmentPrice - actualPrice > 0.01 ? holders : 0,
-				...(seller ? { seller } : {}),
-			})
-		}
-		const total = segments.reduce((sum, segment) => sum + segment.price, 0)
-		if (originalPrice - total <= 0.01) return null
-		return {
-			vias: chain.slice(0, -1).map(([, j]) => nodes[j].name),
-			segments,
-			total,
-			saving: originalPrice - total,
-			allTransfers: chain.slice(1).every(([start]) => nodes[start].transfer),
-		}
-	}
-
-	// The cheapest chain, plus every two-ticket split - all from the priced pairs.
-	const chains: Array<Array<[number, number]>> = []
-	if (dp[last] < Number.POSITIVE_INFINITY) {
-		const cheapestChain: Array<[number, number]> = []
-		for (let k = last; k > 0; k = prev[k]) cheapestChain.unshift([prev[k], k])
-		chains.push(cheapestChain)
-	}
-	for (let c = 1; c < last; c++) {
-		if (price[0][c] !== null && price[c][last] !== null) chains.push([[0, c], [c, last]])
-	}
-
-	const viable = new Map<string, SplitOption>()
-	for (const chain of chains) {
-		const option = await buildOption(chain)
-		if (!option) continue
-		const key = option.vias.join('|')
-		const previous = viable.get(key)
-		if (!previous || option.total < previous.total) viable.set(key, option)
-	}
+	const sellerFailures = await applySellerOffers(search, table, sellerPairs, done => onProgress?.(pairs.length + done, checksTotal))
 
 	return {
-		options: [...viable.values()].sort((a, b) => a.total - b.total),
+		options: await viableOptions(search, table, candidateChains(table.price, nodes.length - 1)),
 		originalPrice,
 		candidatesChecked: candidates.length,
 		stopsTotal: usableStopCount(connection),
-		...(sellerResolver ? { sellerCandidatesChecked: sellerCandidates.length, sellerFailures: [...sellerFailures] } : {}),
+		...(sellerResolver ? { sellerCandidatesChecked: sellerCandidates.length, sellerFailures } : {}),
 	}
 }

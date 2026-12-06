@@ -18,6 +18,7 @@ import {
 } from '../../src/lib/seller-quotes.js'
 import type { Transport, TransportRequest, TransportResponse } from '../../src/lib/types.js'
 import type { ReservationRequest } from '../../src/lib/reservation-providers.js'
+import { makeLeg } from '../support/factories.js'
 
 const MUNICH = {
 	identifiers: ['eva:8000261', 'db:8000261', 'oebb:8000261'],
@@ -300,17 +301,35 @@ describe('OEBB exact seller', () => {
 	it.each([
 		['first class', { ...REQUEST, travelClass: 'first' as const }],
 		['discount', { ...REQUEST, travellers: [{
-			...REQUEST.travellers[0]!, bahncard: { type: 'BAHNCARD_25' as const, travelClass: 2 as const },
+			...REQUEST.travellers[0], bahncard: 'BC25_2' as const,
 		}] }],
 		['bike', { ...REQUEST, bikeCarriage: true }],
 		['transfer', { ...REQUEST, itinerary: { legs: [
-			{ ...REQUEST.itinerary.legs[0]!, destination: MUNICH },
-			{ ...REQUEST.itinerary.legs[0]!, origin: MUNICH },
+			{ ...REQUEST.itinerary.legs[0], destination: MUNICH },
+			{ ...REQUEST.itinerary.legs[0], origin: MUNICH },
 		] } }],
-	])('blocks %s without opening the resolver', async (_label, request) => {
+	] satisfies [string, SellerQuoteRequest][])('blocks %s without opening the resolver', async (_label, request) => {
 		const resolver = vi.fn<OebbExactFareResolver>()
 		const provider = providerWith(resolver)
 		expect(provider.blocks(request)).not.toBeNull()
+		await expect(provider.quotes(request)).resolves.toEqual({ kind: 'success', quotes: [] })
+		expect(resolver).not.toHaveBeenCalled()
+	})
+
+	it.each([
+		['empty category', { trainCategory: '' }],
+		['empty number', { trainNumber: '' }],
+		['missing category', { trainCategory: undefined }],
+		['missing number', { trainNumber: undefined }],
+		['zero number', { trainNumber: 0 }],
+		['false category', { trainCategory: false }],
+	])('blocks a leg with a falsy train field (%s) without opening the resolver', async (_label, override) => {
+		const request = { ...REQUEST, itinerary: { legs: [
+			{ ...REQUEST.itinerary.legs[0], ...override },
+		] } } as unknown as SellerQuoteRequest
+		const resolver = vi.fn<OebbExactFareResolver>()
+		const provider = providerWith(resolver)
+		expect(provider.blocks(request)).toMatchObject({ code: 'itinerary' })
 		await expect(provider.quotes(request)).resolves.toEqual({ kind: 'success', quotes: [] })
 		expect(resolver).not.toHaveBeenCalled()
 	})
@@ -425,14 +444,11 @@ describe('OEBB exact seller', () => {
 		const request: ReservationRequest = {
 			firstClass: false,
 			seats: 1,
-			train: {
+			train: makeLeg({
 				line: 'RJX 765', product: 'EC_IC', category: 'RJX', number: '765',
 				from: 'Wien Hbf', to: 'Salzburg Hbf', fromExtId: '8103000', toExtId: '8100002',
 				departure: '2026-10-13T13:28:00+02:00', arrival: '2026-10-13T15:53:00+02:00',
-				fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
-				departureRealtime: null, arrivalRealtime: null, samePlatformAfter: false,
-				direction: null, amenities: [], occupancy: null, cancelled: false,
-			},
+			}),
 		}
 		const records: Record<string, OebbStationRecord> = {
 			'8103000': {

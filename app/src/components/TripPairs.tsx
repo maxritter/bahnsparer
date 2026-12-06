@@ -18,7 +18,9 @@ import type { CalendarCell } from '../lib/types.js'
  */
 
 const nightsLabel = (nights: number): string => {
-	if (nights === 0) return 'am selben Tag zur\u00fcck'
+	if (nights === 0) {
+		return 'am selben Tag zur\u00fcck'
+	}
 	return `${nights} ${nights === 1 ? 'Nacht' : 'N\u00e4chte'}`
 }
 
@@ -35,7 +37,9 @@ export const TripPairs = ({ outbound, inbound, outboundDay, inboundDay, onPick }
 	// A single pairing is not a comparison - it is the trip the summary directly
 	// above already spells out, with both trains and the total. Repeating it as a
 	// one-row "Kombinationen" list would read as a second, different answer.
-	if (pairs.length < 2) return null
+	if (pairs.length < 2) {
+		return null
+	}
 
 	return (
 		<section className="trip-pairs">

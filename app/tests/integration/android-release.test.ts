@@ -265,10 +265,7 @@ describe('Mobile release packaging', () => {
 	})
 
 	privateIt('selects the stable Ubuntu mirror before installing browser dependencies', async () => {
-		const [appCiWorkflow, ciWorkflow] = await Promise.all([
-			readFile(appCiWorkflowPath, 'utf8'),
-			readFile(ciWorkflowPath, 'utf8'),
-		])
+		const appCiWorkflow = await readFile(appCiWorkflowPath, 'utf8')
 		const stableMirror = 'https://archive.ubuntu.com/ubuntu/'
 		const azureMirror = 'azure.archive.ubuntu.com/ubuntu/'
 		const playwrightInstall = 'npx playwright install --with-deps chromium'
@@ -838,7 +835,7 @@ describe('Mobile release packaging', () => {
 		)
 
 		expect(storeUpload).toContain("...(withAppPreview ? [] : ['--remove'])")
-		expect(storeUpload).toContain("if (withAppPreview) run('npm', ['run', 'render:appstore']")
+		expect(storeUpload).toContain("if (withAppPreview) {\n\t\trun('npm', ['run', 'render:appstore']")
 		expect(storeUpload).toContain("run('node', previewArguments")
 		expect(appStorePreviewScript).toContain("const WITH_APP_PREVIEW = process.argv.includes('--with-app-preview')")
 		expect(appStorePreviewScript).toContain('const REMOVE = !WITH_APP_PREVIEW')
@@ -858,7 +855,8 @@ describe('Mobile release packaging', () => {
 		const appTest = buildScript.indexOf('docker run --rm --platform linux/arm64 --user pwuser')
 		const packageBuild = buildScript.indexOf('docker run --rm --platform linux/amd64')
 
-		expect(dockerfile).toContain('\nUSER pwuser\n')
+		expect(dockerfile).toContain('RUN test "$(id -u pwuser):$(id -g pwuser)" = \'1001:1001\'')
+		expect(dockerfile).toMatch(/\nUSER 1001\n$/)
 		expect(packageBuild).toBeGreaterThanOrEqual(0)
 		expect(buildScript).toContain(
 			'-v bahnsparer-linux-x64-build-node-modules:/project/app/node_modules',
@@ -1032,10 +1030,10 @@ describe('Mobile release packaging', () => {
 
 		expect(testflight).toContain('const POLL_ATTEMPTS = 24')
 		expect(testflight).toContain('const POLL_INTERVAL_MS = 10_000')
-		expect(testflight).toContain('if (attempt < POLL_ATTEMPTS) await sleep(POLL_INTERVAL_MS)')
+		expect(testflight).toContain('if (attempt < POLL_ATTEMPTS) {\n\t\t\tawait sleep(POLL_INTERVAL_MS)\n\t\t}')
 		expect(testflight).toContain('process.exitCode = 1')
 		expect(upload).toContain('TestFlight already contains')
-		expect(upload).toContain('if (attempt < VISIBILITY_ATTEMPTS) await sleep(VISIBILITY_INTERVAL_MS)')
+		expect(upload).toContain('if (attempt < VISIBILITY_ATTEMPTS) {\n\t\t\tawait sleep(VISIBILITY_INTERVAL_MS)\n\t\t}')
 		expect(central).toContain('DEADLINE=$((SECONDS + 240))')
 		expect(finalize).toContain('DEADLINE=$((SECONDS + 240))')
 		expect(central).toContain('wait "$HTML_PID" || true')

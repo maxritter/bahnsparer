@@ -6,34 +6,42 @@ import {
 
 const normalized = (value: string): string => value
 	.toLowerCase()
-	.replace(/\u00e4/g, 'ae')
-	.replace(/\u00f6/g, 'oe')
-	.replace(/\u00fc/g, 'ue')
-	.replace(/\u00df/g, 'ss')
+	.replaceAll('\u00e4', 'ae')
+	.replaceAll('\u00f6', 'oe')
+	.replaceAll('\u00fc', 'ue')
+	.replaceAll('\u00df', 'ss')
 	.normalize('NFKD')
-	.replace(/[\u0300-\u036f]/g, '')
-	.replace(/[^a-z0-9]+/g, ' ')
+	.replaceAll(/[\u0300-\u036f]/g, '')
+	.replaceAll(/[^a-z0-9]+/g, ' ')
 	.trim()
 
 const identifier = (station: SellerStationIdentity, prefix: string): string | null =>
 	station.identifiers.find(value => value.startsWith(prefix))?.slice(prefix.length) ?? null
 
 const matchingName = (asset: SncfOperatorStationAsset, name: string | undefined): boolean => {
-	if (!name) return false
+	if (!name) {
+		return false
+	}
 	const actual = normalized(name)
 	return asset.names.some(candidate => normalized(candidate) === actual) ||
 		normalized(asset.resultLabel) === actual
+}
+
+/** The asset named by the SNCF id, else by the DB station number. */
+const stationAsset = (station: SellerStationIdentity): SncfOperatorStationAsset | undefined => {
+	const sncfId = identifier(station, 'sncf:')
+	if (sncfId) {
+		return SNCF_OPERATOR_STATIONS.find(candidate => candidate.id === sncfId)
+	}
+	const extId = identifier(station, 'eva:') ?? identifier(station, 'db:')
+	return extId ? SNCF_OPERATOR_STATIONS.find(candidate => candidate.extId === extId) : undefined
 }
 
 /** Resolve one exact DB or SNCF station identity from the shipped Connect asset. */
 export const resolveSncfOperatorRequestStation = (
 	station: SellerStationIdentity,
 ): SncfStationRecord | null => {
-	const sncfId = identifier(station, 'sncf:')
-	const extId = identifier(station, 'eva:') ?? identifier(station, 'db:')
-	const asset = sncfId
-		? SNCF_OPERATOR_STATIONS.find(candidate => candidate.id === sncfId)
-		: extId ? SNCF_OPERATOR_STATIONS.find(candidate => candidate.extId === extId) : undefined
+	const asset = stationAsset(station)
 	return asset && matchingName(asset, station.displayName) ? {
 		id: asset.id,
 		searchLabel: asset.searchLabel,
@@ -47,8 +55,10 @@ export const resolveSncfOperatorReturnedStation = (
 ): SellerStationIdentity | null => {
 	const matches = SNCF_OPERATOR_STATIONS.filter(candidate =>
 		normalized(candidate.resultLabel) === normalized(label))
-	if (matches.length !== 1) return null
-	const asset = matches[0]!
+	if (matches.length !== 1) {
+		return null
+	}
+	const asset = matches[0]
 	return {
 		identifiers: [`eva:${asset.extId}`, `db:${asset.extId}`, `sncf:${asset.id}`],
 		displayName: asset.resultLabel,

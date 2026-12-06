@@ -319,7 +319,7 @@ describe('\u010cD seller quote', () => {
 
 	it('rejects fare evidence with one unknown condition', async () => {
 		const result = await providerOf(cloneFixture(), {
-			resolveFareEvidence: vi.fn(async () => ({
+			resolveFareEvidence: vi.fn<CdFareEvidenceResolver>(async () => ({
 				...FARE,
 				terms: { ...FARE.terms, exchange: 'unknown' },
 			})),
@@ -350,7 +350,7 @@ describe('\u010cD seller quote', () => {
 
 	it('rejects a replayable or context-mismatched internal handoff', async () => {
 		const { provider: official } = providerOf(cloneFixture(), {
-			resolveExactBooking: vi.fn(async () => ({
+			resolveExactBooking: vi.fn<CdExactBookingResolver>(async () => ({
 				href: 'https://www.cd.cz/en/spojeni-a-jizdenka/volba-ceny/exact-session',
 				precision: 'fare', automation: 'same-origin-webview',
 			})),

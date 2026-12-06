@@ -32,6 +32,36 @@ export interface LaterPages {
 const identity = (connection: Connection): string => [connection.departure, connection.arrival,
 	...connection.legs.map(leg => `${leg.from}@${leg.departure}`)].join('|')
 
+/** Keeps the connections not seen on an earlier page and records them as seen. */
+const unseenConnections = (connections: Connection[], seen: Set<string>): Connection[] =>
+	connections.filter(connection => {
+		const key = identity(connection)
+		if (seen.has(key)) {
+			return false
+		}
+		seen.add(key)
+		return true
+	})
+
+/** True when DB offers a later page that still lies on the requested day. */
+const continuesOnDay = (answer: JourneyPage, fresh: Connection[], day: string): answer is JourneyPage & { later: string } => {
+	// DB stamps departures in Berlin time, so the date prefix is the day.
+	const lastDay = answer.connections.at(-1)?.departure.slice(0, 10)
+	return Boolean(answer.later) && fresh.length > 0 && lastDay === day
+}
+
+/** A later page, or null when it failed: a later page that fails keeps the departures already listed. */
+const fetchLaterPage = async (
+	fetchPage: (later: string) => Promise<JourneyPage>,
+	later: string,
+): Promise<JourneyPage | null> => {
+	try {
+		return await fetchPage(later)
+	} catch {
+		return null
+	}
+}
+
 /**
  * Reads the first page and, when asked, the later ones. Both DB hosts page the
  * same way and only name the reference differently, so the loop lives here
@@ -40,38 +70,27 @@ const identity = (connection: Connection): string => [connection.departure, conn
 export const followLaterPages = async (
 	isoDateTime: string,
 	fetchPage: (later: string | null) => Promise<JourneyPage>,
-	{ laterPages = 0, onPage, schedule, active }: LaterPages = {},
+	{ laterPages = 0, onPage, schedule, active = () => true }: LaterPages = {},
 ): Promise<Connection[]> => {
 	const day = isoDateTime.slice(0, 10)
 	const found: Connection[] = []
 	const seen = new Set<string>()
-	let later: string | null = null
-	for (let page = 0; page <= laterPages; page++) {
-		if (page > 0 && active && !active()) break
-		let answer: JourneyPage
-		try {
-			const reference = later
-			answer = page > 0 && schedule
-				? await schedule(() => fetchPage(reference))
-				: await fetchPage(reference)
-		} catch (error) {
-			// A later page that fails keeps the departures already listed.
-			if (page === 0) throw error
+	const fetchLater = (reference: string): Promise<JourneyPage> =>
+		schedule ? schedule(() => fetchPage(reference)) : fetchPage(reference)
+	let answer: JourneyPage | null = await fetchPage(null)
+	let page = 0
+	while (answer) {
+		// Consecutive pages overlap by a row or two.
+		const fresh = unseenConnections(answer.connections, seen)
+		found.push(...fresh)
+		if (fresh.length > 0 && laterPages > 0) {
+			onPage?.([...found])
+		}
+		if (page >= laterPages || !continuesOnDay(answer, fresh, day) || !active()) {
 			break
 		}
-		// Consecutive pages overlap by a row or two.
-		const fresh = answer.connections.filter(connection => {
-			const key = identity(connection)
-			if (seen.has(key)) return false
-			seen.add(key)
-			return true
-		})
-		found.push(...fresh)
-		if (fresh.length > 0 && laterPages > 0) onPage?.([...found])
-		const last = answer.connections[answer.connections.length - 1]
-		// DB stamps departures in Berlin time, so the date prefix is the day.
-		if (!answer.later || fresh.length === 0 || !last || last.departure.slice(0, 10) !== day) break
-		later = answer.later
+		answer = await fetchLaterPage(fetchLater, answer.later)
+		page++
 	}
 	return found
 }

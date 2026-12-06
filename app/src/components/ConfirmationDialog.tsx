@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from 'react'
+import { useId } from 'react'
+import { useModalDialog } from './ConfirmationDialogModal.js'
 
 /**
  * A modal question with two answers, on top of whatever is open.
@@ -30,27 +31,15 @@ export const ConfirmationDialog = ({
 	onCancel?: () => void
 	onConfirm: () => void
 }): React.JSX.Element => {
-	const dialogRef = useRef<HTMLDialogElement>(null)
+	const { dialogRef, dismissProps } = useModalDialog(open, onClose, { focusOnOpen: true })
 	const titleId = useId()
 	const descriptionId = useId()
-
-	useEffect(() => {
-		const dialog = dialogRef.current
-		if (!dialog) return
-		if (open && !dialog.open) {
-			if (typeof dialog.showModal === 'function') dialog.showModal()
-			else dialog.setAttribute('open', '')
-			dialog.focus({ preventScroll: true })
-		} else if (!open && dialog.open) {
-			if (typeof dialog.close === 'function') dialog.close()
-			else dialog.removeAttribute('open')
-		}
-	}, [open])
+	const platformClass = platform ? ` is-${platform}` : ''
 
 	return (
 		<dialog
 			ref={dialogRef}
-			className={`confirmation-dialog${platform ? ` is-${platform}` : ''}`}
+			className={`confirmation-dialog${platformClass}`}
 			tabIndex={-1}
 			aria-labelledby={titleId}
 			aria-describedby={descriptionId}
@@ -59,10 +48,7 @@ export const ConfirmationDialog = ({
 				onClose()
 			}}
 			onClose={onClose}
-			onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); onClose() } }}
-			onClick={event => {
-				if (event.target === event.currentTarget) onClose()
-			}}
+			{...dismissProps}
 		>
 			<div className="confirmation-dialog-shell">
 				<h2 id={titleId}>{title}</h2>

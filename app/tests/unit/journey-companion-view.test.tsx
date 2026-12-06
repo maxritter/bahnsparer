@@ -82,6 +82,8 @@ const leg = (): Leg => ({
 	to: "München Hbf",
 	fromExtId: "8011160",
 	toExtId: "8000261",
+	fromUic: null,
+	toUic: null,
 	departure: iso(10),
 	arrival: iso(80),
 	fromPlatform: "7",
@@ -369,10 +371,12 @@ describe("the live journey companion", () => {
 	it("opens only the own train without another rail request, and Back leaves the map first", async () => {
 		const one = leg();
 		resolveJourneyLive.mockResolvedValue({ delays: [{}], runs: [run(one)], hasCoachSequence: [false] });
-		let back: (() => boolean) | null = null;
+		// A holder keeps the handler's type: a closure assignment to a local `let`
+		// is invisible to control-flow narrowing, which would type it as never.
+		const registered: { back: (() => boolean) | null } = { back: null };
 		const onClose = vi.fn();
 		const user = userEvent.setup();
-		const view = render(<JourneyCompanionView legs={[one]} vendoApi={{} as never} api={{} as never} options={defaultFareOptions()} title="Live-Begleitung" onClose={onClose} onRegisterBack={handler => { back = handler }} />);
+		const view = render(<JourneyCompanionView legs={[one]} vendoApi={{} as never} api={{} as never} options={defaultFareOptions()} title="Live-Begleitung" onClose={onClose} onRegisterBack={handler => { registered.back = handler }} />);
 		await user.click(await screen.findByRole("button", { name: "Meinen Zug auf der Karte ansehen" }));
 		await screen.findByRole("region", { name: "Karte ICE 691" });
 		expect(resolveJourneyLive).toHaveBeenCalledTimes(1);
@@ -381,9 +385,9 @@ describe("the live journey companion", () => {
 		expect(onClose).not.toHaveBeenCalled();
 		await user.click(screen.getByRole("button", { name: "Meinen Zug auf der Karte ansehen" }));
 		await screen.findByRole("region", { name: "Karte ICE 691" });
-		expect(back?.()).toBe(true);
+		expect(registered.back?.()).toBe(true);
 		await waitFor(() => expect(screen.queryByRole("region", { name: "Karte ICE 691" })).toBeNull());
-		expect(back?.()).toBe(false);
+		expect(registered.back?.()).toBe(false);
 		view.unmount();
 	});
 
@@ -740,7 +744,6 @@ describe("an adopted alternative (F10)", () => {
 		});
 		const plan = booked();
 		const rerouted = adopted(plan);
-		const user = userEvent.setup();
 		const view = render(
 			<JourneyCompanionView
 				legs={plan}
@@ -861,7 +864,7 @@ describe("the Wagenreihung request", () => {
 			runs: [run(one)],
 			hasCoachSequence: [true],
 		});
-		const sequence: WagenreihungApi["sequence"] = vi.fn(async () => ({
+		const sequence = vi.fn<WagenreihungApi["sequence"]>(async () => ({
 			platform: "8",
 			plannedPlatform: "6",
 			platformChanged: true,
@@ -923,7 +926,7 @@ describe("the Wagenreihung request", () => {
 			runs: [run(one)],
 			hasCoachSequence: [true],
 		});
-		const sequence: WagenreihungApi["sequence"] = vi.fn(async () => null);
+		const sequence = vi.fn<WagenreihungApi["sequence"]>(async () => null);
 
 		const { unmount } = render(companion(one, sequence));
 
@@ -947,7 +950,7 @@ describe("the Wagenreihung request", () => {
 			runs: [run(one)],
 			hasCoachSequence: [false],
 		});
-		const sequence: WagenreihungApi["sequence"] = vi.fn(async () => null);
+		const sequence = vi.fn<WagenreihungApi["sequence"]>(async () => null);
 
 		const { unmount } = render(companion(one, sequence));
 
@@ -970,7 +973,7 @@ describe("the Wagenreihung request", () => {
 			runs: [null],
 			hasCoachSequence: [false],
 		});
-		const sequence: WagenreihungApi["sequence"] = vi.fn(async () => null);
+		const sequence = vi.fn<WagenreihungApi["sequence"]>(async () => null);
 
 		const { unmount } = render(companion(distant, sequence));
 

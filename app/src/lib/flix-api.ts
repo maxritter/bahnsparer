@@ -22,8 +22,10 @@
 //     exceeded `total` by 0.99 EUR. That difference is larger than some of the
 //     measured DB-vs-Flix gaps, so quoting `total` would flip a comparison.
 
-import { RateLimitError, type Meter } from './throttle.js'
+import type { Meter } from './throttle.js'
 import type { Transport } from './types.js'
+import { createFlixCaller } from './flix-api-http.js'
+import { parseFlixTrainDay, type RawSearch } from './flix-api-parse.js'
 
 const CITIES_ENDPOINT = 'https://global.api.flixbus.com/search/autocomplete/cities'
 const SEARCH_ENDPOINT = 'https://global.api.flixbus.com/search/service/v4/search'
@@ -115,44 +117,23 @@ interface RawCity {
 	has_train_station?: boolean
 }
 
-interface RawStation {
-	id?: string
-	name?: string
-	is_train?: boolean
-}
-
-interface RawEndpoint {
-	date?: string
-	station_id?: string
-}
-
-interface RawLeg {
-	means_of_transport?: string
-	brand_id?: string
-}
-
-interface RawBrand {
-	name?: string
-	type?: string
-}
-
-interface RawResult {
-	uid?: string
-	status?: string
-	departure?: RawEndpoint
-	arrival?: RawEndpoint
-	price?: {
-		total?: number
-		total_with_platform_fee?: number
+/** Cities with an id and a name; anything else in the response is ignored. */
+const parseFlixCities = (results: unknown): FlixCity[] => {
+	if (!Array.isArray(results)) {
+		return []
 	}
-	legs?: RawLeg[]
-}
-
-interface RawSearch {
-	platform_fee_in_price_required?: boolean
-	stations?: Record<string, RawStation>
-	brands?: Record<string, RawBrand>
-	trips?: Array<{ results?: Record<string, RawResult> }>
+	const cities: FlixCity[] = []
+	for (const result of results as RawCity[]) {
+		if (!result.id || !result.name) {
+			continue
+		}
+		cities.push({
+			id: result.id,
+			name: result.name,
+			hasTrainStation: result.has_train_station === true,
+		})
+	}
+	return cities
 }
 
 /** `2026-09-08` -> `08.09.2026`, without touching `Date` or `Intl`. */
@@ -176,8 +157,7 @@ export const flixProducts = (party: FlixParty): string =>
  * is why this checks ids rather than names.
  */
 export const flixShopLink = (
-	fromCityId: string,
-	toCityId: string,
+	cities: { from: string, to: string },
 	isoDay: string,
 	party: FlixParty,
 	/**
@@ -191,90 +171,35 @@ export const flixShopLink = (
 	stops?: { from: string, to: string },
 ): string =>
 	'https://shop.flixbus.de/search' +
-	`?departureCity=${encodeURIComponent(fromCityId)}` +
-	`&arrivalCity=${encodeURIComponent(toCityId)}` +
+	`?departureCity=${encodeURIComponent(cities.from)}` +
+	`&arrivalCity=${encodeURIComponent(cities.to)}` +
 	`&rideDate=${encodeURIComponent(flixDate(isoDay))}` +
 	`&adult=${encodeURIComponent(String(party.adults))}` +
-	(stops && stops.from && stops.to
+	(stops?.from && stops.to
 		? `&departureStop=${encodeURIComponent(stops.from)}&arrivalStop=${encodeURIComponent(stops.to)}`
 		: '')
 
-/**
- * True when every leg is a train and the itinerary can be booked.
- *
- * Measured on one Berlin->Koeln day: 26 bus-only, 10 train+bus, 9 train-only,
- * 10 train+train and 2 bus+train. Without this the cheapest "result" of the day
- * is a ten-hour coach, presented beside an ICE as if the two were alternatives.
- */
-const isBookableTrain = (result: RawResult): boolean => {
-	const legs = result.legs ?? []
-	if (legs.length === 0) return false
-	if (result.status !== 'available') return false
-	for (const leg of legs) {
-		if (leg.means_of_transport !== 'train') return false
+// Every field of a search body is optional, so an array or a bare JSON value
+// (0, "error", true) carries none of them and reads as an empty day. Only null
+// has no fields to read and fails the day.
+const searchBody = (data: unknown): RawSearch => {
+	if (data === null) {
+		throw new TypeError('Flix search response is null')
 	}
-	return true
+	return data as RawSearch
 }
-
-const parseInstant = (value: string | undefined): number =>
-	value ? new Date(value).getTime() : Number.NaN
 
 export const createFlixApi = ({ transport, meter, retries = 3 }: {
 	transport: Transport
 	meter?: Meter
 	retries?: number
 }): FlixApi => {
-	const callOnce = async (url: string): Promise<unknown> => {
-		const startedAt = Date.now()
-		let response
-		try {
-			response = await transport({ url, method: 'GET', headers: { Accept: 'application/json' }, body: null })
-		} catch (error) {
-			if (meter) meter.failed++
-			throw error
-		}
-		if (meter) {
-			if (response.status === 429) meter.rateLimited++
-			meter.record(Date.now() - startedAt)
-		}
-		if (response.status === 429) throw new RateLimitError(response.status)
-		if (response.status !== 200) {
-			throw new Error(`${url} -> HTTP ${response.status}: ${response.body.slice(0, 160)}`)
-		}
-		try {
-			return JSON.parse(response.body)
-		} catch {
-			throw new Error(`${url} -> unparseable response (${response.body.length} bytes)`)
-		}
-	}
-
-	const call = async (url: string): Promise<unknown> => {
-		for (let attempt = 0; ; attempt++) {
-			try {
-				return await callOnce(url)
-			} catch (error) {
-				const isRateLimit = error instanceof Error && error.name === 'RateLimitError'
-				if (!isRateLimit || attempt >= retries) throw error
-				await new Promise(resolve => setTimeout(resolve, 800 * (2 ** attempt)))
-			}
-		}
-	}
+	const call = createFlixCaller({ transport, meter, retries })
 
 	return {
 		async cities (query) {
 			const params = `q=${encodeURIComponent(query)}&lang=de&country=de`
-			const results = await call(`${CITIES_ENDPOINT}?${params}`) as RawCity[]
-			if (!Array.isArray(results)) return []
-			const cities: FlixCity[] = []
-			for (const result of results) {
-				if (!result.id || !result.name) continue
-				cities.push({
-					id: result.id,
-					name: result.name,
-					hasTrainStation: result.has_train_station === true,
-				})
-			}
-			return cities
+			return parseFlixCities(await call(`${CITIES_ENDPOINT}?${params}`))
 		},
 
 		async trainDay (fromCityId, toCityId, isoDay, party) {
@@ -288,61 +213,7 @@ export const createFlixApi = ({ transport, meter, retries = 3 }: {
 				'search_by=cities',
 				'include_after_midnight_rides=1',
 			].join('&')
-			const data = await call(`${SEARCH_ENDPOINT}?${params}`) as RawSearch
-
-			// Flix decides per response whether its booking fee is part of the
-			// price the traveller pays. Reading the flag rather than always
-			// preferring one field is what keeps the figure honest in both cases.
-			const feeIncluded = data.platform_fee_in_price_required === true
-			const stations = data.stations ?? {}
-			const brands = data.brands ?? {}
-			const nameOf = (id: string | undefined): string =>
-				(id && stations[id]?.name) ? stations[id].name as string : ''
-			const operatorsOf = (legs: RawLeg[]): string[] => {
-				const names: string[] = []
-				for (const leg of legs) {
-					const name = leg.brand_id ? brands[leg.brand_id]?.name : undefined
-					if (name && !names.includes(name)) names.push(name)
-				}
-				return names
-			}
-
-			const trips: FlixTrip[] = []
-			for (const trip of data.trips ?? []) {
-				for (const result of Object.values(trip.results ?? {})) {
-					if (!isBookableTrain(result)) continue
-					const fare = result.price?.total
-					const withFee = result.price?.total_with_platform_fee
-					const price = feeIncluded ? withFee : fare
-					if (typeof price !== 'number' || typeof fare !== 'number') continue
-					const departure = result.departure?.date
-					const arrival = result.arrival?.date
-					if (!departure || !arrival) continue
-					const durationMs = parseInstant(arrival) - parseInstant(departure)
-					if (!Number.isFinite(durationMs) || durationMs <= 0) continue
-					trips.push({
-						id: result.uid ?? `${departure}:${price}`,
-						departure,
-						arrival,
-						durationMs,
-						price,
-						fare,
-						changes: (result.legs ?? []).length - 1,
-						departureStation: nameOf(result.departure?.station_id),
-						arrivalStation: nameOf(result.arrival?.station_id),
-						departureStopId: result.departure?.station_id ?? '',
-						arrivalStopId: result.arrival?.station_id ?? '',
-						operators: operatorsOf(result.legs ?? []),
-					})
-				}
-			}
-
-			trips.sort((a, b) => parseInstant(a.departure) - parseInstant(b.departure))
-			let cheapest: number | null = null
-			for (const trip of trips) {
-				if (cheapest === null || trip.price < cheapest) cheapest = trip.price
-			}
-			return { trips, cheapest }
+			return parseFlixTrainDay(searchBody(await call(`${SEARCH_ENDPOINT}?${params}`)))
 		},
 	}
 }

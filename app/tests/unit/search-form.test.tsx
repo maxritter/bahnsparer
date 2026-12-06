@@ -123,12 +123,12 @@ describe('visible connection filters', () => {
 		const entry = screen.getByRole('button', { name: /Verbindungen & Filter/ })
 		expect(entry.textContent).toContain('Alle Zugarten')
 		await user.click(entry)
-		await user.click(screen.getByRole('button', { name: 'Nahverkehr', exact: true }))
+		await user.click(screen.getByRole('button', { name: 'Nahverkehr' }))
 		await applyOptions(user)
 		expect(entry.textContent).toContain('Nur Nahverkehr')
 		expect((screen.getByRole('checkbox', { name: 'Nur ICE' }) as HTMLInputElement).checked).toBe(false)
 		await openOptions(user)
-		expect(screen.getByRole('button', { name: 'Nahverkehr', exact: true }).getAttribute('aria-pressed')).toBe('true')
+		expect(screen.getByRole('button', { name: 'Nahverkehr' }).getAttribute('aria-pressed')).toBe('true')
 	})
 
 	it('keeps bahn.de import out of the search surface', () => {

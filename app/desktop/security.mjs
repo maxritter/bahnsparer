@@ -63,7 +63,9 @@ const record = value => typeof value === 'object' && value !== null && !Array.is
 const hasNoCredentialsOrPort = url => !url.username && !url.password && !url.port
 
 export const isTrustedAppUrl = value => {
-	if (typeof value !== 'string') return false
+	if (typeof value !== 'string') {
+		return false
+	}
 	try {
 		const url = new URL(value)
 		return url.protocol === 'app:' && url.hostname === 'bahnsparer' && hasNoCredentialsOrPort(url)
@@ -135,43 +137,65 @@ const validateRemoteBody = (method, body) => {
 }
 
 export const validateDbRequest = value => {
-	if (!record(value)) throw new TypeError('desktop request must be an object')
+	if (!record(value)) {
+		throw new TypeError('desktop request must be an object')
+	}
 	const { url, rule } = parseAllowedRemoteUrl(value.url)
 	if (!['GET', 'POST', 'PUT', 'DELETE'].includes(value.method)) {
 		throw new TypeError('request method is not allowed')
 	}
-	if (!rule.methods.includes(value.method)) throw new TypeError('request method is not allowed for endpoint')
+	if (!rule.methods.includes(value.method)) {
+		throw new TypeError('request method is not allowed for endpoint')
+	}
 	const headers = validateRemoteHeaders(url, value.headers)
 	validateRemoteBody(value.method, value.body)
 	return { url: url.toString(), method: value.method, headers, body: value.body }
 }
 
 export const safeExternalUrl = value => {
-	if (typeof value !== 'string') return null
+	if (typeof value !== 'string') {
+		return null
+	}
 	let url
 	try {
 		url = new URL(value)
 	} catch {
 		return null
 	}
-	if (url.href === CAMPAIGN_URL) return value
-	if (url.protocol === 'https:' && EXTERNAL_HOSTS.has(url.hostname) && !url.username && !url.password) return value
-	if (url.protocol === 'mailto:' && MAIL_TARGETS.has(url.pathname.toLowerCase())) return value
+	if (url.href === CAMPAIGN_URL) {
+		return value
+	}
+	if (url.protocol === 'https:' && EXTERNAL_HOSTS.has(url.hostname) && !url.username && !url.password) {
+		return value
+	}
+	if (url.protocol === 'mailto:' && MAIL_TARGETS.has(url.pathname.toLowerCase())) {
+		return value
+	}
 	return null
 }
 
 export const resolveAppAsset = (rendererRoot, requestUrl) => {
-	if (typeof rendererRoot !== 'string' || typeof requestUrl !== 'string') throw new TypeError('invalid app asset request')
+	if (typeof rendererRoot !== 'string' || typeof requestUrl !== 'string') {
+		throw new TypeError('invalid app asset request')
+	}
 	// URL normalisation removes encoded dot segments before pathname validation.
 	// Reject them from the original input so they cannot become an unexpected file.
-	if (/%2e/i.test(requestUrl)) throw new TypeError('encoded dot segments are not allowed')
+	if (/%2e/i.test(requestUrl)) {
+		throw new TypeError('encoded dot segments are not allowed')
+	}
 	const url = new URL(requestUrl)
-	if (url.protocol !== 'app:' || url.hostname !== 'bahnsparer') throw new TypeError('invalid app origin')
+	if (url.protocol !== 'app:' || url.hostname !== 'bahnsparer') {
+		throw new TypeError('invalid app origin')
+	}
 	const pathname = decodeURIComponent(url.pathname)
-	if (pathname.includes('\0')) throw new TypeError('invalid app asset path')
+	if (pathname.includes('\0')) {
+		throw new TypeError('invalid app asset path')
+	}
 	const root = resolve(rendererRoot)
 	const relative = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '')
 	const asset = resolve(root, relative)
-	if (asset !== root && !asset.startsWith(`${root}${sep}`)) throw new TypeError('app asset escapes the renderer bundle')
+	if (asset !== root && !asset.startsWith(`${root}${sep}`)) {
+		throw new TypeError('app asset escapes the renderer bundle')
+	}
 	return asset
 }

@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
 public final class AppDistributionPluginTest {
+    private static final String DIRECT_APK = "android-apk";
 
     @Test
     public void googlePlayInstallerUsesPlayUpdates() {
@@ -13,11 +14,11 @@ public final class AppDistributionPluginTest {
 
     @Test
     public void everyOtherInstallerUsesTheDirectApk() {
-        assertEquals("android-apk", AppDistributionPlugin.distributionForInstaller(null));
+        assertEquals(DIRECT_APK, AppDistributionPlugin.distributionForInstaller(null));
         assertEquals(
-            "android-apk",
+            DIRECT_APK,
             AppDistributionPlugin.distributionForInstaller("com.google.android.packageinstaller")
         );
-        assertEquals("android-apk", AppDistributionPlugin.distributionForInstaller("com.android.shell"));
+        assertEquals(DIRECT_APK, AppDistributionPlugin.distributionForInstaller("com.android.shell"));
     }
 }

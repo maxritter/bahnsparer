@@ -170,6 +170,46 @@ test("a missed transfer reads the arrival over the next reachable train", async 
 	await expectSafeScreenshot(page, "fahrt-anschluss-verpasst.png");
 });
 
+/*
+ * Commuter design 1 (2026-12-06): the late train is an RE on the
+ * Deutschlandticket, so the ICE Sparpreis stays bound to the missed train
+ * (bahn.de FAQ "deutschlandticket-kombi-fv-dt"). No "aufgehoben" anywhere;
+ * the list and the tile say the next ICE needs a new ticket.
+ */
+test("a missed change after a Deutschlandticket feeder keeps the Sparpreis bound", async ({
+	page,
+}, testInfo) => {
+	const dark = testInfo.project.name.includes("dark");
+	const largeText = testInfo.project.name.includes("large-text");
+	await page.goto(
+		`http://127.0.0.1:${process.env.BAHNSPARER_VISUAL_PORT ?? 49173}/tests/visual/journey-companion.html?theme=${dark ? "dark" : "light"}&largeText=${largeText}&missed=true&feeder=re&dticket=true`,
+	);
+	const urgent = page.getByRole("region", {
+		name: "Aktueller Anschluss in Nürnberg Hbf",
+	});
+	await expect(urgent.getByText("Anschluss gefährdet")).toBeVisible();
+	await expect(urgent.locator(".jc-transfer-binding")).toHaveText(
+		"Sparpreis bleibt an ICE 1601 gebunden. Der RE 4 zählt zum Deutschlandticket, nicht zu deinem ICE-Ticket. Für einen späteren ICE brauchst du ein neues Ticket; ein Flexpreis gilt weiter.",
+	);
+	await urgent
+		.getByRole("button", { name: "Erreichbare Weiterfahrt suchen" })
+		.click();
+	const alternatives = page.getByRole("region", {
+		name: "Erreichbare Alternativen ab Nürnberg Hbf",
+	});
+	await expect(
+		alternatives.getByText("Fernzüge mit Sparpreis nur mit neuem Ticket · Nahverkehr mit Deutschlandticket"),
+	).toBeVisible();
+	const arrival = page.getByRole("group", {
+		name: "Voraussichtliche Ankunft in München Hbf",
+	});
+	await expect(arrival.getByText(/nächste Verbindung braucht ein neues Ticket/)).toBeVisible();
+	await expect(page.getByText(/aufgehoben/)).toHaveCount(0);
+	await expectNoHorizontalOverflow(page, "Anschluss verpasst mit Deutschlandticket");
+	await page.evaluate(() => window.scrollTo(0, 0));
+	await expectSafeScreenshot(page, "fahrt-anschluss-verpasst-dticket.png");
+});
+
 test("a cancelled destination replaces the arrival clock", async ({
 	page,
 }, testInfo) => {

@@ -20,7 +20,7 @@ const SearchAction = ({ onSearch }: { onSearch: () => void }): ReactElement => (
  * mistaken for a price the app measured. It counts nowhere.
  */
 const PriceExample = (): ReactElement => (
-	<div className="product-empty-support is-example" role="region" aria-label="Beispiel f&uuml;r einen Preisalarm">
+	<section className="product-empty-support is-example" aria-label="Beispiel f&uuml;r einen Preisalarm">
 		<div className="product-empty-support-heading">
 			<h4>So sieht ein Alarm aus</h4>
 			<span className="product-empty-example-label">Beispiel</span>
@@ -31,7 +31,7 @@ const PriceExample = (): ReactElement => (
 			<strong className="num">44,99&nbsp;&euro;</strong>
 		</div>
 		<span className="caption product-empty-example-trend">&#9660; 12,00&nbsp;&euro; seit letzter Woche</span>
-	</div>
+	</section>
 )
 
 const JourneyStatistics = (): ReactElement => (
@@ -45,12 +45,21 @@ const JourneyStatistics = (): ReactElement => (
 	</div>
 )
 
+const EmptyIntro = ({ prices, native }: { prices: boolean, native: boolean }): ReactElement => {
+	if (!prices) {
+		return <>Live-Zeiten, Gleise und Anschl&uuml;sse; m&ouml;gliche Entsch&auml;digung ab 60 Minuten.</>
+	}
+	return native
+		? <>Reisetag oder Zeitraum beobachten; neue Tiefstpreise kommen als Mitteilung.</>
+		: <>Reisetag oder Zeitraum beobachten; hier aktualisierst du mit &bdquo;Jetzt pr&uuml;fen&ldquo;.</>
+}
+
 /** Explain the value and first action before a price alert or journey exists. */
 export const ProductEmptyState = ({ kind, native = true, onSearch }: ProductEmptyStateProps): ReactElement => {
 	const prices = kind === 'prices'
 	const titleId = prices ? 'prices-empty-title' : 'journeys-empty-title'
 	return (
-		<div className={`product-empty is-${kind}`} role="region" aria-labelledby={titleId}>
+		<section className={`product-empty is-${kind}`} aria-labelledby={titleId}>
 			<div className="product-empty-main">
 				<span className="product-empty-icon" aria-hidden="true">
 					{prices ? <BellIcon /> : <TrainIcon />}
@@ -61,11 +70,7 @@ export const ProductEmptyState = ({ kind, native = true, onSearch }: ProductEmpt
 						: <>Begleitet bis zur Ankunft.</>}
 				</h3>
 				<p className="caption product-empty-intro">
-					{prices
-						? native
-							? <>Reisetag oder Zeitraum beobachten; neue Tiefstpreise kommen als Mitteilung.</>
-							: <>Reisetag oder Zeitraum beobachten; hier aktualisierst du mit &bdquo;Jetzt pr&uuml;fen&ldquo;.</>
-						: <>Live-Zeiten, Gleise und Anschl&uuml;sse; m&ouml;gliche Entsch&auml;digung ab 60 Minuten.</>}
+					<EmptyIntro prices={prices} native={native} />
 				</p>
 				<ol className="product-empty-steps">
 					{prices ? (
@@ -88,6 +93,6 @@ export const ProductEmptyState = ({ kind, native = true, onSearch }: ProductEmpt
 				</p>
 			</div>
 			{prices ? <PriceExample /> : <JourneyStatistics />}
-		</div>
+		</section>
 	)
 }

@@ -120,15 +120,15 @@ export type OperatorSurface = 'dayList' | 'calendar' | 'background'
 
 const comparableStationName = (value: string): string => value
 	.toLowerCase()
-	.replace(/\u00e4/g, 'ae')
-	.replace(/\u00f6/g, 'oe')
-	.replace(/\u00fc/g, 'ue')
-	.replace(/\u00df/g, 'ss')
+	.replaceAll('\u00e4', 'ae')
+	.replaceAll('\u00f6', 'oe')
+	.replaceAll('\u00fc', 'ue')
+	.replaceAll('\u00df', 'ss')
 	.normalize('NFKD')
-	.replace(/[\u0300-\u036f]/g, '')
-	.replace(/[^a-z0-9]+/g, ' ')
+	.replaceAll(/[\u0300-\u036f]/g, '')
+	.replaceAll(/[^a-z0-9]+/g, ' ')
 	.trim()
-	.replace(/\s+/g, ' ')
+	.replaceAll(/\s+/g, ' ')
 
 /** The actual provider stop at which this trip starts. */
 export const operatorDepartureStop = (trip: OperatorTrip): OperatorStopIdentity => ({
@@ -217,8 +217,13 @@ export const operatorSupportsSurface = (
 export const cheapestTrip = (trips: OperatorTrip[]): OperatorTrip | null => {
 	let best: OperatorTrip | null = null
 	for (const trip of trips) {
-		if (best === null || trip.price < best.price) { best = trip; continue }
-		if (trip.price === best.price && trip.durationMs < best.durationMs) best = trip
+		if (best === null || trip.price < best.price) {
+			best = trip
+			continue
+		}
+		if (trip.price === best.price && trip.durationMs < best.durationMs) {
+			best = trip
+		}
 	}
 	return best
 }
@@ -258,28 +263,35 @@ export const cacheDays = (provider: OperatorProvider, ttlMs = 5 * 60_000): Opera
 		// no fresh checkout token. The reverse would spend checkout work in a scan.
 		const key = `${kind}|${provider.id}|${JSON.stringify(route)}|${isoDay}|${JSON.stringify(options.travellers)}|${options.firstClass}`
 		const hit = settled.get(key)
-		if (hit && Date.now() - hit.at < ttlMs) return Promise.resolve(hit.trips)
+		if (hit && Date.now() - hit.at < ttlMs) {
+			return Promise.resolve(hit.trips)
+		}
 		const pending = inFlight.get(key)
-		if (pending !== undefined) return pending
+		if (pending !== undefined) {
+			return pending
+		}
 
 		const request = load(route, isoDay, options)
 			.then(trips => {
 				settled.set(key, { at: Date.now(), trips })
 				return trips
 			})
-			.finally(() => { inFlight.delete(key) })
+			.finally(() => {
+				inFlight.delete(key)
+			})
 		inFlight.set(key, request)
 		return request
 	}
 
+	const scanDay = provider.scanDay?.bind(provider)
 	return {
 		...provider,
 		async day (route, isoDay, options) {
 			return cached('day', provider.day.bind(provider), route, isoDay, options)
 		},
-		...(provider.scanDay ? {
+		...(scanDay ? {
 			async scanDay (route: OperatorRoute, isoDay: string, options: FareOptions) {
-				return cached('scan', provider.scanDay!.bind(provider), route, isoDay, options)
+				return cached('scan', scanDay, route, isoDay, options)
 			},
 		} : {}),
 	}

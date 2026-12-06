@@ -3,7 +3,7 @@ import {
 	bestOperatorSaving, compareOperatorDay, emptyOperatorDay, hasBahnCard,
 	type OperatorComparison, type OperatorDaySummary,
 } from '../../src/lib/operator-compare.js'
-import { defaultFareOptions, type FareOptions, type Traveller } from '../../src/lib/types.js'
+import { defaultFareOptions, type BahnCard, type FareOptions, type Traveller } from '../../src/lib/types.js'
 
 const adult = (bahncard: Traveller['bahncard'] = null): Traveller => ({
 	type: 'ERWACHSENER', bahncard, deutschlandTicket: false,
@@ -62,7 +62,7 @@ describe('operator fare comparison', () => {
 	})
 
 	it('keeps a BahnCard as a DB-only caveat instead of a blocker', () => {
-		const card = { art: 'BAHNCARD50' as const, klasse: 'KLASSE_2' as const }
+		const card: BahnCard = 'BC50_2'
 		const result = compareOperatorDay(15, false, operatorDay(20.99), withTravellers(adult(card)))
 		expect(hasBahnCard(withTravellers(adult(card)))).toBe(true)
 		if (result.kind === 'dearer') expect(result.caveats).toEqual(['bahncard'])

@@ -13,6 +13,7 @@ import { createMeter } from '../../src/lib/throttle.js'
 import { cheapestUnderFilters } from '../../src/lib/filters.js'
 import { defaultFareOptions, noFilters } from '../../src/lib/types.js'
 import type { FareOptions, Transport } from '../../src/lib/types.js'
+import { mockCall } from '../support/factories.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const FIXTURE = readFileSync(join(HERE, '..', 'fixtures', 'tagesbestpreis.json'), 'utf8')
@@ -442,9 +443,9 @@ describe('request body', () => {
 	)
 
 	const captured = async (options: FareOptions) => {
-		const transport = vi.fn(async () => ({ status: 200, body: '{"intervalle":[]}' }))
+		const transport = vi.fn<Transport>(async () => ({ status: 200, body: '{"intervalle":[]}' }))
 		await createDbApi({ transport }).bestPriceForDay('from-id', 'to-id', '2026-08-20', options)
-		return JSON.parse(transport.mock.calls[0][0].body as string)
+		return JSON.parse(mockCall(transport)[0].body as string)
 	}
 
 	it('groups identical travellers the way bahn.de does', async () => {
@@ -595,5 +596,54 @@ describe('fareLadder', () => {
 
 		expect(offer.requiresSecondClassTicket).toBe(true)
 		expect(offer.acceptsDeutschlandTicketAsBase).toBe(false)
+	})
+})
+
+describe('fareLadder with a FlixTrain carrier chain', () => {
+	// Recorded 2026-12-06 from int.bahn.de, Berlin Hbf -> Stuttgart Hbf on
+	// 2026-12-14, FLX 1237 to Heidelberg Hbf then ICE 1097, the day before DB
+	// opened FlixTrain sales: every FlixTrain ticket reads NICHT_BUCHBAR.
+	const CHAIN = readFileSync(join(HERE, '..', 'fixtures', 'recon-flixtrain-reisekette.json'), 'utf8')
+	const onSale = (): string => {
+		const root = JSON.parse(CHAIN)
+		for (const offer of root.verbindungen[0].reiseAngebote) {
+			for (const part of offer.hinfahrt.fahrtAngebote) {
+				part.buchbarkeit = 'BUCHBAR'
+			}
+		}
+		return JSON.stringify(root)
+	}
+	const ladder = (body: string) => createDbApi({ transport: transportReturning(200, body) })
+		.fareLadder('ctx', '2026-12-14T13:52:00', defaultFareOptions())
+
+	it('prices no bundle while one of its tickets is not on sale', async () => {
+		const offers = await ladder(CHAIN)
+		expect(offers.filter(offer => !offer.partial)).toEqual([])
+		expect(offers.map(offer => offer.name)).not.toContain('Nicht flexibel')
+	})
+
+	it('keeps the first-class upgrade of the DB section alone from reading as a whole ticket', async () => {
+		const offers = await ladder(onSale())
+		const firstClass = offers.filter(offer => offer.firstClass)
+		expect(firstClass.map(offer => [offer.name, offer.price])).toEqual([
+			['Super Sparpreis', 23.99], ['Sparpreis', 29.99], ['Flexpreis', 77.4],
+		])
+		expect(firstClass.every(offer => offer.partial)).toBe(true)
+	})
+
+	it('prices the whole bundle once DB sells both tickets and names each one', async () => {
+		const offers = await ladder(onSale())
+		const whole = offers.filter(offer => !offer.partial)
+		expect(whole.map(offer => [offer.name, offer.price])).toEqual([
+			['Nicht flexibel', 85.37], ['Teilweise flexibel', 89.37], ['Beste Flexibilit\u00e4t', 109.28],
+		])
+		expect(whole[0].conditions[0]).toBe('2 Fahrkarten: FlixTrain bis Heidelberg Hbf, DB ab Heidelberg Hbf')
+	})
+
+	it('reads a chain that leaves a gap between its tickets as partial', async () => {
+		const root = JSON.parse(onSale())
+		root.verbindungen[0].reiseAngebote[0].hinfahrt.fahrtAngebote[1].haltIntervall.abfahrtHalt = 'Mannheim Hbf'
+		const offers = await ladder(JSON.stringify(root))
+		expect(offers.find(offer => offer.name === 'Nicht flexibel')?.partial).toBe(true)
 	})
 })

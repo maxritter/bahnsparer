@@ -4,7 +4,7 @@
  * eligibility rules and never learns whether somebody rated the app.
  */
 import { InAppReview } from '@capacitor-community/in-app-review'
-import { appDistribution } from './app-distribution.js'
+import { appDistribution, type AppDistribution } from './app-distribution.js'
 import { readRaw, removeRaw, writeRaw } from './storage.js'
 import { marketingVersion } from './app-version.js'
 
@@ -46,18 +46,29 @@ const nonNegativeInteger = (value: unknown): number =>
 const timestamp = (value: unknown): number | null =>
 	typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null
+
+const promptedVersionOf = (value: unknown): string | null =>
+	typeof value === 'string' && value.length > 0 ? value : null
+
 /** Migrate the launch-count state without pretending launches were successful flows. */
 const parseState = (raw: string | null): ReviewState => {
-	if (raw === null) return freshState()
+	if (raw === null) {
+		return freshState()
+	}
 	try {
-		const parsed = JSON.parse(raw) as Record<string, unknown>
-		if (typeof parsed !== 'object' || parsed === null) return freshState()
-		if (parsed.version === REVIEW_STATE_VERSION) return {
-			version: REVIEW_STATE_VERSION,
-			completedFlows: nonNegativeInteger(parsed.completedFlows),
-			promptedAt: timestamp(parsed.promptedAt),
-			promptedVersion: typeof parsed.promptedVersion === 'string' && parsed.promptedVersion.length > 0
-				? parsed.promptedVersion : null,
+		const parsed: unknown = JSON.parse(raw)
+		if (!isRecord(parsed)) {
+			return freshState()
+		}
+		if (parsed.version === REVIEW_STATE_VERSION) {
+			return {
+				version: REVIEW_STATE_VERSION,
+				completedFlows: nonNegativeInteger(parsed.completedFlows),
+				promptedAt: timestamp(parsed.promptedAt),
+				promptedVersion: promptedVersionOf(parsed.promptedVersion),
+			}
 		}
 		return {
 			...freshState(),
@@ -88,6 +99,27 @@ export const registerCompletedReviewFlow = async (): Promise<void> => {
 	}
 }
 
+/** Onboarded long enough ago and through enough complete searches to judge the app. */
+const hasExperience = (state: ReviewState, onboardedAt: number | null, now: number): boolean =>
+	onboardedAt !== null &&
+	now - onboardedAt >= MIN_USAGE_DAYS * DAY_MS &&
+	state.completedFlows >= MIN_COMPLETED_FLOWS
+
+const isStoreInstall = (channel: AppDistribution): boolean => channel === 'android-play' || channel === 'ios-appstore'
+
+/** No earlier attempt, or the last one lies further back than the cooldown. */
+const cooledDown = (promptedAt: number | null, now: number): boolean =>
+	promptedAt === null || now - promptedAt >= REVIEW_COOLDOWN_DAYS * DAY_MS
+
+/** The store-installed version that has not been asked about yet, else null. */
+const unpromptedStoreVersion = async (state: ReviewState): Promise<string | null> => {
+	const [channel, currentVersion] = await Promise.all([appDistribution(), marketingVersion()])
+	if (!isStoreInstall(channel) || currentVersion === null || state.promptedVersion === currentVersion) {
+		return null
+	}
+	return currentVersion
+}
+
 /**
  * Request the native prompt at a good moment, when eligible.
  *
@@ -103,15 +135,12 @@ const attemptReviewAtPeak = async (
 ): Promise<'requested' | 'skipped'> => {
 	try {
 		const state = parseState(await readRaw(REVIEW_KEY))
-		if (onboardedAt === null || now - onboardedAt < MIN_USAGE_DAYS * DAY_MS) return 'skipped'
-		if (state.completedFlows < MIN_COMPLETED_FLOWS) return 'skipped'
-
-		const [channel, currentVersion] = await Promise.all([appDistribution(), marketingVersion()])
-		if (channel !== 'android-play' && channel !== 'ios-appstore') return 'skipped'
-		if (currentVersion === null || state.promptedVersion === currentVersion) return 'skipped'
-		if (state.promptedAt !== null) {
-			const age = now - state.promptedAt
-			if (age < 0 || age < REVIEW_COOLDOWN_DAYS * DAY_MS) return 'skipped'
+		if (!hasExperience(state, onboardedAt, now)) {
+			return 'skipped'
+		}
+		const currentVersion = await unpromptedStoreVersion(state)
+		if (currentVersion === null || !cooledDown(state.promptedAt, now)) {
+			return 'skipped'
 		}
 
 		// Stamp before the platform call: both stores may suppress the prompt and
@@ -135,8 +164,12 @@ export const requestReviewAtPeak = (
 	onboardedAt: number | null,
 	now: number = Date.now(),
 ): Promise<'requested' | 'skipped'> => {
-	if (reviewInFlight !== null) return reviewInFlight
-	reviewInFlight = attemptReviewAtPeak(onboardedAt, now).finally(() => { reviewInFlight = null })
+	if (reviewInFlight !== null) {
+		return reviewInFlight
+	}
+	reviewInFlight = attemptReviewAtPeak(onboardedAt, now).finally(() => {
+		reviewInFlight = null
+	})
 	return reviewInFlight
 }
 
@@ -157,6 +190,11 @@ export const markReviewOffered = async (now: number = Date.now()): Promise<void>
 /** "Alle lokalen Daten loeschen" resets the counters like a fresh install. */
 export const clearReviewState = (): Promise<void> => removeRaw(REVIEW_KEY)
 
+/** An open dialog or a focused field still holds the traveller's attention. */
+const holdsAttention = (): boolean =>
+	document.querySelector('[role="dialog"], [aria-modal="true"]') !== null ||
+	document.activeElement?.matches('input, textarea, select, [contenteditable="true"]') === true
+
 /** A completed task gets a pause, never a review-button-driven SDK call. */
 export const requestReviewAfterPause = (
 	onboardedAt: number | null,
@@ -165,15 +203,19 @@ export const requestReviewAfterPause = (
 	const events = ['pointerdown', 'keydown', 'visibilitychange', 'focusin'] as const
 	const cancel = (): void => {
 		clearTimeout(timer)
-		for (const event of events) document.removeEventListener(event, cancel)
+		for (const event of events) {
+			document.removeEventListener(event, cancel)
+		}
 	}
 	const timer = setTimeout(() => {
 		cancel()
-		if (document.visibilityState === 'hidden' || !stillRelevant()) return
-		if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return
-		if (document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')) return
+		if (document.visibilityState === 'hidden' || !stillRelevant() || holdsAttention()) {
+			return
+		}
 		void requestReviewAtPeak(onboardedAt)
 	}, 2500)
-	for (const event of events) document.addEventListener(event, cancel, { once: true })
+	for (const event of events) {
+		document.addEventListener(event, cancel, { once: true })
+	}
 	return cancel
 }

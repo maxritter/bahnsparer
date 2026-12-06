@@ -15,8 +15,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { bucketHour, cheapest, cheapestBucket, decode, is2xx } from '../../scripts/volatility/parse.ts'
-import type { Bucket } from '../../scripts/volatility/types.ts'
+import { bucketHour, cheapest, cheapestBucket, decode, is2xx } from '../../scripts/volatility/parse.js'
+import type { Bucket } from '../../scripts/volatility/types.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const FIXTURE = readFileSync(join(HERE, '..', 'fixtures', 'tagesbestpreis.json'), 'utf8')

@@ -43,13 +43,16 @@ tags:
     timeout: 300000
 # Scrolled to, not asserted in place: assertVisible only sees what is on the
 # display, and after a search the statistics strip sits below the form.
+# The strip's labels follow the live fares (StatsStrip): one cheapest day reads
+# "Günstigster Tag", a tie "Günstigste Tage"; a spread reads "Spanne", equal
+# fares "Alle Tage". Either outcome proves the scan finished with prices.
 - scrollUntilVisible:
-    element: "Günstigste Tage"
+    element: "Günstigste(r Tag| Tage)"
     direction: DOWN
     centerElement: false
     timeout: 30000
 
-- assertVisible: "Spanne"
+- assertVisible: "Spanne|Alle Tage"
 
 # The limit form, which is the flexible persona's way into a watch. The dated
 # persona gets "Diesen Tag beobachten" instead, and the two must never both

@@ -1,5 +1,4 @@
-import { Capacitor, registerPlugin } from '@capacitor/core'
-import { SystemBars, SystemBarsStyle } from '@capacitor/core'
+import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from '@capacitor/core'
 
 // Theme preference: light, dark, or follow the device.
 //
@@ -66,7 +65,9 @@ export const systemTheme = (): ResolvedTheme =>
  * Everywhere else the media query is the honest answer and is used as-is.
  */
 export const currentSystemTheme = async (): Promise<ResolvedTheme> => {
-	if (Capacitor.getPlatform() !== 'android') return systemTheme()
+	if (Capacitor.getPlatform() !== 'android') {
+		return systemTheme()
+	}
 	try {
 		return (await NativeTheme.getSystemTheme()).theme
 	} catch {
@@ -94,7 +95,9 @@ export const applyTheme = (preference: ThemePreference, known?: ResolvedTheme): 
 	// was no token at all, so the system chrome was a colour the palette never
 	// defined. They are literals rather than var() lookups because a meta tag
 	// takes a resolved value.
-	if (meta) meta.setAttribute('content', resolved === 'dark' ? '#171c24' : '#ffffff')
+	if (meta) {
+		meta.setAttribute('content', resolved === 'dark' ? '#171c24' : '#ffffff')
+	}
 	if (Capacitor.isNativePlatform()) {
 		// Capacitor names the icon contrast, not the page palette: Dark is light
 		// foreground content intended for a dark background. The core SystemBars
@@ -149,14 +152,23 @@ export const watchSystemTheme = (onChange: () => void): (() => void) => {
 		let live = true
 		void NativeTheme.addListener('systemThemeChanged', onChange)
 			.then(handle => {
-				if (live) unsubscribe.push(() => handle.remove())
-				else handle.remove()
+				if (live) {
+					unsubscribe.push(() => handle.remove())
+				} else {
+					handle.remove()
+				}
 			})
 			.catch(error => console.warn('[theme] could not watch the Android system theme', error))
-		unsubscribe.push(() => { live = false })
+		unsubscribe.push(() => {
+			live = false
+		})
 	}
 
-	return () => { for (const off of unsubscribe) off() }
+	return () => {
+		for (const off of unsubscribe) {
+			off()
+		}
+	}
 }
 
 /*
@@ -177,11 +189,15 @@ const sync = (preference: ThemePreference): void => {
 	stopWatching = null
 
 	const publish = (resolved: ResolvedTheme): void => {
-		for (const listener of listeners) listener(resolved)
+		for (const listener of listeners) {
+			listener(resolved)
+		}
 	}
 
 	publish(applyTheme(preference))
-	if (preference !== 'system') return
+	if (preference !== 'system') {
+		return
+	}
 
 	const follow = (): void => {
 		void currentSystemTheme().then(theme => publish(applyTheme('system', theme)))
@@ -204,5 +220,7 @@ export const choosePreference = (preference: ThemePreference): void => {
 /** Notifies on every resolved-theme change, so an icon can keep up. */
 export const subscribeTheme = (listener: (resolved: ResolvedTheme) => void): (() => void) => {
 	listeners.add(listener)
-	return () => { listeners.delete(listener) }
+	return () => {
+		listeners.delete(listener)
+	}
 }

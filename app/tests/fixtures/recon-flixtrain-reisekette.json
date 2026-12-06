@@ -1,0 +1,1697 @@
+{
+	"verbindungen": [
+		{
+			"tripId": "de22d446_3",
+			"verbindungsAbschnitte": [
+				{
+					"risNotizen": [],
+					"himMeldungen": [],
+					"priorisierteMeldungen": [],
+					"externeBahnhofsinfoIdOrigin": "1071",
+					"externeBahnhofsinfoIdDestination": "2628",
+					"reservierungspflichtigNote": "Reservierungspflicht",
+					"abfahrtsOrt": "Berlin Hbf",
+					"startHalt": {
+						"extId": "8098160",
+						"name": "Berlin Hbf",
+						"abfahrt": {
+							"sollzeit": "2026-12-14T13:52:00"
+						}
+					},
+					"zielHalt": {
+						"extId": "8000156",
+						"name": "Heidelberg Hbf",
+						"ankunft": {
+							"sollzeit": "2026-12-14T18:57:00"
+						}
+					},
+					"destinationCancelled": false,
+					"originCancelled": false,
+					"abfahrtsOrtExtId": "8098160",
+					"abschnittsDauer": 18300,
+					"abschnittsAnteil": 88.66,
+					"ankunftsOrt": "Heidelberg Hbf",
+					"ankunftsOrtExtId": "8000156",
+					"auslastungsmeldungen": [
+						{
+							"klasse": "KLASSE_1",
+							"stufe": 0
+						},
+						{
+							"klasse": "KLASSE_2",
+							"stufe": 0
+						}
+					],
+					"abfahrt": {
+						"sollzeit": "2026-12-14T13:52:00"
+					},
+					"ankunft": {
+						"sollzeit": "2026-12-14T18:57:00"
+					},
+					"idx": 0,
+					"samePlatform": true,
+					"verkehrsmittel": {
+						"produktGattung": "IR",
+						"kategorie": "DRF",
+						"name": "FLX 1237",
+						"nummer": "1237",
+						"richtung": "Basel Bad Bf",
+						"typ": "PUBLICTRANSPORT",
+						"zugattribute": [
+							{
+								"kategorie": "BEFÖRDERER",
+								"key": "BEF",
+								"value": "FlixTrain"
+							},
+							{
+								"kategorie": "INFORMATION",
+								"key": "DU",
+								"value": "DB-Fahrscheine gelten nicht",
+								"teilstreckenHinweis": "(Berlin Hbf - Heidelberg Hbf)"
+							},
+							{
+								"kategorie": "INFORMATION",
+								"key": "RP",
+								"value": "Reservierungspflicht",
+								"teilstreckenHinweis": "(Berlin Hbf - Heidelberg Hbf)"
+							},
+							{
+								"kategorie": "INFORMATION",
+								"key": "9N",
+								"value": "Deutschland-Ticket nicht gültig",
+								"teilstreckenHinweis": "(Berlin Hbf - Heidelberg Hbf)"
+							},
+							{
+								"kategorie": "INFORMATION",
+								"key": "FX",
+								"value": "Tickets unter www.flixtrain.de",
+								"teilstreckenHinweis": "(Berlin Hbf - Heidelberg Hbf)"
+							},
+							{
+								"kategorie": "INFORMATION",
+								"key": "FG",
+								"value": "Sitzplatzgarantie",
+								"teilstreckenHinweis": "(Berlin Hbf - Heidelberg Hbf)"
+							},
+							{
+								"kategorie": "INFORMATION",
+								"key": "LS",
+								"value": "Laptop-Steckdosen",
+								"teilstreckenHinweis": "(Berlin Hbf - Heidelberg Hbf)"
+							},
+							{
+								"kategorie": "INFORMATION",
+								"key": "WV",
+								"value": "WLAN verfügbar",
+								"teilstreckenHinweis": "(Berlin Hbf - Heidelberg Hbf)"
+							}
+						],
+						"kurzText": "FLX",
+						"mittelText": "FLX 1237",
+						"langText": "FLX 1237"
+					}
+				},
+				{
+					"risNotizen": [],
+					"himMeldungen": [],
+					"priorisierteMeldungen": [],
+					"externeBahnhofsinfoIdOrigin": "2628",
+					"externeBahnhofsinfoIdDestination": "6071",
+					"abfahrtsOrt": "Heidelberg Hbf",
+					"startHalt": {
+						"extId": "8000156",
+						"name": "Heidelberg Hbf",
+						"abfahrt": {
+							"sollzeit": "2026-12-14T19:13:00"
+						}
+					},
+					"zielHalt": {
+						"extId": "8000096",
+						"name": "Stuttgart Hbf",
+						"ankunft": {
+							"sollzeit": "2026-12-14T19:52:00"
+						}
+					},
+					"destinationCancelled": false,
+					"originCancelled": false,
+					"abfahrtsOrtExtId": "8000156",
+					"abschnittsDauer": 2340,
+					"abschnittsAnteil": 11.34,
+					"ankunftsOrt": "Stuttgart Hbf",
+					"ankunftsOrtExtId": "8000096",
+					"auslastungsmeldungen": [
+						{
+							"klasse": "KLASSE_1",
+							"stufe": 1
+						},
+						{
+							"klasse": "KLASSE_2",
+							"stufe": 1
+						}
+					],
+					"abfahrt": {
+						"sollzeit": "2026-12-14T19:13:00"
+					},
+					"ankunft": {
+						"sollzeit": "2026-12-14T19:52:00"
+					},
+					"idx": 1,
+					"samePlatform": false,
+					"verkehrsmittel": {
+						"produktGattung": "ICE",
+						"kategorie": "ICE",
+						"name": "ICE 1097",
+						"nummer": "1097",
+						"richtung": "München Hbf",
+						"typ": "PUBLICTRANSPORT",
+						"zugattribute": [
+							{
+								"kategorie": "BEFÖRDERER",
+								"key": "BEF",
+								"value": "DB Fernverkehr AG"
+							},
+							{
+								"kategorie": "BORDBISTRO",
+								"key": "BR",
+								"value": "Bordrestaurant",
+								"teilstreckenHinweis": "(Heidelberg Hbf - Stuttgart Hbf)"
+							},
+							{
+								"kategorie": "INFORMATION",
+								"key": "CK",
+								"value": "Komfort Check-in verfügbar - wenn möglich bitte einchecken",
+								"teilstreckenHinweis": "(Heidelberg Hbf - Stuttgart Hbf)"
+							},
+							{
+								"kategorie": "INFORMATION",
+								"key": "EP",
+								"value": "Rollstuhl: Einstieg mit Bahnhofspersonal, bitte anmelden",
+								"teilstreckenHinweis": "(Heidelberg Hbf - Stuttgart Hbf)"
+							}
+						],
+						"kurzText": "ICE",
+						"mittelText": "ICE 1097",
+						"langText": "ICE 1097"
+					}
+				}
+			],
+			"umstiegsAnzahl": 1,
+			"verbindungsDauerInSeconds": 21600,
+			"isAlternativeVerbindung": false,
+			"auslastungsmeldungen": [
+				{
+					"klasse": "KLASSE_1",
+					"stufe": 1
+				},
+				{
+					"klasse": "KLASSE_2",
+					"stufe": 1
+				}
+			],
+			"auslastungstexte": [
+				{
+					"klasse": "KLASSE_1",
+					"stufe": 0,
+					"kurzText": "Keine Auslastungsinformation verfügbar"
+				},
+				{
+					"klasse": "KLASSE_2",
+					"stufe": 0,
+					"kurzText": "Keine Auslastungsinformation verfügbar"
+				},
+				{
+					"klasse": "KLASSE_1",
+					"stufe": 1,
+					"kurzText": "Geringe Auslastung erwartet"
+				},
+				{
+					"klasse": "KLASSE_2",
+					"stufe": 1,
+					"kurzText": "Geringe Auslastung erwartet"
+				},
+				{
+					"klasse": "KLASSE_1",
+					"stufe": 2,
+					"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz.",
+					"kurzText": "Mittlere Auslastung erwartet",
+					"langText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz."
+				},
+				{
+					"klasse": "KLASSE_2",
+					"stufe": 2,
+					"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz.",
+					"kurzText": "Mittlere Auslastung erwartet",
+					"langText": "Wir erwarten im Verlauf Ihrer Reise eine mittlere Auslastung. Reservieren Sie bereits jetzt Ihren Wunschplatz."
+				},
+				{
+					"klasse": "KLASSE_1",
+					"stufe": 3,
+					"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung.",
+					"kurzText": "Hohe Auslastung erwartet",
+					"langText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+				},
+				{
+					"klasse": "KLASSE_2",
+					"stufe": 3,
+					"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung.",
+					"kurzText": "Hohe Auslastung erwartet",
+					"langText": "Wir erwarten im Verlauf Ihrer Reise eine hohe Auslastung. Wir empfehlen eine Sitzplatzreservierung."
+				},
+				{
+					"klasse": "KLASSE_1",
+					"stufe": 4,
+					"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 1. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 2. Klasse.",
+					"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+					"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 1. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 2. Klasse."
+				},
+				{
+					"klasse": "KLASSE_2",
+					"stufe": 4,
+					"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 2. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 1. Klasse.",
+					"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+					"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung in der 2. Klasse. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung oder buchen ein Ticket der 1. Klasse."
+				},
+				{
+					"klasse": "KLASSE_1",
+					"stufe": 99,
+					"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung.",
+					"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+					"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung."
+				},
+				{
+					"klasse": "KLASSE_2",
+					"stufe": 99,
+					"anzeigeText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung.",
+					"kurzText": "Außergewöhnlich hohe Auslastung erwartet",
+					"langText": "Wir erwarten im Verlauf Ihrer Reise eine außergewöhnlich hohe Auslastung. Reisende, die noch keine Fahrkarte gekauft haben, wählen bitte eine andere Verbindung."
+				}
+			],
+			"risNotizen": [],
+			"priorisierteMeldungen": [],
+			"reservierungsMeldungen": [],
+			"isAngebotseinholungNachgelagert": false,
+			"isAlterseingabeErforderlich": true,
+			"serviceDays": [
+				{
+					"lastDateInPeriod": "2027-01-31",
+					"regular": "nicht täglich",
+					"irregular": "13. Dez 2026 bis 31. Jan 2027 Mo, Mi, Fr, So; nicht 21. bis 27. Dez 2026, 1., 22., 27. Jan 2027; auch 29. Dez 2026, 7., 14., 28. Jan 2027",
+					"planningPeriodBegin": "2025-12-14",
+					"planningPeriodEnd": "2027-12-11",
+					"weekdays": [
+						"MO",
+						"MI",
+						"FR",
+						"SO"
+					]
+				}
+			],
+			"angebotsPreis": {
+				"betrag": 85.37,
+				"waehrung": "EUR"
+			},
+			"angebotsPreisKlasse": "KLASSE_2",
+			"abPreisInfo": {},
+			"hasTeilpreis": false,
+			"reiseAngebote": [
+				{
+					"gesamtAngebotsKontext": {
+						"gesamtAngebotsId": "15f876c2-bce3-4099-8352-baa96b29755e",
+						"spezifischeGesamtLoesungsId": "43e93d4b-6abb-4b16-a1b0-3deb6bfc4520",
+						"uebergreifendeGesamtLoesungsId": "55e237d0-8a58-4302-8102-2e6d4a9ffd56"
+					},
+					"hinfahrt": {
+						"fahrtAngebote": [
+							{
+								"instanzId": "f15b0aab-7688-4b59-a1a6-4e527b2e32a1",
+								"name": "Standard-Ticket",
+								"konditionsAnzeigen": [
+									{
+										"anzeigeUeberschrift": "Zuggebundene Reise",
+										"iconId": "202",
+										"prioritaet": 1,
+										"textKurz": "Zugbindung"
+									},
+									{
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "201",
+										"prioritaet": 2,
+										"textKurz": "Stornierung bis 15 Min. vor Abfahrt (ggf. kostenpflichtig) möglich"
+									},
+									{
+										"anzeigeUeberschrift": "Kostenfreie Sitzplatzreservierung",
+										"iconId": "201",
+										"prioritaet": 3,
+										"textKurz": "Sitzplatz inklusive"
+									},
+									{
+										"anzeigeUeberschrift": "Vertragliche Informationen und Fahrgastrechte",
+										"iconId": "202",
+										"prioritaet": 4,
+										"textKurz": "Verkauf im Auftrag der FlixTrain GmbH"
+									}
+								],
+								"klasse": "KLASSE_2",
+								"preis": {
+									"betrag": 67.38,
+									"waehrung": "EUR"
+								},
+								"angebotsTyp": "REISEANGEBOT",
+								"angebotsId": "OSFFXFO00001O201",
+								"bahnBonusSammelfaehigPunkte": false,
+								"buchbarkeit": "NICHT_BUCHBAR",
+								"angebotAbgelaufen": false,
+								"materialisierungsKanalNames": [
+									"MOBILE",
+									"WEB",
+									"BUCHUNG"
+								],
+								"kontext": {
+									"typ": "STANDARD"
+								},
+								"issuer": "FLIXTRAIN",
+								"haltIntervall": {
+									"abfahrtHalt": "Berlin Hbf",
+									"ankunftHalt": "Heidelberg Hbf"
+								}
+							},
+							{
+								"instanzId": "1b8a3575-3cb4-412e-b717-56cf9441ed71",
+								"name": "Super Sparpreis",
+								"konditionsAnzeigen": [
+									{
+										"anzeigeUeberschrift": "Zugwahl",
+										"iconId": "202",
+										"prioritaet": 1,
+										"textKurz": "Zugbindung"
+									},
+									{
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "202",
+										"prioritaet": 2,
+										"textKurz": "Stornierung ausgeschlossen"
+									},
+									{
+										"anzeigeUeberschrift": "Kein City-Ticket",
+										"iconId": "202",
+										"prioritaet": 3,
+										"textKurz": "Kein City-Ticket"
+									}
+								],
+								"klasse": "KLASSE_2",
+								"preis": {
+									"betrag": 17.99,
+									"waehrung": "EUR"
+								},
+								"angebotsTyp": "REISEANGEBOT",
+								"angebotsId": "FVFSSPI00012A201",
+								"bahnBonusSammelfaehigPunkte": true,
+								"buchbarkeit": "BUCHBAR",
+								"angebotAbgelaufen": false,
+								"materialisierungsKanalNames": [
+									"MOBILE",
+									"WEB",
+									"BUCHUNG"
+								],
+								"kontext": {
+									"typ": "STANDARD"
+								},
+								"haltIntervall": {
+									"abfahrtHalt": "Heidelberg Hbf",
+									"ankunftHalt": "Stuttgart Hbf"
+								}
+							}
+						],
+						"sitzplatzAngebote": [
+							{
+								"entgeltAngebotInstanzId": "5e93fb7a-18a7-44d3-a134-858fd9ffe3a8",
+								"reservierungVerfuegbar": true,
+								"reservierungspflicht": true,
+								"reservierungInklusive": false,
+								"priorisierteMeldungen": [],
+								"sitzplatzKonditionen": [
+									{
+										"kategorie": "ANZAHL_PLAETZE",
+										"anzeigeUeberschrift": "1 Platz",
+										"iconId": "SITZPLATZ",
+										"prioritaet": 1,
+										"textKurz": "1 Platz"
+									}
+								],
+								"nonSitzplatzKonditionen": [
+									{
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "201",
+										"prioritaet": 2,
+										"textKurz": "Stornierung zusammen mit Fahrkarte"
+									}
+								],
+								"verbindungAusreserviert": false,
+								"angebot": {
+									"instanzId": "5e93fb7a-18a7-44d3-a134-858fd9ffe3a8",
+									"name": "Reservierung",
+									"konditionsAnzeigen": [
+										{
+											"kategorie": "ANZAHL_PLAETZE",
+											"anzeigeUeberschrift": "1 Platz",
+											"iconId": "SITZPLATZ",
+											"prioritaet": 1,
+											"textKurz": "1 Platz"
+										},
+										{
+											"anzeigeUeberschrift": "Stornierung",
+											"iconId": "201",
+											"prioritaet": 2,
+											"textKurz": "Stornierung zusammen mit Fahrkarte"
+										}
+									],
+									"klasse": "KLASSE_2",
+									"preis": {
+										"betrag": 0,
+										"waehrung": "EUR"
+									},
+									"angebotsTyp": "RESERVIERUNGSENTGELT",
+									"angebotsId": "OSRENTO00001O001",
+									"bahnBonusSammelfaehigPunkte": false,
+									"buchbarkeit": "NICHT_BUCHBAR",
+									"angebotAbgelaufen": false,
+									"materialisierungsKanalNames": [
+										"MOBILE",
+										"WEB",
+										"BUCHUNG"
+									],
+									"reservierungsAnzeigePreis": {
+										"betrag": 0,
+										"waehrung": "EUR"
+									}
+								}
+							},
+							{
+								"entgeltAngebotInstanzId": "f135c2ac-6893-4789-a989-6c50b74620c8",
+								"reservierungVerfuegbar": true,
+								"reservierungspflicht": false,
+								"reservierungInklusive": false,
+								"priorisierteMeldungen": [],
+								"sitzplatzKonditionen": [
+									{
+										"kategorie": "ANZAHL_PLAETZE",
+										"anzeigeUeberschrift": "1 Platz",
+										"iconId": "SITZPLATZ",
+										"prioritaet": 1,
+										"textKurz": "1 Platz"
+									}
+								],
+								"nonSitzplatzKonditionen": [
+									{
+										"kategorie": "UE_RESERVIERUNG",
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "202",
+										"prioritaet": 2,
+										"textKurz": "Stornierung ausgeschlossen"
+									}
+								],
+								"verbindungAusreserviert": false,
+								"angebot": {
+									"instanzId": "f135c2ac-6893-4789-a989-6c50b74620c8",
+									"name": "Sitzplatzreservierung",
+									"konditionsAnzeigen": [
+										{
+											"kategorie": "ANZAHL_PLAETZE",
+											"anzeigeUeberschrift": "1 Platz",
+											"iconId": "SITZPLATZ",
+											"prioritaet": 1,
+											"textKurz": "1 Platz"
+										},
+										{
+											"kategorie": "UE_RESERVIERUNG",
+											"anzeigeUeberschrift": "Stornierung",
+											"iconId": "202",
+											"prioritaet": 2,
+											"textKurz": "Stornierung ausgeschlossen"
+										}
+									],
+									"klasse": "KLASSE_2",
+									"preis": {
+										"betrag": 5.5,
+										"waehrung": "EUR"
+									},
+									"angebotsTyp": "RESERVIERUNGSENTGELT",
+									"angebotsId": "REMENTR00003O201",
+									"bahnBonusSammelfaehigPunkte": true,
+									"buchbarkeit": "BUCHBAR",
+									"angebotAbgelaufen": false,
+									"materialisierungsKanalNames": [
+										"WEB",
+										"BUCHUNG"
+									],
+									"reservierungsAnzeigePreis": {
+										"betrag": 5.5,
+										"waehrung": "EUR"
+									},
+									"kontext": {
+										"typ": "STANDARD"
+									}
+								}
+							}
+						]
+					},
+					"klammerTyp": "REISEKETTE",
+					"klasse": "KLASSE_2",
+					"konditionsAnzeigen": [
+						{
+							"kategorie": "REISEKETTE_NON_FLEXIBLE",
+							"anzeigeUeberschrift": "Stornierung oder Umtausch nicht oder eingeschränkt möglich",
+							"iconId": "202",
+							"prioritaet": 10,
+							"textKurz": "Stornierung oder Umtausch nicht oder eingeschränkt möglich (siehe Details)"
+						}
+					],
+					"name": "Nicht flexibel",
+					"preis": {
+						"betrag": 85.37,
+						"waehrung": "EUR"
+					},
+					"teilpreis": false,
+					"rabattAngebotInstanzIds": [],
+					"kontextTyp": "STANDARD",
+					"typ": "REISEANGEBOT",
+					"loginStatusBuchbar": "ANONYM",
+					"benoetigteBahnBonusPunkte": 0
+				},
+				{
+					"gesamtAngebotsKontext": {
+						"gesamtAngebotsId": "15f876c2-bce3-4099-8352-baa96b29755e",
+						"spezifischeGesamtLoesungsId": "43e93d4b-6abb-4b16-a1b0-3deb6bfc4520",
+						"uebergreifendeGesamtLoesungsId": "55e237d0-8a58-4302-8102-2e6d4a9ffd56"
+					},
+					"hinfahrt": {
+						"fahrtAngebote": [
+							{
+								"instanzId": "baef9158-af4e-4dc3-a229-2a2921d32e5b",
+								"name": "Super Sparpreis",
+								"konditionsAnzeigen": [
+									{
+										"anzeigeUeberschrift": "Zugwahl",
+										"iconId": "202",
+										"prioritaet": 1,
+										"textKurz": "Zugbindung"
+									},
+									{
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "202",
+										"prioritaet": 2,
+										"textKurz": "Stornierung ausgeschlossen"
+									},
+									{
+										"anzeigeUeberschrift": "Kein City-Ticket",
+										"iconId": "202",
+										"prioritaet": 3,
+										"textKurz": "Kein City-Ticket"
+									},
+									{
+										"anzeigeUeberschrift": "Kein Zutritt zur DB Lounge",
+										"iconId": "202",
+										"prioritaet": 5,
+										"textKurz": "Kein Zutritt zur DB Lounge"
+									}
+								],
+								"klasse": "KLASSE_1",
+								"preis": {
+									"betrag": 23.99,
+									"waehrung": "EUR"
+								},
+								"angebotsTyp": "REISEANGEBOT",
+								"angebotsId": "FVFSSPI00012A101",
+								"bahnBonusSammelfaehigPunkte": true,
+								"buchbarkeit": "BUCHBAR",
+								"leuchtturmInfo": {
+									"text": "1. Klasse reisen",
+									"premium": true
+								},
+								"angebotAbgelaufen": false,
+								"materialisierungsKanalNames": [
+									"MOBILE",
+									"WEB",
+									"BUCHUNG"
+								],
+								"kontext": {
+									"typ": "UPSELL_VERKNUEPFT",
+									"standardAngebotInstanzId": "1b8a3575-3cb4-412e-b717-56cf9441ed71"
+								},
+								"haltIntervall": {
+									"abfahrtHalt": "Heidelberg Hbf",
+									"ankunftHalt": "Stuttgart Hbf"
+								}
+							}
+						],
+						"sitzplatzAngebote": [
+							{
+								"entgeltAngebotInstanzId": "e1986046-8c1d-4c50-aae6-915d3a5d4c15",
+								"reservierungVerfuegbar": true,
+								"reservierungspflicht": false,
+								"reservierungInklusive": false,
+								"priorisierteMeldungen": [],
+								"sitzplatzKonditionen": [
+									{
+										"kategorie": "ANZAHL_PLAETZE",
+										"anzeigeUeberschrift": "1 Platz",
+										"iconId": "SITZPLATZ",
+										"prioritaet": 1,
+										"textKurz": "1 Platz"
+									}
+								],
+								"nonSitzplatzKonditionen": [
+									{
+										"kategorie": "UE_RESERVIERUNG",
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "202",
+										"prioritaet": 2,
+										"textKurz": "Stornierung ausgeschlossen"
+									}
+								],
+								"verbindungAusreserviert": false,
+								"angebot": {
+									"instanzId": "e1986046-8c1d-4c50-aae6-915d3a5d4c15",
+									"name": "Sitzplatzreservierung",
+									"konditionsAnzeigen": [
+										{
+											"kategorie": "ANZAHL_PLAETZE",
+											"anzeigeUeberschrift": "1 Platz",
+											"iconId": "SITZPLATZ",
+											"prioritaet": 1,
+											"textKurz": "1 Platz"
+										},
+										{
+											"kategorie": "UE_RESERVIERUNG",
+											"anzeigeUeberschrift": "Stornierung",
+											"iconId": "202",
+											"prioritaet": 2,
+											"textKurz": "Stornierung ausgeschlossen"
+										}
+									],
+									"klasse": "KLASSE_1",
+									"preis": {
+										"betrag": 6.9,
+										"waehrung": "EUR"
+									},
+									"angebotsTyp": "RESERVIERUNGSENTGELT",
+									"angebotsId": "REMENTR00002O101",
+									"bahnBonusSammelfaehigPunkte": true,
+									"buchbarkeit": "BUCHBAR",
+									"angebotAbgelaufen": false,
+									"materialisierungsKanalNames": [
+										"WEB",
+										"BUCHUNG"
+									],
+									"reservierungsAnzeigePreis": {
+										"betrag": 6.9,
+										"waehrung": "EUR"
+									},
+									"kontext": {
+										"typ": "STANDARD"
+									}
+								}
+							}
+						]
+					},
+					"klasse": "KLASSE_1",
+					"konditionsAnzeigen": [
+						{
+							"anzeigeUeberschrift": "Zugwahl",
+							"iconId": "202",
+							"prioritaet": 1,
+							"textKurz": "Zugbindung"
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "202",
+							"prioritaet": 2,
+							"textKurz": "Stornierung ausgeschlossen"
+						},
+						{
+							"anzeigeUeberschrift": "Kein City-Ticket",
+							"iconId": "202",
+							"prioritaet": 3,
+							"textKurz": "Kein City-Ticket"
+						},
+						{
+							"anzeigeUeberschrift": "Kein Zutritt zur DB Lounge",
+							"iconId": "202",
+							"prioritaet": 5,
+							"textKurz": "Kein Zutritt zur DB Lounge"
+						}
+					],
+					"klammerTyp": "REISEKETTE",
+					"leuchtturmInfo": {
+						"text": "1. Klasse reisen",
+						"premium": true
+					},
+					"name": "Super Sparpreis",
+					"preis": {
+						"betrag": 23.99,
+						"waehrung": "EUR"
+					},
+					"preisInfo": {},
+					"teilpreis": false,
+					"rabattAngebotInstanzIds": [],
+					"kontextTyp": "UPSELL_VERKNUEPFT",
+					"typ": "REISEANGEBOT",
+					"loginStatusBuchbar": "ANONYM"
+				},
+				{
+					"gesamtAngebotsKontext": {
+						"gesamtAngebotsId": "426f05d8-ec30-4938-85fa-6ecbe7c3d88c",
+						"spezifischeGesamtLoesungsId": "43e93d4b-6abb-4b16-a1b0-3deb6bfc4520",
+						"uebergreifendeGesamtLoesungsId": "55e237d0-8a58-4302-8102-2e6d4a9ffd56"
+					},
+					"hinfahrt": {
+						"fahrtAngebote": [
+							{
+								"instanzId": "f15b0aab-7688-4b59-a1a6-4e527b2e32a1",
+								"name": "Standard-Ticket",
+								"konditionsAnzeigen": [
+									{
+										"anzeigeUeberschrift": "Zuggebundene Reise",
+										"iconId": "202",
+										"prioritaet": 1,
+										"textKurz": "Zugbindung"
+									},
+									{
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "201",
+										"prioritaet": 2,
+										"textKurz": "Stornierung bis 15 Min. vor Abfahrt (ggf. kostenpflichtig) möglich"
+									},
+									{
+										"anzeigeUeberschrift": "Kostenfreie Sitzplatzreservierung",
+										"iconId": "201",
+										"prioritaet": 3,
+										"textKurz": "Sitzplatz inklusive"
+									},
+									{
+										"anzeigeUeberschrift": "Vertragliche Informationen und Fahrgastrechte",
+										"iconId": "202",
+										"prioritaet": 4,
+										"textKurz": "Verkauf im Auftrag der FlixTrain GmbH"
+									}
+								],
+								"klasse": "KLASSE_2",
+								"preis": {
+									"betrag": 67.38,
+									"waehrung": "EUR"
+								},
+								"angebotsTyp": "REISEANGEBOT",
+								"angebotsId": "OSFFXFO00001O201",
+								"bahnBonusSammelfaehigPunkte": false,
+								"buchbarkeit": "NICHT_BUCHBAR",
+								"angebotAbgelaufen": false,
+								"materialisierungsKanalNames": [
+									"MOBILE",
+									"WEB",
+									"BUCHUNG"
+								],
+								"kontext": {
+									"typ": "STANDARD"
+								},
+								"issuer": "FLIXTRAIN",
+								"haltIntervall": {
+									"abfahrtHalt": "Berlin Hbf",
+									"ankunftHalt": "Heidelberg Hbf"
+								}
+							},
+							{
+								"instanzId": "205e192a-9351-490c-8f5e-95ae84feaf4e",
+								"name": "Sparpreis",
+								"konditionsAnzeigen": [
+									{
+										"anzeigeUeberschrift": "Zugwahl",
+										"iconId": "202",
+										"prioritaet": 1,
+										"textKurz": "Zugbindung"
+									},
+									{
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "201",
+										"prioritaet": 2,
+										"textKurz": "Stornierung vor 1. Geltungstag kostenpflichtig"
+									},
+									{
+										"anzeigeUeberschrift": "Kein City-Ticket",
+										"iconId": "202",
+										"prioritaet": 3,
+										"textKurz": "Kein City-Ticket"
+									}
+								],
+								"klasse": "KLASSE_2",
+								"preis": {
+									"betrag": 21.99,
+									"waehrung": "EUR"
+								},
+								"angebotsTyp": "REISEANGEBOT",
+								"angebotsId": "FVFSPPI00011A201",
+								"bahnBonusSammelfaehigPunkte": true,
+								"buchbarkeit": "BUCHBAR",
+								"angebotAbgelaufen": false,
+								"materialisierungsKanalNames": [
+									"MOBILE",
+									"WEB",
+									"BUCHUNG"
+								],
+								"kontext": {
+									"typ": "STANDARD"
+								},
+								"haltIntervall": {
+									"abfahrtHalt": "Heidelberg Hbf",
+									"ankunftHalt": "Stuttgart Hbf"
+								}
+							}
+						],
+						"sitzplatzAngebote": [
+							{
+								"entgeltAngebotInstanzId": "5e93fb7a-18a7-44d3-a134-858fd9ffe3a8",
+								"reservierungVerfuegbar": true,
+								"reservierungspflicht": true,
+								"reservierungInklusive": false,
+								"priorisierteMeldungen": [],
+								"sitzplatzKonditionen": [
+									{
+										"kategorie": "ANZAHL_PLAETZE",
+										"anzeigeUeberschrift": "1 Platz",
+										"iconId": "SITZPLATZ",
+										"prioritaet": 1,
+										"textKurz": "1 Platz"
+									}
+								],
+								"nonSitzplatzKonditionen": [
+									{
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "201",
+										"prioritaet": 2,
+										"textKurz": "Stornierung zusammen mit Fahrkarte"
+									}
+								],
+								"verbindungAusreserviert": false,
+								"angebot": {
+									"instanzId": "5e93fb7a-18a7-44d3-a134-858fd9ffe3a8",
+									"name": "Reservierung",
+									"konditionsAnzeigen": [
+										{
+											"kategorie": "ANZAHL_PLAETZE",
+											"anzeigeUeberschrift": "1 Platz",
+											"iconId": "SITZPLATZ",
+											"prioritaet": 1,
+											"textKurz": "1 Platz"
+										},
+										{
+											"anzeigeUeberschrift": "Stornierung",
+											"iconId": "201",
+											"prioritaet": 2,
+											"textKurz": "Stornierung zusammen mit Fahrkarte"
+										}
+									],
+									"klasse": "KLASSE_2",
+									"preis": {
+										"betrag": 0,
+										"waehrung": "EUR"
+									},
+									"angebotsTyp": "RESERVIERUNGSENTGELT",
+									"angebotsId": "OSRENTO00001O001",
+									"bahnBonusSammelfaehigPunkte": false,
+									"buchbarkeit": "NICHT_BUCHBAR",
+									"angebotAbgelaufen": false,
+									"materialisierungsKanalNames": [
+										"MOBILE",
+										"WEB",
+										"BUCHUNG"
+									],
+									"reservierungsAnzeigePreis": {
+										"betrag": 0,
+										"waehrung": "EUR"
+									}
+								}
+							},
+							{
+								"entgeltAngebotInstanzId": "f135c2ac-6893-4789-a989-6c50b74620c8",
+								"reservierungVerfuegbar": true,
+								"reservierungspflicht": false,
+								"reservierungInklusive": false,
+								"priorisierteMeldungen": [],
+								"sitzplatzKonditionen": [
+									{
+										"kategorie": "ANZAHL_PLAETZE",
+										"anzeigeUeberschrift": "1 Platz",
+										"iconId": "SITZPLATZ",
+										"prioritaet": 1,
+										"textKurz": "1 Platz"
+									}
+								],
+								"nonSitzplatzKonditionen": [
+									{
+										"kategorie": "UE_RESERVIERUNG",
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "202",
+										"prioritaet": 2,
+										"textKurz": "Stornierung ausgeschlossen"
+									}
+								],
+								"verbindungAusreserviert": false,
+								"angebot": {
+									"instanzId": "f135c2ac-6893-4789-a989-6c50b74620c8",
+									"name": "Sitzplatzreservierung",
+									"konditionsAnzeigen": [
+										{
+											"kategorie": "ANZAHL_PLAETZE",
+											"anzeigeUeberschrift": "1 Platz",
+											"iconId": "SITZPLATZ",
+											"prioritaet": 1,
+											"textKurz": "1 Platz"
+										},
+										{
+											"kategorie": "UE_RESERVIERUNG",
+											"anzeigeUeberschrift": "Stornierung",
+											"iconId": "202",
+											"prioritaet": 2,
+											"textKurz": "Stornierung ausgeschlossen"
+										}
+									],
+									"klasse": "KLASSE_2",
+									"preis": {
+										"betrag": 5.5,
+										"waehrung": "EUR"
+									},
+									"angebotsTyp": "RESERVIERUNGSENTGELT",
+									"angebotsId": "REMENTR00003O201",
+									"bahnBonusSammelfaehigPunkte": true,
+									"buchbarkeit": "BUCHBAR",
+									"angebotAbgelaufen": false,
+									"materialisierungsKanalNames": [
+										"WEB",
+										"BUCHUNG"
+									],
+									"reservierungsAnzeigePreis": {
+										"betrag": 5.5,
+										"waehrung": "EUR"
+									},
+									"kontext": {
+										"typ": "STANDARD"
+									}
+								}
+							}
+						]
+					},
+					"klammerTyp": "REISEKETTE",
+					"klasse": "KLASSE_2",
+					"konditionsAnzeigen": [
+						{
+							"kategorie": "REISEKETTE_SEMI_FLEXIBLE",
+							"anzeigeUeberschrift": "Stornierung oder Umtausch eingeschränkt möglich",
+							"iconId": "202",
+							"prioritaet": 10,
+							"textKurz": "Stornierung oder Umtausch eingeschränkt möglich (siehe Details)"
+						}
+					],
+					"name": "Teilweise flexibel",
+					"preis": {
+						"betrag": 89.37,
+						"waehrung": "EUR"
+					},
+					"teilpreis": false,
+					"rabattAngebotInstanzIds": [],
+					"kontextTyp": "STANDARD",
+					"typ": "REISEANGEBOT",
+					"loginStatusBuchbar": "ANONYM",
+					"benoetigteBahnBonusPunkte": 0
+				},
+				{
+					"gesamtAngebotsKontext": {
+						"gesamtAngebotsId": "426f05d8-ec30-4938-85fa-6ecbe7c3d88c",
+						"spezifischeGesamtLoesungsId": "43e93d4b-6abb-4b16-a1b0-3deb6bfc4520",
+						"uebergreifendeGesamtLoesungsId": "55e237d0-8a58-4302-8102-2e6d4a9ffd56"
+					},
+					"hinfahrt": {
+						"fahrtAngebote": [
+							{
+								"instanzId": "53661278-4736-4162-a67e-30f4a6a782b5",
+								"name": "Sparpreis",
+								"konditionsAnzeigen": [
+									{
+										"anzeigeUeberschrift": "Zugwahl",
+										"iconId": "202",
+										"prioritaet": 1,
+										"textKurz": "Zugbindung"
+									},
+									{
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "201",
+										"prioritaet": 2,
+										"textKurz": "Stornierung vor 1. Geltungstag kostenpflichtig"
+									},
+									{
+										"anzeigeUeberschrift": "Kein City-Ticket",
+										"iconId": "202",
+										"prioritaet": 3,
+										"textKurz": "Kein City-Ticket"
+									},
+									{
+										"anzeigeUeberschrift": "Kein Zutritt zur DB Lounge",
+										"iconId": "202",
+										"prioritaet": 5,
+										"textKurz": "Kein Zutritt zur DB Lounge"
+									}
+								],
+								"klasse": "KLASSE_1",
+								"preis": {
+									"betrag": 29.99,
+									"waehrung": "EUR"
+								},
+								"angebotsTyp": "REISEANGEBOT",
+								"angebotsId": "FVFSPPI00011A101",
+								"bahnBonusSammelfaehigPunkte": true,
+								"buchbarkeit": "BUCHBAR",
+								"leuchtturmInfo": {
+									"text": "1. Klasse reisen",
+									"premium": true
+								},
+								"angebotAbgelaufen": false,
+								"materialisierungsKanalNames": [
+									"MOBILE",
+									"WEB",
+									"BUCHUNG"
+								],
+								"kontext": {
+									"typ": "UPSELL_VERKNUEPFT",
+									"standardAngebotInstanzId": "205e192a-9351-490c-8f5e-95ae84feaf4e"
+								},
+								"haltIntervall": {
+									"abfahrtHalt": "Heidelberg Hbf",
+									"ankunftHalt": "Stuttgart Hbf"
+								}
+							}
+						],
+						"sitzplatzAngebote": [
+							{
+								"entgeltAngebotInstanzId": "e1986046-8c1d-4c50-aae6-915d3a5d4c15",
+								"reservierungVerfuegbar": true,
+								"reservierungspflicht": false,
+								"reservierungInklusive": false,
+								"priorisierteMeldungen": [],
+								"sitzplatzKonditionen": [
+									{
+										"kategorie": "ANZAHL_PLAETZE",
+										"anzeigeUeberschrift": "1 Platz",
+										"iconId": "SITZPLATZ",
+										"prioritaet": 1,
+										"textKurz": "1 Platz"
+									}
+								],
+								"nonSitzplatzKonditionen": [
+									{
+										"kategorie": "UE_RESERVIERUNG",
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "202",
+										"prioritaet": 2,
+										"textKurz": "Stornierung ausgeschlossen"
+									}
+								],
+								"verbindungAusreserviert": false,
+								"angebot": {
+									"instanzId": "e1986046-8c1d-4c50-aae6-915d3a5d4c15",
+									"name": "Sitzplatzreservierung",
+									"konditionsAnzeigen": [
+										{
+											"kategorie": "ANZAHL_PLAETZE",
+											"anzeigeUeberschrift": "1 Platz",
+											"iconId": "SITZPLATZ",
+											"prioritaet": 1,
+											"textKurz": "1 Platz"
+										},
+										{
+											"kategorie": "UE_RESERVIERUNG",
+											"anzeigeUeberschrift": "Stornierung",
+											"iconId": "202",
+											"prioritaet": 2,
+											"textKurz": "Stornierung ausgeschlossen"
+										}
+									],
+									"klasse": "KLASSE_1",
+									"preis": {
+										"betrag": 6.9,
+										"waehrung": "EUR"
+									},
+									"angebotsTyp": "RESERVIERUNGSENTGELT",
+									"angebotsId": "REMENTR00002O101",
+									"bahnBonusSammelfaehigPunkte": true,
+									"buchbarkeit": "BUCHBAR",
+									"angebotAbgelaufen": false,
+									"materialisierungsKanalNames": [
+										"WEB",
+										"BUCHUNG"
+									],
+									"reservierungsAnzeigePreis": {
+										"betrag": 6.9,
+										"waehrung": "EUR"
+									},
+									"kontext": {
+										"typ": "STANDARD"
+									}
+								}
+							}
+						]
+					},
+					"klasse": "KLASSE_1",
+					"konditionsAnzeigen": [
+						{
+							"anzeigeUeberschrift": "Zugwahl",
+							"iconId": "202",
+							"prioritaet": 1,
+							"textKurz": "Zugbindung"
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "201",
+							"prioritaet": 2,
+							"textKurz": "Stornierung vor 1. Geltungstag kostenpflichtig"
+						},
+						{
+							"anzeigeUeberschrift": "Kein City-Ticket",
+							"iconId": "202",
+							"prioritaet": 3,
+							"textKurz": "Kein City-Ticket"
+						},
+						{
+							"anzeigeUeberschrift": "Kein Zutritt zur DB Lounge",
+							"iconId": "202",
+							"prioritaet": 5,
+							"textKurz": "Kein Zutritt zur DB Lounge"
+						}
+					],
+					"klammerTyp": "REISEKETTE",
+					"leuchtturmInfo": {
+						"text": "1. Klasse reisen",
+						"premium": true
+					},
+					"name": "Sparpreis",
+					"preis": {
+						"betrag": 29.99,
+						"waehrung": "EUR"
+					},
+					"preisInfo": {},
+					"teilpreis": false,
+					"rabattAngebotInstanzIds": [],
+					"kontextTyp": "UPSELL_VERKNUEPFT",
+					"typ": "REISEANGEBOT",
+					"loginStatusBuchbar": "ANONYM"
+				},
+				{
+					"gesamtAngebotsKontext": {
+						"gesamtAngebotsId": "53d5d463-25f7-4b46-b770-888ba2f32378",
+						"spezifischeGesamtLoesungsId": "43e93d4b-6abb-4b16-a1b0-3deb6bfc4520",
+						"uebergreifendeGesamtLoesungsId": "55e237d0-8a58-4302-8102-2e6d4a9ffd56"
+					},
+					"hinfahrt": {
+						"fahrtAngebote": [
+							{
+								"instanzId": "f15b0aab-7688-4b59-a1a6-4e527b2e32a1",
+								"name": "Standard-Ticket",
+								"konditionsAnzeigen": [
+									{
+										"anzeigeUeberschrift": "Zuggebundene Reise",
+										"iconId": "202",
+										"prioritaet": 1,
+										"textKurz": "Zugbindung"
+									},
+									{
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "201",
+										"prioritaet": 2,
+										"textKurz": "Stornierung bis 15 Min. vor Abfahrt (ggf. kostenpflichtig) möglich"
+									},
+									{
+										"anzeigeUeberschrift": "Kostenfreie Sitzplatzreservierung",
+										"iconId": "201",
+										"prioritaet": 3,
+										"textKurz": "Sitzplatz inklusive"
+									},
+									{
+										"anzeigeUeberschrift": "Vertragliche Informationen und Fahrgastrechte",
+										"iconId": "202",
+										"prioritaet": 4,
+										"textKurz": "Verkauf im Auftrag der FlixTrain GmbH"
+									}
+								],
+								"klasse": "KLASSE_2",
+								"preis": {
+									"betrag": 67.38,
+									"waehrung": "EUR"
+								},
+								"angebotsTyp": "REISEANGEBOT",
+								"angebotsId": "OSFFXFO00001O201",
+								"bahnBonusSammelfaehigPunkte": false,
+								"buchbarkeit": "NICHT_BUCHBAR",
+								"angebotAbgelaufen": false,
+								"materialisierungsKanalNames": [
+									"MOBILE",
+									"WEB",
+									"BUCHUNG"
+								],
+								"kontext": {
+									"typ": "STANDARD"
+								},
+								"issuer": "FLIXTRAIN",
+								"haltIntervall": {
+									"abfahrtHalt": "Berlin Hbf",
+									"ankunftHalt": "Heidelberg Hbf"
+								}
+							},
+							{
+								"instanzId": "3f9078b8-4bb7-47b8-9bff-ab3279264e21",
+								"name": "Flexpreis",
+								"konditionsAnzeigen": [
+									{
+										"anzeigeUeberschrift": "Zugwahl",
+										"iconId": "201",
+										"prioritaet": 1,
+										"textKurz": "Freie Zugwahl"
+									},
+									{
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "201",
+										"prioritaet": 2,
+										"textKurz": "Stornierung vor 1. Geltungstag kostenfrei"
+									},
+									{
+										"kategorie": "PLUS_CITY",
+										"anzeigeUeberschrift": "City-Ticket",
+										"iconId": "201",
+										"prioritaet": 3,
+										"textKurz": "City-Ticket in Heidelberg und Stuttgart inklusive"
+									}
+								],
+								"klasse": "KLASSE_2",
+								"preis": {
+									"betrag": 41.9,
+									"waehrung": "EUR"
+								},
+								"angebotsTyp": "REISEANGEBOT",
+								"angebotsId": "FVFFLPI00001A201",
+								"bahnBonusSammelfaehigPunkte": true,
+								"buchbarkeit": "BUCHBAR",
+								"angebotAbgelaufen": false,
+								"materialisierungsKanalNames": [
+									"MOBILE",
+									"WEB",
+									"BUCHUNG"
+								],
+								"kontext": {
+									"typ": "STANDARD"
+								},
+								"haltIntervall": {
+									"abfahrtHalt": "Heidelberg Hbf",
+									"ankunftHalt": "Stuttgart Hbf"
+								}
+							}
+						],
+						"sitzplatzAngebote": [
+							{
+								"entgeltAngebotInstanzId": "5e93fb7a-18a7-44d3-a134-858fd9ffe3a8",
+								"reservierungVerfuegbar": true,
+								"reservierungspflicht": true,
+								"reservierungInklusive": false,
+								"priorisierteMeldungen": [],
+								"sitzplatzKonditionen": [
+									{
+										"kategorie": "ANZAHL_PLAETZE",
+										"anzeigeUeberschrift": "1 Platz",
+										"iconId": "SITZPLATZ",
+										"prioritaet": 1,
+										"textKurz": "1 Platz"
+									}
+								],
+								"nonSitzplatzKonditionen": [
+									{
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "201",
+										"prioritaet": 2,
+										"textKurz": "Stornierung zusammen mit Fahrkarte"
+									}
+								],
+								"verbindungAusreserviert": false,
+								"angebot": {
+									"instanzId": "5e93fb7a-18a7-44d3-a134-858fd9ffe3a8",
+									"name": "Reservierung",
+									"konditionsAnzeigen": [
+										{
+											"kategorie": "ANZAHL_PLAETZE",
+											"anzeigeUeberschrift": "1 Platz",
+											"iconId": "SITZPLATZ",
+											"prioritaet": 1,
+											"textKurz": "1 Platz"
+										},
+										{
+											"anzeigeUeberschrift": "Stornierung",
+											"iconId": "201",
+											"prioritaet": 2,
+											"textKurz": "Stornierung zusammen mit Fahrkarte"
+										}
+									],
+									"klasse": "KLASSE_2",
+									"preis": {
+										"betrag": 0,
+										"waehrung": "EUR"
+									},
+									"angebotsTyp": "RESERVIERUNGSENTGELT",
+									"angebotsId": "OSRENTO00001O001",
+									"bahnBonusSammelfaehigPunkte": false,
+									"buchbarkeit": "NICHT_BUCHBAR",
+									"angebotAbgelaufen": false,
+									"materialisierungsKanalNames": [
+										"MOBILE",
+										"WEB",
+										"BUCHUNG"
+									],
+									"reservierungsAnzeigePreis": {
+										"betrag": 0,
+										"waehrung": "EUR"
+									}
+								}
+							},
+							{
+								"entgeltAngebotInstanzId": "f135c2ac-6893-4789-a989-6c50b74620c8",
+								"reservierungVerfuegbar": true,
+								"reservierungspflicht": false,
+								"reservierungInklusive": false,
+								"priorisierteMeldungen": [],
+								"sitzplatzKonditionen": [
+									{
+										"kategorie": "ANZAHL_PLAETZE",
+										"anzeigeUeberschrift": "1 Platz",
+										"iconId": "SITZPLATZ",
+										"prioritaet": 1,
+										"textKurz": "1 Platz"
+									}
+								],
+								"nonSitzplatzKonditionen": [
+									{
+										"kategorie": "UE_RESERVIERUNG",
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "202",
+										"prioritaet": 2,
+										"textKurz": "Stornierung ausgeschlossen"
+									}
+								],
+								"verbindungAusreserviert": false,
+								"angebot": {
+									"instanzId": "f135c2ac-6893-4789-a989-6c50b74620c8",
+									"name": "Sitzplatzreservierung",
+									"konditionsAnzeigen": [
+										{
+											"kategorie": "ANZAHL_PLAETZE",
+											"anzeigeUeberschrift": "1 Platz",
+											"iconId": "SITZPLATZ",
+											"prioritaet": 1,
+											"textKurz": "1 Platz"
+										},
+										{
+											"kategorie": "UE_RESERVIERUNG",
+											"anzeigeUeberschrift": "Stornierung",
+											"iconId": "202",
+											"prioritaet": 2,
+											"textKurz": "Stornierung ausgeschlossen"
+										}
+									],
+									"klasse": "KLASSE_2",
+									"preis": {
+										"betrag": 5.5,
+										"waehrung": "EUR"
+									},
+									"angebotsTyp": "RESERVIERUNGSENTGELT",
+									"angebotsId": "REMENTR00003O201",
+									"bahnBonusSammelfaehigPunkte": true,
+									"buchbarkeit": "BUCHBAR",
+									"angebotAbgelaufen": false,
+									"materialisierungsKanalNames": [
+										"WEB",
+										"BUCHUNG"
+									],
+									"reservierungsAnzeigePreis": {
+										"betrag": 5.5,
+										"waehrung": "EUR"
+									},
+									"kontext": {
+										"typ": "STANDARD"
+									}
+								}
+							}
+						]
+					},
+					"klammerTyp": "REISEKETTE",
+					"klasse": "KLASSE_2",
+					"konditionsAnzeigen": [
+						{
+							"kategorie": "REISEKETTE_FULL_FLEXIBLE",
+							"anzeigeUeberschrift": "Stornierung oder Umtausch besonders flexibel möglich",
+							"iconId": "201",
+							"prioritaet": 10,
+							"textKurz": "Stornierung oder Umtausch besonders flexibel möglich (siehe Details)"
+						}
+					],
+					"name": "Beste Flexibilität",
+					"preis": {
+						"betrag": 109.28,
+						"waehrung": "EUR"
+					},
+					"teilpreis": false,
+					"rabattAngebotInstanzIds": [],
+					"kontextTyp": "STANDARD",
+					"typ": "REISEANGEBOT",
+					"loginStatusBuchbar": "ANONYM",
+					"benoetigteBahnBonusPunkte": 0
+				},
+				{
+					"gesamtAngebotsKontext": {
+						"gesamtAngebotsId": "53d5d463-25f7-4b46-b770-888ba2f32378",
+						"spezifischeGesamtLoesungsId": "43e93d4b-6abb-4b16-a1b0-3deb6bfc4520",
+						"uebergreifendeGesamtLoesungsId": "55e237d0-8a58-4302-8102-2e6d4a9ffd56"
+					},
+					"hinfahrt": {
+						"fahrtAngebote": [
+							{
+								"instanzId": "91637807-4fd9-4a22-a62d-a977269ce073",
+								"name": "Flexpreis",
+								"konditionsAnzeigen": [
+									{
+										"anzeigeUeberschrift": "Zugwahl",
+										"iconId": "201",
+										"prioritaet": 1,
+										"textKurz": "Freie Zugwahl"
+									},
+									{
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "201",
+										"prioritaet": 2,
+										"textKurz": "Stornierung vor 1. Geltungstag kostenfrei"
+									},
+									{
+										"kategorie": "PLUS_CITY",
+										"anzeigeUeberschrift": "City-Ticket",
+										"iconId": "201",
+										"prioritaet": 3,
+										"textKurz": "City-Ticket in Heidelberg und Stuttgart inklusive"
+									},
+									{
+										"anzeigeUeberschrift": "Zutritt zur DB Lounge",
+										"iconId": "201",
+										"prioritaet": 5,
+										"textKurz": "Zutritt zur DB Lounge"
+									},
+									{
+										"kategorie": "RESERVIERUNG_INKLUSIVE",
+										"anzeigeUeberschrift": "Sitzplatz",
+										"iconId": "201",
+										"prioritaet": 10,
+										"textKurz": "Sitzplatz inklusive"
+									}
+								],
+								"klasse": "KLASSE_1",
+								"preis": {
+									"betrag": 77.4,
+									"waehrung": "EUR"
+								},
+								"angebotsTyp": "REISEANGEBOT",
+								"angebotsId": "FVFFLPI00001A101",
+								"bahnBonusSammelfaehigPunkte": true,
+								"buchbarkeit": "BUCHBAR",
+								"leuchtturmInfo": {
+									"text": "1. Klasse reisen",
+									"premium": true
+								},
+								"angebotAbgelaufen": false,
+								"materialisierungsKanalNames": [
+									"MOBILE",
+									"WEB",
+									"BUCHUNG"
+								],
+								"kontext": {
+									"typ": "UPSELL_VERKNUEPFT",
+									"standardAngebotInstanzId": "3f9078b8-4bb7-47b8-9bff-ab3279264e21"
+								},
+								"haltIntervall": {
+									"abfahrtHalt": "Heidelberg Hbf",
+									"ankunftHalt": "Stuttgart Hbf"
+								}
+							}
+						],
+						"sitzplatzAngebote": [
+							{
+								"entgeltAngebotInstanzId": "0d2fe6ab-e970-4fee-8b78-51cb28a2d9ce",
+								"reservierungVerfuegbar": true,
+								"reservierungspflicht": false,
+								"reservierungInklusive": true,
+								"priorisierteMeldungen": [],
+								"sitzplatzKonditionen": [
+									{
+										"kategorie": "ANZAHL_PLAETZE",
+										"anzeigeUeberschrift": "1 Platz",
+										"iconId": "SITZPLATZ",
+										"prioritaet": 1,
+										"textKurz": "1 Platz"
+									},
+									{
+										"anzeigeUeberschrift": "1 Platz",
+										"iconId": "SITZPLATZ",
+										"prioritaet": 2,
+										"textKurz": "1 Platz, 1 Platz inklusive"
+									}
+								],
+								"nonSitzplatzKonditionen": [
+									{
+										"kategorie": "UE_RESERVIERUNG",
+										"anzeigeUeberschrift": "Stornierung",
+										"iconId": "202",
+										"prioritaet": 2,
+										"textKurz": "Stornierung ausgeschlossen"
+									}
+								],
+								"verbindungAusreserviert": false,
+								"angebot": {
+									"instanzId": "0d2fe6ab-e970-4fee-8b78-51cb28a2d9ce",
+									"name": "Sitzplatzreservierung",
+									"konditionsAnzeigen": [
+										{
+											"kategorie": "ANZAHL_PLAETZE",
+											"anzeigeUeberschrift": "1 Platz",
+											"iconId": "SITZPLATZ",
+											"prioritaet": 1,
+											"textKurz": "1 Platz"
+										},
+										{
+											"anzeigeUeberschrift": "1 Platz",
+											"iconId": "SITZPLATZ",
+											"prioritaet": 2,
+											"textKurz": "1 Platz, 1 Platz inklusive"
+										},
+										{
+											"kategorie": "UE_RESERVIERUNG",
+											"anzeigeUeberschrift": "Stornierung",
+											"iconId": "202",
+											"prioritaet": 2,
+											"textKurz": "Stornierung ausgeschlossen"
+										}
+									],
+									"klasse": "KLASSE_1",
+									"preis": {
+										"betrag": 0,
+										"waehrung": "EUR"
+									},
+									"angebotsTyp": "RESERVIERUNGSENTGELT",
+									"angebotsId": "REMENTR00001O101",
+									"bahnBonusSammelfaehigPunkte": true,
+									"buchbarkeit": "BUCHBAR",
+									"angebotAbgelaufen": false,
+									"materialisierungsKanalNames": [
+										"WEB",
+										"BUCHUNG"
+									],
+									"reservierungsAnzeigePreis": {
+										"betrag": 0,
+										"waehrung": "EUR"
+									},
+									"kontext": {
+										"typ": "STANDARD"
+									}
+								}
+							}
+						]
+					},
+					"klasse": "KLASSE_1",
+					"konditionsAnzeigen": [
+						{
+							"anzeigeUeberschrift": "Zugwahl",
+							"iconId": "201",
+							"prioritaet": 1,
+							"textKurz": "Freie Zugwahl"
+						},
+						{
+							"anzeigeUeberschrift": "Stornierung",
+							"iconId": "201",
+							"prioritaet": 2,
+							"textKurz": "Stornierung vor 1. Geltungstag kostenfrei"
+						},
+						{
+							"kategorie": "PLUS_CITY",
+							"anzeigeUeberschrift": "City-Ticket",
+							"iconId": "201",
+							"prioritaet": 3,
+							"textKurz": "City-Ticket in Heidelberg und Stuttgart inklusive"
+						},
+						{
+							"anzeigeUeberschrift": "Zutritt zur DB Lounge",
+							"iconId": "201",
+							"prioritaet": 5,
+							"textKurz": "Zutritt zur DB Lounge"
+						},
+						{
+							"kategorie": "RESERVIERUNG_INKLUSIVE",
+							"anzeigeUeberschrift": "Sitzplatz",
+							"iconId": "201",
+							"prioritaet": 10,
+							"textKurz": "Sitzplatz inklusive"
+						}
+					],
+					"klammerTyp": "REISEKETTE",
+					"leuchtturmInfo": {
+						"text": "1. Klasse reisen",
+						"premium": true
+					},
+					"name": "Flexpreis",
+					"preis": {
+						"betrag": 77.4,
+						"waehrung": "EUR"
+					},
+					"preisInfo": {},
+					"teilpreis": false,
+					"rabattAngebotInstanzIds": [],
+					"kontextTyp": "UPSELL_VERKNUEPFT",
+					"typ": "REISEANGEBOT",
+					"loginStatusBuchbar": "ANONYM"
+				}
+			],
+			"angebotsInformationen": [
+				"Hier finden Sie mehrere Angebote unterschiedlicher Beförderer zu deren jeweiligen Konditionen und Beförderungsbedingungen. Für jedes dieser Angebote wird eine eigene Fahrkarte ausgegeben, die jeweils einen einzelnen Beförderungsvertrag dokumentiert."
+			],
+			"angebotsInformationenAsObject": [
+				{
+					"code": "MDA-MEHRERE-BEFOERDERER-REISEKETTE",
+					"nachrichtKurz": "Hier finden Sie mehrere Angebote unterschiedlicher Beförderer zu deren jeweiligen Konditionen und Beförderungsbedingungen. Für jedes dieser Angebote wird eine eigene Fahrkarte ausgegeben, die jeweils einen einzelnen Beförderungsvertrag dokumentiert.",
+					"nachrichtLang": "Hier finden Sie mehrere Angebote unterschiedlicher Beförderer zu deren jeweiligen Konditionen und Beförderungsbedingungen. Für jedes dieser Angebote wird eine eigene Fahrkarte ausgegeben, die jeweils einen einzelnen Beförderungsvertrag dokumentiert.",
+					"fahrtRichtungKennzeichen": "HINFAHRT"
+				}
+			],
+			"hinRueckPauschalpreis": false,
+			"isReservierungAusserhalbVorverkaufszeitraum": false,
+			"gesamtAngebotsbeziehungList": [],
+			"ctxRecon": "ctx"
+		}
+	],
+	"verbindungReference": {}
+}

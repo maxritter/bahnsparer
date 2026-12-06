@@ -1,3 +1,4 @@
+import './lib/runtime-fallbacks.js'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.js'
@@ -8,12 +9,16 @@ import './styles.css'
 installNativeTextScale()
 
 if (import.meta.env.DEV) {
-	const qaTitle = new URLSearchParams(window.location.search).get('qaTitle')
-	if (qaTitle) document.title = qaTitle
+	const qaTitle = new URLSearchParams(globalThis.location.search).get('qaTitle')
+	if (qaTitle) {
+		document.title = qaTitle
+	}
 }
 
 const container = document.getElementById('root')
-if (!container) throw new Error('#root missing')
+if (!container) {
+	throw new Error('#root missing')
+}
 
 // The inline head script prevents a first-paint flash, but it cannot reach the
 // native status bar. Apply the same preference once the Capacitor bridge exists,

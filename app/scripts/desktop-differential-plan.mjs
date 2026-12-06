@@ -18,7 +18,9 @@ const readExact = async (handle, buffer, position, artifact) => {
 			buffer.length - offset,
 			position + offset,
 		)
-		if (bytesRead === 0) throw new Error(`AppImage ended unexpectedly: ${artifact}`)
+		if (bytesRead === 0) {
+			throw new Error(`AppImage ended unexpectedly: ${artifact}`)
+		}
 		offset += bytesRead
 	}
 }
@@ -92,8 +94,11 @@ export const differentialPlan = ({ oldBlockMap, newBlockMap, artifactBytes, meta
 	let downloadBytes = metadataBytes
 	for (const operation of operations) {
 		const bytes = operation.end - operation.start
-		if (operation.kind === OperationKind.COPY) copyBytes += bytes
-		else downloadBytes += bytes
+		if (operation.kind === OperationKind.COPY) {
+			copyBytes += bytes
+		} else {
+			downloadBytes += bytes
+		}
 	}
 	const plannedBytes = copyBytes + downloadBytes
 	if (plannedBytes !== artifactBytes) {
@@ -150,9 +155,11 @@ if (isMain) {
 					newArtifact: paths[2], newBlockMap: paths[3],
 				})
 				: null
-		if (!result) throw new Error(
-			'usage: desktop-differential-plan.mjs appimage <old> <new> | external <old> <old.blockmap> <new> <new.blockmap>',
-		)
+		if (!result) {
+			throw new Error(
+				'usage: desktop-differential-plan.mjs appimage <old> <new> | external <old> <old.blockmap> <new> <new.blockmap>',
+			)
+		}
 		console.log(JSON.stringify(result))
 	} catch (error) {
 		console.error(error instanceof Error ? error.message : error)

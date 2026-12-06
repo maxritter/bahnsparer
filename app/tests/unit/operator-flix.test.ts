@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { createFlixProvider, FLIX_ID } from '../../src/lib/operator-flix.js'
 import { createFlixApi } from '../../src/lib/flix-api.js'
 import { defaultFareOptions, type Station, type Transport } from '../../src/lib/types.js'
@@ -89,7 +89,7 @@ describe('which journeys Flix is asked about at all', () => {
 		const trips = await provider.day({ providerId: 'other' }, '2026-08-22', defaultFareOptions())
 		expect(trips).toEqual([])
 		expect(urls).toEqual([])
-		expect(provider.bookingLink({ providerId: 'other' }, '2026-08-22', defaultFareOptions(), null).href).toBe('')
+		expect(provider.bookingLink({ providerId: 'other' }, '2026-08-22', defaultFareOptions()).href).toBe('')
 	})
 })
 
@@ -119,7 +119,7 @@ describe('parties Flix cannot be asked about', () => {
 		expect(provider.blocks(defaultFareOptions())).toBeNull()
 		expect(provider.blocks({
 			...defaultFareOptions(),
-			travellers: [{ type: 'ERWACHSENER', bahncard: { art: 'BAHNCARD25', klasse: 'KLASSE_2' }, deutschlandTicket: false }],
+			travellers: [{ type: 'ERWACHSENER', bahncard: 'BC25_2', deutschlandTicket: false }],
 		})).toBeNull()
 	})
 
@@ -160,7 +160,7 @@ describe('what a Flix trip becomes in the list', () => {
 	it('falls back to FlixTrain only when the response names no brand', async () => {
 		const stripped = JSON.parse(FIXTURE) as { brands?: unknown }
 		stripped.brands = {}
-		const { provider, route } = routeOf()
+		const { route } = routeOf()
 		const bare = createFlixProvider(
 			transportOf(JSON.stringify(stripped)).transport,
 			createFlixApi({ transport: transportOf(JSON.stringify(stripped)).transport, retries: 0 }),
@@ -206,7 +206,7 @@ describe('where the booking link sends the traveller', () => {
 
 	it('still opens the day when no train was chosen', () => {
 		const { provider, route } = routeOf()
-		const url = new URL(provider.bookingLink(route!, '2026-08-22', defaultFareOptions(), null).href)
+		const url = new URL(provider.bookingLink(route!, '2026-08-22', defaultFareOptions()).href)
 
 		expect(url.searchParams.get('departureCity')).toBeTruthy()
 		expect(url.searchParams.get('arrivalCity')).toBeTruthy()
@@ -222,7 +222,7 @@ describe('where the booking link sends the traveller', () => {
 				{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: false },
 			],
 		}
-		const url = new URL(provider.bookingLink(route!, '2026-08-22', two, null).href)
+		const url = new URL(provider.bookingLink(route!, '2026-08-22', two).href)
 		expect(url.searchParams.get('adult')).toBe('2')
 	})
 })

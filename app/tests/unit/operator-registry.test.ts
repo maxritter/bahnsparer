@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
 	activeOperators, allTrips, blockedOperators, blockedReason, cheapestPerProvider, createOperators,
 	connectionMatchesHiddenOperator, filterHiddenOperatorIntervals, OPERATOR_SETTINGS_CATALOG,
-	scanOperatorDays,
+	scanOperatorDays, type OperatorQuery,
 } from '../../src/lib/operator-registry.js'
 import { cheapestUnderFilters } from '../../src/lib/filters.js'
 import { cacheDays, cheapestTrip, type OperatorProvider, type OperatorTrip } from '../../src/lib/operators.js'
@@ -17,6 +17,7 @@ import { PKP_OPERATOR_ID } from '../../src/lib/operator-pkp.js'
 import { SNALLTAGET_OPERATOR_ID } from '../../src/lib/operator-snalltaget.js'
 import { WESTBAHN_ID } from '../../src/lib/operator-westbahn.js'
 import { defaultFareOptions, noFilters } from '../../src/lib/types.js'
+import { makeLeg, makeOperatorTrip } from '../support/factories.js'
 import type {
 	Connection, FareInterval, FareOptions, Leg, Station, Transport,
 } from '../../src/lib/types.js'
@@ -27,16 +28,19 @@ const station = (name: string, lat?: number, lon?: number): Station =>
 const BERLIN = station('Berlin Hbf', 52.5256, 13.3695)
 const KOELN = station('Koeln Hbf', 50.9431, 6.9587)
 
-const trip = (over: Partial<OperatorTrip> = {}): OperatorTrip => ({
-	id: 'trip-1',
+/** The registry question for Berlin -> Koeln, the route the provider fixtures serve. */
+const onRoute = (
+	providers: OperatorProvider[],
+	options: FareOptions = defaultFareOptions(),
+	extra: Pick<OperatorQuery, 'hidden' | 'surface'> = {},
+): OperatorQuery => ({ providers, origin: BERLIN, destination: KOELN, options, ...extra })
+
+const trip = (over: Partial<OperatorTrip> = {}): OperatorTrip => makeOperatorTrip({
 	providerId: 'a',
 	operator: 'Alpha Rail',
 	departure: '2026-08-20T08:00:00+02:00',
 	arrival: '2026-08-20T13:00:00+02:00',
 	durationMs: 5 * 3600_000,
-	price: 30,
-	changes: 0,
-	departureStation: 'Berlin Hbf',
 	arrivalStation: 'Koeln Hbf',
 	...over,
 })
@@ -58,29 +62,16 @@ const provider = (id: string, over: Partial<OperatorProvider> = {}): OperatorPro
 	...over,
 })
 
-const dbLeg = (line: string, operator: string | null): Leg => ({
+const dbLeg = (line: string, operator: string | null): Leg => makeLeg({
 	line,
 	product: line.startsWith('FLX') ? 'EC_IC' : 'ICE',
 	category: line.split(' ')[0],
 	number: line.split(' ')[1] ?? null,
-	from: 'Berlin Hbf',
 	to: 'Koeln Hbf',
-	fromExtId: '8011160',
 	toExtId: '8000207',
 	departure: '2026-08-20T08:00:00+02:00',
 	arrival: '2026-08-20T13:00:00+02:00',
-	fromPlatform: null,
-	toPlatform: null,
-	fromPlatformActual: null,
-	toPlatformActual: null,
-	departureRealtime: null,
-	arrivalRealtime: null,
-	samePlatformAfter: false,
-	direction: null,
-	amenities: [],
 	operator,
-	occupancy: null,
-	cancelled: false,
 })
 
 const dbConnection = (price: number, line: string, operator: string | null): Connection => ({
@@ -112,13 +103,13 @@ const dbInterval = (connections: Connection[]): FareInterval => ({
 
 describe('activeOperators', () => {
 	it('keeps every provider that serves the route', () => {
-		const active = activeOperators([provider('a'), provider('b')], BERLIN, KOELN, defaultFareOptions())
+		const active = activeOperators(onRoute([provider('a'), provider('b')]))
 		expect(active.map(entry => entry.provider.id)).toEqual(['a', 'b'])
 	})
 
 	it('drops a provider that does not run this route, without asking it anything', () => {
 		const b = provider('b', { serves: () => null })
-		const active = activeOperators([provider('a'), b], BERLIN, KOELN, defaultFareOptions())
+		const active = activeOperators(onRoute([provider('a'), b]))
 
 		expect(active.map(entry => entry.provider.id)).toEqual(['a'])
 		expect(b.day).not.toHaveBeenCalled()
@@ -126,13 +117,13 @@ describe('activeOperators', () => {
 
 	it('drops a provider that cannot price this party', () => {
 		const b = provider('b', { blocks: () => 'party' })
-		const active = activeOperators([provider('a'), b], BERLIN, KOELN, defaultFareOptions())
+		const active = activeOperators(onRoute([provider('a'), b]))
 
 		expect(active.map(entry => entry.provider.id)).toEqual(['a'])
 	})
 
 	it('is empty when the registry is', () => {
-		expect(activeOperators([], BERLIN, KOELN, defaultFareOptions())).toEqual([])
+		expect(activeOperators(onRoute([]))).toEqual([])
 	})
 
 	it('keeps expensive discovery on the opened day until calendar and background are enabled', () => {
@@ -140,15 +131,9 @@ describe('activeOperators', () => {
 			role: 'journey-seller',
 			surfaces: { dayList: true, calendar: false, background: false },
 		})
-		expect(activeOperators(
-			[openedDayOnly], BERLIN, KOELN, defaultFareOptions(), [], 'dayList',
-		)).toHaveLength(1)
-		expect(activeOperators(
-			[openedDayOnly], BERLIN, KOELN, defaultFareOptions(), [], 'calendar',
-		)).toEqual([])
-		expect(activeOperators(
-			[openedDayOnly], BERLIN, KOELN, defaultFareOptions(), [], 'background',
-		)).toEqual([])
+		expect(activeOperators(onRoute([openedDayOnly], defaultFareOptions(), { surface: 'dayList' }))).toHaveLength(1)
+		expect(activeOperators(onRoute([openedDayOnly], defaultFareOptions(), { surface: 'calendar' }))).toEqual([])
+		expect(activeOperators(onRoute([openedDayOnly], defaultFareOptions(), { surface: 'background' }))).toEqual([])
 	})
 })
 
@@ -158,26 +143,26 @@ describe('blockedReason', () => {
 			provider('supports'),
 			provider('family-missing', { blocks: () => 'party' }),
 		]
-		expect(blockedOperators(providers, BERLIN, KOELN, defaultFareOptions())).toEqual([{
+		expect(blockedOperators(onRoute(providers))).toEqual([{
 			providerId: 'family-missing', name: 'family-missing', blocker: 'party', reason: null,
 		}])
 	})
 
 	it('is null while at least one provider can answer', () => {
 		const providers = [provider('a'), provider('b', { blocks: () => 'party' })]
-		expect(blockedReason(providers, BERLIN, KOELN, defaultFareOptions())).toBeNull()
+		expect(blockedReason(onRoute(providers))).toBeNull()
 	})
 
 	it('reports the blocker when everyone who serves the route is blocked', () => {
 		const providers = [provider('a', { blocks: () => 'first-class' })]
-		expect(blockedReason(providers, BERLIN, KOELN, defaultFareOptions())).toBe('first-class')
+		expect(blockedReason(onRoute(providers))).toBe('first-class')
 	})
 
 	it('says nothing when nobody serves the route at all', () => {
 		// Otherwise the UI would offer a fix - "we only compare adults" - for a
 		// route where changing the party changes nothing.
 		const providers = [provider('a', { serves: () => null, blocks: () => 'party' })]
-		expect(blockedReason(providers, BERLIN, KOELN, defaultFareOptions())).toBeNull()
+		expect(blockedReason(onRoute(providers))).toBeNull()
 	})
 })
 
@@ -187,7 +172,7 @@ describe('cheapestPerProvider', () => {
 	it('returns one trip per provider, each their own cheapest', async () => {
 		const a = provider('a', { day: vi.fn(async () => [trip({ price: 40 }), trip({ price: 22 })]) })
 		const b = provider('b', { day: vi.fn(async () => [trip({ price: 31 })]) })
-		const active = activeOperators([a, b], BERLIN, KOELN, options)
+		const active = activeOperators(onRoute([a, b], options))
 
 		const trips = await cheapestPerProvider(active, '2026-08-20', options)
 		expect(trips.map(item => item.price).sort()).toEqual([22, 31])
@@ -199,7 +184,7 @@ describe('cheapestPerProvider', () => {
 		} })])
 		const scanDay = vi.fn(async () => [trip({ price: 22 })])
 		const one = provider('a', { day, scanDay })
-		const active = activeOperators([one], BERLIN, KOELN, options)
+		const active = activeOperators(onRoute([one], options))
 
 		const calendar = await cheapestPerProvider(active, '2026-08-20', options, 'calendar')
 		const background = await cheapestPerProvider(active, '2026-08-20', options, 'background')
@@ -214,7 +199,7 @@ describe('cheapestPerProvider', () => {
 	it('lets the others answer when one provider fails', async () => {
 		const a = provider('a', { day: vi.fn(async () => { throw new Error('down') }) })
 		const b = provider('b', { day: vi.fn(async () => [trip({ price: 19 })]) })
-		const active = activeOperators([a, b], BERLIN, KOELN, options)
+		const active = activeOperators(onRoute([a, b], options))
 
 		const trips = await cheapestPerProvider(active, '2026-08-20', options)
 		expect(trips.map(item => item.price)).toEqual([19])
@@ -222,14 +207,14 @@ describe('cheapestPerProvider', () => {
 
 	it('returns nothing when a provider has no train that day', async () => {
 		const a = provider('a', { day: vi.fn(async () => []) })
-		const active = activeOperators([a], BERLIN, KOELN, options)
+		const active = activeOperators(onRoute([a], options))
 
 		expect(await cheapestPerProvider(active, '2026-08-20', options)).toEqual([])
 	})
 
 	it('keeps an all-failed day unknown instead of calling it no service', async () => {
 		const a = provider('a', { day: vi.fn(async () => { throw new Error('network') }) })
-		const active = activeOperators([a], BERLIN, KOELN, options)
+		const active = activeOperators(onRoute([a], options))
 
 		await expect(cheapestPerProvider(active, '2026-08-20', options)).rejects.toThrow('network')
 	})
@@ -239,7 +224,7 @@ describe('allTrips', () => {
 	it('merges every provider into one list, cheapest first', async () => {
 		const a = provider('a', { day: vi.fn(async () => [trip({ providerId: 'a', price: 40 })]) })
 		const b = provider('b', { day: vi.fn(async () => [trip({ providerId: 'b', price: 12 })]) })
-		const active = activeOperators([a, b], BERLIN, KOELN, defaultFareOptions())
+		const active = activeOperators(onRoute([a, b]))
 
 		const trips = await allTrips(active, '2026-08-20', defaultFareOptions())
 		// One list, not one list per operator - the traveller chooses once.
@@ -253,7 +238,7 @@ describe('allTrips', () => {
 				trip({ providerId: 'a', price: 20, durationMs: 4 * 3600_000, operator: 'quick' }),
 			]),
 		})
-		const active = activeOperators([a], BERLIN, KOELN, defaultFareOptions())
+		const active = activeOperators(onRoute([a]))
 
 		const trips = await allTrips(active, '2026-08-20', defaultFareOptions())
 		expect(trips[0].operator).toBe('quick')
@@ -273,9 +258,7 @@ describe('scanOperatorDays', () => {
 			scanPolicy: { concurrency: 1, spacingMs: 0 },
 			scanDay: vi.fn(async () => [trip({ providerId: 'available', price: 17 })]),
 		})
-		const active = activeOperators(
-			[failed, available], BERLIN, KOELN, defaultFareOptions(), [], 'calendar',
-		)
+		const active = activeOperators(onRoute([failed, available], defaultFareOptions(), { surface: 'calendar' }))
 		const onDay = vi.fn()
 		const onFailure = vi.fn()
 
@@ -306,7 +289,7 @@ describe('scanOperatorDays', () => {
 		const onDay = vi.fn()
 		const onFailure = vi.fn()
 		const days = await scanOperatorDays(
-			activeOperators([pending], BERLIN, KOELN, defaultFareOptions(), [], 'calendar'),
+			activeOperators(onRoute([pending], defaultFareOptions(), { surface: 'calendar' })),
 			['2026-08-20', '2026-08-21'], defaultFareOptions(), { signal, onDay, onFailure },
 		)
 		expect(pending.scanDay).toHaveBeenCalledTimes(1)
@@ -332,7 +315,7 @@ describe('the transfer limit on provider trips', () => {
 	const directOnly: FareOptions = { ...defaultFareOptions(), maxTransfers: 0 }
 	const quick = { concurrency: 1, spacingMs: 0 }
 	const activeWith = (trips: OperatorTrip[], options: FareOptions) => activeOperators(
-		[provider('a', { day: vi.fn(async () => trips) })], BERLIN, KOELN, options,
+		onRoute([provider('a', { day: vi.fn(async () => trips) })], options),
 	)
 
 	it('lists only the departures the search may take', async () => {
@@ -423,7 +406,7 @@ describe('the shipped registry', () => {
 		// shipped city list entirely.
 		const muenchen = station('Muenchen Hbf', 48.1402, 11.5583)
 
-		expect(activeOperators(providers, BERLIN, muenchen, defaultFareOptions())).toEqual([])
+		expect(activeOperators({ ...onRoute(providers), destination: muenchen })).toEqual([])
 		expect(calls).toEqual([])
 	})
 
@@ -451,22 +434,18 @@ describe('switching a provider off', () => {
 	const options = defaultFareOptions()
 
 	it('removes exactly that provider and leaves the others', () => {
-		const active = activeOperators(
-			[provider('a'), provider('b')], BERLIN, KOELN, options, ['a'],
-		)
+		const active = activeOperators(onRoute([provider('a'), provider('b')], options, { hidden: ['a'] }))
 		expect(active.map(entry => entry.provider.id)).toEqual(['b'])
 	})
 
 	it('leaves nothing active when every provider is switched off', () => {
-		const active = activeOperators(
-			[provider('a'), provider('b')], BERLIN, KOELN, options, ['a', 'b'],
-		)
+		const active = activeOperators(onRoute([provider('a'), provider('b')], options, { hidden: ['a', 'b'] }))
 		expect(active).toEqual([])
 	})
 
 	it('never asks a switched-off provider anything', async () => {
 		const a = provider('a')
-		const active = activeOperators([a], BERLIN, KOELN, options, ['a'])
+		const active = activeOperators(onRoute([a], options, { hidden: ['a'] }))
 		await cheapestPerProvider(active, '2026-08-20', options)
 
 		expect(a.day).not.toHaveBeenCalled()
@@ -476,16 +455,14 @@ describe('switching a provider off', () => {
 		// The traveller turned it off; telling them "we only compare adults"
 		// offers a fix for something they already decided.
 		const providers = [provider('a', { blocks: () => 'party' })]
-		expect(blockedReason(providers, BERLIN, KOELN, options, ['a'])).toBeNull()
-		expect(blockedReason(providers, BERLIN, KOELN, options, [])).toBe('party')
+		expect(blockedReason(onRoute(providers, options, { hidden: ['a'] }))).toBeNull()
+		expect(blockedReason(onRoute(providers, options, { hidden: [] }))).toBe('party')
 	})
 
 	it('shows a provider that is not on the hidden list, including a new one', () => {
 		// Stored as what is HIDDEN, so a provider shipped later is visible
 		// without migrating anybody's saved filter.
-		const active = activeOperators(
-			[provider('a'), provider('brand-new')], BERLIN, KOELN, options, ['a'],
-		)
+		const active = activeOperators(onRoute([provider('a'), provider('brand-new')], options, { hidden: ['a'] }))
 		expect(active.map(entry => entry.provider.id)).toEqual(['brand-new'])
 	})
 })

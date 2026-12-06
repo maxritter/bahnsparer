@@ -35,7 +35,11 @@ const get = url => JSON.parse(execFileSync('curl', ['-s', '--compressed', '-m', 
 // to a fixed point - the loop below stops when a full pass adds nothing.
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'
 const queries = [...ALPHABET]
-for (const a of ALPHABET) for (const b of 'aeiour') queries.push(a + b)
+for (const a of ALPHABET) {
+	for (const b of 'aeiour') {
+		queries.push(a + b)
+	}
+}
 
 const round4 = n => Math.round(n * 1e4) / 1e4
 const found = new Map()
@@ -48,12 +52,20 @@ for (const q of queries) {
 		console.error(`  ! ${q}: ${error.message}`)
 		continue
 	}
-	if (!Array.isArray(rows)) continue
+	if (!Array.isArray(rows)) {
+		continue
+	}
 	for (const row of rows) {
-		if (row?.has_train_station !== true) continue
-		if (!row.id || !row.name) continue
+		if (row?.has_train_station !== true) {
+			continue
+		}
+		if (!row.id || !row.name) {
+			continue
+		}
 		const loc = row.location ?? {}
-		if (typeof loc.lat !== 'number' || typeof loc.lon !== 'number') continue
+		if (typeof loc.lat !== 'number' || typeof loc.lon !== 'number') {
+			continue
+		}
 		if (!found.has(row.id)) {
 			// 4 decimals is ~11 m, far finer than the 15 km the gate matches on,
 			// and the runner ships this whole table on every event.
@@ -82,7 +94,9 @@ function unescapeName (value) {
 // The repo is ASCII-only, so umlauts are escaped rather than written literally.
 const ascii = value => [...value].map(char => {
 	const code = char.codePointAt(0)
-	if (code < 128) return char === "'" || char === '\\' ? `\\${char}` : char
+	if (code < 128) {
+		return char === "'" || char === '\\' ? `\\${char}` : char
+	}
 	return `\\u${code.toString(16).padStart(4, '0')}`
 }).join('')
 
@@ -112,4 +126,6 @@ ${cities.map(c => `\t{ id: '${c.id}', name: '${ascii(c.name)}', lat: ${c.lat}, l
 
 writeFileSync(OUT, body)
 console.log(`wrote ${cities.length} cities to ${OUT}`)
-if (lost.length) console.log(`  ! ${lost.length} city/cities present before and missing now: ${lost.join(', ')}`)
+if (lost.length) {
+	console.log(`  ! ${lost.length} city/cities present before and missing now: ${lost.join(', ')}`)
+}

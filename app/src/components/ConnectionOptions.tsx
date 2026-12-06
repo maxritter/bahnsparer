@@ -39,9 +39,9 @@ export const ConnectionOptions = ({
 	}
 	return (
 		<div className="connection-options">
-			{active.length > 0 && <div className="chips" role="group" aria-label="Aktive Ergebnisfilter">
+			{active.length > 0 && <fieldset className="chips" aria-label="Aktive Ergebnisfilter">
 				{active.map(entry => <button key={entry.key} type="button" className="chip-button" aria-label={`${entry.label} aufheben`} onClick={() => onFilters(entry.without)}>{entry.label} <CloseIcon /></button>)}
-			</div>}
+			</fieldset>}
 			<SearchOptions section="common" options={options} api={api} onChange={onOptions} />
 			<FilterFields
 				filters={filters} operators={operators} onChange={onFilters}

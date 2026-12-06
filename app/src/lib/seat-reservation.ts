@@ -4,12 +4,18 @@ import { sellerExplicitInstant } from './seller-request.js'
 
 const RESERVABLE_CATEGORIES = new Set(['ICE', 'IC', 'EC', 'RJ', 'RJX'])
 
+const isReservableTrain = (train: Leg): boolean =>
+	train.product !== 'WALK' && Boolean(train.number) &&
+	RESERVABLE_CATEGORIES.has(train.category ?? '')
+
+const hasStationIds = (train: Leg): boolean => Boolean(train.fromExtId) && Boolean(train.toExtId)
+
 const requestFor = (train: Leg, firstClass: boolean): ReservationRequest | null => {
 	const departure = sellerExplicitInstant(train.departure)
 	const arrival = sellerExplicitInstant(train.arrival)
-	if (train.product === 'WALK' || !train.category || !train.number ||
-		!RESERVABLE_CATEGORIES.has(train.category) ||
-		!train.fromExtId || !train.toExtId || !departure || !arrival) return null
+	if (!isReservableTrain(train) || !hasStationIds(train) || !departure || !arrival) {
+		return null
+	}
 	return { train: { ...train, departure, arrival }, firstClass, seats: 1 }
 }
 
@@ -25,11 +31,15 @@ export const seatReservationRequests = (
 	connection: Connection | null,
 	firstClass: boolean,
 ): ReservationRequest[] => {
-	if (!connection || connection.cancelled) return []
+	if (!connection || connection.cancelled) {
+		return []
+	}
 	const requests: ReservationRequest[] = []
 	for (const train of connection.legs) {
 		const request = requestFor(train, firstClass)
-		if (request) requests.push(request)
+		if (request) {
+			requests.push(request)
+		}
 	}
 	return requests
 }
@@ -39,8 +49,12 @@ export const seatReservationRequest = (
 	connection: Connection | null,
 	firstClass: boolean,
 ): ReservationRequest | null => {
-	if (!connection || connection.changes !== 0) return null
+	if (connection?.changes !== 0) {
+		return null
+	}
 	const trains = connection.legs.filter(part => part.product !== 'WALK')
-	if (trains.length !== 1) return null
+	if (trains.length !== 1) {
+		return null
+	}
 	return seatReservationRequests(connection, firstClass)[0] ?? null
 }

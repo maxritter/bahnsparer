@@ -59,26 +59,35 @@ export const dbConnected = (status: DbImportStatus): boolean =>
 
 /** "max@example.com \u00b7 verbunden" - the DB row's value on the overview and the card. */
 export const dbStatusLine = (status: DbImportStatus): string => {
-	if (!dbConnected(status)) return 'nicht verbunden'
+	if (!dbConnected(status)) {
+		return 'nicht verbunden'
+	}
 	return status.identity ? `${status.identity} \u00b7 verbunden` : 'verbunden'
 }
 
 /** "an \u00b7 zuletzt 18.08.2026, 09:12" / "aus" - the iCloud row's value. */
 export const iCloudStatusLine = (status: ICloudSyncStatus): string => {
-	if (!status.enabled) return 'aus'
+	if (!status.enabled) {
+		return 'aus'
+	}
 	return status.lastSyncedAt === null ? 'an' : `an \u00b7 zuletzt ${syncTime(status.lastSyncedAt)}`
 }
 
+const I_CLOUD_PHASE_TEXT: Partial<Record<ICloudSyncPhase, string>> = {
+	checking: 'iCloud wird gepr\u00fcft \u2026',
+	merging: 'Daten werden zusammengef\u00fchrt \u2026',
+	syncing: 'Wird synchronisiert \u2026',
+	unavailable: 'iCloud ist auf diesem Ger\u00e4t nicht verf\u00fcgbar. Pr\u00fcfe iCloud in den Systemeinstellungen.',
+	error: 'Gerade nicht synchronisiert. \u00c4nderungen bleiben auf diesem Ger\u00e4t und werden sp\u00e4ter erneut versucht.',
+}
+
 const iCloudStateText = (status: ICloudSyncStatus): string | null => {
-	if (status.message) return status.message
-	if (status.phase === 'checking') return 'iCloud wird gepr\u00fcft \u2026'
-	if (status.phase === 'merging') return 'Daten werden zusammengef\u00fchrt \u2026'
-	if (status.phase === 'syncing') return 'Wird synchronisiert \u2026'
-	if (status.phase === 'unavailable') {
-		return 'iCloud ist auf diesem Ger\u00e4t nicht verf\u00fcgbar. Pr\u00fcfe iCloud in den Systemeinstellungen.'
+	if (status.message) {
+		return status.message
 	}
-	if (status.phase === 'error') {
-		return 'Gerade nicht synchronisiert. \u00c4nderungen bleiben auf diesem Ger\u00e4t und werden sp\u00e4ter erneut versucht.'
+	const phaseText = I_CLOUD_PHASE_TEXT[status.phase]
+	if (phaseText) {
+		return phaseText
 	}
 	if (status.enabled && status.lastSyncedAt !== null) {
 		return `Synchronisiert \u00b7 zuletzt ${syncTime(status.lastSyncedAt)}`
@@ -126,7 +135,7 @@ const ICloudSettings = ({
 					onChange={onEnable}
 				/>
 				<span>
-					iCloud-Sync
+					{'iCloud-Sync'}
 					<span className="caption">
 						Preisalarme, Fahrten, Routen und Sucheinstellungen &ndash; privat in deiner iCloud
 					</span>
@@ -281,7 +290,9 @@ const DbSettings = ({
 export const SyncSettings = ({
 	platform, iCloud, db, onEnableICloud, onRetryICloud, onDbLogin, onDbRefresh, onDbLogout, bahnBonus, accountContent,
 }: SyncSettingsProps): React.JSX.Element | null => {
-	if (platform === 'web') return null
+	if (platform === 'web') {
+		return null
+	}
 	return (
 		<div className="settings-panel sync-settings">
 			<DbSettings

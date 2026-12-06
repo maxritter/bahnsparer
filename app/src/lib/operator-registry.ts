@@ -27,12 +27,20 @@ import type { EuropeanSleeperExactBookingResolver } from './seller-european-slee
 import type { MavExactBookingResolver } from './seller-mav.js'
 import type { PkpExactBookingResolver } from './seller-pkp.js'
 import type { SnalltagetExactBookingResolver } from './seller-snalltaget.js'
-import { runPool } from './throttle.js'
+import type { ActiveOperator } from './operator-registry-scan.js'
 import {
-	cacheDays, cheapestTrip, operatorSupportsSurface,
-	type OperatorProvider, type OperatorSurface, type OperatorTrip,
+	cacheDays, operatorSupportsSurface,
+	type OperatorProvider, type OperatorSurface,
 } from './operators.js'
-import type { Connection, FareInterval, FareOptions, Station, Transport } from './types.js'
+import type { FareOptions, Station, Transport } from './types.js'
+
+export {
+	connectionMatchesHiddenOperator, connectionMatchesProvider, filterHiddenOperatorIntervals,
+} from './operator-registry-intervals.js'
+export {
+	allTrips, cheapestPerProvider, scanOperatorDays,
+	type ActiveOperator, type OperatorDayScanOptions,
+} from './operator-registry-scan.js'
 
 export interface OperatorRegistryOptions {
 	europeanSleeperBooking?: EuropeanSleeperExactBookingResolver | null
@@ -44,6 +52,8 @@ export interface OperatorRegistryOptions {
 	rates?: EcbRateProvider
 }
 
+const JOURNEY_SELLER = 'journey-seller'
+
 /** Installed-app provider catalogue shown in Profile before a route is selected. */
 export const OPERATOR_SETTINGS_CATALOG = [
 	{ id: FLIX_ID, name: 'FlixTrain', role: 'operator' },
@@ -53,9 +63,9 @@ export const OPERATOR_SETTINGS_CATALOG = [
 	{ id: GOVOLTA_ID, name: 'GoVolta', role: 'operator' },
 	{ id: EUROPEAN_SLEEPER_OPERATOR_ID, name: 'European Sleeper', role: 'operator' },
 	{ id: SNALLTAGET_OPERATOR_ID, name: 'Sn\u00e4llt\u00e5get', role: 'operator' },
-	{ id: MAV_OPERATOR_ID, name: 'M\u00c1V', role: 'journey-seller' },
-	{ id: PKP_OPERATOR_ID, name: 'PKP Intercity', role: 'journey-seller' },
-	{ id: CD_OPERATOR_ID, name: '\u010cD', role: 'journey-seller' },
+	{ id: MAV_OPERATOR_ID, name: 'M\u00c1V', role: JOURNEY_SELLER },
+	{ id: PKP_OPERATOR_ID, name: 'PKP Intercity', role: JOURNEY_SELLER },
+	{ id: CD_OPERATOR_ID, name: '\u010cD', role: JOURNEY_SELLER },
 ] as const satisfies ReadonlyArray<Pick<OperatorProvider, 'id' | 'name' | 'role'>>
 
 export const createOperators = (
@@ -107,12 +117,6 @@ export const createOperators = (
 	}),
 ]
 
-/** A provider paired with the route handle it resolved for this search. */
-export interface ActiveOperator {
-	provider: OperatorProvider
-	route: ReturnType<OperatorProvider['serves']> & object
-}
-
 export interface BlockedOperator {
 	providerId: string
 	name: string
@@ -120,73 +124,32 @@ export interface BlockedOperator {
 	reason: string | null
 }
 
-/** Whether DB names one of this provider's trains anywhere in the connection. */
-export const connectionMatchesProvider = (
-	connection: Connection,
-	provider: OperatorProvider,
-): boolean => provider.role !== 'journey-seller' && provider.matchesLeg !== undefined &&
-	connection.legs.some(leg => provider.matchesLeg?.(leg) === true)
-
-/** Whether the connection belongs to a provider the traveller switched off. */
-export const connectionMatchesHiddenOperator = (
-	connection: Connection,
-	providers: readonly OperatorProvider[],
-	hidden: readonly string[],
-): boolean => hidden.length > 0 && providers.some(provider =>
-	hidden.includes(provider.id) && connectionMatchesProvider(connection, provider))
-
-/**
- * Removes DB-listed trains sold by a hidden provider and rebuilds each headline.
- *
- * DB can return FlixTrain inside its own fare response. A provider switch must
- * therefore filter both the provider adapter and those DB rows. Rebuilding the
- * interval headline is essential: leaving DB's original 9.99 EUR headline
- * behind after its Flix connection was removed would still let that hidden fare
- * price a calendar cell or a background watch.
- */
-export const filterHiddenOperatorIntervals = (
-	intervals: readonly FareInterval[],
-	providers: readonly OperatorProvider[],
-	hidden: readonly string[],
-): FareInterval[] => {
-	if (hidden.length === 0) return [...intervals]
-
-	const rebuilt = intervals.map(interval => {
-		const connections = interval.connections.filter(connection =>
-			!connectionMatchesHiddenOperator(connection, providers, hidden))
-		const priced = connections.filter((connection): connection is Connection & { price: number } =>
-			typeof connection.price === 'number')
-		const complete = priced.filter(connection => !connection.hasPartialPrice)
-		const candidates = complete.length > 0 ? complete : priced
-		const best = candidates.reduce<(Connection & { price: number }) | null>(
-			(current, connection) => current === null || connection.price < current.price ? connection : current,
-			null,
-		)
-		return {
-			...interval,
-			connections,
-			price: best?.price ?? null,
-			partial: best?.hasPartialPrice === true,
-			isBest: false,
-		}
-	})
-
-	const complete = rebuilt.filter(interval => interval.price !== null && !interval.partial)
-	const candidates = complete.length > 0
-		? complete
-		: rebuilt.filter(interval => interval.price !== null)
-	const bestPrice = candidates.reduce<number | null>(
-		(current, interval) => current === null || (interval.price as number) < current
-			? interval.price
-			: current,
-		null,
-	)
-	return rebuilt.map(interval => ({
-		...interval,
-		isBest: bestPrice !== null && interval.price === bestPrice &&
-			(complete.length === 0 || !interval.partial),
-	}))
+/** One route question to the registry: who could price this party, here, on this surface. */
+export interface OperatorQuery {
+	providers: readonly OperatorProvider[]
+	origin: Station
+	destination: Station
+	options: FareOptions
+	/**
+	 * Provider ids the traveller switched off. None when omitted.
+	 *
+	 * Applied HERE rather than at each surface, because this is the one place
+	 * every surface already asks - the calendar markers, the day list, the
+	 * summary check and the background run all go silent together, which is the
+	 * only behaviour a switch labelled "off" can honestly have.
+	 */
+	hidden?: readonly string[]
+	/** Every surface when omitted. */
+	surface?: OperatorSurface
 }
+
+/** Providers on this surface that the traveller has not switched off. */
+const considered = (
+	providers: readonly OperatorProvider[],
+	hidden: readonly string[],
+	surface: OperatorSurface | undefined,
+): OperatorProvider[] => providers.filter(provider =>
+	(!surface || operatorSupportsSurface(provider, surface)) && !hidden.includes(provider.id))
 
 /**
  * The providers that serve this route AND can price this party.
@@ -195,196 +158,43 @@ export const filterHiddenOperatorIntervals = (
  * reads the options - which is what lets every surface ask this question before
  * deciding whether to render anything at all.
  */
-export const activeOperators = (
-	providers: OperatorProvider[],
-	origin: Station,
-	destination: Station,
-	options: FareOptions,
-	/**
-	 * Provider ids the traveller switched off.
-	 *
-	 * Applied HERE rather than at each surface, because this is the one function
-	 * every surface already asks - the calendar markers, the day list, the
-	 * summary check and the background run all go silent together, which is the
-	 * only behaviour a switch labelled "off" can honestly have.
-	 */
-	hidden: readonly string[] = [],
-	surface?: OperatorSurface,
-): ActiveOperator[] => {
+export const activeOperators = (query: OperatorQuery): ActiveOperator[] => {
+	const { providers, origin, destination, options, hidden = [], surface } = query
 	const active: ActiveOperator[] = []
-	for (const provider of providers) {
-		if (surface && !operatorSupportsSurface(provider, surface)) continue
-		if (hidden.includes(provider.id)) continue
-		if (provider.blocks(options) !== null) continue
+	for (const provider of considered(providers, hidden, surface)) {
+		if (provider.blocks(options) !== null) {
+			continue
+		}
 		const route = provider.serves(origin, destination)
-		if (!route) continue
-		active.push({ provider, route })
+		if (route) {
+			active.push({ provider, route })
+		}
 	}
 	return active
 }
 
 /** Providers on this route that cannot price the selected party or class. */
-export const blockedOperators = (
-	providers: OperatorProvider[],
-	origin: Station,
-	destination: Station,
-	options: FareOptions,
-	hidden: readonly string[] = [],
-	surface?: OperatorSurface,
-): BlockedOperator[] => {
+export const blockedOperators = (query: OperatorQuery): BlockedOperator[] => {
+	const { providers, origin, destination, options, hidden = [], surface } = query
 	const blocked: BlockedOperator[] = []
-	for (const provider of providers) {
-		if (surface && !operatorSupportsSurface(provider, surface)) continue
-		if (hidden.includes(provider.id) || !provider.serves(origin, destination)) continue
-		const blocker = provider.blocks(options)
-		if (blocker !== null) blocked.push({
-			providerId: provider.id,
-			name: provider.name,
-			blocker,
-			reason: provider.blockReason?.(options, blocker) ?? null,
-		})
+	for (const provider of considered(providers, hidden, surface)) {
+		const blocker = provider.serves(origin, destination) ? provider.blocks(options) : null
+		if (blocker !== null) {
+			blocked.push({
+				providerId: provider.id,
+				name: provider.name,
+				blocker,
+				reason: provider.blockReason?.(options, blocker) ?? null,
+			})
+		}
 	}
 	return blocked
 }
 
 /** Why nobody could be compared, when nobody could. Null if someone can. */
-export const blockedReason = (
-	providers: OperatorProvider[],
-	origin: Station,
-	destination: Station,
-	options: FareOptions,
-	hidden: readonly string[] = [],
-	surface?: OperatorSurface,
-): 'party' | 'first-class' | null => {
-	if (activeOperators(providers, origin, destination, options, hidden, surface).length > 0) return null
-	return blockedOperators(providers, origin, destination, options, hidden, surface)[0]?.blocker ?? null
-}
-
-/**
- * Whether the search may take this trip at all.
- *
- * The transfer limit is a SEARCH option, so it binds every provider the same
- * way it binds DB - and DB applies it server-side, so nothing local ever
- * filtered a provider's answer. Reported 2026-09-02, Coburg -> Berlin
- * Suedkreuz, "nur Direktverbindungen": DB returned three direct ICEs, Flix
- * returned "DB Regio + FlixTrain" with one change at 27,98 EUR, and that fare
- * priced every day of the calendar. Applied here, once, because this is the
- * one module every surface - calendar, day list, summary, background run -
- * already goes through; an adapter that forgot the rule would otherwise be
- * the bug all over again.
- */
-const withinTransferLimit = (trip: OperatorTrip, options: FareOptions): boolean =>
-	options.maxTransfers === null || trip.changes <= options.maxTransfers
-
-/**
- * One day priced at every active provider, cheapest trip per provider.
- * Providers are asked in parallel; one failing does not silence the others.
- */
-export const cheapestPerProvider = async (
-	active: ActiveOperator[],
-	isoDay: string,
-	options: FareOptions,
-	surface: OperatorSurface = 'dayList',
-): Promise<OperatorTrip[]> => {
-	const results = await Promise.all(active.map(async ({ provider, route }) => {
-		try {
-			const load = surface === 'dayList' || !provider.scanDay
-				? provider.day.bind(provider)
-				: provider.scanDay.bind(provider)
-			const trips = (await load(route, isoDay, options)).filter(trip => withinTransferLimit(trip, options))
-			return { trip: cheapestTrip(trips), error: null }
-		} catch (error) {
-			return { trip: null, error }
-		}
-	}))
-	const trips: OperatorTrip[] = []
-	for (const result of results) {
-		if (result.trip !== null) trips.push(result.trip)
+export const blockedReason = (query: OperatorQuery): 'party' | 'first-class' | null => {
+	if (activeOperators(query).length > 0) {
+		return null
 	}
-	// An unavailable source is unknown, not evidence that no train runs. Keep a
-	// successful provider usable, but never turn an all-failed day into `none`.
-	if (trips.length === 0) {
-		const failure = results.find(result => result.error !== null)?.error
-		if (failure !== undefined && failure !== null) throw failure
-	}
-	return trips
-}
-
-/** Every bookable departure from every active provider, cheapest first. */
-export const allTrips = async (
-	active: ActiveOperator[],
-	isoDay: string,
-	options: FareOptions,
-): Promise<OperatorTrip[]> => {
-	const results = await Promise.all(active.map(async ({ provider, route }) => {
-		try {
-			const trips = (await provider.day(route, isoDay, options)).filter(trip => withinTransferLimit(trip, options))
-			return { trips, error: null }
-		} catch (error) {
-			return { trips: [] as OperatorTrip[], error }
-		}
-	}))
-	const trips = results.flatMap(result => result.trips)
-	if (trips.length === 0) {
-		const failure = results.find(result => result.error !== null)?.error
-		if (failure !== undefined && failure !== null) throw failure
-	}
-	return trips.sort((a, b) => (a.price - b.price) || (a.durationMs - b.durationMs))
-}
-
-export interface OperatorDayScanOptions {
-	/** Reject a trip that does not cover the exact requested endpoints. */
-	accept?: (trip: OperatorTrip) => boolean
-	/** Fires whenever a provider becomes the cheapest known answer for that day. */
-	onDay?: (isoDay: string, trip: OperatorTrip) => void
-	/** A rejected provider/day remains unknown and may be retried by the caller. */
-	onFailure?: (isoDay: string, providerId: string) => void
-	signal?: { aborted: boolean }
-	/** Caller default for providers without a measured host-specific lane. */
-	defaultPolicy?: { concurrency: number, spacingMs: number }
-}
-
-/**
- * Read every requested day independently of whether DB returned a fare.
- *
- * Each host owns its pacing lane. That lets M\u00c1V and European Sleeper fill
- * alongside one another while SNCF keeps the measured 12-second session gap.
- * A failed provider/day stays unknown and cannot erase a complete answer from
- * another provider.
- */
-export const scanOperatorDays = async (
-	active: ActiveOperator[],
-	isoDays: readonly string[],
-	options: FareOptions,
-	{
-		accept = () => true,
-		onDay,
-		onFailure,
-		signal,
-		defaultPolicy = { concurrency: 1, spacingMs: 1_000 },
-	}: OperatorDayScanOptions = {},
-): Promise<Record<string, OperatorTrip>> => {
-	const bestByDay: Record<string, OperatorTrip> = {}
-	await Promise.all(active.map(async ({ provider, route }) => {
-		const load = provider.scanDay?.bind(provider) ?? provider.day.bind(provider)
-		const policy = provider.scanPolicy ?? defaultPolicy
-		await runPool(isoDays.map(isoDay => async () => {
-			if (signal?.aborted) return
-			let trips: OperatorTrip[]
-			try {
-				trips = await load(route, isoDay, options)
-			} catch {
-				if (!signal?.aborted) onFailure?.(isoDay, provider.id)
-				return
-			}
-			if (signal?.aborted) return
-			const best = cheapestTrip(trips.filter(trip => withinTransferLimit(trip, options) && accept(trip)))
-			if (!best) return
-			const current = bestByDay[isoDay]
-			if (current && cheapestTrip([current, best]) === current) return
-			bestByDay[isoDay] = best
-			onDay?.(isoDay, best)
-		}), policy)
-	}))
-	return bestByDay
+	return blockedOperators(query)[0]?.blocker ?? null
 }

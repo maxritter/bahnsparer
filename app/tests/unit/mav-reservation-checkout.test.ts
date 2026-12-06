@@ -10,9 +10,12 @@ const context = (): MavReservationBookingContext => ({
 	sessionId: '7ced8f41-e278-44d6-a209-7f0626d46f69',
 	request: {
 		train: {
-			line: 'RJX 60', category: 'RJX', number: '60', from: 'Budapest-Keleti', to: 'Wien Hbf',
-			fromExtId: '5500003', toExtId: '8103000',
+			line: 'RJX 60', product: 'EC_IC', category: 'RJX', number: '60', from: 'Budapest-Keleti', to: 'Wien Hbf',
+			fromExtId: '5500003', toExtId: '8103000', fromUic: null, toUic: null,
 			departure: '2026-09-07T07:30:00+02:00', arrival: '2026-09-07T10:20:00+02:00',
+			fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
+			departureRealtime: null, arrivalRealtime: null, samePlatformAfter: false,
+			direction: null, amenities: [], occupancy: null, cancelled: false,
 		},
 		firstClass: false, seats: 1,
 	},

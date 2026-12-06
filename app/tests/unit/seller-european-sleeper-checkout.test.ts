@@ -159,7 +159,7 @@ describe('European Sleeper automatic checkout', () => {
 		expect(fareScript).toContain('"fareName":"Easy Night"')
 		expect(fareScript).toContain('"totalEur":99.99')
 		const executeFare = new Function('window', 'sessionStorage', 'document', 'setTimeout', fareScript)
-		let scheduled: (() => void) | null = null
+		const timer: { scheduled: (() => void) | null } = { scheduled: null }
 		const fareWindow: {
 			mobileApp: { postMessage: (message: unknown) => void }
 			__bahnsparerEuropeanSleeperReady?: boolean
@@ -168,10 +168,10 @@ describe('European Sleeper automatic checkout', () => {
 			fareWindow,
 			{ getItem: (key: string) => values.get(key) ?? null },
 			{ body: { textContent: `Easy Night \u20ac${context().totalEur.toFixed(2)}` } },
-			(callback: () => void) => { scheduled = callback; return 0 },
+			(callback: () => void) => { timer.scheduled = callback; return 0 },
 		)
 		await new Promise(resolve => setTimeout(resolve, 20))
-		scheduled?.()
+		timer.scheduled?.()
 		expect(messages).toEqual([{
 			detail: { kind: 'bahnsparer-seller-ready', providerId: 'european-sleeper' },
 		}])

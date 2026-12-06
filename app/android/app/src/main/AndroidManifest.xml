@@ -12,10 +12,10 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
         <!--
-          `density` in configChanges is Capacitor 8's addition. Without it a
-          display-density change counts as an unhandled configuration change,
-          Android recreates the activity, and the WebView reloads - which throws
-          away the search the traveller is in the middle of.
+            `density` in configChanges is Capacitor 8's addition. Without it a
+            display-density change counts as an unhandled configuration change,
+            Android recreates the activity, and the WebView reloads - which throws
+            away the search the traveller is in the middle of.
         -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
@@ -38,18 +38,18 @@
             </intent-filter>
 
             <!--
-              Where a tapped price alert lands.
+                Where a tapped price alert lands.
 
-              @capacitor/background-runner posts every alert fired while the app
-              is closed, and sets the notification's content intent to an
-              IMPLICIT intent with this exact action, scoped to our package
-              (Notifications.kt). Without a filter for it Android resolves the
-              tap to nothing and the app never opens - measured on a Pixel 7a,
-              API 37. The leading dot is the plugin's literal action string, not
-              a package-relative name.
+                @capacitor/background-runner posts every alert fired while the app
+                is closed, and sets the notification's content intent to an
+                IMPLICIT intent with this exact action, scoped to our package
+                (Notifications.kt). Without a filter for it Android resolves the
+                tap to nothing and the app never opens - measured on a Pixel 7a,
+                API 37. The leading dot is the plugin's literal action string, not
+                a package-relative name.
 
-              MainActivity turns the intent into a local-notification tap from
-              here on; see the comment there.
+                MainActivity turns the intent into a local-notification tap from
+                here on; see the comment there.
             -->
             <intent-filter>
                 <action android:name=".NOTIFICATION_CLICKED" />
@@ -57,18 +57,18 @@
             </intent-filter>
 
             <!--
-              Puts Bahnsparer in the share sheet for plain text.
+                Puts Bahnsparer in the share sheet for plain text.
 
-              bahn.de's own pages and the DB apps share a journey as text with a
-              link in it. Receiving that here saves the traveller copying the
-              link, switching apps and pasting it into the search form - which
-              is the only way to import one today.
+                bahn.de's own pages and the DB apps share a journey as text with a
+                link in it. Receiving that here saves the traveller copying the
+                link, switching apps and pasting it into the search form - which
+                is the only way to import one today.
 
-              MainActivity rewrites the ACTION_SEND intent into a
-              `bahnsparer://import` view intent before Capacitor loads, so the
-              WebView sees it through the ordinary appUrlOpen path; see the
-              comment there. A share carrying no bahn.de link is left alone and
-              simply opens the app.
+                MainActivity rewrites the ACTION_SEND intent into a
+                `bahnsparer://import` view intent before Capacitor loads, so the
+                WebView sees it through the ordinary appUrlOpen path; see the
+                comment there. A share carrying no bahn.de link is left alone and
+                simply opens the app.
             -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -78,9 +78,9 @@
         </activity>
 
         <!--
-          In-app DB login for phones without an Auth Tab browser; see
-          DbAccountLoginActivity. Rotation and theme changes must not recreate
-          it, or the half-typed login page reloads.
+            In-app DB login for phones without an Auth Tab browser; see
+            DbAccountLoginActivity. Rotation and theme changes must not recreate
+            it, or the half-typed login page reloads.
         -->
         <activity
             android:name=".DbAccountLoginActivity"
@@ -109,21 +109,21 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!--
-      Location is NOT ours, and must never reach a release.
+        Location is NOT ours, and must never reach a release.
 
-      @capacitor/background-runner declares all three in its own manifest
-      because it ships a Geolocation API (CapacitorAPI/Geolocation.swift on
-      iOS, the same surface here), and the manifest merger folds them into the
-      app. Nothing in this codebase calls it - no permission is ever requested
-      and no location is ever read.
+        @capacitor/background-runner declares all three in its own manifest
+        because it ships a Geolocation API (CapacitorAPI/Geolocation.swift on
+        iOS, the same surface here), and the manifest merger folds them into the
+        app. Nothing in this codebase calls it - no permission is ever requested
+        and no location is ever read.
 
-      Left in, Play refuses the release until we file a background-location
-      declaration naming a location feature. There is none, so the declaration
-      would be false. It is the same plugin that forced a location purpose
-      string on iOS; see bahnsparer-ios.md.
+        Left in, Play refuses the release until we file a background-location
+        declaration naming a location feature. There is none, so the declaration
+        would be false. It is the same plugin that forced a location purpose
+        string on iOS; see bahnsparer-ios.md.
 
-      Removing them changes no behaviour. Do not "fix" a future Play warning by
-      declaring these instead.
+        Removing them changes no behaviour. Do not "fix" a future Play warning by
+        declaring these instead.
     -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />

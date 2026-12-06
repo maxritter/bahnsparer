@@ -8,7 +8,7 @@
 // `www.bahn.de`'s vehicle-sequence takes plain query parameters, was verified
 // end to end against ICE 604 out of Berlin Hbf the same day, and returns more
 // (the planned platform beside the actual one). `www.bahn.de` is therefore in
-// `vite.config.ts`'s relay allowlist alongside the other two.
+// `vite.config.db-relay.ts`'s relay allowlist alongside the other two.
 //
 // Everything in `bahnsparer-db-api.md` still applies: no CORS on any DB host,
 // so this only works on the native stack (or through the dev relay), and the
@@ -124,38 +124,108 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
 	(typeof value === 'object' && value !== null ? value as Record<string, unknown> : null)
 
 const kindOf = (category: string): WagonKind => {
-	for (const [prefix, kind] of KINDS) if (category.startsWith(prefix)) return kind
+	for (const [prefix, kind] of KINDS) {
+		if (category.startsWith(prefix)) {
+			return kind
+		}
+	}
 	return 'carriage'
+}
+
+const numberOr = <T>(value: unknown, fallback: T): number | T =>
+	(typeof value === 'number' ? value : fallback)
+
+const stringOrNull = (value: unknown): string | null =>
+	(typeof value === 'string' ? value : null)
+
+const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
+
+const parseAmenity = (entry: unknown): WagonAmenity | undefined => {
+	const amenity = asRecord(entry)
+	// Only AVAILABLE counts. Every vehicle carries AIR_CONDITION with status
+	// UNDEFINED and amount 0; rendering that would state a fact DB did not.
+	if (amenity?.status !== 'AVAILABLE' || typeof amenity.type !== 'string') {
+		return undefined
+	}
+	return AMENITIES[amenity.type]
+}
+
+const parseAmenities = (raw: unknown): WagonAmenity[] => {
+	const amenities: WagonAmenity[] = []
+	for (const entry of asArray(raw)) {
+		const mapped = parseAmenity(entry)
+		if (mapped && !amenities.includes(mapped)) {
+			amenities.push(mapped)
+		}
+	}
+	return amenities
 }
 
 const parseWagon = (raw: unknown): Wagon | null => {
 	const vehicle = asRecord(raw)
 	const type = asRecord(vehicle?.type)
-	const position = asRecord(vehicle?.platformPosition)
-	if (!vehicle || !type) return null
-
-	const amenities: WagonAmenity[] = []
-	for (const entry of Array.isArray(vehicle.amenities) ? vehicle.amenities : []) {
-		const amenity = asRecord(entry)
-		// Only AVAILABLE counts. Every vehicle carries AIR_CONDITION with status
-		// UNDEFINED and amount 0; rendering that would state a fact DB did not.
-		if (amenity?.status !== 'AVAILABLE') continue
-		const mapped = AMENITIES[String(amenity.type)]
-		if (mapped && !amenities.includes(mapped)) amenities.push(mapped)
+	if (!vehicle || !type) {
+		return null
 	}
+	const position = asRecord(vehicle.platformPosition)
 
 	return {
-		number: typeof vehicle.wagonIdentificationNumber === 'number'
-			? vehicle.wagonIdentificationNumber
-			: null,
-		sector: typeof position?.sector === 'string' ? position.sector : null,
-		start: typeof position?.start === 'number' ? position.start : 0,
-		end: typeof position?.end === 'number' ? position.end : 0,
+		number: numberOr(vehicle.wagonIdentificationNumber, null),
+		sector: stringOrNull(position?.sector),
+		start: numberOr(position?.start, 0),
+		end: numberOr(position?.end, 0),
 		firstClass: type.hasFirstClass === true,
 		economyClass: type.hasEconomyClass === true,
-		kind: kindOf(String(type.category ?? '')),
-		amenities,
+		kind: kindOf(typeof type.category === 'string' ? type.category : ''),
+		amenities: parseAmenities(vehicle.amenities),
 		closed: vehicle.status === 'CLOSED',
+	}
+}
+
+const parseJsonRecord = (text: string): Record<string, unknown> | null => {
+	try {
+		return asRecord(JSON.parse(text))
+	} catch {
+		return null
+	}
+}
+
+const parseWagons = (groups: unknown[]): Wagon[] => groups
+	.flatMap(group => asArray(asRecord(group)?.vehicles))
+	.map(parseWagon)
+	.filter((wagon): wagon is Wagon => wagon !== null)
+	// `groups` is one entry per coupled unit, and nothing states that DB
+	// orders the groups along the platform - only that the vehicles inside
+	// one are ordered (measured: sectors G, F, D, B against ascending
+	// metres). Sorting on the metres is what makes `wagons` actually be
+	// the platform order the type promises, so the sector row underneath
+	// cannot end up telling the traveller the wrong end of the platform.
+	.sort((left, right) => left.start - right.start)
+
+const coachSequenceOf = (body: Record<string, unknown>, wagons: Wagon[]): CoachSequence => {
+	const platform = stringOrNull(body.departurePlatform)
+	const planned = stringOrNull(body.departurePlatformSchedule)
+	return {
+		platform,
+		plannedPlatform: planned,
+		platformChanged: platform !== null && planned !== null && platform !== planned,
+		wagons,
+	}
+}
+
+/**
+ * The answer for one response body, and whether it is a stable fact worth
+ * caching. Unreadable bodies are not cached; an empty carriage list is.
+ */
+const readSequence = (text: string): { value: CoachSequence | null, cacheable: boolean } => {
+	const body = parseJsonRecord(text)
+	if (!body || !Array.isArray(body.groups)) {
+		return { value: null, cacheable: false }
+	}
+	const wagons = parseWagons(body.groups)
+	return {
+		value: wagons.length === 0 ? null : coachSequenceOf(body, wagons),
+		cacheable: true,
 	}
 }
 
@@ -180,7 +250,9 @@ export const createWagenreihungApi = ({ transport }: { transport: Transport }): 
 	const sequence = async (request: SequenceRequest): Promise<CoachSequence | null> => {
 		const url = vehicleSequenceUrl(request)
 		const hit = cache.get(url)
-		if (hit !== undefined) return hit
+		if (hit !== undefined) {
+			return hit
+		}
 
 		const response = await transport({
 			url,
@@ -192,52 +264,17 @@ export const createWagenreihungApi = ({ transport }: { transport: Transport }): 
 		// else non-200 is treated the same way, because the companion has a
 		// journey to render either way.
 		if (response.status !== 200) {
-			if (response.status === 404) cache.set(url, null)
+			if (response.status === 404) {
+				cache.set(url, null)
+			}
 			return null
 		}
 
-		let parsed: unknown
-		try {
-			parsed = JSON.parse(response.body)
-		} catch {
-			return null
+		const { value, cacheable } = readSequence(response.body)
+		if (cacheable) {
+			cache.set(url, value)
 		}
-
-		const body = asRecord(parsed)
-		const groups = body?.groups
-		if (!Array.isArray(groups)) return null
-
-		const wagons = groups
-			.flatMap(group => {
-				const vehicles = asRecord(group)?.vehicles
-				return Array.isArray(vehicles) ? vehicles : []
-			})
-			.map(parseWagon)
-			.filter((wagon): wagon is Wagon => wagon !== null)
-			// `groups` is one entry per coupled unit, and nothing states that DB
-			// orders the groups along the platform - only that the vehicles inside
-			// one are ordered (measured: sectors G, F, D, B against ascending
-			// metres). Sorting on the metres is what makes `wagons` actually be
-			// the platform order the type promises, so the sector row underneath
-			// cannot end up telling the traveller the wrong end of the platform.
-			.sort((left, right) => left.start - right.start)
-		if (wagons.length === 0) {
-			cache.set(url, null)
-			return null
-		}
-
-		const platform = typeof body?.departurePlatform === 'string' ? body.departurePlatform : null
-		const planned = typeof body?.departurePlatformSchedule === 'string'
-			? body.departurePlatformSchedule
-			: null
-		const result: CoachSequence = {
-			platform,
-			plannedPlatform: planned,
-			platformChanged: platform !== null && planned !== null && platform !== planned,
-			wagons,
-		}
-		cache.set(url, result)
-		return result
+		return value
 	}
 
 	return { sequence }

@@ -2,6 +2,10 @@ import { X509Certificate } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 
 import { asc } from './asc.mjs'
+import {
+	CLOCK_SKEW_MS, READ_BACK_ATTEMPTS, READ_BACK_DELAY_MS, createdWithin, isProtectedProfileIntact,
+	isValidSnapshot, normalizeSerial,
+} from './asc-certificates-rules.mjs'
 
 // Break-glass cleanup for historical API-created development certificates.
 // The normal release archives unsigned and must never call or mutate through
@@ -18,11 +22,11 @@ const PROTECTED_PROFILES = new Map([
 	['UG44PUN99B', 'Bahnsparer iPad Development 2026-08-18'],
 ])
 
-const normalizeSerial = serial => String(serial).replaceAll(':', '').toUpperCase()
-
 const requireValue = (value, name) => {
 	const result = value?.trim()
-	if (!result) throw new Error(`${name} is required`)
+	if (!result) {
+		throw new Error(`${name} is required`)
+	}
 	return result
 }
 
@@ -52,7 +56,9 @@ export const validateOldCiCertificate = (
 	cutoff,
 	resolveValidFrom = certificateValidFrom,
 ) => {
-	if (!Number.isFinite(cutoff.getTime())) throw new Error('certificate cutoff is invalid')
+	if (!Number.isFinite(cutoff.getTime())) {
+		throw new TypeError('certificate cutoff is invalid')
+	}
 	const attributes = validateCiCertificateIdentity(certificate, expectedId)
 	if (normalizeSerial(attributes.serialNumber) !== normalizeSerial(expectedSerial)) {
 		throw new Error(`${expectedId} serial number does not match`)
@@ -73,19 +79,16 @@ export const validateNewCiCertificate = (
 ) => {
 	const attributes = validateCiCertificateIdentity(certificate, expectedId)
 	const serial = normalizeSerial(attributes.serialNumber)
-	if (!/^[0-9A-F]{32}$/.test(serial)) throw new Error(`${expectedId} has an invalid serial number`)
+	if (!/^[0-9A-F]{32}$/.test(serial)) {
+		throw new Error(`${expectedId} has an invalid serial number`)
+	}
 	const capturedTime = capturedAt.getTime()
 	const currentTime = now.getTime()
 	if (!Number.isFinite(capturedTime) || !Number.isFinite(currentTime)) {
-		throw new Error('certificate snapshot time is invalid')
+		throw new TypeError('certificate snapshot time is invalid')
 	}
 	const validFrom = resolveValidFrom(certificate)
-	const clockSkew = 5 * 60 * 1_000
-	if (
-		!Number.isFinite(validFrom.getTime()) ||
-		validFrom.getTime() < capturedTime - clockSkew ||
-		validFrom.getTime() > currentTime + clockSkew
-	) {
+	if (!createdWithin(validFrom, capturedTime, currentTime)) {
 		throw new Error(`${expectedId} was not created during this CI run`)
 	}
 	return validFrom
@@ -111,26 +114,17 @@ export const validateProtectionState = (certificates, profiles, targetId, target
 	}
 	for (const [id, serial] of PROTECTED_CERTIFICATES) {
 		const certificate = certificatesById.get(id)
-		if (!certificate || certificate.attributes?.certificateType !== 'DEVELOPMENT') {
+		if (certificate?.attributes?.certificateType !== 'DEVELOPMENT') {
 			throw new Error(`protected certificate ${id} is missing or changed`)
 		}
-		if (normalizeSerial(certificate.attributes?.serialNumber) !== serial) {
+		if (normalizeSerial(certificate.attributes.serialNumber) !== serial) {
 			throw new Error(`protected certificate ${id} has an unexpected serial number`)
 		}
 	}
 
 	const profilesById = new Map(profiles.map(profile => [profile.id, profile]))
 	for (const [id, name] of PROTECTED_PROFILES) {
-		const profile = profilesById.get(id)
-		const createdAt = new Date(profile?.attributes?.createdDate).getTime()
-		if (
-			!profile ||
-			profile.attributes?.name !== name ||
-			profile.attributes?.profileState !== 'ACTIVE' ||
-			profile.attributes?.profileType !== 'IOS_APP_DEVELOPMENT' ||
-			!Number.isFinite(createdAt) ||
-			createdAt < new Date('2026-08-18T00:00:00Z').getTime()
-		) {
+		if (!isProtectedProfileIntact(profilesById.get(id), name)) {
 			throw new Error(`protected profile ${id} is missing or changed`)
 		}
 	}
@@ -160,16 +154,32 @@ export const snapshotCiCertificates = async ({ request = asc, now = () => new Da
 
 const validateSnapshot = snapshot => {
 	const capturedAt = new Date(snapshot?.capturedAt)
-	if (
-		snapshot?.version !== 1 ||
-		!Array.isArray(snapshot.certificateIds) ||
-		!snapshot.certificateIds.every(id => typeof id === 'string' && id.length > 0) ||
-		new Set(snapshot.certificateIds).size !== snapshot.certificateIds.length ||
-		!Number.isFinite(capturedAt.getTime())
-	) {
+	if (!isValidSnapshot(snapshot, capturedAt)) {
 		throw new Error('development certificate snapshot is invalid')
 	}
 	return capturedAt
+}
+
+/**
+ * Reads certificates and profiles until `settled(certificates)` holds, at most
+ * ten times two seconds apart, and returns the last read either way.
+ */
+const readUntil = async (request, settled) => {
+	let certificates = []
+	let profiles = []
+	for (let attempt = 1; attempt <= READ_BACK_ATTEMPTS; attempt += 1) {
+		[certificates, profiles] = await Promise.all([
+			listDevelopmentCertificates(request),
+			listActiveDevelopmentProfiles(request),
+		])
+		if (settled(certificates)) {
+			break
+		}
+		if (attempt < READ_BACK_ATTEMPTS) {
+			await new Promise(resolve => setTimeout(resolve, READ_BACK_DELAY_MS))
+		}
+	}
+	return { certificates, profiles }
 }
 
 const confirmExactDeletion = async ({
@@ -178,19 +188,10 @@ const confirmExactDeletion = async ({
 	targetId,
 	requireRecoveryProtections,
 }) => {
-	let certificatesAfter = []
-	let profilesAfter = []
-	for (let attempt = 1; attempt <= 10; attempt += 1) {
-		const readBack = await Promise.all([
-			listDevelopmentCertificates(request),
-			listActiveDevelopmentProfiles(request),
-		])
-		certificatesAfter = readBack[0]
-		profilesAfter = readBack[1]
-		if (!certificatesAfter.some(certificate => certificate.id === targetId)) break
-		if (attempt < 10) await new Promise(resolve => setTimeout(resolve, 2_000))
-	}
-	if (certificatesAfter.some(certificate => certificate.id === targetId)) {
+	const hasTarget = certificates => certificates.some(certificate => certificate.id === targetId)
+	const { certificates: certificatesAfter, profiles: profilesAfter } =
+		await readUntil(request, certificates => !hasTarget(certificates))
+	if (hasTarget(certificatesAfter)) {
 		throw new Error(`${targetId} is still present after DELETE`)
 	}
 	if (requireRecoveryProtections) {
@@ -215,20 +216,10 @@ export const cleanupCreatedCiCertificate = async ({
 }) => {
 	const capturedAt = validateSnapshot(snapshot)
 	const snapshotIds = new Set(snapshot.certificateIds)
-	let certificatesBefore = []
-	let profilesBefore = []
-	let created = []
-	for (let attempt = 1; attempt <= 10; attempt += 1) {
-		const readBack = await Promise.all([
-			listDevelopmentCertificates(request),
-			listActiveDevelopmentProfiles(request),
-		])
-		certificatesBefore = readBack[0]
-		profilesBefore = readBack[1]
-		created = certificatesBefore.filter(certificate => !snapshotIds.has(certificate.id))
-		if (created.length > 0) break
-		if (attempt < 10) await new Promise(resolve => setTimeout(resolve, 2_000))
-	}
+	const createdSince = certificates => certificates.filter(certificate => !snapshotIds.has(certificate.id))
+	const { certificates: certificatesBefore, profiles: profilesBefore } =
+		await readUntil(request, certificates => createdSince(certificates).length > 0)
+	const created = createdSince(certificatesBefore)
 	if (created.length === 0) {
 		console.log('No development certificate was created by this CI run.')
 		return null
@@ -241,11 +232,7 @@ export const cleanupCreatedCiCertificate = async ({
 		throw new Error(`refusing to revoke protected certificate ${candidate.id}`)
 	}
 	const candidateValidFrom = resolveValidFrom(candidate)
-	const snapshotClockSkew = 5 * 60 * 1_000
-	if (
-		Number.isFinite(candidateValidFrom.getTime()) &&
-		candidateValidFrom.getTime() < capturedAt.getTime() - snapshotClockSkew
-	) {
+	if (candidateValidFrom.getTime() < capturedAt.getTime() - CLOCK_SKEW_MS) {
 		console.log(
 			`${candidate.id} predates the CI snapshot and was reused by Xcode; no certificate was created by this run.`,
 		)

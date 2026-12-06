@@ -19,10 +19,14 @@ export const openNativeBookingUrl = async (
 	} catch {
 		return false
 	}
-	if (url.protocol !== 'https:' || url.username || url.password) return false
+	if (url.protocol !== 'https:' || url.username || url.password) {
+		return false
+	}
 	if (platform === 'android') {
 		try {
-			if ((await launcher.openUrl({ url: href })).completed) return true
+			if ((await launcher.openUrl({ url: href })).completed) {
+				return true
+			}
 		} catch {
 			// The system resolver is optional; the browser below remains usable.
 		}
@@ -43,20 +47,32 @@ type ExternalBookingActionProps = Omit<
 	children: ReactNode
 }
 
+const hasModifierKey = (event: MouseEvent<HTMLAnchorElement>): boolean =>
+	event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+
+/** A left click without modifiers; other clicks keep the browser's own link handling. */
+const isPlainPrimaryClick = (event: MouseEvent<HTMLAnchorElement>): boolean =>
+	event.button === 0 && !hasModifierKey(event)
+
 /** Preserve an ordinary link on web/desktop; use the native resolver in apps. */
 export const ExternalBookingAction = ({ href, children, ...props }: ExternalBookingActionProps) => {
 	const [opening, setOpening] = useState(false)
 	const [failed, setFailed] = useState(false)
 	const open = (event: MouseEvent<HTMLAnchorElement>): void => {
-		if (!Capacitor.isNativePlatform() || event.button !== 0 || event.metaKey || event.ctrlKey ||
-			event.shiftKey || event.altKey) return
+		if (!Capacitor.isNativePlatform() || !isPlainPrimaryClick(event)) {
+			return
+		}
 		event.preventDefault()
-		if (opening) return
+		if (opening) {
+			return
+		}
 		setOpening(true)
 		setFailed(false)
-		void openNativeBookingUrl(href, Capacitor.getPlatform()).then(opened => {
-			setFailed(!opened)
-		}).finally(() => setOpening(false))
+		void openNativeBookingUrl(href, Capacitor.getPlatform())
+			.then(opened => {
+				setFailed(!opened)
+			})
+			.finally(() => setOpening(false))
 	}
 	return (
 		<>

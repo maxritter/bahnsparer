@@ -33,28 +33,61 @@ const BAHN_HOSTS = new Set(['bahn.de', 'www.bahn.de', 'int.bahn.de'])
 const HTTPS_URL = /^https:\/\/([^/:?#]+)(?::(\d{1,5}))?(?=[/?#]|$)/i
 
 /** Punctuation wrapped around a URL by the prose, rather than part of it. */
-const TRAILING = /[.,;:!?)\]}>"']+$/
+const TRAILING = new Set(['.', ',', ';', ':', '!', '?', ')', ']', '}', '>', '"', '\''])
 const LEADING = /^[([{<"']+/
+
+/** Strips trailing prose punctuation with a linear scan rather than a backtracking regex. */
+const trimTrailing = (text: string): string => {
+	let end = text.length
+	while (end > 0 && TRAILING.has(text.charAt(end - 1))) {
+		end--
+	}
+	return text.slice(0, end)
+}
+
+/** Every whitespace-separated word of shared text, stripped of wrapping punctuation. */
+const linkCandidates = (text: string): string[] =>
+	text.split(/\s+/).map(raw => trimTrailing(raw.replace(LEADING, '')))
 
 const isBahnLink = (candidate: string): boolean => {
 	const match = HTTPS_URL.exec(candidate)
-	if (!match || !BAHN_HOSTS.has(match[1].toLowerCase())) return false
+	if (!match || !BAHN_HOSTS.has(match[1].toLowerCase())) {
+		return false
+	}
 	return match[2] === undefined || Number(match[2]) <= 65_535
+}
+
+/** The query string between `?` and an optional `#`, or null when there is none. */
+const queryString = (url: string): string | null => {
+	const queryStart = url.indexOf('?')
+	if (queryStart < 0) {
+		return null
+	}
+	const hashStart = url.indexOf('#')
+	if (hashStart < 0) {
+		return url.slice(queryStart + 1)
+	}
+	return hashStart < queryStart ? null : url.slice(queryStart + 1, hashStart)
+}
+
+const decodeQueryPart = (raw: string): string => decodeURIComponent(raw.replaceAll('+', ' '))
+
+const splitQueryField = (field: string): [string, string] => {
+	const separator = field.indexOf('=')
+	return separator < 0 ? [field, ''] : [field.slice(0, separator), field.slice(separator + 1)]
 }
 
 /** One decoded query value without URL APIs unavailable in the Background Runner. */
 const queryValue = (url: string, name: string): string | null => {
-	const queryStart = url.indexOf('?')
-	const hashStart = url.indexOf('#')
-	if (queryStart < 0 || (hashStart >= 0 && hashStart < queryStart)) return null
-	const query = url.slice(queryStart + 1, hashStart < 0 ? undefined : hashStart)
+	const query = queryString(url)
+	if (query === null) {
+		return null
+	}
 	for (const field of query.split('&')) {
-		const separator = field.indexOf('=')
-		const rawName = separator < 0 ? field : field.slice(0, separator)
-		const rawValue = separator < 0 ? '' : field.slice(separator + 1)
+		const [rawName, rawValue] = splitQueryField(field)
 		try {
-			if (decodeURIComponent(rawName.replace(/\+/g, ' ')) === name) {
-				return decodeURIComponent(rawValue.replace(/\+/g, ' '))
+			if (decodeQueryPart(rawName) === name) {
+				return decodeQueryPart(rawValue)
 			}
 		} catch {
 			return null
@@ -70,13 +103,8 @@ const queryValue = (url: string, name: string): string | null => {
  * prose with the link in the middle - so this scans rather than expecting a
  * bare URL.
  */
-export const sharedBahnLink = (text: string): string | null => {
-	for (const raw of text.split(/\s+/)) {
-		const candidate = raw.replace(LEADING, '').replace(TRAILING, '')
-		if (candidate && isBahnLink(candidate)) return candidate
-	}
-	return null
-}
+export const sharedBahnLink = (text: string): string | null =>
+	linkCandidates(text).find(isBahnLink) ?? null
 
 /** DB Navigator puts the shared trip behind an opaque id in `?vbid=`. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -99,11 +127,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
  * a request path, and the text came from another app.
  */
 export const sharedJourneyId = (text: string): string | null => {
-	for (const raw of text.split(/\s+/)) {
-		const candidate = raw.replace(LEADING, '').replace(TRAILING, '')
-		if (!candidate || !isBahnLink(candidate)) continue
+	for (const candidate of linkCandidates(text)) {
+		if (!isBahnLink(candidate)) {
+			continue
+		}
 		const id = queryValue(candidate, 'vbid')
-		if (id && UUID.test(id)) return id
+		if (id && UUID.test(id)) {
+			return id
+		}
 	}
 	return null
 }
@@ -123,12 +154,18 @@ export const sharedJourneyId = (text: string): string | null => {
  * reaches `importLink` decides what the app then requests.
  */
 export const importUrlLink = (url: string): string | null => {
-	if (!url.startsWith(`${IMPORT_URL}?`) && url !== IMPORT_URL) return null
+	if (!url.startsWith(`${IMPORT_URL}?`) && url !== IMPORT_URL) {
+		return null
+	}
 
 	const shared = queryValue(url, 'text')
-	if (shared) return sharedBahnLink(shared)
+	if (shared) {
+		return sharedBahnLink(shared)
+	}
 
 	const link = queryValue(url, 'url')
-	if (!link || !isBahnLink(link)) return null
+	if (!link || !isBahnLink(link)) {
+		return null
+	}
 	return link
 }

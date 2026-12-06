@@ -16,13 +16,13 @@ const ticketDay = (isoDay: string): CalendarCell => ({
 
 const normalized = (value: string): string => value
 	.toLowerCase()
-	.replace(/\u00e4/g, 'ae')
-	.replace(/\u00f6/g, 'oe')
-	.replace(/\u00fc/g, 'ue')
-	.replace(/\u00df/g, 'ss')
+	.replaceAll('\u00e4', 'ae')
+	.replaceAll('\u00f6', 'oe')
+	.replaceAll('\u00fc', 'ue')
+	.replaceAll('\u00df', 'ss')
 	.normalize('NFKD')
-	.replace(/[\u0300-\u036f]/g, '')
-	.replace(/[^a-z0-9]+/g, ' ')
+	.replaceAll(/[\u0300-\u036f]/g, '')
+	.replaceAll(/[^a-z0-9]+/g, ' ')
 	.trim()
 
 /** Resolve a stored journey endpoint back to the location id DB's day search needs. */
@@ -37,11 +37,15 @@ const resolveStation = async (
 		const candidates = await api.locations(query, { limit: 10 })
 		const exact = candidates.find(candidate => extId !== null && candidate.extId === extId)
 			?? candidates.find(candidate => normalized(candidate.name) === normalized(name))
-		if (exact) return exact
+		if (exact) {
+			return exact
+		}
 		fallback ??= candidates.length === 1 ? candidates[0] : null
 	}
 	return fallback
 }
+
+const DB_BOOKING: ExistingTicket['validity'] = 'db-booking'
 
 const selectedTrain = (connection: Connection): string =>
 	connection.legs.find(leg => leg.product !== 'WALK')?.line ?? 'die gew\u00e4hlte Verbindung'
@@ -59,13 +63,14 @@ export const ExistingTicketConnectionPicker = ({
 	onConfirm: (connection: Connection) => void
 	onEdit?: () => void
 }) => {
+	const fromDbBooking = ticket.validity === DB_BOOKING
 	const [selected, setSelected] = useState<Connection | null>(null)
-	const [confirmed, setConfirmed] = useState(ticket.validity === 'db-booking')
+	const [confirmed, setConfirmed] = useState(fromDbBooking)
 	const select = (connection: Connection | null): void => {
 		setSelected(connection)
-		setConfirmed(ticket.validity === 'db-booking')
+		setConfirmed(fromDbBooking)
 	}
-	const canSubmit = selected !== null && (ticket.validity === 'db-booking' || confirmed)
+	const canSubmit = selected !== null && (fromDbBooking || confirmed)
 	const searchOptions = {
 		...options,
 		deutschlandTicketOnly: false,
@@ -82,13 +87,13 @@ export const ExistingTicketConnectionPicker = ({
 			</div>
 			<div className="existing-ticket-mode">
 				<strong>
-					{ticket.validity === 'db-booking'
+					{fromDbBooking
 						? 'Ticket gilt laut DB-Buchung'
 						: 'Fahrschein manuell eingetragen'}
 				</strong>
 				<span className="caption">
 					{options.firstClass ? '1. Klasse' : '2. Klasse'}
-					{' \u00b7 '}{ticket.validity === 'db-booking'
+					{' \u00b7 '}{fromDbBooking
 						? 'ohne neuen Fahrpreis'
 						: 'G\u00fcltigkeit selbst im Ticket pr\u00fcfen'}
 				</span>
@@ -135,7 +140,11 @@ export const ExistingTicketConnectionPicker = ({
 				type="button"
 				className="is-primary existing-ticket-submit"
 				disabled={!canSubmit}
-				onClick={() => { if (selected && canSubmit) onConfirm(selected) }}
+				onClick={() => {
+					if (selected && canSubmit) {
+						onConfirm(selected)
+					}
+				}}
 			>
 				{submitLabel}
 			</button>
@@ -144,6 +153,73 @@ export const ExistingTicketConnectionPicker = ({
 }
 
 type ResolvedRoute = { origin: Station, destination: Station }
+
+/** The booked class wins; without one the search keeps the traveller's setting. */
+const journeyFirstClass = (journey: TrackedJourney, options: FareOptions): boolean => {
+	const travelClass = journey.booking?.travelClass
+	if (travelClass === 'first') {
+		return true
+	}
+	if (travelClass === 'second') {
+		return false
+	}
+	return options.firstClass
+}
+
+const resolveRoute = async (api: DbApi, journey: TrackedJourney): Promise<ResolvedRoute | null> => {
+	const first = journey.legs[0]
+	const last = journey.legs.at(-1) ?? first
+	const [origin, destination] = await Promise.all([
+		resolveStation(api, first.from, first.fromExtId),
+		resolveStation(api, last.to, last.toExtId),
+	])
+	return origin && destination ? { origin, destination } : null
+}
+
+type RouteResult = { route: ResolvedRoute } | { error: string }
+
+const loadRoute = async (api: DbApi, journey: TrackedJourney): Promise<RouteResult> => {
+	try {
+		const route = await resolveRoute(api, journey)
+		return route ? { route } : { error: 'Start oder Ziel konnte nicht f\u00fcr die Zugwahl aufgel\u00f6st werden.' }
+	} catch {
+		return { error: 'Die Bahnh\u00f6fe konnten nicht geladen werden.' }
+	}
+}
+
+/** Resolves the journey's endpoints again whenever the journey or the retry attempt changes. */
+const useResolvedRoute = (api: DbApi, journey: TrackedJourney | null, attempt: number) => {
+	const [route, setRoute] = useState<ResolvedRoute | null>(null)
+	const [loading, setLoading] = useState(false)
+	const [error, setError] = useState<string | null>(null)
+
+	useEffect(() => {
+		let cancelled = false
+		setRoute(null)
+		setError(null)
+		if (!journey) {
+			setLoading(false)
+			return
+		}
+		setLoading(true)
+		void loadRoute(api, journey).then(result => {
+			if (cancelled) {
+				return
+			}
+			if ('route' in result) {
+				setRoute(result.route)
+			} else {
+				setError(result.error)
+			}
+			setLoading(false)
+		})
+		return () => {
+			cancelled = true
+		}
+	}, [api, attempt, journey])
+
+	return { route, loading, error }
+}
 
 /** Resolve and choose a current train for a Flex journey already in Fahrten. */
 export const ExistingTicketPicker = ({
@@ -155,42 +231,13 @@ export const ExistingTicketPicker = ({
 	onConfirm: (connection: Connection) => void
 	onClose: () => void
 }) => {
-	const [route, setRoute] = useState<ResolvedRoute | null>(null)
-	const [loading, setLoading] = useState(false)
-	const [error, setError] = useState<string | null>(null)
 	const [attempt, setAttempt] = useState(0)
+	const { route, loading, error } = useResolvedRoute(api, journey, attempt)
 
-	useEffect(() => {
-		let cancelled = false
-		setRoute(null)
-		setError(null)
-		if (!journey) { setLoading(false); return }
-		const first = journey.legs[0]
-		const last = journey.legs[journey.legs.length - 1]
-		setLoading(true)
-		void Promise.all([
-			resolveStation(api, first.from, first.fromExtId),
-			resolveStation(api, last.to, last.toExtId),
-		]).then(([origin, destination]) => {
-			if (cancelled) return
-			if (!origin || !destination) {
-				setError('Start oder Ziel konnte nicht f\u00fcr die Zugwahl aufgel\u00f6st werden.')
-				return
-			}
-			setRoute({ origin, destination })
-		}).catch(() => {
-			if (!cancelled) setError('Die Bahnh\u00f6fe konnten nicht geladen werden.')
-		}).finally(() => {
-			if (!cancelled) setLoading(false)
-		})
-		return () => { cancelled = true }
-	}, [api, attempt, journey])
-
-	if (!journey?.existingTicket) return null
-	const firstClass = journey.booking?.travelClass === 'first'
-		? true
-		: journey.booking?.travelClass === 'second' ? false : options.firstClass
-	const journeyOptions = { ...options, firstClass, deutschlandTicketOnly: false }
+	if (!journey?.existingTicket) {
+		return null
+	}
+	const journeyOptions = { ...options, firstClass: journeyFirstClass(journey, options), deutschlandTicketOnly: false }
 
 	return (
 		<Sheet open title={'Passenden Zug w\u00e4hlen'} onClose={onClose}>

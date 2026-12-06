@@ -42,7 +42,9 @@ const MAX_LINE_POINTS = 400
 
 /** `line`, thinned to at most `MAX_LINE_POINTS`, both ends kept. */
 const thin = (line: GeoPoint[]): GeoPoint[] => {
-	if (line.length <= MAX_LINE_POINTS) return line
+	if (line.length <= MAX_LINE_POINTS) {
+		return line
+	}
 	const step = (line.length - 1) / (MAX_LINE_POINTS - 1)
 	return Array.from({ length: MAX_LINE_POINTS }, (_, i) => line[Math.round(i * step)])
 }
@@ -69,7 +71,9 @@ export const projectRoute = (
 
 	const positioned = stops.filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lon))
 	const line = thin(polyline.length >= 2 ? polyline : positioned)
-	if (line.length < 2 && positioned.length < 2) return null
+	if (line.length < 2 && positioned.length < 2) {
+		return null
+	}
 
 	// One transform for everything, from the union of every point, so the stop
 	// dots land exactly on the track line.

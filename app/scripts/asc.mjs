@@ -34,13 +34,19 @@ const b64url = (input) =>
 /** DER (r,s) -> the raw 64-byte pair JOSE wants. A DER signature 401s opaquely. */
 const derToJose = (der) => {
 	let offset = 2
-	if (der[1] & 0x80) offset += der[1] & 0x7f
+	if (der[1] & 0x80) {
+		offset += der[1] & 0x7f
+	}
 	const readInt = () => {
-		if (der[offset] !== 0x02) throw new Error('malformed DER signature')
+		if (der[offset] !== 0x02) {
+			throw new Error('malformed DER signature')
+		}
 		const length = der[offset + 1]
 		let value = der.subarray(offset + 2, offset + 2 + length)
 		offset += 2 + length
-		while (value.length > 32 && value[0] === 0) value = value.subarray(1)
+		while (value.length > 32 && value[0] === 0) {
+			value = value.subarray(1)
+		}
 		return Buffer.concat([Buffer.alloc(32 - value.length), value])
 	}
 	return Buffer.concat([readInt(), readInt()])
@@ -73,7 +79,9 @@ export const asc = async (method, path, body) => {
 		...(body === undefined ? {} : { body: JSON.stringify(body) }),
 	})
 	const text = await response.text()
-	if (!response.ok) throw new Error(`${method} ${path} -> ${response.status}\n${text}`)
+	if (!response.ok) {
+		throw new Error(`${method} ${path} -> ${response.status}\n${text}`)
+	}
 	return text ? JSON.parse(text) : null
 }
 

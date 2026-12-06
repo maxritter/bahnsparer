@@ -24,18 +24,20 @@ const EXONYMS: Readonly<Record<string, string>> = {
 
 const tokens = (value: string): string[] => value
 	.toLowerCase()
-	.replace(/\u00e4/g, 'ae')
-	.replace(/\u00f6/g, 'oe')
-	.replace(/\u00fc/g, 'ue')
-	.replace(/\u00df/g, 'ss')
+	.replaceAll('\u00e4', 'ae')
+	.replaceAll('\u00f6', 'oe')
+	.replaceAll('\u00fc', 'ue')
+	.replaceAll('\u00df', 'ss')
 	.normalize('NFKD')
-	.replace(/[\u0300-\u036f]/g, '')
+	.replaceAll(/[\u0300-\u036f]/g, '')
 	.split(/[^a-z0-9]+/)
 	.filter(token => token.length > 2 && !['hbf', 'bahnhof', 'main'].includes(token))
 	.map(token => EXONYMS[token] ?? token)
 
 const distanceKm = (left: Station, right: ProviderStation): number => {
-	if (left.lat === undefined || left.lon === undefined) return Number.POSITIVE_INFINITY
+	if (left.lat === undefined || left.lon === undefined) {
+		return Number.POSITIVE_INFINITY
+	}
 	const radians = Math.PI / 180
 	const lat1 = left.lat * radians
 	const lat2 = right.lat * radians
@@ -57,9 +59,13 @@ export const resolveProviderStation = (
 	let bestDistance = Number.POSITIVE_INFINITY
 	for (const candidate of stations) {
 		const distance = distanceKm(station, candidate)
-		if (distance > maxDistanceKm || distance >= bestDistance) continue
+		if (distance > maxDistanceKm || distance >= bestDistance) {
+			continue
+		}
 		const names = tokens(candidate.name)
-		if (wanted.length > 0 && names.length > 0 && !wanted.some(token => names.includes(token))) continue
+		if (wanted.length > 0 && names.length > 0 && !wanted.some(token => names.includes(token))) {
+			continue
+		}
 		best = candidate
 		bestDistance = distance
 	}

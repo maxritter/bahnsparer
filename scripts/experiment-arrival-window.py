@@ -13,6 +13,7 @@ import json
 import math
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +22,8 @@ from sklearn.metrics import mean_absolute_error, mean_pinball_loss
 
 FIT_SCRIPT = Path(__file__).with_name("fit-verbindungs-score.py")
 SPEC = importlib.util.spec_from_file_location("fit_verbindungs_score", FIT_SCRIPT)
-assert SPEC and SPEC.loader
+if SPEC is None or SPEC.loader is None:
+    raise ImportError(f"cannot load {FIT_SCRIPT}")
 FIT = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = FIT
 SPEC.loader.exec_module(FIT)
@@ -30,6 +32,8 @@ FEATURES = (*FIT.ARRIVAL_FEATURES, "arrivalMedian", "plannedDuration")
 VALIDATION_FIT_ROWS = FIT.sample_cap(2_000_000)
 FINAL_FIT_ROWS = FIT.sample_cap(4_000_000)
 MAX_MODEL_BYTES = 350_000
+# scikit-learn's default step size, written out so every fit states it.
+QUANTILE_LEARNING_RATE = 0.1
 
 
 def matrix(rows: dict[str, np.ndarray]) -> np.ndarray:
@@ -59,28 +63,9 @@ def serialize_regressor(model: HistGradientBoostingRegressor) -> dict[str, objec
     predictors = model._predictors
     if any(len(iteration) != 1 for iteration in predictors):
         raise ValueError("only scalar histogram-gradient regressors are supported")
-
-    def tree(predictor: object) -> object:
-        nodes = predictor.nodes
-
-        def node(index: int) -> object:
-            current = nodes[index]
-            if bool(current["is_leaf"]):
-                return float(current["value"])
-            if bool(current["is_categorical"]):
-                raise ValueError("categorical histogram splits are not supported")
-            return [
-                int(current["feature_idx"]),
-                float(current["num_threshold"]),
-                node(int(current["left"])),
-                node(int(current["right"])),
-            ]
-
-        return node(0)
-
     return {
         "basis": float(model._baseline_prediction[0, 0]),
-        "baeume": [tree(iteration[0]) for iteration in predictors],
+        "baeume": [FIT.serialize_hist_tree(iteration[0]) for iteration in predictors],
     }
 
 
@@ -165,18 +150,29 @@ def deployment_comparison_report(
     }
 
 
+@dataclass(frozen=True)
+class GateInputs:
+    """What the gates check besides the metrics, and how much better is enough."""
+
+    # Serialized model size; 0 while the candidate is not serialized yet.
+    artifact_bytes: int = 0
+    pinned_data: bool = True
+    locked_runtime: bool = True
+    current_sources: bool = True
+    minimum_relative_improvement: float = 0.005
+
+
 def window_gate_report(
     candidate: dict[str, float],
     baseline: dict[str, float],
     segments: list[dict[str, object]],
     *,
-    artifact_bytes: int = 0,
-    pinned_data: bool = True,
-    locked_runtime: bool = True,
-    current_sources: bool = True,
-    minimum_relative_improvement: float = 0.005,
+    checks: GateInputs | None = None,
 ) -> dict[str, object]:
     """Predeclared validation gates; final-test results never tune them."""
+    checks = checks or GateInputs()
+    artifact_bytes = checks.artifact_bytes
+    minimum_relative_improvement = checks.minimum_relative_improvement
 
     def gate(name: str, passed: bool, detail: str) -> dict[str, object]:
         return {"name": name, "passed": bool(passed), "detail": detail}
@@ -193,13 +189,13 @@ def window_gate_report(
     gates = [
         gate(
             "locked-runtime",
-            locked_runtime,
+            checks.locked_runtime,
             "Python and every resolved ML dependency match the committed lock",
         ),
-        gate("pinned-data", pinned_data, "every source month has revision and SHA-256"),
+        gate("pinned-data", checks.pinned_data, "every source month has revision and SHA-256"),
         gate(
             "current-sources",
-            current_sources,
+            checks.current_sources,
             "cache identities match the currently published immutable files",
         ),
         gate(
@@ -326,6 +322,7 @@ def fit_pair(
         model = HistGradientBoostingRegressor(
             loss="quantile",
             quantile=quantile,
+            learning_rate=QUANTILE_LEARNING_RATE,
             max_iter=max_iter,
             max_leaf_nodes=max_leaf_nodes,
             l2_regularization=1,
@@ -417,14 +414,20 @@ def evaluate_artifact(
     return window_metrics(labels, *artifact_predictions(model, rows))
 
 
+@dataclass(frozen=True)
+class HoldoutProtocol:
+    """Which months selected, trained and finally tested a deployed model."""
+
+    training_through: str
+    holdout: list[str]
+    selected_on: list[str]
+
+
 def deployment_manifest(
     model: dict[str, object],
     provenance: dict[str, object],
     loaded_months: list[str],
-    *,
-    training_through: str,
-    holdout: list[str],
-    selected_on: list[str],
+    protocol: HoldoutProtocol,
 ) -> dict[str, object]:
     """Complete provenance for the independently lazy-loaded runtime artifact."""
     files = [
@@ -446,7 +449,8 @@ def deployment_manifest(
         "modelSha256": FIT.sha256_bytes(FIT.canonical_json(model)),
         "modelBytes": len(FIT.canonical_json(model)),
         "trainingCodeSha256": FIT.sha256_bytes(Path(__file__).read_bytes()),
-        "featureCodeSha256": FIT.sha256_bytes(FIT_SCRIPT.read_bytes()),
+        # The feature code is the score fit, now split across several modules.
+        "featureCodeSha256": FIT.training_code_sha256(),
         "resourcePolicy": FIT.resource_manifest(),
         "dependencyLockSha256": FIT.sha256_bytes(lock.read_bytes()),
         "dependencies": FIT.dependency_versions(),
@@ -460,10 +464,10 @@ def deployment_manifest(
             ),
             "files": files,
         },
-        "selectedOn": selected_on,
-        "finalHoldout": holdout,
-        "trainingThrough": training_through,
-        "staleAfter": FIT.first_day_after_months(training_through, 4),
+        "selectedOn": protocol.selected_on,
+        "finalHoldout": protocol.holdout,
+        "trainingThrough": protocol.training_through,
+        "staleAfter": FIT.first_day_after_months(protocol.training_through, 4),
     }
 
 
@@ -474,6 +478,48 @@ def deployable_artifact(
 ) -> dict[str, object]:
     """Flatten the tested model into the shape consumed by a lazy app import."""
     return {**model, "manifest": manifest, "evaluation": evaluation}
+
+
+@dataclass(frozen=True)
+class CalibrationSlice:
+    """Months the p90 offset is learned on, with the months their features come from."""
+
+    feature_months: list[str]
+    months: list[str]
+
+
+@dataclass(frozen=True)
+class FinalSplit:
+    """The final fit windows, the untouched holdout and the final calibration."""
+
+    windows: list[list[str]]
+    holdout: list[str]
+    # Every pre-holdout month of the current year: the holdout reads its
+    # features from these, even when the last ones only calibrate.
+    current_months: list[str]
+    calibration: CalibrationSlice
+
+
+def final_split(
+    available: list[str], calibration_mode: str, *, selection: CalibrationSlice
+) -> FinalSplit:
+    """Split the current timetable year for the final fit.
+
+    By default the final p90 offset is learned on the frozen selection slice;
+    the `recent` mode learns it on the last pre-holdout months instead.
+    """
+    change = FIT.timetable_change(FIT.datetime.now().astimezone().date())
+    windows, split_calibration, holdout = FIT.split_months(
+        available, f"{change.year + 1:04d}-01", 2, calibration_mode
+    )
+    if calibration_mode == "recent":
+        return FinalSplit(
+            windows,
+            holdout,
+            windows[0] + split_calibration,
+            CalibrationSlice(windows[0], split_calibration),
+        )
+    return FinalSplit(windows, holdout, windows[0], selection)
 
 
 def main() -> None:
@@ -501,6 +547,17 @@ def main() -> None:
         "--promote",
         action="store_true",
         help="write the runtime artifact only when every validation/final gate passes",
+    )
+    parser.add_argument(
+        "--calibration",
+        choices=FIT.CALIBRATION_MODES,
+        default=FIT.DEFAULT_CALIBRATION_MODE,
+        help="slice the final p90 offset is learned on",
+    )
+    parser.add_argument(
+        "--through",
+        default=None,
+        help="ignore source months after YYYY-MM (backtest on already-used months)",
     )
     args = parser.parse_args()
 
@@ -556,8 +613,7 @@ def main() -> None:
             candidate_metrics,
             baseline_metrics,
             segments,
-            artifact_bytes=artifact_bytes,
-            pinned_data=True,
+            checks=GateInputs(artifact_bytes=artifact_bytes, pinned_data=True),
         )
         result = {
             "candidate": f"hist-gradient-{max_iter}x{leaves}",
@@ -592,15 +648,18 @@ def main() -> None:
     del validation_train, validation, calibration, fitted_candidates
     gc.collect()
 
-    change = FIT.timetable_change(FIT.datetime.now().astimezone().date())
-    windows, _calibration, holdout = FIT.split_months(
-        available, f"{change.year + 1:04d}-01", 2
+    available = FIT.months_through(available, args.through)
+    split = final_split(
+        available,
+        args.calibration,
+        selection=CalibrationSlice(validation_fit_windows[0], calibration_months),
     )
+    windows, holdout = split.windows, split.holdout
     print("assembling untouched current holdout", flush=True)
     final_train = concatenate(
         [assemble(connection, window, window) for window in windows]
     )
-    final_test = assemble(connection, windows[0], holdout)
+    final_test = assemble(connection, split.current_months, holdout)
     final_models = fit_pair(
         final_train,
         FINAL_FIT_ROWS,
@@ -610,7 +669,7 @@ def main() -> None:
     del final_train
     gc.collect()
     final_calibration = assemble(
-        connection, validation_fit_windows[0], calibration_months
+        connection, split.calibration.feature_months, split.calibration.months
     )
     final_p90_offset = round(calibrate_p90(final_models[1], final_calibration), 6)
     del final_calibration
@@ -662,17 +721,19 @@ def main() -> None:
         final_candidate,
         final_baseline,
         final_segments,
-        artifact_bytes=model_bytes,
-        pinned_data=len(provenance) == len(available),
-        locked_runtime=FIT.runtime_matches_lock(),
-        current_sources=all(
-            month in provenance
-            and month in published_sources
-            and provenance[month].revision == published_sources[month].revision
-            and provenance[month].sha256 == published_sources[month].sha256
-            for month in available
+        checks=GateInputs(
+            artifact_bytes=model_bytes,
+            pinned_data=len(provenance) == len(available),
+            locked_runtime=FIT.runtime_matches_lock(),
+            current_sources=all(
+                month in provenance
+                and month in published_sources
+                and provenance[month].revision == published_sources[month].revision
+                and provenance[month].sha256 == published_sources[month].sha256
+                for month in available
+            ),
+            minimum_relative_improvement=0.0,
         ),
-        minimum_relative_improvement=0.0,
     )
     deployment_eligible = (
         selected_on_validation
@@ -683,14 +744,17 @@ def main() -> None:
         model,
         provenance,
         available,
-        training_through=windows[0][-1],
-        holdout=holdout,
-        selected_on=validation_months,
+        HoldoutProtocol(
+            training_through=windows[0][-1],
+            holdout=holdout,
+            selected_on=validation_months,
+        ),
     )
     payload = {
         "experimentProtocol": {
             "selectedOn": validation_months,
-            "calibratedOn": calibration_months,
+            "calibratedOn": split.calibration.months,
+            "selectionCalibratedOn": calibration_months,
             "finalHoldout": holdout,
             "finalUsedForModelSelection": False,
             "finalPromotionRule": "strict-improvement-corrected-after-first-direct-readout",
@@ -703,7 +767,7 @@ def main() -> None:
             "metrics": final_candidate,
             "baseline": final_baseline,
             "p90OffsetMinutes": final_p90_offset,
-            "calibrationMonths": calibration_months,
+            "calibrationMonths": split.calibration.months,
             "deployedComparison": deployment_comparison,
             "segments": final_segments,
             "gates": final_report,

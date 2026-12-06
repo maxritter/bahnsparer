@@ -1,0 +1,14 @@
+{
+	"$comment": [
+		"Typechecks the unit, browser, E2E, visual and store tests with the app's strict settings.",
+		"allowImportingTsExtensions matches tsconfig.scripts.json: the volatility tests import",
+		"scripts that keep the .ts extension for Node's native type stripping."
+	],
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+		"types": ["vite/client", "node"]
+	},
+	"include": ["tests", "src"]
+}

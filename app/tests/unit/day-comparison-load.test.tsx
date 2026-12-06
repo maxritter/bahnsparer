@@ -5,6 +5,7 @@ import { useDayComparison } from '../../src/components/useDayComparison.js'
 import { buildGrid, scanCalendar, type ScanOptions, type ScanResult } from '../../src/lib/calendar.js'
 import { activeOperators, scanOperatorDays } from '../../src/lib/operator-registry.js'
 import { defaultFareOptions, noFilters, type CalendarCell } from '../../src/lib/types.js'
+import { makeDbApi } from '../support/factories.js'
 
 vi.mock('../../src/lib/calendar.js', async importOriginal => ({
 	...await importOriginal<typeof import('../../src/lib/calendar.js')>(),
@@ -48,7 +49,7 @@ const deferred = () => {
 const setup = () => {
 	const onCache = vi.fn<Props['onCache']>()
 	const onProvider = vi.fn<Props['onProvider']>()
-	const api = { locations: vi.fn(), journeysAt: vi.fn(), bestPriceForDay: vi.fn() }
+	const api = makeDbApi()
 	const hook = renderHook(({ query }: { query: Query | null }) => {
 		const [outbound, setOutbound] = useState({ cells: initialCells(), messages: ['existing message'] })
 		const [inbound, setInbound] = useState({ cells: [] as CalendarCell[], messages: [] as string[] })

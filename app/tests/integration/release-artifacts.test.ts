@@ -12,6 +12,16 @@ describe('release artifact protection', () => {
 		fixture = undefined
 	})
 
+	/** The Error a promise rejects with; fails the test when it resolves or rejects with a non-Error. */
+	const rejection = async (promise: Promise<unknown>): Promise<Error> => {
+		const reason = await promise.then(() => undefined, (failure: unknown) => failure)
+		expect(reason).toBeInstanceOf(Error)
+		if (!(reason instanceof Error)) {
+			throw new Error('expected a rejection with an Error')
+		}
+		return reason
+	}
+
 	const createFixture = async () => {
 		fixture = await mkdtemp(join(tmpdir(), 'bahnsparer-release-'))
 		return fixture
@@ -32,7 +42,7 @@ describe('release artifact protection', () => {
 		await writeFile(join(root, 'app.js.map'), '{}')
 		await writeFile(join(root, 'app.js'), 'fetch("/__db_relay")\n//# sourceMappingURL=app.js.map')
 
-		const error = await inspectReleaseTree(root).catch(reason => reason as Error)
+		const error = await rejection(inspectReleaseTree(root))
 		expect(error).toBeInstanceOf(Error)
 		expect(error.message).toContain('app.js.map')
 		expect(error.message).toContain('app.ts')
@@ -48,7 +58,7 @@ describe('release artifact protection', () => {
 			'(()=>{navigator.userAgent;new URLSearchParams();Intl.DateTimeFormat()})()',
 		)
 
-		const error = await inspectReleaseTree(root).catch(reason => reason as Error)
+		const error = await rejection(inspectReleaseTree(root))
 		expect(error).toBeInstanceOf(Error)
 		expect(error.message).toContain('runners/background.js: navigator.')
 		expect(error.message).toContain('runners/background.js: Intl.')

@@ -3,13 +3,14 @@ import { emptyFlixDay, scanFlixDays, summariseFlixDay } from '../../src/lib/flix
 import type { FlixDaySummary } from '../../src/lib/flix-scan.js'
 import type { FlixApi, FlixDay, FlixTrip } from '../../src/lib/flix-api.js'
 import type { FlixCorridor } from '../../src/lib/flix-route.js'
+import { makeFlixTrip } from '../support/factories.js'
 
 const CORRIDOR: FlixCorridor = {
 	from: { id: 'from-id', name: 'Berlin', lat: 52.52, lon: 13.4 },
 	to: { id: 'to-id', name: 'Köln', lat: 50.94, lon: 6.96 },
 }
 
-const trip = (over: Partial<FlixTrip> = {}): FlixTrip => ({
+const trip = (over: Partial<FlixTrip> = {}): FlixTrip => makeFlixTrip({
 	departure: '2026-08-22T08:00:00+02:00',
 	arrival: '2026-08-22T13:00:00+02:00',
 	durationMs: 5 * 3600_000,

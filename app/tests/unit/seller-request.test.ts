@@ -1,25 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { sellerQuoteRequestForConnection } from '../../src/lib/seller-request.js'
 import { defaultFareOptions, type Connection, type Leg, type Station } from '../../src/lib/types.js'
+import { makeConnection, makeLeg } from '../support/factories.js'
 
 const BERLIN: Station = { id: 'berlin', extId: '8011160', name: 'Berlin Hbf' }
 const PRAGUE: Station = { id: 'prague', extId: '5400014', name: 'Praha hl.n.' }
 
-const leg = (over: Partial<Leg> = {}): Leg => ({
+const leg = (over: Partial<Leg> = {}): Leg => makeLeg({
 	line: 'EC 171', product: 'EC_IC', category: 'EC', number: '171',
 	from: 'Berlin Hbf', to: 'Praha hl.n.', fromExtId: '8011160', toExtId: '5400014',
 	departure: '2026-10-13T07:15:00+02:00', arrival: '2026-10-13T11:23:00+02:00',
-	fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
-	departureRealtime: null, arrivalRealtime: null, samePlatformAfter: false,
-	direction: null, amenities: [], occupancy: null,
 	...over,
 })
 
-const connection = (over: Partial<Connection> = {}): Connection => ({
+const connection = (over: Partial<Connection> = {}): Connection => makeConnection({
 	departure: '2026-10-13T07:15:00+02:00', arrival: '2026-10-13T11:23:00+02:00',
 	durationMs: 4 * 60 * 60_000 + 8 * 60_000, changes: 0, price: 43.99,
-	legs: [leg()], stopovers: [], occupancy: null, departureRealtime: null, arrivalRealtime: null,
-	disruption: null, notices: [], hasPartialPrice: false, cancelled: false,
+	legs: [leg()], refreshToken: undefined,
 	...over,
 })
 

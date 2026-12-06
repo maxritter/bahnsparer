@@ -29,18 +29,17 @@ import {
 	type CalendarCell, type Connection, type FareInterval, type Leg, type Station,
 } from '../../src/lib/types.js'
 import '../../src/styles.css'
+import { makeConnection, makeDayFares, makeLeg } from '../support/factories.js'
 
-const leg = (over: Partial<Leg> = {}): Leg => ({
+const leg = (over: Partial<Leg> = {}): Leg => makeLeg({
 	line: 'ICE 1107', product: 'ICE', category: 'ICE', number: '1107',
 	from: 'Berlin Hbf', to: 'Nürnberg Hbf', fromExtId: '8011160', toExtId: '8000284',
 	departure: '2026-08-15T20:37:00+02:00', arrival: '2026-08-15T23:25:00+02:00',
-	fromPlatform: '8', toPlatform: '7', fromPlatformActual: null, toPlatformActual: null,
-	departureRealtime: null, arrivalRealtime: null,
-	direction: 'München Hbf', amenities: [], occupancy: null, cancelled: false,
+	fromPlatform: '8', toPlatform: '7', direction: 'München Hbf',
 	...over,
 })
 
-const connection: Connection = {
+const connection: Connection = makeConnection({
 	departure: '2026-08-15T20:37:00+02:00',
 	arrival: '2026-08-16T01:12:00+02:00',
 	durationMs: 4 * 3_600_000 + 35 * 60_000,
@@ -54,9 +53,7 @@ const connection: Connection = {
 			departure: '2026-08-15T23:39:00+02:00', arrival: '2026-08-16T01:12:00+02:00',
 		}),
 	],
-	stopovers: [], occupancy: null, departureRealtime: null, arrivalRealtime: null,
-	disruption: null, notices: [], hasPartialPrice: false, cancelled: false,
-}
+})
 
 const score: ConnectionScore = {
 	reliability: 30,
@@ -197,7 +194,7 @@ describe('narrow-screen layout guard', () => {
 		document.documentElement.style.setProperty('--native-text-size', '12px')
 		const api: DbApi = {
 			locations: async () => [],
-			bestPriceForDay: async () => ({ intervals: [], messages: [], lastBookableDay: null }),
+			bestPriceForDay: async (_from, _to, isoDay) => makeDayFares({ isoDay }),
 			journeysAt: async () => [],
 			fareLadder: async () => [],
 			journeyFromShare: async () => null,
@@ -333,12 +330,13 @@ describe('narrow-screen layout guard', () => {
 			isoDay: '2026-08-15', past: false, price: connection.price, intervals: [interval],
 		}
 		const station = (name: string): Station => ({ id: `A=1@O=${name}@`, extId: name, name })
-		const api = {
+		const api: DbApi = {
 			locations: async () => [],
-			bestPriceForDay: async () => ({ isoDay: cell.isoDay, messages: [], lastBookableDay: null, intervals: [interval] }),
+			bestPriceForDay: async () => makeDayFares({ isoDay: cell.isoDay, intervals: [interval] }),
 			journeysAt: async () => [],
 			fareLadder: async () => [],
-		} as DbApi
+			journeyFromShare: async () => null,
+		}
 		const view = render(
 			<ConnectionPicker
 				cell={cell}
@@ -350,7 +348,6 @@ describe('narrow-screen layout guard', () => {
 				options={defaultFareOptions()}
 				compareFirstClass={false}
 				ownsDeutschlandTicket={false}
-				autoFareLadder={false}
 				selected={connection}
 				selectedTrip={null}
 				watched={false}
@@ -1144,12 +1141,13 @@ describe('narrow-screen layout guard', () => {
 			isoDay: '2026-08-20', past: false, price: 120.99, intervals,
 		}
 		const station = (name: string): Station => ({ id: `A=1@O=${name}@`, extId: name, name })
-		const client = {
+		const client: DbApi = {
 			locations: async () => [],
-			bestPriceForDay: async () => ({ isoDay: result.isoDay, messages: [], lastBookableDay: null, intervals }),
+			bestPriceForDay: async () => makeDayFares({ isoDay: result.isoDay, intervals }),
 			journeysAt: async () => [],
 			fareLadder: async () => [],
-		} as DbApi
+			journeyFromShare: async () => null,
+		}
 		const view = render(
 			<ConnectionPicker
 				cell={result}
@@ -1161,7 +1159,6 @@ describe('narrow-screen layout guard', () => {
 				options={defaultFareOptions()}
 				compareFirstClass={false}
 				ownsDeutschlandTicket={false}
-				autoFareLadder={false}
 				selected={null}
 				selectedTrip={null}
 				watched={false}
@@ -1174,8 +1171,11 @@ describe('narrow-screen layout guard', () => {
 
 		const surface = view.container.querySelector<HTMLElement>('.picker')!
 		expect(surface.querySelectorAll('.interval')).toHaveLength(6)
-		expect(getComputedStyle(surface.querySelector<HTMLElement>('.interval-strip')!)
-			.gridTemplateColumns.split(' ')).toHaveLength(columns)
+		// Count rendered columns: the strip is a <fieldset>, whose grid lives on an anonymous
+		// inner box, so its computed grid-template-columns stays the declared value.
+		const columnStarts = new Set(Array.from(surface.querySelectorAll<HTMLElement>('.interval'),
+			interval => Math.round(interval.getBoundingClientRect().left)))
+		expect(columnStarts.size).toBe(columns)
 		for (const interval of surface.querySelectorAll<HTMLElement>('.interval')) {
 			expect(interval.getBoundingClientRect().width).toBeGreaterThanOrEqual(48)
 			expect(interval.getBoundingClientRect().height).toBeGreaterThanOrEqual(48)
@@ -1361,7 +1361,7 @@ describe('narrow-screen layout guard', () => {
 		}
 		const api: DbApi = {
 			locations: async () => [],
-			bestPriceForDay: async () => ({ intervals: [], best: null }),
+			bestPriceForDay: async (_from, _to, isoDay) => makeDayFares({ isoDay }),
 			journeysAt: async (_from, _to, _when, options) =>
 				options.deutschlandTicketOnly ? [chosen] : [],
 			fareLadder: async () => [],

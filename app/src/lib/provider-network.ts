@@ -36,15 +36,15 @@ export interface ProviderStationAsset {
 /** One comparable form for a station name, whichever language named it. */
 export const normalizedStationName = (value: string): string => value
 	.toLowerCase()
-	.replace(/\u00e4/g, 'ae')
-	.replace(/\u00f6/g, 'oe')
-	.replace(/\u00fc/g, 'ue')
-	.replace(/\u00df/g, 'ss')
-	.replace(/\u0142/g, 'l')
-	.replace(/\u0111/g, 'd')
+	.replaceAll('\u00e4', 'ae')
+	.replaceAll('\u00f6', 'oe')
+	.replaceAll('\u00fc', 'ue')
+	.replaceAll('\u00df', 'ss')
+	.replaceAll('\u0142', 'l')
+	.replaceAll('\u0111', 'd')
 	.normalize('NFKD')
-	.replace(/[\u0300-\u036f]/g, '')
-	.replace(/[^a-z0-9]+/g, ' ')
+	.replaceAll(/[\u0300-\u036f]/g, '')
+	.replaceAll(/[^a-z0-9]+/g, ' ')
 	.trim()
 
 /** The DB station id without the request-scoped suffix a location handle carries. */
@@ -58,7 +58,7 @@ export const identifierValue = (
 ): string | null => {
 	const marker = `${prefix}:`
 	const found = station.identifiers.filter(identifier => identifier.startsWith(marker))
-	return found.length === 1 ? found[0]!.slice(marker.length) : null
+	return found.length === 1 ? found[0].slice(marker.length) : null
 }
 
 /** The asset row for a DB station, or null when the provider network has none. */
@@ -82,7 +82,9 @@ export const resolveAssetForIdentity = <T extends ProviderStationAsset>(
 	prefix: string,
 ): T | null => {
 	const code = identifierValue(identity, prefix)
-	if (code !== null) return assets.find(asset => asset.code === code) ?? null
+	if (code !== null) {
+		return assets.find(asset => asset.code === code) ?? null
+	}
 	const extId = identifierValue(identity, 'eva') ?? identifierValue(identity, 'db')
 	return extId ? assets.find(asset => asset.extId === extId) ?? null : null
 }
@@ -149,8 +151,12 @@ export const mavCodeFromIdentifiers = (identifiers: readonly string[]): string |
 		.filter(identifier => identifier.startsWith(`${prefix}:`))
 		.map(identifier => identifier.slice(prefix.length + 1).trim())
 	const mav = values('mav')
-	if (mav.length === 1) return mavStationCode(mav[0] ?? '')
-	if (mav.length > 0) return null
+	if (mav.length === 1) {
+		return mavStationCode(mav[0] ?? '')
+	}
+	if (mav.length > 0) {
+		return null
+	}
 	const uic = values('uic')
 	return uic.length === 1 ? mavStationCode(uic[0] ?? '') : null
 }
@@ -177,14 +183,22 @@ export const trenitaliaStationId = (uic: string): string | null =>
  */
 export const decodeStationCodes = (encoded: string): ReadonlySet<string> => {
 	const codes = new Set<string>()
-	if (encoded.length === 0) return codes
+	if (encoded.length === 0) {
+		return codes
+	}
 	let value = 0
 	for (const part of encoded.split(',')) {
-		if (!/^[0-9a-z]+$/.test(part)) return new Set()
+		if (!/^[0-9a-z]+$/.test(part)) {
+			return new Set()
+		}
 		const gap = Number.parseInt(part, 36)
-		if (!Number.isSafeInteger(gap) || gap <= 0) return new Set()
+		if (!Number.isSafeInteger(gap) || gap <= 0) {
+			return new Set()
+		}
 		value += gap
-		if (!Number.isSafeInteger(value) || value > 999_999_999) return new Set()
+		if (!Number.isSafeInteger(value) || value > 999_999_999) {
+			return new Set()
+		}
 		codes.add(String(value).padStart(9, '0'))
 	}
 	return codes

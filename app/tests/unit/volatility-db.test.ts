@@ -15,8 +15,8 @@ import { DatabaseSync } from 'node:sqlite'
 import {
 	allSamples, cacheStationId, cachedStationId, clearSamples, errorCounts,
 	makeInserter, openDb, readAnchor, samplesForFilter, totals, writeAnchor,
-} from '../../scripts/volatility/db.ts'
-import type { SampleInput } from '../../scripts/volatility/db.ts'
+} from '../../scripts/volatility/db.js'
+import type { SampleInput } from '../../scripts/volatility/db.js'
 
 const sample = (over: Partial<SampleInput> = {}): SampleInput => ({
 	ts: new Date('2026-08-11T10:00:00Z'),

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { notarizeMacosArtifact } from '../../scripts/notarize-macos-artifact.mjs'
+import { notarizeMacosArtifact, type NotarytoolRunner } from '../../scripts/notarize-macos-artifact.mjs'
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const submissionId = '12345678-1234-1234-1234-123456789abc'
@@ -104,7 +104,7 @@ describe('direct macOS notarization', () => {
 
 	it('checkpoints a submission before polling and requires that checkpoint to resume', async () => {
 		const credentials = await createCredentials()
-		const submitRun = vi.fn(async () => ({
+		const submitRun = vi.fn<NotarytoolRunner>(async () => ({
 			exitCode: 0,
 			stdout: JSON.stringify({ id: submissionId, status: 'Uploaded' }),
 			stderr: '',
@@ -286,7 +286,9 @@ describe('direct macOS notarization', () => {
 		})).rejects.toThrow(`Notary submission ${submissionId} finished with status Invalid`)
 	})
 
-	it.skipIf(!existsSync(resolve(repositoryRoot, '.github/workflows/release-desktop.yml')))(
+	// release.yml is local-only (gitignored), so a hosted checkout has just the desktop workflow.
+	it.skipIf(!['release-desktop.yml', 'release.yml'].every(name =>
+		existsSync(resolve(repositoryRoot, '.github/workflows', name))))(
 		'recovers and retains one exact same-run DMG notarization bundle', async () => {
 		const [workflow, releaseWorkflow] = await Promise.all([
 			readFile(resolve(repositoryRoot, '.github/workflows/release-desktop.yml'), 'utf8'),

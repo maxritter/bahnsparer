@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createDbApi } from '../../src/lib/db-api.js'
 import { otherClassDelta } from '../../src/lib/filters.js'
 import { defaultFareOptions, type FareOffer } from '../../src/lib/types.js'
+import { makeFareOffer } from '../support/factories.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RECON = readFileSync(join(HERE, '..', 'fixtures', 'recon.json'), 'utf8')
@@ -70,9 +71,8 @@ describe('separating own fares from BahnCard-conditional ones', () => {
  * cache key and costs a fresh 28-request scan for a number already on screen.
  */
 describe('the other class, from the same response', () => {
-	const offer = (over: Partial<FareOffer>): FareOffer => ({
-		name: 'Super Sparpreis', firstClass: false, price: 75.99, conditions: [],
-		partial: false, bahncardSaving: null, isBahnCardOffer: false, ...over,
+	const offer = (over: Partial<FareOffer>): FareOffer => makeFareOffer({
+		name: 'Super Sparpreis', price: 75.99, ...over,
 	})
 
 	it('compares the card holders actual discounted fare while keeping a non-holder on the regular fare', () => {

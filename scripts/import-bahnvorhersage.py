@@ -15,9 +15,10 @@ import json
 import statistics
 import sys
 from collections import defaultdict
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
+from typing import TypedDict, Unpack
 
 try:
     from ml_resources import configure_duckdb, require_guarded_run
@@ -30,6 +31,8 @@ CACHE_SCHEMA_VERSION = 4
 MIN_DELAY_SECONDS = -30 * 60
 MAX_DELAY_SECONDS = 12 * 60 * 60
 MIN_DAILY_COVERAGE = 0.70
+# Bound as `$min_delay` / `$max_delay` in the label filters below.
+DELAY_BOUNDS = {"min_delay": MIN_DELAY_SECONDS, "max_delay": MAX_DELAY_SECONDS}
 EXPECTED_COLUMNS = frozenset(
     {
         "trip_id",
@@ -131,21 +134,21 @@ def daily_quality(
     """Measure days and freeze a same-weekday completeness floor."""
     paths = [str(path) for path in files]
     rows = connection.execute(
-        f"""
-        SELECT regexp_extract(filename, '[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}')
-                   AS service_date,
-               count(*) AS row_count,
-               count(*) FILTER (WHERE is_final) AS final_rows,
-               count(*) FILTER (
-                   WHERE is_final AND is_arrival AND NOT is_cancelled
-                     AND update_timestamp >= time_schedule
-                     AND delay BETWEEN {MIN_DELAY_SECONDS} AND {MAX_DELAY_SECONDS}
-               ) AS clean_arrivals
-        FROM read_parquet(?, filename=true, union_by_name=true)
+        """
+        SELECT regexp_extract(filename, '[0-9]{4}-[0-9]{2}-[0-9]{2}')
+                AS service_date,
+            count(*) AS row_count,
+            count(*) FILTER (WHERE is_final) AS final_rows,
+            count(*) FILTER (
+                WHERE is_final AND is_arrival AND NOT is_cancelled
+                    AND update_timestamp >= time_schedule
+                    AND delay BETWEEN $min_delay AND $max_delay
+            ) AS clean_arrivals
+        FROM read_parquet($paths, filename=true, union_by_name=true)
         GROUP BY filename
         ORDER BY service_date
         """,
-        [paths],
+        {"paths": paths, **DELAY_BOUNDS},
     ).fetchall()
     by_weekday: dict[int, list[int]] = defaultdict(list)
     for service_date, _count, _finals, arrivals in rows:
@@ -213,7 +216,7 @@ def copy_huggingface_holdout(
         connection.execute("INSERT INTO stops SELECT * FROM hf.stops WHERE month >= '2026-01'")
         connection.execute(
             """INSERT INTO cache_sources
-               SELECT * FROM hf.cache_sources WHERE month >= '2026-01'"""
+                SELECT * FROM hf.cache_sources WHERE month >= '2026-01'"""
         )
         connection.execute("DETACH hf")
         return
@@ -227,16 +230,16 @@ def copy_huggingface_holdout(
     for path in files:
         month = path.stem.removeprefix("data-")
         connection.execute(
-            f"""INSERT INTO stops SELECT
+            """INSERT INTO stops SELECT
                 eva, train_type, train_number,
                 date_diff('minute', arrival_planned_time, arrival_change_time),
                 date_diff('minute', departure_planned_time, departure_change_time),
                 arrival_is_canceled OR departure_is_canceled,
                 regexp_replace(id, '-[0-9]+$', ''), train_line_station_num,
                 arrival_planned_time, departure_planned_time,
-                arrival_change_time, departure_change_time, '{month}'
-                FROM read_parquet(?)""",
-            [str(path)],
+                arrival_change_time, departure_change_time, $month
+                FROM read_parquet($path)""",
+            {"month": month, "path": str(path)},
         )
         source_hash = sha256_file(path)
         transformed_rows, transformed_hash = transformed_identity(connection, month)
@@ -286,11 +289,11 @@ def import_stops(
     """Collapse forecast histories to one quality-filtered canonical stop row."""
     paths = [str(path) for path in files]
     connection.execute(
-        f"""
+        """
         INSERT INTO stops
         WITH final_events AS (
             SELECT
-                regexp_extract(filename, '[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}')
+                regexp_extract(filename, '[0-9]{4}-[0-9]{2}-[0-9]{2}')
                     AS service_date,
                 trip_id, stop_sequence,
                 arg_max(stop_id, update_timestamp) AS stop_id,
@@ -312,7 +315,7 @@ def import_stops(
                     FILTER (WHERE NOT is_arrival) AS dp_delay_seconds,
                 max(update_timestamp) FILTER (WHERE NOT is_arrival) AS dp_updated,
                 bool_or(is_cancelled) FILTER (WHERE NOT is_arrival) AS dp_cancelled
-            FROM read_parquet(?, filename=true, union_by_name=true)
+            FROM read_parquet($paths, filename=true, union_by_name=true)
             WHERE is_final
             GROUP BY service_date, trip_id, stop_sequence
         ), canonical AS (
@@ -322,14 +325,12 @@ def import_stops(
                 coalesce(ar_cancelled, false)
                     OR (ap_tz IS NOT NULL AND ac_tz IS NOT NULL
                         AND ar_updated >= ap_tz
-                        AND ar_delay_seconds BETWEEN {MIN_DELAY_SECONDS}
-                                                 AND {MAX_DELAY_SECONDS})
+                        AND ar_delay_seconds BETWEEN $min_delay AND $max_delay)
                     AS valid_arrival,
                 coalesce(dp_cancelled, false)
                     OR (dp_tz IS NOT NULL AND dc_tz IS NOT NULL
                         AND dp_updated >= dp_tz
-                        AND dp_delay_seconds BETWEEN {MIN_DELAY_SECONDS}
-                                                 AND {MAX_DELAY_SECONDS})
+                        AND dp_delay_seconds BETWEEN $min_delay AND $max_delay)
                     AS valid_departure
             FROM final_events
         )
@@ -339,19 +340,19 @@ def import_stops(
             number AS train_number,
             CASE WHEN valid_arrival THEN
                 CASE WHEN coalesce(ar_cancelled, false) THEN 0
-                     ELSE round(ar_delay_seconds / 60.0)::INT END
+                    ELSE round(ar_delay_seconds / 60.0)::INT END
             END AS ar_delay,
             CASE WHEN valid_departure THEN
                 CASE WHEN coalesce(dp_cancelled, false) THEN 0
-                     ELSE round(dp_delay_seconds / 60.0)::INT END
+                    ELSE round(dp_delay_seconds / 60.0)::INT END
             END AS dp_delay,
             cancelled AS is_canceled,
             trip_id::VARCHAR AS ride,
             stop_sequence::INT AS seq,
             CASE WHEN valid_arrival
-                 THEN CAST(ap_tz AT TIME ZONE 'Europe/Berlin' AS TIMESTAMP) END AS ap,
+                THEN CAST(ap_tz AT TIME ZONE 'Europe/Berlin' AS TIMESTAMP) END AS ap,
             CASE WHEN valid_departure
-                 THEN CAST(dp_tz AT TIME ZONE 'Europe/Berlin' AS TIMESTAMP) END AS dp,
+                THEN CAST(dp_tz AT TIME ZONE 'Europe/Berlin' AS TIMESTAMP) END AS dp,
             CASE WHEN valid_arrival THEN CAST(
                 (CASE WHEN coalesce(ar_cancelled, false) THEN ap_tz ELSE ac_tz END)
                 AT TIME ZONE 'Europe/Berlin' AS TIMESTAMP) END AS ac,
@@ -361,12 +362,12 @@ def import_stops(
             substr(canonical.service_date, 1, 7) AS month
         FROM canonical
         JOIN source_days quality
-          ON quality.service_date = CAST(canonical.service_date AS DATE)
-         AND quality.complete
+            ON quality.service_date = CAST(canonical.service_date AS DATE)
+            AND quality.complete
         WHERE category IS NOT NULL AND number IS NOT NULL
-          AND (valid_arrival OR valid_departure)
+            AND (valid_arrival OR valid_departure)
         """,
-        [paths],
+        {"paths": paths, **DELAY_BOUNDS},
     )
 
 
@@ -376,9 +377,9 @@ def transformed_identity(
     """Order-independent identity of canonical rows for one month."""
     count, row_hash = connection.execute(
         """SELECT count(*), bit_xor(hash(
-               eva, train_type, train_number, ar_delay, dp_delay, is_canceled,
-               ride, seq, ap, dp, ac, dc, month))
-           FROM stops WHERE month = ?""",
+                eva, train_type, train_number, ar_delay, dp_delay, is_canceled,
+                ride, seq, ap, dp, ac, dc, month))
+            FROM stops WHERE month = ?""",
         [month],
     ).fetchone()
     return int(count), str(int(row_hash or 0))
@@ -413,18 +414,23 @@ def month_identity(
     )
 
 
-def build_cache(
-    source_root: Path,
-    huggingface_cache: Path,
-    output: Path,
-    manifest_path: Path,
-    years: list[int],
-    *,
-    force: bool = False,
-    huggingface_source_root: Path | None = None,
-) -> dict[str, object]:
-    """Build and fingerprint a combined local model cache."""
-    discovered = discover_files(source_root, years)
+@dataclass(frozen=True)
+class CacheRequest:
+    """Where a combined cache is read from and written to, and how."""
+
+    source_root: Path
+    huggingface_cache: Path
+    output: Path
+    manifest_path: Path
+    years: list[int]
+    # Replace an existing output instead of refusing to.
+    force: bool = field(default=False, kw_only=True)
+    # Local 2026 Parquets to import when the Hugging Face cache does not exist.
+    huggingface_source_root: Path | None = field(default=None, kw_only=True)
+
+
+def open_output(output: Path, manifest_path: Path, force: bool) -> duckdb.DuckDBPyConnection:
+    """Replace the output only when asked and open a configured cache database."""
     if output.exists():
         if not force:
             raise ValueError(f"output already exists: {output}; pass --force to replace")
@@ -434,48 +440,49 @@ def build_cache(
     connection = duckdb.connect(str(output))
     connection.execute("SET threads=8")
     configure_duckdb(connection)
-    create_schema(connection)
-    copy_huggingface_holdout(
-        connection, huggingface_cache, huggingface_source_root
-    )
+    return connection
 
-    source_identities: list[SourceIdentity] = []
-    year_reports = []
-    for year, files in discovered.items():
-        validate_schema(connection, files[0])
-        quality = daily_quality(connection, files)
-        present = {path.stem for path in files}
-        missing = [day for day in expected_days(year) if day not in present]
-        insert_quality(connection, quality, missing)
-        import_stops(connection, files)
-        months = sorted({path.stem[:7] for path in files})
-        for month in months:
-            identity = month_identity(connection, month, files)
-            source_identities.append(identity)
-            connection.execute(
-                "INSERT INTO cache_sources VALUES (?, ?, ?, ?, ?, ?, ?)",
-                [
-                    identity.month,
-                    f"local-{identity.source}",
-                    identity.sha256,
-                    identity.bytes,
-                    identity.sha256,
-                    identity.transformed_rows,
-                    identity.transformed_hash,
-                ],
-            )
-        year_reports.append(
-            {
-                "year": year,
-                "files": len(files),
-                "missingDays": missing,
-                "excludedDays": [item.service_date for item in quality if not item.complete],
-                "sourceRows": sum(item.rows for item in quality),
-                "cleanArrivals": sum(item.clean_arrivals for item in quality if item.complete),
-            }
+
+def import_year(
+    connection: duckdb.DuckDBPyConnection, year: int, files: list[Path]
+) -> tuple[list[SourceIdentity], dict[str, object]]:
+    """Import one source year and return its monthly identities and report."""
+    validate_schema(connection, files[0])
+    quality = daily_quality(connection, files)
+    present = {path.stem for path in files}
+    missing = [day for day in expected_days(year) if day not in present]
+    insert_quality(connection, quality, missing)
+    import_stops(connection, files)
+    identities = []
+    for month in sorted({path.stem[:7] for path in files}):
+        identity = month_identity(connection, month, files)
+        identities.append(identity)
+        connection.execute(
+            "INSERT INTO cache_sources VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [
+                identity.month,
+                f"local-{identity.source}",
+                identity.sha256,
+                identity.bytes,
+                identity.sha256,
+                identity.transformed_rows,
+                identity.transformed_hash,
+            ],
         )
-        connection.execute("CHECKPOINT")
+    report = {
+        "year": year,
+        "files": len(files),
+        "missingDays": missing,
+        "excludedDays": [item.service_date for item in quality if not item.complete],
+        "sourceRows": sum(item.rows for item in quality),
+        "cleanArrivals": sum(item.clean_arrivals for item in quality if item.complete),
+    }
+    connection.execute("CHECKPOINT")
+    return identities, report
 
+
+def finish_cache(connection: duckdb.DuckDBPyConnection) -> tuple[int, list[str]]:
+    """Index the cache, close it and return its row count and months."""
     connection.execute("CREATE INDEX stops_month_ride ON stops(month, ride)")
     connection.execute("CREATE INDEX stops_month_eva ON stops(month, eva)")
     connection.execute("CHECKPOINT")
@@ -485,18 +492,73 @@ def build_cache(
         for row in connection.execute("SELECT DISTINCT month FROM stops ORDER BY month").fetchall()
     ]
     connection.close()
+    return total_rows, months
+
+
+# (source_root, huggingface_cache, output, manifest_path, years), in that order.
+CacheLocations = tuple[Path, Path, Path, Path, list[int]]
+CACHE_LOCATION_COUNT = 5
+
+
+class CacheOptions(TypedDict, total=False):
+    """The keyword options of `build_cache`; see `CacheRequest`."""
+
+    force: bool
+    huggingface_source_root: Path | None
+
+
+CACHE_OPTION_NAMES = frozenset(CacheOptions.__annotations__)
+
+
+def build_cache(
+    *locations: Unpack[CacheLocations], **options: Unpack[CacheOptions]
+) -> dict[str, object]:
+    """Build and fingerprint a combined local model cache.
+
+    Takes `CacheRequest`'s five locations positionally and only `force=` and
+    `huggingface_source_root=` as keywords. A different number of positional
+    arguments, a location passed by keyword or any other keyword raises
+    TypeError.
+    """
+    if len(locations) != CACHE_LOCATION_COUNT:
+        raise TypeError(
+            f"build_cache takes exactly {CACHE_LOCATION_COUNT} positional locations,"
+            f" got {len(locations)}"
+        )
+    unexpected = sorted(set(options) - CACHE_OPTION_NAMES)
+    if unexpected:
+        raise TypeError(f"build_cache got unexpected keyword arguments: {', '.join(unexpected)}")
+    return build_requested_cache(CacheRequest(*locations, **options))
+
+
+def build_requested_cache(request: CacheRequest) -> dict[str, object]:
+    """Build and fingerprint a combined local model cache."""
+    discovered = discover_files(request.source_root, request.years)
+    connection = open_output(request.output, request.manifest_path, request.force)
+    create_schema(connection)
+    copy_huggingface_holdout(
+        connection, request.huggingface_cache, request.huggingface_source_root
+    )
+
+    source_identities: list[SourceIdentity] = []
+    year_reports = []
+    for year, files in discovered.items():
+        identities, report = import_year(connection, year, files)
+        source_identities.extend(identities)
+        year_reports.append(report)
+    total_rows, months = finish_cache(connection)
 
     manifest = {
         "schemaVersion": CACHE_SCHEMA_VERSION,
-        "sourceRoot": str(source_root),
-        "huggingFaceCache": str(huggingface_cache),
-        "cache": str(output),
+        "sourceRoot": str(request.source_root),
+        "huggingFaceCache": str(request.huggingface_cache),
+        "cache": str(request.output),
         "months": months,
         "rows": total_rows,
         "years": year_reports,
         "sources": [asdict(identity) for identity in source_identities],
     }
-    manifest_path.write_text(
+    request.manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf8"
     )
     return manifest
@@ -533,14 +595,16 @@ def main() -> None:
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
     try:
-        manifest = build_cache(
-            args.source_root,
-            args.huggingface_cache,
-            args.output,
-            args.manifest,
-            args.years,
-            force=args.force,
-            huggingface_source_root=args.huggingface_source_root,
+        manifest = build_requested_cache(
+            CacheRequest(
+                source_root=args.source_root,
+                huggingface_cache=args.huggingface_cache,
+                output=args.output,
+                manifest_path=args.manifest,
+                years=args.years,
+                force=args.force,
+                huggingface_source_root=args.huggingface_source_root,
+            )
         )
     except (ValueError, duckdb.Error, OSError) as error:
         sys.exit(str(error))

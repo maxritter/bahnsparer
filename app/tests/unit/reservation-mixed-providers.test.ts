@@ -3,13 +3,14 @@ import {
 	compareReservationPrices, quoteReservationProviders,
 	type CurrencyConverter, type ReservationProvider, type ReservationRequest,
 } from '../../src/lib/reservation-providers.js'
+import { makeLeg, required } from '../support/factories.js'
 
 const requests: ReservationRequest[] = ['101', '202'].map(number => ({
 	firstClass: false, seats: 1,
-	train: { line: `EC ${number}`, category: 'EC', number, from: 'A', to: 'B',
+	train: makeLeg({ line: `EC ${number}`, product: 'EC', category: 'EC', number, from: 'A', to: 'B',
 		fromExtId: '8000001', toExtId: '8000002',
 		departure: `2026-09-17T${number === '101' ? '08' : '12'}:00:00+02:00`,
-		arrival: `2026-09-17T${number === '101' ? '10' : '14'}:00:00+02:00` },
+		arrival: `2026-09-17T${number === '101' ? '10' : '14'}:00:00+02:00` }),
 }))
 
 const converter: CurrencyConverter = { toEuro: async money => money.currency === 'EUR'
@@ -18,8 +19,8 @@ const converter: CurrencyConverter = { toEuro: async money => money.currency ===
 
 const provider = (id: string, prices: Record<string, number>, currency = 'EUR'): ReservationProvider => ({
 	id, name: id.toUpperCase(), experimental: false,
-	supports: request => request.train.number! in prices,
-	quote: vi.fn(async request => ({ kind: 'available', price: { amount: prices[request.train.number!], currency },
+	supports: request => required(request.train.number, 'train number') in prices,
+	quote: vi.fn<ReservationProvider['quote']>(async request => ({ kind: 'available', price: { amount: prices[required(request.train.number, 'train number')], currency },
 		booking: { url: `https://example.com/${id}/${request.train.number}`, precision: 'fare', automation: 'direct-link' } })),
 })
 

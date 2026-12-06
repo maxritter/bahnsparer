@@ -55,7 +55,7 @@ describe('flixProducts', () => {
 
 describe('flixShopLink', () => {
 	it('opens the shop on the same search the price came from', () => {
-		const link = flixShopLink('city-a', 'city-b', '2026-08-22', { adults: 2 })
+		const link = flixShopLink({ from: 'city-a', to: 'city-b' }, '2026-08-22', { adults: 2 })
 
 		// shop.flixbus.de, not shop.flixtrain.com - the latter does not resolve.
 		expect(link.startsWith('https://shop.flixbus.de/search?')).toBe(true)
@@ -68,7 +68,7 @@ describe('flixShopLink', () => {
 
 describe('flixShopLink with the chosen stops', () => {
 	it('narrows the shop to that departure when the stops are known', () => {
-		const link = flixShopLink('city-a', 'city-b', '2026-08-16', { adults: 1 },
+		const link = flixShopLink({ from: 'city-a', to: 'city-b' }, '2026-08-16', { adults: 1 },
 			{ from: 'stop-dep', to: 'stop-arr' })
 
 		// Measured 2026-08-09 on Koeln -> Hamburg: without these the shop listed
@@ -80,11 +80,11 @@ describe('flixShopLink with the chosen stops', () => {
 	})
 
 	it('still opens the day when the provider has no stop to narrow to', () => {
-		const link = flixShopLink('city-a', 'city-b', '2026-08-16', { adults: 1 })
+		const link = flixShopLink({ from: 'city-a', to: 'city-b' }, '2026-08-16', { adults: 1 })
 		expect(link).not.toContain('departureStop')
 
 		// An empty id is not a stop, and sending one would narrow to nothing.
-		const blank = flixShopLink('city-a', 'city-b', '2026-08-16', { adults: 1 }, { from: '', to: '' })
+		const blank = flixShopLink({ from: 'city-a', to: 'city-b' }, '2026-08-16', { adults: 1 }, { from: '', to: '' })
 		expect(blank).not.toContain('departureStop')
 	})
 })

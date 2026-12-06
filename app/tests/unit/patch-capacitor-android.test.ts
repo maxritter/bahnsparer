@@ -10,19 +10,22 @@ const packageRoot = (appRoot: string) => join(appRoot, 'node_modules', '@capacit
 const systemBarsPath = (appRoot: string) =>
 	join(packageRoot(appRoot), 'capacitor', 'src', 'main', 'java', 'com', 'getcapacitor', 'plugin', 'SystemBars.java')
 
-const SYSTEM_BARS_SOURCE = `public class SystemBars extends Plugin {
-    private void initWindowInsetsListener() {
-        ViewCompat.setOnApplyWindowInsetsListener((View) getBridge().getWebView().getParent(), (v, insets) -> {
-            if (shouldPassthroughInsets) {
-                // We need to correct for a possible shown IME
-                v.setPadding(0, 0, 0, keyboardVisible ? imeInsets.bottom : 0);
-
-                Insets safeAreaInsets = calcSafeAreaInsets(insets);
-            }
-        });
-    }
-}
-`
+// The vendor Java source is space-indented and the patch matches it exactly,
+// so the indentation lives inside the string literals.
+const SYSTEM_BARS_SOURCE = `${[
+	'public class SystemBars extends Plugin {',
+	'    private void initWindowInsetsListener() {',
+	'        ViewCompat.setOnApplyWindowInsetsListener((View) getBridge().getWebView().getParent(), (v, insets) -> {',
+	'            if (shouldPassthroughInsets) {',
+	'                // We need to correct for a possible shown IME',
+	'                v.setPadding(0, 0, 0, keyboardVisible ? imeInsets.bottom : 0);',
+	'',
+	'                Insets safeAreaInsets = calcSafeAreaInsets(insets);',
+	'            }',
+	'        });',
+	'    }',
+	'}',
+].join('\n')}\n`
 
 const roots: string[] = []
 

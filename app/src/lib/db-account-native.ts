@@ -13,9 +13,18 @@ const nativePlugin = registerPlugin<DbAccountAuthPlugin>('DbAccountAuth')
 
 /** Whether this binary contains the native OAuth and secure-storage bridge. */
 export const supportsDbAccountAuth = (): boolean => {
-	if (!Capacitor.isNativePlatform()) return false
+	if (!Capacitor.isNativePlatform()) {
+		return false
+	}
 	const platform = Capacitor.getPlatform()
 	return platform === 'ios' || platform === 'android'
+}
+
+const rejectionCode = (error: unknown): string => {
+	if (typeof error !== 'object' || error === null || !('code' in error)) {
+		return ''
+	}
+	return typeof error.code === 'string' ? error.code : ''
 }
 
 /**
@@ -27,9 +36,7 @@ export const supportsDbAccountAuth = (): boolean => {
  * failed and the next useful action.
  */
 export const dbLoginFailureMessage = (error: unknown): string => {
-	const code = typeof error === 'object' && error !== null && 'code' in error
-		? String((error as { code: unknown }).code)
-		: ''
+	const code = rejectionCode(error)
 	const message = error instanceof Error ? error.message : ''
 	if (code === 'DB_AUTH_CANCELLED' || /cancel|aborted/i.test(message)) {
 		return 'Anmeldung abgebrochen. Es wurden keine Daten \u00fcbernommen.'

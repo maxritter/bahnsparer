@@ -12,7 +12,9 @@ const count = (value: unknown): number | null =>
 
 /** Missing, malformed and unavailable values stay unknown rather than zero. */
 export const parseBahnBonus = (value: Record<string, unknown>): BahnBonus => {
-	if (typeof value.bbSubscription !== 'boolean') throw new Error('BahnBonus participation is missing')
+	if (typeof value.bbSubscription !== 'boolean') {
+		throw new TypeError('BahnBonus participation is missing')
+	}
 	return {
 		subscribed: value.bbSubscription,
 		locked: typeof value.bbLock === 'boolean' ? value.bbLock : null,

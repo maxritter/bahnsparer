@@ -24,7 +24,9 @@ export const normalizeDistribution = (value: unknown): AppDistribution =>
 
 /** Identify the store or sideload path without requesting another permission. */
 export const appDistribution = async (): Promise<AppDistribution> => {
-	if (!Capacitor.isNativePlatform()) return 'unknown'
+	if (!Capacitor.isNativePlatform()) {
+		return 'unknown'
+	}
 	try {
 		return normalizeDistribution((await nativePlugin.getDistribution()).distribution)
 	} catch {

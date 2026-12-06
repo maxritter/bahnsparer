@@ -1,16 +1,16 @@
 """Preflight or supervise one explicitly approved local ML/data job."""
 
 import argparse
+from collections.abc import Callable
 from contextlib import contextmanager
 import fcntl
 import json
 import os
 from pathlib import Path
 import re
-import shlex
 import shutil
 import signal
-import subprocess
+import subprocess  # nosec B404 - the supervisor runs fixed probes and job commands only
 import sys
 import time
 
@@ -18,22 +18,29 @@ from ml_resources import (
     DUCKDB_MEMORY, FEATURE_PARTITIONS, MAX_FEEDER_ROWS, MAX_FIT_ROWS, MIN_FREE_GIB,
     MIN_START_FREE_GIB, PROCESS_BUDGET_GIB, THREADS, supervised_environment,
 )
+from ml_safe_run_jobs import JOBS, CompetitorLog, competing_jobs, job_command
+from ml_safe_run_ps import group_rss_from_listing, parse_executables, parse_processes
 
 ROOT = Path(__file__).resolve().parent.parent
 GIB = 1024 ** 3
-JOBS = {
-    'score': 'fit-verbindungs-score.py',
-    'arrival': 'experiment-arrival-window.py',
-    'live': 'fit-live-arrival.py',
-    'benchmark': 'benchmark-verbindungs-score.py',
-    'import': 'import-bahnvorhersage.py',
-    'table': 'build-delay-table.py',
-    'table-check': 'check-delay-table.py',
+# Every external program the supervisor runs is listed here or built by
+# job_command from the fixed JOBS table. Nothing reaches a shell.
+PROBES = {
+    'memsize': ('sysctl', '-n', 'hw.memsize'),
+    'vm_stat': ('vm_stat',),
+    'memory_pressure': ('memory_pressure', '-Q'),
+    'executables': ('ps', '-axo', 'pid=,comm='),
+    'processes': ('ps', '-axo', 'pid=,ppid=,pgid=,rss=,command='),
+    'group_rss': ('ps', '-axo', 'pgid=,rss='),
 }
+# A failed resource reading (a ps timeout, an unreadable line) is retried. The
+# stage stops only when no valid memory/RSS reading succeeded for this long.
+MONITOR_GAP_SECONDS = 20.0
 
 
-def command_output(command: list[str]) -> str:
-    return subprocess.check_output(command, text=True, timeout=5)
+def command_output(probe: str) -> str:
+    """Output of one read-only system probe from the fixed PROBES table."""
+    return subprocess.check_output(list(PROBES[probe]), text=True, timeout=5)  # nosec B603 - fixed PROBES argv, no shell
 
 
 def parse_vm_stat(output: str) -> int:
@@ -51,9 +58,9 @@ def parse_vm_stat(output: str) -> int:
 
 def memory_snapshot() -> dict[str, int]:
     if sys.platform == 'darwin':
-        total = int(command_output(['sysctl', '-n', 'hw.memsize']).strip())
-        available = parse_vm_stat(command_output(['vm_stat']))
-        pressure = command_output(['memory_pressure', '-Q'])
+        total = int(command_output('memsize').strip())
+        available = parse_vm_stat(command_output('vm_stat'))
+        pressure = command_output('memory_pressure')
         match = re.search(r'memory free percentage:\s+(\d+)%', pressure)
         if not match:
             raise ValueError('memory_pressure did not report free memory')
@@ -66,86 +73,28 @@ def memory_snapshot() -> dict[str, int]:
 
 
 def process_snapshot() -> list[dict]:
-    executable_lines = command_output(['ps', '-axo', 'pid=,comm=']).splitlines()
-    executables = {}
-    for line in executable_lines:
-        fields = line.strip().split(None, 1)
-        if len(fields) == 2:
-            executables[int(fields[0])] = Path(fields[1]).name
-    lines = command_output(['ps', '-axo', 'pid=,ppid=,pgid=,rss=,command=']).splitlines()
-    processes = []
-    for line in lines:
-        fields = line.strip().split(None, 4)
-        if len(fields) == 5:
-            processes.append(dict(zip(('pid', 'ppid', 'pgid', 'rssBytes', 'command'),
-                                      (int(fields[0]), int(fields[1]), int(fields[2]),
-                                       int(fields[3]) * 1024, fields[4]))))
-            processes[-1]['executable'] = executables.get(int(fields[0]))
-    return processes
+    """Every process on the machine; used only for advisory competitor reports."""
+    executables = parse_executables(command_output('executables'))
+    return parse_processes(command_output('processes'), executables)
 
 
-def process_job(process: dict) -> str | None:
+def group_rss_bytes(group: int) -> int:
+    """RSS of the job's process group, read from numeric ps columns only."""
+    return group_rss_from_listing(command_output('group_rss'), group)
+
+
+def advisory_competitors() -> list[int]:
+    """Other heavy jobs are reported, never a reason to stop; so is a failed scan."""
     try:
-        arguments = shlex.split(process['command'])
-    except ValueError:
-        arguments = process['command'].split()
-    if not arguments:
-        return None
-    program = Path(arguments[0]).name.lower()
-    executable = (process.get('executable') or program).lower()
-    if executable in ('xcodebuild', 'ffmpeg', 'swift-build'):
-        return 'build-or-render'
-    if program == 'swift' and 'build' in arguments[1:]:
-        return 'build'
-    if program in ('gradle', 'gradlew') or (
-            executable == 'java' and any(arg.endswith('GradleWrapperMain') for arg in arguments)):
-        return 'build'
-    if program in ('sh', 'bash') and len(arguments) > 1 and Path(arguments[1]).name == 'gradlew':
-        return 'build'
-    if program.startswith('python') or executable.startswith('python'):
-        # Inline code, module inspection and a filename mentioned by a reader
-        # are not direct training invocations. Real worker children are scanned.
-        if any(flag in arguments[1:] for flag in ('-c', '-m', '-')):
-            return None
-        script = next((arg for arg in arguments[1:] if not arg.startswith('-')), '')
-        return next((job for job, name in JOBS.items() if Path(script).name == name), None)
-    if program in ('npm', 'bun', 'pnpm', 'yarn'):
-        return 'build' if arguments[1:3] == ['run', 'build'] or arguments[1:2] == ['build'] else None
-    if program in ('node', 'nodejs') or executable in ('node', 'nodejs'):
-        if any(flag in arguments[1:] for flag in ('-e', '--eval', '-p', '--print')):
-            return None
-        script = next((arg for arg in arguments[1:] if not arg.startswith('-')), '')
-        tail = arguments[arguments.index(script) + 1:] if script else []
-    else:
-        script, tail = arguments[0], arguments[1:]
-    tool = Path(script).name
-    parts = Path(script).parts
-    if tool in ('vitest', 'vitest.mjs'):
-        return 'test'
-    if (tool in ('playwright', 'playwright.mjs') or 'playwright' in parts) and 'test' in tail:
-        return 'test'
-    if tool in ('vite', 'vite.js') and 'build' in tail:
-        return 'build'
-    if tool in ('tsc', 'tsc.js') and '--noEmit' in tail:
-        return 'build'
-    if ('remotion' in parts or tool == 'remotion') and 'render' in tail:
-        return 'render'
-    return None
-
-
-def competing_jobs(processes: list[dict]) -> list[int]:
-    parents = {p['pid']: p['ppid'] for p in processes}
-    ancestors, current = set(), os.getpid()
-    while current and current not in ancestors:
-        ancestors.add(current)
-        current = parents.get(current, 0)
-    return [p['pid'] for p in processes if p['pid'] not in ancestors
-            and process_job(p) is not None]
+        return competing_jobs(process_snapshot())
+    except Exception as error:
+        print(f'Concurrent-job scan unavailable ({error}); continuing.', file=sys.stderr)
+        return []
 
 
 def preflight() -> dict:
     memory = memory_snapshot()
-    competitors = competing_jobs(process_snapshot())
+    competitors = advisory_competitors()
     disk = shutil.disk_usage(ROOT).free
     reasons = []
     if memory['availableBytes'] < MIN_START_FREE_GIB * GIB:
@@ -157,10 +106,12 @@ def preflight() -> dict:
     return {
         'status': 'blocked' if reasons else 'ready-for-approval',
         'trainingStarted': False,
-        'limits': {'processTreeGiB': PROCESS_BUDGET_GIB, 'duckdbMemory': DUCKDB_MEMORY,
-                   'threads': THREADS, 'minimumFreeGiB': MIN_FREE_GIB,
-                   'fitRows': MAX_FIT_ROWS, 'feederRows': MAX_FEEDER_ROWS,
-                   'featurePartitions': FEATURE_PARTITIONS},
+        'limits': {
+            'processTreeGiB': PROCESS_BUDGET_GIB, 'duckdbMemory': DUCKDB_MEMORY,
+            'threads': THREADS, 'minimumFreeGiB': MIN_FREE_GIB,
+            'fitRows': MAX_FIT_ROWS, 'feederRows': MAX_FEEDER_ROWS,
+            'featurePartitions': FEATURE_PARTITIONS,
+        },
         'memory': memory, 'freeDiskBytes': disk, 'competingPids': competitors,
         'concurrentJobsPolicy': 'informational; memory and disk limits remain enforced',
         'reasons': reasons,
@@ -177,9 +128,32 @@ def stop_reason(memory: dict, rss_bytes: int, free_disk_bytes: int | None = None
     return None
 
 
-def terminate_group(process) -> None:
+def start_job(command: list[str], environment: dict[str, str]) -> subprocess.Popen:
+    """Start the job as the leader of a new session and process group.
+
+    start_new_session makes the child call setsid() before exec, so its PID is
+    the ID of a process group that holds only the job and its descendants.
+    """
+    return subprocess.Popen(command, cwd=ROOT, env=environment, start_new_session=True)  # nosec B603 - argv from the fixed JOBS table, no shell
+
+
+def owned_group(process: subprocess.Popen) -> int:
+    """The process group start_job created for `process`, checked before any signal.
+
+    Group 0 would address the caller's own group and group 1 init; the
+    supervisor's own group is never the job's, because setsid() left it.
+    """
+    group = process.pid
+    if group <= 1 or group == os.getpgrp():
+        raise RuntimeError(f'refusing to signal process group {group}: start_job did not create it')
+    return group
+
+
+def terminate_group(process: subprocess.Popen) -> None:
+    """Stop the job's own process group: SIGTERM, then SIGKILL after three seconds."""
+    group = owned_group(process)
     try:
-        os.killpg(process.pid, signal.SIGTERM)
+        os.killpg(group, signal.SIGTERM)
     except ProcessLookupError:
         return
     try:
@@ -187,7 +161,7 @@ def terminate_group(process) -> None:
     except subprocess.TimeoutExpired:
         pass
     try:
-        os.killpg(process.pid, signal.SIGKILL)
+        os.killpg(group, signal.SIGKILL)
     except ProcessLookupError:
         pass
     process.wait(timeout=3)
@@ -201,39 +175,62 @@ def machine_lock(path: Path):
         yield
 
 
+class ReadingGap:
+    """Time since the last valid memory/RSS reading, against a fixed limit."""
+
+    def __init__(self, limit_seconds: float, clock: Callable[[], float] = time.monotonic) -> None:
+        self.limit_seconds = limit_seconds
+        self.clock = clock
+        self.last_valid = clock()
+
+    def record_valid(self) -> None:
+        self.last_valid = self.clock()
+
+    def exceeded(self) -> bool:
+        return self.clock() - self.last_valid > self.limit_seconds
+
+
+def read_resources(group: int) -> tuple[dict, int, int]:
+    """System memory, the job group's RSS and free disk; raises when a probe fails."""
+    return memory_snapshot(), group_rss_bytes(group), shutil.disk_usage(ROOT).free
+
+
 def supervise(command: list[str], environment: dict[str, str], report: Path) -> int:
-    process = subprocess.Popen(command, cwd=ROOT, env=environment, start_new_session=True)
-    peak, reason, competitors = 0, None, {}
+    process = start_job(command, environment)
+    group = owned_group(process)
+    peak, reason, competitors = 0, None, CompetitorLog(process_snapshot)
+    gap = ReadingGap(MONITOR_GAP_SECONDS)
     try:
         while process.poll() is None:
-            memory = memory_snapshot()
-            processes = process_snapshot()
-            rss = sum(p['rssBytes'] for p in processes if p['pgid'] == process.pid)
+            try:
+                memory, rss, free_disk = read_resources(group)
+            except Exception as error:
+                if gap.exceeded():
+                    reason = (
+                        'monitoring unavailable: no valid memory/RSS reading for more than '
+                        f'{gap.limit_seconds:g} s ({error})'
+                    )
+                    break
+                print(f'Resource reading failed ({error}); retrying.', flush=True)
+                time.sleep(1)
+                continue
+            gap.record_valid()
             peak = max(peak, rss)
-            reason = stop_reason(memory, rss, shutil.disk_usage(ROOT).free)
-            own_pids = {p['pid'] for p in processes if p['pgid'] == process.pid}
-            competing = set(competing_jobs(processes)) - own_pids
-            if competing:
-                for entry in processes:
-                    if entry['pid'] in competing and entry['pid'] not in competitors:
-                        competitors[entry['pid']] = {
-                            'pid': entry['pid'], 'parentPid': entry['ppid'],
-                            'executable': entry.get('executable'), 'job': process_job(entry)}
-                        print(f"Concurrent {process_job(entry)} PID {entry['pid']} observed; "
-                              "continuing within resource limits.", flush=True)
+            reason = stop_reason(memory, rss, free_disk)
             if reason:
-                terminate_group(process)
                 break
+            competitors.observe(group)
             time.sleep(0.5)
     except (Exception, KeyboardInterrupt) as error:
         reason = f'monitoring interrupted or unavailable: {error}'
-        terminate_group(process)
     finally:
         terminate_group(process)
         report.parent.mkdir(parents=True, exist_ok=True)
-        report.write_text(json.dumps({'peakRssBytes': peak, 'stopReason': reason,
-                                     'exitCode': process.returncode,
-                                     'competingProcesses': list(competitors.values())}, indent=2) + '\n')
+        summary = {
+            'peakRssBytes': peak, 'stopReason': reason, 'exitCode': process.returncode,
+            'competingProcesses': list(competitors.entries.values()),
+        }
+        report.write_text(json.dumps(summary, indent=2) + '\n')
     if reason:
         print(f'Stopped safely: {reason}. Fresh approval is required before another run.', file=sys.stderr)
         return 1
@@ -265,9 +262,7 @@ def main() -> int:
             spill = run_directory / 'spill'
             spill.mkdir(parents=True)
             child_args = remainder[1:] if remainder[:1] == ['--'] else remainder
-            command = ['uv', 'run', '--python', '3.13.15', '--with-requirements',
-                       'scripts/score-model-requirements.lock', 'python', '-u',
-                       f'scripts/{JOBS[args.job]}', *child_args]
+            command = job_command(args.job, child_args)
             print(f'Starting approved stage {args.job}; resource report: {run_directory / "resources.json"}', flush=True)
             return supervise(command, supervised_environment(str(spill)), run_directory / 'resources.json')
     except BlockingIOError:

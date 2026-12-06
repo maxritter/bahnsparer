@@ -42,7 +42,7 @@
 import { berlinOffsetMs } from './calendar.js'
 import {
 	ALL_PRODUCTS,
-	type BahnCard, type FareOptions, type ProductKey, type Traveller, type TravellerType,
+	type BahnCard, type FareOptions, type Traveller, type TravellerType,
 } from './types.js'
 
 const SHOP_URL = 'https://www.bahn.de/buchung/fahrplan/suche'
@@ -82,6 +82,8 @@ export interface ShopStation {
 	id: string
 }
 
+export { parseShopLink, type ParsedShopLink } from './shop-link-parse.js'
+
 /**
  * `YYYY-MM-DDTHH:MM:SS` in Berlin wall-clock time.
  *
@@ -91,6 +93,18 @@ export interface ShopStation {
 export const berlinWallClock = (iso: string): string => {
 	const instant = new Date(iso)
 	return new Date(instant.getTime() + berlinOffsetMs(instant)).toISOString().slice(0, 19)
+}
+
+/**
+ * With no BahnCard the class field is KLASSENLOS, exactly as the fare API
+ * expects - a discount that does not exist has no class.
+ */
+const discountParam = (card: string): string => {
+	if (!card) {
+		return `${NO_DISCOUNT}:KLASSENLOS`
+	}
+	const { code, klasse } = BAHNCARD_CODES[card as BahnCard]
+	return `${code}:${klasse}`
 }
 
 /** `r` value: one group per distinct traveller/discount pair, comma separated. */
@@ -105,23 +119,20 @@ export const travellerParam = (travellers: Traveller[]): string => {
 		}
 		counts[key]++
 	}
-	if (order.length === 0) return `${TRAVELLER_CODES.ERWACHSENER}:${NO_DISCOUNT}:KLASSENLOS:1`
+	if (order.length === 0) {
+		return `${TRAVELLER_CODES.ERWACHSENER}:${NO_DISCOUNT}:KLASSENLOS:1`
+	}
 
 	return order.map(key => {
 		const [type, card] = key.split('|') as [TravellerType, string]
-		// With no BahnCard the class field is KLASSENLOS, exactly as the fare API
-		// expects - a discount that does not exist has no class.
-		const discount = card
-			? `${BAHNCARD_CODES[card as BahnCard].code}:${BAHNCARD_CODES[card as BahnCard].klasse}`
-			: `${NO_DISCOUNT}:KLASSENLOS`
-		return `${TRAVELLER_CODES[type]}:${discount}:${counts[key]}`
+		return `${TRAVELLER_CODES[type]}:${discountParam(card)}:${counts[key]}`
 	}).join(',')
 }
 
 /** `vm` value: two-digit index into bahn.de's transport list. */
 export const productParam = (options: FareOptions): string =>
 	ALL_PRODUCTS
-		.map((product, index) => (options.products.indexOf(product) === -1 ? null : String(index).padStart(2, '0')))
+		.map((product, index) => (options.products.includes(product) ? String(index).padStart(2, '0') : null))
 		.filter((code): code is string => code !== null)
 		.join(',')
 
@@ -157,6 +168,17 @@ export interface LinkContext {
 	returnWallClock?: string
 }
 
+const returnParams = (options: FareOptions, returnWallClock: string | undefined): string[] => {
+	if (!returnWallClock) {
+		return []
+	}
+	return [
+		`rd=${returnWallClock}`,
+		'rza=D',
+		`rz=${encodeURIComponent(returnViaParam(options))}`,
+	]
+}
+
 const build = (
 	origin: ShopStation,
 	destination: ShopStation,
@@ -177,13 +199,7 @@ const build = (
 		`hd=${wallClock}`,
 		'hza=D',
 		`hz=${encodeURIComponent(viaParam(options))}`,
-		...(context.returnWallClock
-			? [
-				`rd=${context.returnWallClock}`,
-				'rza=D',
-				`rz=${encodeURIComponent(returnViaParam(options))}`,
-			]
-			: []),
+		...returnParams(options, context.returnWallClock),
 		`vm=${productParam(options)}`,
 		`d=${context.direct}`,
 		`fm=${options.bikeCarriage}`,
@@ -193,6 +209,14 @@ const build = (
 	]
 
 	return `${SHOP_URL}#${params.join('&')}`
+}
+
+/** The return part of a link context: a chosen train wins over a bare day. */
+const returnLeg = (returnDeparture?: string, returnDay?: string): Pick<LinkContext, 'returnWallClock'> => {
+	if (returnDeparture) {
+		return { returnWallClock: berlinWallClock(returnDeparture) }
+	}
+	return returnDay ? { returnWallClock: `${returnDay}T00:00:00` } : {}
 }
 
 /**
@@ -228,9 +252,7 @@ export const connectionShopLink = (
 	bestPrice: false,
 	direct,
 	ownsDeutschlandTicket,
-	...(returnDeparture
-		? { returnWallClock: berlinWallClock(returnDeparture) }
-		: returnDay ? { returnWallClock: `${returnDay}T00:00:00` } : {}),
+	...returnLeg(returnDeparture, returnDay),
 })
 
 /**
@@ -271,9 +293,7 @@ export const dayShopLink = (
 	bestPrice: true,
 	direct: options.maxTransfers === 0,
 	ownsDeutschlandTicket,
-	...(returnDeparture
-		? { returnWallClock: berlinWallClock(returnDeparture) }
-		: returnDay ? { returnWallClock: `${returnDay}T00:00:00` } : {}),
+	...returnLeg(returnDeparture, returnDay),
 })
 
 /**
@@ -285,126 +305,9 @@ export const dayShopLink = (
  * second one is still the fare they saw.
  */
 export const roundTripShopLink = (
-	origin: ShopStation,
-	destination: ShopStation,
+	{ origin, destination }: { origin: ShopStation, destination: ShopStation },
 	outboundDay: string,
 	returnDay: string,
 	options: FareOptions,
 	{ ownsDeutschlandTicket = false }: { ownsDeutschlandTicket?: boolean } = {},
 ): string => dayShopLink(origin, destination, outboundDay, options, { ownsDeutschlandTicket, returnDay })
-
-// ---------------------------------------------------------------------------
-// Reading a link back in
-// ---------------------------------------------------------------------------
-
-/**
- * Everything a pasted bahn.de link can tell us about a search.
- *
- * This is the shortest path from "I already found the train on bahn.de" to a
- * price watch: the traveller copies the address bar, pastes it here, and the
- * route, class, travellers and date arrive without a single station lookup.
- */
-export interface ParsedShopLink {
-	origin: ShopStation
-	destination: ShopStation
-	/** Berlin wall-clock departure, when the link carried one. */
-	departure: string | null
-	/** Travel day of the return leg, when the link was a round trip. */
-	returnDay: string | null
-	firstClass: boolean
-	travellers: Traveller[]
-	bikeCarriage: boolean
-	deutschlandTicketOnly: boolean
-	maxTransfers: number | null
-	products: ProductKey[]
-}
-
-const TRAVELLER_BY_CODE: Record<number, TravellerType> = {
-	13: 'ERWACHSENER',
-	12: 'SENIOR',
-	9: 'JUGENDLICHER',
-	10: 'KIND',
-	11: 'KIND',
-	8: 'KLEINKIND',
-	14: 'HUND',
-}
-
-const CARD_BY_CODE: Record<string, BahnCard> = {
-	'17|KLASSE_2': 'BC25_2',
-	'17|KLASSE_1': 'BC25_1',
-	'23|KLASSE_2': 'BC50_2',
-	'23|KLASSE_1': 'BC50_1',
-	'19|KLASSE_2': 'BCB25_2',
-	'19|KLASSE_1': 'BCB25_1',
-	'18|KLASSE_2': 'BCB50_2',
-	'18|KLASSE_1': 'BCB50_1',
-}
-
-const RETURN_DAY = /^\d{4}-\d{2}-\d{2}/
-
-/** Hand-parsed rather than via URL/URLSearchParams, which the runner lacks. */
-const hashParams = (link: string): Record<string, string> => {
-	const hash = link.indexOf('#')
-	if (hash === -1) return {}
-	const params: Record<string, string> = {}
-	for (const pair of link.slice(hash + 1).split('&')) {
-		const eq = pair.indexOf('=')
-		if (eq <= 0) continue
-		try {
-			params[pair.slice(0, eq)] = decodeURIComponent(pair.slice(eq + 1))
-		} catch {
-			params[pair.slice(0, eq)] = pair.slice(eq + 1)
-		}
-	}
-	return params
-}
-
-const parseTravellers = (raw: string | undefined): Traveller[] => {
-	const travellers: Traveller[] = []
-	for (const group of (raw ?? '').split(',')) {
-		const parts = group.split(':')
-		if (parts.length < 4) continue
-		const type = TRAVELLER_BY_CODE[Number(parts[0])]
-		if (!type) continue
-		const bahncard = CARD_BY_CODE[`${Number(parts[1])}|${parts[2]}`] ?? null
-		const count = Math.max(1, Math.min(9, Number(parts[3]) || 1))
-		for (let i = 0; i < count; i++) travellers.push({ type, bahncard })
-	}
-	return travellers
-}
-
-/**
- * Parses a bahn.de search link. Returns null when it is not one, or when it
- * lacks the location ids - a link without `soid`/`zoid` silently loses the
- * date and lands on an empty result page, so accepting one would be worse than
- * refusing it.
- */
-export const parseShopLink = (link: string): ParsedShopLink | null => {
-	if (!/bahn\.de\//.test(link)) return null
-	const params = hashParams(link)
-	if (!params.soid || !params.zoid) return null
-
-	const products = (params.vm ?? '').split(',')
-		.map(code => ALL_PRODUCTS[Number(code)])
-		.filter((product): product is ProductKey => product !== undefined)
-
-	const travellers = parseTravellers(params.r)
-
-	return {
-		origin: { name: params.so ?? '', id: params.soid },
-		destination: { name: params.zo ?? '', id: params.zoid },
-		departure: params.hd ?? null,
-		// Only the day. `rd` carries a time, but bahn.de defaults it to 12:00 for
-		// a return the traveller has not picked a train for yet, and importing
-		// that as a departure would silently narrow the search to the afternoon.
-		returnDay: RETURN_DAY.test(params.rd ?? '') ? (params.rd as string).slice(0, 10) : null,
-		firstClass: params.kl === '1',
-		travellers: travellers.length > 0 ? travellers : [{ type: 'ERWACHSENER', bahncard: null }],
-		bikeCarriage: params.fm === 'true',
-		// `dlt` is the filter under bahn.de's current semantics (see the header);
-		// `dltv` is ownership and must not be imported as a restriction.
-		deutschlandTicketOnly: params.dlt === 'true',
-		maxTransfers: params.d === 'true' ? 0 : null,
-		products: products.length > 0 ? products : [...ALL_PRODUCTS],
-	}
-}

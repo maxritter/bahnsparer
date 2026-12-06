@@ -1,212 +1,189 @@
 {
-  "arrivalWindow": {
-    "calibrationMonths": [
-      "2025-06"
-    ],
-    "crossingRate": 0.0,
-    "finalHoldout": [
-      "2026-08",
-      "2026-09"
-    ],
-    "medianBaselineMae": 3.184473507573136,
-    "medianMae": 3.175381619282846,
-    "modelBytes": 87324,
-    "modelSha256": "2bfbc9775a429b89ea9e08bb18a27ae59a392c1c45b1361ef3c852d14d0b0f18",
-    "p50BaselinePinball": 1.592236753786568,
-    "p50Pinball": 1.587690809641423,
-    "p90BaselineCoverage": 0.9024184840386724,
-    "p90BaselinePinball": 1.4903189764071691,
-    "p90Coverage": 0.9136124672205986,
-    "p90OffsetMinutes": 1.220427,
-    "p90Pinball": 1.463154458521273,
-    "population": "one-deterministic-direct-segment-per-train-run",
-    "selectedOn": [
-      "2025-07",
-      "2025-08"
-    ],
-    "sourceFiles": 25,
-    "staleAfter": "2026-09-01",
-    "target": "arrival-delay-minutes-given-not-cancelled",
-    "trainingThrough": "2026-05"
-  },
-  "liveArrival": {
-    "calibrationMonths": [
-      "2025-06"
-    ],
-    "finalHoldout": [
-      "2025-09",
-      "2025-10",
-      "2025-11"
-    ],
-    "horizons": [
-      15,
-      30,
-      60,
-      120,
-      360
-    ],
-    "medianBaselineMae": 5.479560321479964,
-    "medianMae": 5.0971719940500435,
-    "modelBytes": 86861,
-    "modelSha256": "fda53bc0f96f17c32a827dc55208fdf8cd039a8ecd9949869c7947ae18448045",
-    "p50BaselinePinball": 2.739780160739982,
-    "p50Pinball": 2.5485859970250218,
-    "p90BaselineCoverage": 0.9081541922470293,
-    "p90BaselinePinball": 2.4755561176078777,
-    "p90Coverage": 0.8971747968756872,
-    "p90OffsetMinutes": 0.917829,
-    "p90Pinball": 1.903910353048913,
-    "scopeCorrection": {
-      "modelFamilyChanged": false,
-      "reason": "DB prognosis was more accurate at and after planned arrival",
-      "removedHorizons": [
-        -60,
-        -30,
-        0
-      ]
-    },
-    "selectedOn": [
-      "2025-07",
-      "2025-08"
-    ],
-    "sourceFiles": 334,
-    "splitRows": {
-      "calibration": 237603,
-      "final": 636556,
-      "train": 1115004,
-      "train2025": 1115004,
-      "validation": 470334
-    },
-    "target": "arrival-delay-minutes-from-live-db-forecast",
-    "training": "2025-01..05"
-  },
-  "reliability": {
-    "arrivalHoldoutRows": 250000,
-    "arrivalPopulation": "one-deterministic-direct-segment-per-train-run",
-    "arrivalQuality": {
-      "brier": 0.15846420821319931,
-      "logLoss": 0.4922649274549956,
-      "rocAuc": 0.6682284799905382
-    },
-    "arrivalTrainingRows": null,
-    "brier": 0.21701263398133325,
-    "calibration": [
-      {
-        "band": "0-9",
-        "midpoint": 5,
-        "n": 38608,
-        "observed": 7.0,
-        "predicted": 6.9
-      },
-      {
-        "band": "10-19",
-        "midpoint": 15,
-        "n": 179027,
-        "observed": 15.6,
-        "predicted": 15.7
-      },
-      {
-        "band": "20-29",
-        "midpoint": 25,
-        "n": 356661,
-        "observed": 23.5,
-        "predicted": 25.4
-      },
-      {
-        "band": "30-39",
-        "midpoint": 35,
-        "n": 652849,
-        "observed": 33.9,
-        "predicted": 35.5
-      },
-      {
-        "band": "40-49",
-        "midpoint": 45,
-        "n": 959087,
-        "observed": 47.1,
-        "predicted": 45.1
-      },
-      {
-        "band": "50-59",
-        "midpoint": 55,
-        "n": 856729,
-        "observed": 57.2,
-        "predicted": 54.8
-      },
-      {
-        "band": "60-69",
-        "midpoint": 65,
-        "n": 539719,
-        "observed": 68.2,
-        "predicted": 64.4
-      },
-      {
-        "band": "70-79",
-        "midpoint": 75,
-        "n": 228262,
-        "observed": 77.8,
-        "predicted": 74.0
-      },
-      {
-        "band": "80-89",
-        "midpoint": 85,
-        "n": 64048,
-        "observed": 86.8,
-        "predicted": 83.6
-      },
-      {
-        "band": "90-99",
-        "midpoint": 95,
-        "n": 8620,
-        "observed": 93.8,
-        "predicted": 91.6
-      }
-    ],
-    "calibrationErrorPoints": 2.28,
-    "calibrationProvenance": "legacy-artifact-stored",
-    "calibrationRows": 3883610,
-    "evaluationSourceFiles": 25,
-    "finalHoldout": [
-      "2026-08",
-      "2026-09"
-    ],
-    "freshCalibrationErrorPoints": 5.713035610257938,
-    "freshWorstTransferBandPoints": 3.9392635945413534,
-    "holdoutRows": 242037,
-    "logLoss": 0.6229334018310475,
-    "modelBytes": 369567,
-    "modelSha256": "3b9210856eccbbf0e3304ae94326ff67e6e06c791a35e43a65d727a5b6c16909",
-    "rejectedCandidate": {
-      "failedGates": [
-        "transfer-bands"
-      ],
-      "gateDetails": [
-        {
-          "detail": "candidate <= max(3.0 points, production + 0.5 points)",
-          "name": "transfer-bands",
-          "passed": false
-        }
-      ],
-      "metrics": {
-        "arrivalBrier": 0.15196423502328374,
-        "arrivalLogLoss": 0.47901835715644014,
-        "arrivalRocAuc": 0.6759495423456551,
-        "brier": 0.2142427387203388,
-        "calibrationError": 3.340450840160801,
-        "logLoss": 0.6171194064934393,
-        "rocAuc": 0.7159981787154659,
-        "worstTransferBand": 4.520264038966937
-      },
-      "modelSha256": "4d1625ccc204705f4a6156dd85f52049bc9507b9dc7d74c0d7d2a312674734f1"
-    },
-    "replacementStatus": "rejected",
-    "rocAuc": 0.7148492541670132,
-    "staleAfter": "2026-11-01",
-    "trainingFrom": "2024-07",
-    "trainingProvenanceVerified": false,
-    "trainingRows": null,
-    "trainingThrough": "2026-05",
-    "worstTransferBandPoints": 1.15
-  },
-  "schemaVersion": 2
+	"arrivalWindow": {
+		"calibrationMonths": [
+			"2025-06"
+		],
+		"crossingRate": 0.0,
+		"finalHoldout": [
+			"2026-10",
+			"2026-11"
+		],
+		"medianBaselineMae": 3.1532577715363588,
+		"medianMae": 3.1423525093655287,
+		"modelBytes": 87324,
+		"modelSha256": "2bfbc9775a429b89ea9e08bb18a27ae59a392c1c45b1361ef3c852d14d0b0f18",
+		"p50BaselinePinball": 1.5766288857681794,
+		"p50Pinball": 1.5711762546827643,
+		"p90BaselineCoverage": 0.9043276301903725,
+		"p90BaselinePinball": 1.4500016619163556,
+		"p90Coverage": 0.9156245066185819,
+		"p90OffsetMinutes": 1.220427,
+		"p90Pinball": 1.4221566980329206,
+		"population": "one-deterministic-direct-segment-per-train-run",
+		"selectedOn": [
+			"2025-07",
+			"2025-08"
+		],
+		"sourceFiles": 25,
+		"staleAfter": "2026-09-01",
+		"target": "arrival-delay-minutes-given-not-cancelled",
+		"trainingThrough": "2026-05"
+	},
+	"liveArrival": {
+		"calibrationMonths": [
+			"2025-06"
+		],
+		"finalHoldout": [
+			"2025-09",
+			"2025-10",
+			"2025-11"
+		],
+		"horizons": [
+			15,
+			30,
+			60,
+			120,
+			360
+		],
+		"medianBaselineMae": 5.479560321479964,
+		"medianMae": 5.0971719940500435,
+		"modelBytes": 86861,
+		"modelSha256": "fda53bc0f96f17c32a827dc55208fdf8cd039a8ecd9949869c7947ae18448045",
+		"p50BaselinePinball": 2.739780160739982,
+		"p50Pinball": 2.5485859970250218,
+		"p90BaselineCoverage": 0.9081541922470293,
+		"p90BaselinePinball": 2.4755561176078777,
+		"p90Coverage": 0.8971747968756872,
+		"p90OffsetMinutes": 0.917829,
+		"p90Pinball": 1.903910353048913,
+		"scopeCorrection": {
+			"modelFamilyChanged": false,
+			"reason": "DB prognosis was more accurate at and after planned arrival",
+			"removedHorizons": [
+				-60,
+				-30,
+				0
+			]
+		},
+		"selectedOn": [
+			"2025-07",
+			"2025-08"
+		],
+		"sourceFiles": 334,
+		"splitRows": {
+			"calibration": 237603,
+			"final": 636556,
+			"train": 1115004,
+			"train2025": 1115004,
+			"validation": 470334
+		},
+		"target": "arrival-delay-minutes-from-live-db-forecast",
+		"training": "2025-01..05"
+	},
+	"reliability": {
+		"arrivalHoldoutRows": 250000,
+		"arrivalPopulation": "one-deterministic-direct-segment-per-train-run",
+		"arrivalQuality": {
+			"brier": 0.1504,
+			"logLoss": 0.4702,
+			"rocAuc": 0.689
+		},
+		"arrivalTrainingRows": 750000,
+		"brier": 0.2177,
+		"calibration": [
+			{
+				"band": "0-9",
+				"midpoint": 5,
+				"n": 4290,
+				"observed": 12.6,
+				"predicted": 6.3
+			},
+			{
+				"band": "10-19",
+				"midpoint": 15,
+				"n": 11525,
+				"observed": 20.9,
+				"predicted": 15.6
+			},
+			{
+				"band": "20-29",
+				"midpoint": 25,
+				"n": 17691,
+				"observed": 30.5,
+				"predicted": 25.3
+			},
+			{
+				"band": "30-39",
+				"midpoint": 35,
+				"n": 26130,
+				"observed": 40.5,
+				"predicted": 35.4
+			},
+			{
+				"band": "40-49",
+				"midpoint": 45,
+				"n": 45028,
+				"observed": 50.1,
+				"predicted": 45.4
+			},
+			{
+				"band": "50-59",
+				"midpoint": 55,
+				"n": 59639,
+				"observed": 59.2,
+				"predicted": 55.0
+			},
+			{
+				"band": "60-69",
+				"midpoint": 65,
+				"n": 46915,
+				"observed": 70.9,
+				"predicted": 64.6
+			},
+			{
+				"band": "70-79",
+				"midpoint": 75,
+				"n": 23663,
+				"observed": 80.7,
+				"predicted": 74.1
+			},
+			{
+				"band": "80-89",
+				"midpoint": 85,
+				"n": 6416,
+				"observed": 87.7,
+				"predicted": 83.4
+			},
+			{
+				"band": "90-99",
+				"midpoint": 95,
+				"n": 399,
+				"observed": 95.0,
+				"predicted": 91.7
+			}
+		],
+		"calibrationErrorPoints": 5.2,
+		"calibrationProvenance": "verified-promoted-artifact",
+		"calibrationRows": 241696,
+		"evaluationSourceFiles": 27,
+		"finalHoldout": [
+			"2026-10",
+			"2026-11"
+		],
+		"freshCalibrationErrorPoints": 5.2,
+		"freshWorstTransferBandPoints": 6.64,
+		"holdoutRows": 241696,
+		"logLoss": 0.6253,
+		"modelBytes": 341546,
+		"modelSha256": "a208ce035718291c06f1d07d306627546f5144c26cb3c0e7a47b274d38a7058b",
+		"replacementStatus": "promoted",
+		"rocAuc": 0.7045,
+		"staleAfter": "2027-01-01",
+		"trainingFrom": "2024-07",
+		"trainingProvenanceVerified": true,
+		"trainingRows": 603634,
+		"trainingThrough": "2026-09",
+		"worstTransferBandPoints": 6.64
+	},
+	"schemaVersion": 2
 }

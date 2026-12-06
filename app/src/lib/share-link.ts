@@ -11,9 +11,19 @@ const textParam = (params: URLSearchParams, name: string, max: number): string |
 	return value.length > 0 && value.length <= max ? value : null
 }
 
+/** One station from its `<prefix>`, `<prefix>Id` and `<prefix>ExtId` parameters. */
+const stationParam = (params: URLSearchParams, prefix: 'from' | 'to'): Station | null => {
+	const name = textParam(params, prefix, 120)
+	const id = textParam(params, `${prefix}Id`, 512)
+	const extId = textParam(params, `${prefix}ExtId`, 80)
+	return name && id && extId ? { id, extId, name } : null
+}
+
 const validDay = (value: string): boolean => {
 	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-	if (!match) return false
+	if (!match) {
+		return false
+	}
 	const year = Number(match[1])
 	const month = Number(match[2])
 	const day = Number(match[3])
@@ -23,29 +33,25 @@ const validDay = (value: string): boolean => {
 
 /** Reads only Bahnsparer search links; arbitrary web links never become app state. */
 export const sharedSearchFromUrl = (raw: string): SharedSearch | null => {
-	if (raw.length > 4096) return null
+	if (raw.length > 4096) {
+		return null
+	}
 	let url: URL
 	try {
 		url = new URL(raw)
 	} catch {
 		return null
 	}
-	if (url.protocol !== 'bahnsparer:' || url.host !== 'search') return null
-
-	const from = textParam(url.searchParams, 'from', 120)
-	const fromId = textParam(url.searchParams, 'fromId', 512)
-	const fromExtId = textParam(url.searchParams, 'fromExtId', 80)
-	const to = textParam(url.searchParams, 'to', 120)
-	const toId = textParam(url.searchParams, 'toId', 512)
-	const toExtId = textParam(url.searchParams, 'toExtId', 80)
-	const isoDay = textParam(url.searchParams, 'day', 10)
-	if (!from || !fromId || !fromExtId || !to || !toId || !toExtId || !isoDay || !validDay(isoDay)) {
+	if (url.protocol !== 'bahnsparer:' || url.host !== 'search') {
 		return null
 	}
 
-	return {
-		origin: { id: fromId, extId: fromExtId, name: from },
-		destination: { id: toId, extId: toExtId, name: to },
-		isoDay,
+	const origin = stationParam(url.searchParams, 'from')
+	const destination = stationParam(url.searchParams, 'to')
+	const isoDay = textParam(url.searchParams, 'day', 10)
+	if (!origin || !destination || !isoDay || !validDay(isoDay)) {
+		return null
 	}
+
+	return { origin, destination, isoDay }
 }

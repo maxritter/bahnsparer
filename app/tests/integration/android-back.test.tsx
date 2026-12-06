@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CHRISTMAS_CAMPAIGN_HIDDEN_KEY, CHRISTMAS_CAMPAIGN_PAGE } from '../../src/lib/christmas-campaign.js'
 import type { Connection, DayFares } from '../../src/lib/types.js'
+import { makeConnection, makeLeg } from '../support/factories.js'
 
 let back: (() => void) | null = null
 const exitApp = vi.fn()
@@ -57,23 +58,18 @@ const HAMBURG = { id: 'A=1@O=Hamburg Hbf@', extId: '8002549', name: 'Hamburg Hbf
 const connection = (isoDay: string): Connection => {
 	const departure = `${isoDay}T06:00:00Z`
 	const arrival = `${isoDay}T08:00:00Z`
-	return {
+	return makeConnection({
 		departure,
 		arrival,
 		durationMs: 2 * 3600_000,
-		changes: 0,
 		price: 20,
-		legs: [{
-			line: 'ICE 1', product: 'ICE', from: 'A', to: 'B', departure, arrival,
-			fromPlatform: null, toPlatform: null, direction: null,
-			amenities: [], occupancy: null, cancelled: false,
-		}],
-		stopovers: [],
-		occupancy: null,
-		notices: [],
-		hasPartialPrice: false,
-		cancelled: false,
-	} as Connection
+		// No DB context: this journey was never meant to be re-priced.
+		refreshToken: undefined,
+		legs: [makeLeg({
+			line: 'ICE 1', product: 'ICE', category: null, number: null,
+			from: 'A', to: 'B', fromExtId: null, toExtId: null, departure, arrival,
+		})],
+	})
 }
 
 vi.mock('../../src/lib/db-api.js', async () => {

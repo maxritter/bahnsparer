@@ -14,11 +14,17 @@ const cents = (value: unknown): value is number =>
 	typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
 export const parseChristmasProgress = (value: unknown, now: number): ChristmasProgress | null => {
-	if (!value || typeof value !== 'object' || !Number.isFinite(now)) return null
+	if (!value || typeof value !== 'object' || !Number.isFinite(now)) {
+		return null
+	}
 	const data = value as Record<string, unknown>
-	if (data.id !== CHRISTMAS_CAMPAIGN.id || !cents(data.donated_amount_in_cents)) return null
+	if (data.id !== CHRISTMAS_CAMPAIGN.id || !cents(data.donated_amount_in_cents)) {
+		return null
+	}
 	const goal = data.requested_amount_in_cents
-	if (goal !== null && !cents(goal)) return null
+	if (goal !== null && !cents(goal)) {
+		return null
+	}
 	return {
 		donatedCents: data.donated_amount_in_cents,
 		goalCents: goal === 0 ? null : goal,
@@ -29,9 +35,13 @@ export const parseChristmasProgress = (value: unknown, now: number): ChristmasPr
 export const readChristmasProgress = (): ChristmasProgress | null => {
 	try {
 		const stored: unknown = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null')
-		if (!stored || typeof stored !== 'object') return null
+		if (!stored || typeof stored !== 'object') {
+			return null
+		}
 		const data = stored as Record<string, unknown>
-		if (typeof data.checkedAt !== 'number' || data.checkedAt > Date.now()) return null
+		if (typeof data.checkedAt !== 'number' || data.checkedAt > Date.now()) {
+			return null
+		}
 		return parseChristmasProgress({
 			id: CHRISTMAS_CAMPAIGN.id,
 			donated_amount_in_cents: data.donatedCents,
@@ -46,9 +56,13 @@ export const fetchChristmasProgress = async (signal?: AbortSignal): Promise<Chri
 	const response = await fetch(CHRISTMAS_PROGRESS_URL, {
 		credentials: 'omit', referrerPolicy: 'no-referrer', signal
 	})
-	if (!response.ok) throw new Error('Could not load campaign progress')
+	if (!response.ok) {
+		throw new Error('Could not load campaign progress')
+	}
 	const progress = parseChristmasProgress(await response.json(), Date.now())
-	if (!progress) throw new Error('Invalid campaign progress')
+	if (!progress) {
+		throw new Error('Invalid campaign progress')
+	}
 	try { localStorage.setItem(CACHE_KEY, JSON.stringify(progress)) } catch { /* The current total remains usable without storage. */ }
 	return progress
 }

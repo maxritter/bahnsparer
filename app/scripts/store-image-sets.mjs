@@ -10,10 +10,18 @@ export const STORE_PRESETS = {
 export const RESULT_FIRST_ORDER = ['02', '04', '03', '01', '05', '06', '07', '08']
 
 export const storeImageDirectory = (root, preset, locale, variant = 'control') => {
-	if (!STORE_LOCALES.includes(locale)) throw new Error(`Unsupported store locale: ${locale}`)
-	if (!(preset in STORE_PRESETS)) throw new Error(`Unsupported screenshot preset: ${preset}`)
-	if (!['control', 'results-first'].includes(variant)) throw new Error(`Unsupported screenshot variant: ${variant}`)
-	if (variant === 'results-first') return join(root, 'docs/store/experiments/results-first', locale, preset)
+	if (!STORE_LOCALES.includes(locale)) {
+		throw new Error(`Unsupported store locale: ${locale}`)
+	}
+	if (!(preset in STORE_PRESETS)) {
+		throw new Error(`Unsupported screenshot preset: ${preset}`)
+	}
+	if (!['control', 'results-first'].includes(variant)) {
+		throw new Error(`Unsupported screenshot variant: ${variant}`)
+	}
+	if (variant === 'results-first') {
+		return join(root, 'docs/store/experiments/results-first', locale, preset)
+	}
 	return locale === 'de-DE' ? join(root, 'docs/store', preset) : join(root, 'docs/store/en', preset)
 }
 

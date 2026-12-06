@@ -23,7 +23,7 @@ const connection = (over: Partial<Connection> = {}): Connection => ({
 	departure: '2026-10-13T08:00:00+02:00', arrival: '2026-10-13T10:00:00+02:00',
 	durationMs: 2 * 60 * 60_000, changes: 0, price: 49.99,
 	legs: [], stopovers: [], occupancy: null, departureRealtime: null, arrivalRealtime: null,
-	disruption: null, notices: [], hasPartialPrice: false, cancelled: false,
+	disruption: null, notices: [], hasPartialPrice: false, cancelled: false, runsOn: null,
 	...over,
 })
 

@@ -55,19 +55,19 @@ cd app/android
 ### Signed Android release APK
 
 1. Generate your own keystore outside Git:
-   ```bash
-   keytool -genkeypair -v -keystore app/android/keystore/release.jks \
-     -alias bahnsparer -keyalg RSA -keysize 4096 -validity 10000
-   ```
+    ```bash
+    keytool -genkeypair -v -keystore app/android/keystore/release.jks \
+      -alias bahnsparer -keyalg RSA -keysize 4096 -validity 10000
+    ```
 2. Create `app/android/keystore.properties` (already gitignored) with four keys: `storeFile` (`keystore/release.jks`), `keyAlias` (`bahnsparer`), `storePassword` and `keyPassword` set to the credentials you chose above.
 3. Build the release APK:
-   ```bash
-   cd app
-   npm run sync
-   cd android
-   ./gradlew assembleRelease -PversionName=1.28.2 -PversionCode=12802
-   ```
-   Output: `app/android/app/build/outputs/apk/release/app-release.apk`. Without `keystore.properties`, Gradle produces an unsigned release APK.
+    ```bash
+    cd app
+    npm run sync
+    cd android
+    ./gradlew assembleRelease -PversionName=1.28.2 -PversionCode=12802
+    ```
+    Output: `app/android/app/build/outputs/apk/release/app-release.apk`. Without `keystore.properties`, Gradle produces an unsigned release APK.
 
 ## 4. iOS (Simulator and Device)
 

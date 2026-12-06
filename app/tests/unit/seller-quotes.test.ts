@@ -288,7 +288,7 @@ describe('SellerQuoteProvider', () => {
 			id: 'seller-api',
 			name: 'Seller API',
 			blocks: () => ({ code: 'travel-class', reason: 'Second class only' }),
-			quotes: vi.fn(async () => ({
+			quotes: vi.fn<SellerQuoteProvider['quotes']>(async () => ({
 				kind: 'failure',
 				failure: { code: 'challenge', retryable: false, message: null },
 			})),
@@ -304,7 +304,7 @@ describe('SellerQuoteProvider', () => {
 		const noQuotes: SellerQuoteProvider = {
 			...provider,
 			blocks: () => null,
-			quotes: vi.fn(async () => ({ kind: 'success', quotes: [] })),
+			quotes: vi.fn<SellerQuoteProvider['quotes']>(async () => ({ kind: 'success', quotes: [] })),
 		}
 		expect(await noQuotes.quotes(REQUEST)).toEqual({ kind: 'success', quotes: [] })
 	})

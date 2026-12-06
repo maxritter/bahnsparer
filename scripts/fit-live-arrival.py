@@ -88,38 +88,30 @@ def discover_files(source_root: Path) -> list[Path]:
     return files
 
 
-def query_examples(files: list[Path]) -> dict[str, np.ndarray]:
-    """Extract deterministic, stratified forecast states at fixed horizons."""
-    forecast_fields = []
-    unions = []
-    for horizon in HORIZONS:
-        suffix = str(horizon).replace("-", "m")
-        cutoff = f"time_schedule - INTERVAL '{horizon} minutes'"
-        condition = f"update_timestamp <= {cutoff} AND NOT is_cancelled"
-        forecast_fields.extend(
-            [
-                f"arg_max(delay, update_timestamp) FILTER (WHERE {condition}) AS f_{suffix}",
-                f"arg_max(update_timestamp, update_timestamp) FILTER (WHERE {condition}) AS u_{suffix}",
-            ]
-        )
-        freshness = snapshot_freshness(horizon)
-        unions.append(
-            f"""SELECT service_date, service_month, trip_id, category, is_regional,
-                       stop_sequence, elapsed, arrival_hour, weekend, actual,
-                       {horizon}::DOUBLE AS horizon, f_{suffix} AS forecast
+# Each horizon adds two forecast columns and one UNION branch. A horizon is
+# an integer from HORIZONS, so it also names those columns (`f_15`, `u_15`);
+# FIT.render_sql accepts only integers and fixed fragments for `$` slots.
+FORECAST_FIELDS_SQL = (
+    "arg_max(delay, update_timestamp) FILTER (WHERE update_timestamp <= time_schedule"
+    " - INTERVAL '$horizon minutes' AND NOT is_cancelled) AS f_$horizon, "
+    "arg_max(update_timestamp, update_timestamp) FILTER (WHERE update_timestamp <= time_schedule"
+    " - INTERVAL '$horizon minutes' AND NOT is_cancelled) AS u_$horizon"
+)
+HORIZON_EXAMPLES_SQL = """SELECT service_date, service_month, trip_id, category, is_regional,
+                    stop_sequence, elapsed, arrival_hour, weekend, actual,
+                    $horizon::DOUBLE AS horizon, f_$horizon AS forecast
                 FROM events
-                WHERE actual IS NOT NULL AND f_{suffix} IS NOT NULL
-                  AND date_diff('minute', u_{suffix},
-                      schedule - INTERVAL '{horizon} minutes')
-                      BETWEEN 0 AND {freshness}"""
-        )
-    paths = [str(path) for path in files]
-    query = f"""
+                WHERE actual IS NOT NULL AND f_$horizon IS NOT NULL
+                    AND date_diff('minute', u_$horizon,
+                        schedule - INTERVAL '$horizon minutes')
+                        BETWEEN 0 AND $freshness"""
+# Values are bound: the actual-delay bounds and the Parquet file list.
+EXAMPLES_SQL = """
         WITH events AS (
             SELECT
-                regexp_extract(filename, '[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}')
+                regexp_extract(filename, '[0-9]{4}-[0-9]{2}-[0-9]{2}')
                     AS service_date,
-                regexp_extract(filename, '[0-9]{{4}}-[0-9]{{2}}') AS service_month,
+                regexp_extract(filename, '[0-9]{4}-[0-9]{2}') AS service_month,
                 trip_id, stop_sequence,
                 arg_max(category, update_timestamp) AS category,
                 bool_or(is_regional) AS is_regional,
@@ -127,42 +119,67 @@ def query_examples(files: list[Path]) -> dict[str, np.ndarray]:
                 max(hour(time_schedule)) AS arrival_hour,
                 max((isodow(time_schedule) >= 6)::INT) AS weekend,
                 max(coalesce(date_diff('minute', initial_scheduled_departure,
-                                       time_schedule), 0)) AS elapsed,
+                    time_schedule), 0)) AS elapsed,
                 max(delay) FILTER (
                     WHERE is_final AND NOT is_cancelled
-                      AND update_timestamp >= time_schedule
-                      AND delay BETWEEN {MIN_DELAY_SECONDS} AND {MAX_DELAY_SECONDS}
+                        AND update_timestamp >= time_schedule
+                        AND delay BETWEEN ? AND ?
                 ) AS actual,
-                {", ".join(forecast_fields)}
+                $forecast_fields
             FROM read_parquet(?, filename=true, union_by_name=true)
             WHERE is_arrival
-              AND (
-                (category IN ('ICE','IC','EC') AND hash(trip_id, stop_sequence) % 5 = 0)
-                OR (is_regional AND hash(trip_id, stop_sequence) % 100 = 0)
-                OR (NOT is_regional AND category NOT IN ('ICE','IC','EC')
-                    AND hash(trip_id, stop_sequence) % 50 = 0)
-              )
+                AND (
+                    (category IN ('ICE','IC','EC') AND hash(trip_id, stop_sequence) % 5 = 0)
+                    OR (is_regional AND hash(trip_id, stop_sequence) % 100 = 0)
+                    OR (NOT is_regional AND category NOT IN ('ICE','IC','EC')
+                        AND hash(trip_id, stop_sequence) % 50 = 0)
+                )
             GROUP BY service_date, service_month, trip_id, stop_sequence
         ), examples AS (
-            {" UNION ALL ".join(unions)}
+            $examples
         )
         SELECT service_date, service_month,
-               forecast / 60.0 AS forecast_delay,
-               horizon,
-               elapsed::DOUBLE AS planned_elapsed,
-               stop_sequence::DOUBLE AS destination_stop_index,
-               arrival_hour::DOUBLE AS arrival_hour,
-               weekend::DOUBLE AS weekend,
-               is_regional::INT::DOUBLE AS regional,
-               actual / 60.0 AS actual_delay
+            forecast / 60.0 AS forecast_delay,
+            horizon,
+            elapsed::DOUBLE AS planned_elapsed,
+            stop_sequence::DOUBLE AS destination_stop_index,
+            arrival_hour::DOUBLE AS arrival_hour,
+            weekend::DOUBLE AS weekend,
+            is_regional::INT::DOUBLE AS regional,
+            actual / 60.0 AS actual_delay
         FROM examples
         ORDER BY service_date, trip_id, stop_sequence, horizon
     """
+
+
+def examples_query() -> str:
+    """The extraction query for every horizon in HORIZONS."""
+    if any(not isinstance(horizon, int) or horizon <= 0 for horizon in HORIZONS):
+        raise ValueError("HORIZONS must be positive whole minutes")
+    fields = [FIT.render_sql(FORECAST_FIELDS_SQL, horizon=horizon) for horizon in HORIZONS]
+    unions = [
+        FIT.render_sql(
+            HORIZON_EXAMPLES_SQL, horizon=horizon, freshness=snapshot_freshness(horizon)
+        )
+        for horizon in HORIZONS
+    ]
+    return FIT.render_sql(
+        EXAMPLES_SQL,
+        forecast_fields=FIT.join_sql(", ", fields),
+        examples=FIT.join_sql(" UNION ALL ", unions),
+    )
+
+
+def query_examples(files: list[Path]) -> dict[str, np.ndarray]:
+    """Extract deterministic, stratified forecast states at fixed horizons."""
+    paths = [str(path) for path in files]
     connection = duckdb.connect()
     connection.execute("SET threads=8")
     FIT.configure_duckdb(connection)
     try:
-        return connection.execute(query, [paths]).fetchnumpy()
+        return connection.execute(
+            examples_query(), [MIN_DELAY_SECONDS, MAX_DELAY_SECONDS, paths]
+        ).fetchnumpy()
     finally:
         connection.close()
 
@@ -242,6 +259,7 @@ def fit_pair(
             quantile=quantile,
             max_iter=max_iter,
             max_leaf_nodes=max_leaf_nodes,
+            learning_rate=0.1,
             l2_regularization=1,
             random_state=17,
         )
@@ -416,6 +434,40 @@ def evaluate_candidate(
     )
 
 
+def require_nonempty_splits(indexes: dict[str, np.ndarray]) -> None:
+    for name, values in indexes.items():
+        if len(values) == 0:
+            sys.exit(f"no rows in {name} split")
+
+
+ModelPair = tuple[HistGradientBoostingRegressor, HistGradientBoostingRegressor]
+
+
+def compare_2025_only_ablation(
+    rows: dict[str, np.ndarray],
+    indexes: dict[str, np.ndarray],
+    selected: dict,
+    models: ModelPair,
+    offset: float,
+) -> tuple[dict, bool, dict, ModelPair, float]:
+    """Refit the selected configuration on 2025 only and keep the better median."""
+    ablation, ablation_models, ablation_offset = evaluate_candidate(
+        rows,
+        indexes,
+        tuple(
+            int(value)
+            for value in selected["configuration"].split("-")[-1].split("x")
+        ),
+        "train2025",
+    )
+    use_full_training = float(selected["metrics"]["p50Mae"]) <= float(
+        ablation["metrics"]["p50Mae"]
+    )
+    if use_full_training:
+        return ablation, True, selected, models, offset
+    return ablation, False, ablation, ablation_models, ablation_offset
+
+
 def main() -> None:
     FIT.require_guarded_run()
     parser = argparse.ArgumentParser()
@@ -446,9 +498,7 @@ def main() -> None:
     rows = query_examples(files)
     excluded = excluded_days(args.import_manifest)
     indexes = split_indexes(rows, excluded)
-    for name, values in indexes.items():
-        if len(values) == 0:
-            sys.exit(f"no rows in {name} split")
+    require_nonempty_splits(indexes)
     print(
         "examples " + " ".join(f"{name}={len(values):,}" for name, values in indexes.items()),
         flush=True,
@@ -475,21 +525,9 @@ def main() -> None:
 
     available_years = sorted({int(path.stem[:4]) for path in files})
     if 2024 in available_years:
-        ablation, ablation_models, ablation_offset = evaluate_candidate(
-            rows,
-            indexes,
-            tuple(
-                int(value)
-                for value in selected["configuration"].split("-")[-1].split("x")
-            ),
-            "train2025",
+        ablation, use_full_training, selected, models, offset = compare_2025_only_ablation(
+            rows, indexes, selected, models, offset
         )
-        use_full_training = float(selected["metrics"]["p50Mae"]) <= float(
-            ablation["metrics"]["p50Mae"]
-        )
-        if not use_full_training:
-            selected = ablation
-            models, offset = ablation_models, ablation_offset
     else:
         ablation = {
             "status": "not-run",

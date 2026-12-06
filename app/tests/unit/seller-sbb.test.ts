@@ -226,7 +226,7 @@ describe('SBB seller quotes', () => {
 		})?.code).toBe('party')
 		expect(provider.blocks({
 			...REQUEST,
-			travellers: [{ ...REQUEST.travellers[0]!, bahncard: { kind: 25, firstClass: false } }],
+			travellers: [{ ...REQUEST.travellers[0]!, bahncard: 'BC25_2' }],
 		})?.code).toBe('party')
 		expect(provider.blocks({ ...REQUEST, bikeCarriage: true })?.code).toBe('add-on')
 		expect(provider.blocks({

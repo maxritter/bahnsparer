@@ -23,9 +23,13 @@ const czech = (extId: string): boolean => extId.startsWith(CD_HOME_COUNTRY)
  */
 const cdStation = (station: Station): CdSellerStation | null => {
 	const extId = stableExtId(station)
-	if (!/^\d{7}$/.test(extId)) return null
+	if (!/^\d{7}$/.test(extId)) {
+		return null
+	}
 	const name = station.name.trim()
-	if (!name) return null
+	if (!name) {
+		return null
+	}
 	const cdName = CD_CZECH_STATION_NAMES[extId] ?? name
 	return {
 		searchListId: CD_STATION_LIST,
@@ -52,9 +56,13 @@ export const resolveCdOperatorRoute = (
 ): CdSellerRoute | null => {
 	const from = cdStation(origin)
 	const to = cdStation(destination)
-	if (!from || !to) return null
+	if (!from || !to) {
+		return null
+	}
 	const fromId = stableExtId(origin)
 	const toId = stableExtId(destination)
-	if (fromId === toId || (!czech(fromId) && !czech(toId))) return null
+	if (fromId === toId || (!czech(fromId) && !czech(toId))) {
+		return null
+	}
 	return { origin: from, destination: to, stations: [], trustReturnedStations: true }
 }

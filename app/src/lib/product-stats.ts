@@ -40,7 +40,9 @@ export const journeyOverviewStats = (
 	let savingsMeasured = 0
 	for (const journey of journeys) {
 		const saving = journeySaving(journey, watches)
-		if (saving === null) continue
+		if (saving === null) {
+			continue
+		}
 		savedEur += saving.savedEur
 		savingsMeasured += 1
 	}
@@ -80,36 +82,40 @@ export interface WatchOverviewStats {
  * A lower observed price is not a saving: the app cannot know whether either
  * fare was booked. Surfaces must call this a price drop, never money saved.
  */
-export const watchOverviewStats = (watches: Watch[], today?: string): WatchOverviewStats => {
-	let pricedDays = 0
-	let priceDrops = 0
-	let largestDropEur: number | null = null
-	const active = (watch: Watch): boolean =>
-		!watch.paused && (!today || watchedDays(watch, today).length > 0)
+type ObservationPoints = NonNullable<Watch['observations']>[string]
 
-	for (const watch of watches) {
-		for (const points of Object.values(watch.observations ?? {})) {
-			if (points.length === 0) continue
-			// The priced days belong to the active count they sit under (P2): a
-			// paused or ended alert's days would inflate it.
-			if (active(watch)) pricedDays++
-			for (let i = 1; i < points.length; i++) {
-				const drop = points[i - 1].price - points[i].price
-				if (drop <= 0) continue
-				priceDrops++
-				const rounded = Math.round(drop * 100) / 100
-				largestDropEur = largestDropEur === null
-					? rounded
-					: Math.max(largestDropEur, rounded)
-			}
+/** Days with at least one observed price. */
+const observedDays = (watch: Watch): ObservationPoints[] =>
+	Object.values(watch.observations ?? {}).filter(points => points.length > 0)
+
+/** Every fall between consecutive observations of one day, rounded to cents. */
+const roundedDrops = (points: ObservationPoints): number[] => {
+	const drops: number[] = []
+	for (let i = 1; i < points.length; i++) {
+		const drop = points[i - 1].price - points[i].price
+		if (drop > 0) {
+			drops.push(Math.round(drop * 100) / 100)
 		}
 	}
+	return drops
+}
+
+const largest = (values: readonly number[]): number | null =>
+	values.reduce<number | null>((max, value) => max === null ? value : Math.max(max, value), null)
+
+export const watchOverviewStats = (watches: Watch[], today?: string): WatchOverviewStats => {
+	const active = (watch: Watch): boolean =>
+		!watch.paused && (!today || watchedDays(watch, today).length > 0)
+	const activeWatches = watches.filter(active)
+	const drops = watches.flatMap(watch => observedDays(watch).flatMap(roundedDrops))
 
 	return {
 		totalAlerts: watches.length,
-		activeAlerts: watches.filter(active).length,
-		pricedDays,
-		priceDrops,
-		largestDropEur,
+		activeAlerts: activeWatches.length,
+		// The priced days belong to the active count they sit under (P2): a
+		// paused or ended alert's days would inflate it.
+		pricedDays: activeWatches.reduce((sum, watch) => sum + observedDays(watch).length, 0),
+		priceDrops: drops.length,
+		largestDropEur: largest(drops),
 	}
 }

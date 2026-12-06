@@ -34,7 +34,9 @@ for (const source of sources) {
 	batch.push(source)
 	length += source.length
 }
-if (batch.length) batches.push(batch)
+if (batch.length) {
+	batches.push(batch)
+}
 
 const entries: Array<readonly [string, string]> = []
 const translateOne = async (source: string): Promise<string> => {
@@ -45,7 +47,9 @@ const translateOne = async (source: string): Promise<string> => {
 	url.searchParams.set('dt', 't')
 	url.searchParams.set('q', source)
 	const response = await fetch(url)
-	if (!response.ok) throw new Error(`Fallback translation failed: ${response.status}`)
+	if (!response.ok) {
+		throw new Error(`Fallback translation failed: ${response.status}`)
+	}
 	const data = await response.json() as Array<Array<Array<string>>>
 	return data[0]?.map(segment => segment[0] ?? '').join('') ?? source
 }
@@ -59,7 +63,9 @@ for (const [batchIndex, messages] of batches.entries()) {
 	url.searchParams.set('dt', 't')
 	url.searchParams.set('q', payload)
 	const response = await fetch(url)
-	if (!response.ok) throw new Error(`Translation request ${batchIndex + 1} failed: ${response.status}`)
+	if (!response.ok) {
+		throw new Error(`Translation request ${batchIndex + 1} failed: ${response.status}`)
+	}
 	const data = await response.json() as Array<Array<Array<string>>>
 	const translated = data[0]?.map(segment => segment[0] ?? '').join('') ?? ''
 	const found = new Map<number, string>()

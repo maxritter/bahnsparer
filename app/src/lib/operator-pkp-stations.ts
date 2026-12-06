@@ -39,7 +39,9 @@ export const resolvePkpOperatorRequestStation = (
 export const resolvePkpOperatorReturnedStation = (
 	stationCode: number,
 ): SellerStationIdentity | null => {
-	if (!Number.isSafeInteger(stationCode) || stationCode <= 0) return null
+	if (!Number.isSafeInteger(stationCode) || stationCode <= 0) {
+		return null
+	}
 	const shared = stationId(String(stationCode))
 	return {
 		identifiers: shared === null

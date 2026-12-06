@@ -60,6 +60,16 @@ export const hasBahnCard = (options: FareOptions): boolean =>
 
 const NOISE = 0.01
 
+const comparisonKind = (saving: number): 'cheaper' | 'dearer' | 'level' => {
+	if (saving > NOISE) {
+		return 'cheaper'
+	}
+	if (saving < -NOISE) {
+		return 'dearer'
+	}
+	return 'level'
+}
+
 export const compareOperatorDay = (
 	dbPrice: number | null,
 	dbPartial: boolean,
@@ -67,8 +77,12 @@ export const compareOperatorDay = (
 	options: FareOptions,
 	endToEnd = true,
 ): OperatorComparison => {
-	if (operator.price === null) return { kind: 'none' }
-	if (dbPartial) return { kind: 'blocked', blocker: 'partial-fare' }
+	if (operator.price === null) {
+		return { kind: 'none' }
+	}
+	if (dbPartial) {
+		return { kind: 'blocked', blocker: 'partial-fare' }
+	}
 
 	const caveats: OperatorComparisonCaveat[] = hasBahnCard(options) ? ['bahncard'] : []
 	if (!endToEnd) {
@@ -79,8 +93,7 @@ export const compareOperatorDay = (
 	}
 
 	const saving = Number((dbPrice - operator.price).toFixed(2))
-	const kind = saving > NOISE ? 'cheaper' : saving < -NOISE ? 'dearer' : 'level'
-	return { kind, operator, operatorPrice: operator.price, dbPrice, saving, caveats }
+	return { kind: comparisonKind(saving), operator, operatorPrice: operator.price, dbPrice, saving, caveats }
 }
 
 export const bestOperatorSaving = (
@@ -89,7 +102,9 @@ export const bestOperatorSaving = (
 	let best: { isoDay: string, saving: number } | null = null
 	for (const isoDay of Object.keys(comparisons)) {
 		const comparison = comparisons[isoDay]
-		if (comparison.kind !== 'cheaper') continue
+		if (comparison.kind !== 'cheaper') {
+			continue
+		}
 		if (best === null || comparison.saving > best.saving) {
 			best = { isoDay, saving: comparison.saving }
 		}

@@ -35,10 +35,10 @@ export const MIN_TRANSFER_MIN = 5
  * change in 35 % of comparable cases"; it may NOT say the tier was measured.
  */
 const PROBABILITY_BANDS: Array<[number, TransferTier]> = [
-	[0.90, 'comfortable'],
+	[0.9, 'comfortable'],
 	[0.75, 'good'],
-	[0.60, 'fine'],
-	[0.40, 'tight'],
+	[0.6, 'fine'],
+	[0.4, 'tight'],
 ]
 
 /** The same, for the live window in minutes. `MIN_TRANSFER_MIN` is the floor. */
@@ -50,8 +50,7 @@ const MINUTE_BANDS: Array<[number, TransferTier]> = [
 ]
 
 const bandOf = (value: number, bands: Array<[number, TransferTier]>, below: TransferTier): TransferTier => {
-	for (const [floor, tier] of bands) if (value >= floor) return tier
-	return below
+	return bands.find(([floor]) => value >= floor)?.[1] ?? below
 }
 
 /**
@@ -69,11 +68,15 @@ export const transferTier = (
 	probability: number | null,
 	minTransferMinutes = MIN_TRANSFER_MIN,
 ): TransferTier => {
-	if (realMinutes < 0) return 'missed'
+	if (realMinutes < 0) {
+		return 'missed'
+	}
 	const byMinutes = realMinutes < minTransferMinutes
 		? 'risky'
 		: bandOf(realMinutes, MINUTE_BANDS, 'tight')
-	if (probability === null) return byMinutes
+	if (probability === null) {
+		return byMinutes
+	}
 	const byRecord = bandOf(probability, PROBABILITY_BANDS, 'risky')
 	return TIER_ORDER.indexOf(byRecord) > TIER_ORDER.indexOf(byMinutes) ? byRecord : byMinutes
 }
@@ -203,7 +206,9 @@ export interface JourneyProgress {
 export const activeRiskTransferIndex = (
 	transfers: JourneyTransfer[], progress: JourneyProgress,
 ): number | null => {
-	if (progress.phase === 'arrived') return null
+	if (progress.phase === 'arrived') {
+		return null
+	}
 
 	let found = -1
 	if (progress.phase === 'before' || progress.phase === 'riding') {
@@ -213,10 +218,35 @@ export const activeRiskTransferIndex = (
 		// walking section may sit between both trains, so choose the nearest change
 		// before it rather than assuming `activeLegIndex - 1`.
 		for (let index = 0; index < transfers.length; index++) {
-			if (transfers[index].fromLegIndex < progress.activeLegIndex) found = index
+			if (transfers[index].fromLegIndex < progress.activeLegIndex) {
+				found = index
+			}
 		}
 	}
 	return found >= 0 && transferAtRisk(transfers[found].tier) ? found : null
+}
+
+interface LegWindow { departureMs: number, arrivalMs: number }
+
+const delayedWindows = (legs: Leg[], delays: LegDelays[]): LegWindow[] => legs.map((leg, i) => ({
+	departureMs: toMs(leg.departure) + (delays[i]?.departureDelayMin ?? 0) * 60_000,
+	arrivalMs: toMs(leg.arrival) + (delays[i]?.arrivalDelayMin ?? 0) * 60_000,
+}))
+
+const isBetween = (nowMs: number, fromMs: number, untilMs: number): boolean => nowMs >= fromMs && nowMs < untilMs
+
+/** The leg being ridden, or the clean transfer gap the traveller is in, if any. */
+const cleanBucket = (windows: LegWindow[], nowMs: number): JourneyProgress | null => {
+	for (let i = 0; i < windows.length; i++) {
+		if (isBetween(nowMs, windows[i].departureMs, windows[i].arrivalMs)) {
+			return { phase: 'riding', activeLegIndex: i }
+		}
+		const next = windows[i + 1]
+		if (next && isBetween(nowMs, windows[i].arrivalMs, next.departureMs)) {
+			return { phase: 'transfer', activeLegIndex: i + 1 }
+		}
+	}
+	return null
 }
 
 /**
@@ -224,19 +254,26 @@ export const activeRiskTransferIndex = (
  * Before the first departure, riding a leg, in a transfer between legs, or done.
  */
 export const journeyProgress = (legs: Leg[], nowMs: number, delays: LegDelays[] = []): JourneyProgress => {
-	if (legs.length === 0) return { phase: 'arrived', activeLegIndex: 0 }
-	const dep = (i: number): number => toMs(legs[i].departure) + (delays[i]?.departureDelayMin ?? 0) * 60_000
-	const arr = (i: number): number => toMs(legs[i].arrival) + (delays[i]?.arrivalDelayMin ?? 0) * 60_000
+	if (legs.length === 0) {
+		return { phase: 'arrived', activeLegIndex: 0 }
+	}
+	const windows = delayedWindows(legs, delays)
 	const last = legs.length - 1
 
-	if (nowMs < dep(0)) return { phase: 'before', activeLegIndex: 0 }
-	if (nowMs >= arr(last)) return { phase: 'arrived', activeLegIndex: last }
-	for (let i = 0; i <= last; i++) {
-		if (nowMs >= dep(i) && nowMs < arr(i)) return { phase: 'riding', activeLegIndex: i }
-		if (i < last && nowMs >= arr(i) && nowMs < dep(i + 1)) return { phase: 'transfer', activeLegIndex: i + 1 }
+	if (nowMs < windows[0].departureMs) {
+		return { phase: 'before', activeLegIndex: 0 }
+	}
+	if (nowMs >= windows[last].arrivalMs) {
+		return { phase: 'arrived', activeLegIndex: last }
+	}
+	const bucket = cleanBucket(windows, nowMs)
+	if (bucket) {
+		return bucket
 	}
 	// Between legs with no clean bucket (a negative transfer window) - treat as
 	// heading to the next un-departed leg.
-	for (let i = 0; i <= last; i++) if (nowMs < dep(i)) return { phase: 'transfer', activeLegIndex: i }
-	return { phase: 'riding', activeLegIndex: last }
+	const next = windows.findIndex(window => nowMs < window.departureMs)
+	return next >= 0
+		? { phase: 'transfer', activeLegIndex: next }
+		: { phase: 'riding', activeLegIndex: last }
 }

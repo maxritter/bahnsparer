@@ -57,6 +57,7 @@ const dticketConnection: Connection = {
 	notices: [],
 	hasPartialPrice: false,
 	cancelled: false,
+	runsOn: null,
 }
 
 const sellerOrigin = { identifiers: ['db:8011102'], displayName: 'Berlin Gesundbrunnen' }
@@ -387,6 +388,8 @@ const ComponentFixture = () => {
 								fareAfterPurchase: 6,
 								total: 132,
 								saving: 17,
+								// 126 EUR of tickets against 143 EUR saved per trip: this trip pays it off.
+								tripsToPayOff: 1,
 							},
 						},
 					}}

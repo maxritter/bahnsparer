@@ -1,21 +1,20 @@
-import {
-	createAutomatedSellerBookingLink, type AutomatedSellerCheckoutState,
-} from './seller-checkout-link.js'
+import type { AutomatedSellerCheckoutState } from './seller-checkout-link.js'
 import {
 	sellerCheckoutErrorScript, type SellerCheckoutFlow,
 } from './seller-checkout-runtime.js'
 import {
+	createHandoffBookingResolver, createHandoffClaims, createOneUseHandoffStore, scriptJson,
+	type OneUseHandoffStore, type OneUseHandoffStoreOptions,
+} from './seller-checkout-handoff.js'
+import {
 	SNALLTAGET_SEARCH_ENDPOINT, SNALLTAGET_SELLER_ID, SNALLTAGET_RAIL_SERVICES,
-	type SnalltagetExactBookingContext, type SnalltagetExactBookingLink,
-	type SnalltagetExactBookingResolver,
+	type SnalltagetExactBookingContext, type SnalltagetExactBookingResolver,
 } from './seller-snalltaget.js'
+import {
+	LOCAL_DATE_TIME, MAX_TOTAL_SEK, UIC, sameMinute, trainMatches,
+} from './seller-snalltaget-values.js'
 
 const BOOKING_ORIGIN = 'https://boka.snalltaget.se'
-const DEFAULT_TTL_MS = 5 * 60_000
-const DEFAULT_MAX_ENTRIES = 8
-const TOKEN = /^[a-f0-9]{64}$/
-const UIC = /^\d{9}$/
-const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/
 
 export interface SnalltagetCheckoutHandoff {
 	searchRequest: SnalltagetExactBookingContext['searchRequest']
@@ -33,52 +32,68 @@ export interface SnalltagetCheckoutHandoff {
 	totalSek: number
 }
 
-export interface SnalltagetCheckoutHandoffStore {
-	put (handoff: SnalltagetCheckoutHandoff): string | null
-	take (token: string): SnalltagetCheckoutHandoff | null
-	discard (token: string): void
-}
+export type SnalltagetCheckoutHandoffStore = OneUseHandoffStore<SnalltagetCheckoutHandoff>
 
-export interface SnalltagetCheckoutHandoffStoreOptions {
-	now?: () => number
-	randomBytes?: (length: number) => Uint8Array
-	ttlMs?: number
-	maxEntries?: number
-}
+export type SnalltagetCheckoutHandoffStoreOptions = OneUseHandoffStoreOptions
 
-interface StoredHandoff {
-	expiresAt: number
-	handoff: SnalltagetCheckoutHandoff
-}
+type Context = SnalltagetExactBookingContext
 
-const defaultRandomBytes = (length: number): Uint8Array => {
-	const bytes = new Uint8Array(length)
-	globalThis.crypto.getRandomValues(bytes)
-	return bytes
-}
+const MIN_ID_LENGTH = 20
+const MAX_FARE_NAME_LENGTH = 180
 
-const hexToken = (bytes: Uint8Array): string =>
-	Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+const idLengthWithin = (value: string, maximum: number): boolean =>
+	value.length >= MIN_ID_LENGTH && value.length <= maximum
 
-const handoffFrom = (context: SnalltagetExactBookingContext): SnalltagetCheckoutHandoff | null => {
+const requestIsSupported = ({ request }: Context): boolean =>
+	request.itinerary.legs.length === 1 && request.travelClass === 'second' &&
+	request.travellers.length === 1 && !request.bikeCarriage
+
+const passengersAreOneAdult = (passengers: Context['searchRequest']['passengers']): boolean =>
+	passengers.length === 1 && passengers[0]?.type === 'AD'
+
+const searchIsOneWayForOneAdult = ({ request, searchRequest }: Context): boolean =>
+	searchRequest.departure === request.isoDay && searchRequest.oppositedate === null &&
+	searchRequest.travelWithpet === false && passengersAreOneAdult(searchRequest.passengers)
+
+const stationsAndTimesAreValid = (context: Context): boolean =>
+	[context.originUic, context.destinationUic].every(uic => UIC.test(uic)) &&
+	[context.departureTime, context.arrivalTime].every(time => LOCAL_DATE_TIME.test(time))
+
+const legMatches = (context: Context): boolean => {
 	const leg = context.request.itinerary.legs[0]
-	if (!leg || context.request.itinerary.legs.length !== 1 || context.request.travelClass !== 'second' ||
-		context.request.travellers.length !== 1 || context.request.bikeCarriage ||
-		context.searchRequest.departure !== context.request.isoDay || context.searchRequest.oppositedate !== null ||
-		context.searchRequest.passengers.length !== 1 ||
-		context.searchRequest.passengers[0]?.type !== 'AD' || context.searchRequest.travelWithpet !== false ||
-		!UIC.test(context.originUic) || !UIC.test(context.destinationUic) ||
-		!LOCAL_DATE_TIME.test(context.departureTime) || !LOCAL_DATE_TIME.test(context.arrivalTime) ||
-		context.departureTime.slice(0, 16) !== leg.departure?.slice(0, 16) ||
-		context.arrivalTime.slice(0, 16) !== leg.arrival?.slice(0, 16) ||
-		context.trainNumber.replace(/^0+/, '') !== leg.trainNumber?.trim().replace(/^0+/, '') ||
-		(context.productFamilyId === 'SPSF' && context.flexibility !== 'rebookable') ||
-		(context.productFamilyId === 'SPFF' && context.flexibility !== 'refundable') ||
-		context.routeId.length < 20 || context.routeId.length > 4_000 ||
-		context.legId.length < 20 || context.legId.length > 2_000 ||
-		context.bundleId.length < 20 || context.bundleId.length > 4_000 ||
-		context.fareName.trim().length === 0 || context.fareName.length > 180 ||
-		!Number.isFinite(context.totalSek) || context.totalSek <= 0 || context.totalSek > 100_000) return null
+	return leg !== undefined && sameMinute(context.departureTime, leg.departure) &&
+		sameMinute(context.arrivalTime, leg.arrival) && trainMatches(context.trainNumber, leg.trainNumber)
+}
+
+const flexibilityMatchesFamily = ({ productFamilyId, flexibility }: Context): boolean =>
+	(productFamilyId !== 'SPSF' || flexibility === 'rebookable') &&
+	(productFamilyId !== 'SPFF' || flexibility === 'refundable')
+
+const identifiersAreBounded = (context: Context): boolean =>
+	idLengthWithin(context.routeId, 4000) && idLengthWithin(context.legId, 2000) &&
+	idLengthWithin(context.bundleId, 4000)
+
+const fareNameIsBounded = ({ fareName }: Context): boolean =>
+	fareName.trim().length > 0 && fareName.length <= MAX_FARE_NAME_LENGTH
+
+const totalIsBounded = ({ totalSek }: Context): boolean =>
+	Number.isFinite(totalSek) && totalSek > 0 && totalSek <= MAX_TOTAL_SEK
+
+const HANDOFF_CHECKS: readonly ((context: Context) => boolean)[] = [
+	requestIsSupported,
+	searchIsOneWayForOneAdult,
+	stationsAndTimesAreValid,
+	legMatches,
+	flexibilityMatchesFamily,
+	identifiersAreBounded,
+	fareNameIsBounded,
+	totalIsBounded,
+]
+
+const handoffFrom = (context: Context): SnalltagetCheckoutHandoff | null => {
+	if (!HANDOFF_CHECKS.every(check => check(context))) {
+		return null
+	}
 	return {
 		searchRequest: {
 			...context.searchRequest,
@@ -99,80 +114,22 @@ const handoffFrom = (context: SnalltagetExactBookingContext): SnalltagetCheckout
 	}
 }
 
-/** Create a bounded one-use store for an exact Snalltåget fare. */
-export const createSnalltagetCheckoutHandoffStore = ({
-	now = Date.now,
-	randomBytes = defaultRandomBytes,
-	ttlMs = DEFAULT_TTL_MS,
-	maxEntries = DEFAULT_MAX_ENTRIES,
-}: SnalltagetCheckoutHandoffStoreOptions = {}): SnalltagetCheckoutHandoffStore => {
-	if (!Number.isFinite(ttlMs) || ttlMs < 1_000 || ttlMs > 15 * 60_000 ||
-		!Number.isInteger(maxEntries) || maxEntries < 1 || maxEntries > 32) {
-		throw new Error('Invalid Snallt\u00e5get checkout store bounds')
-	}
-	const entries = new Map<string, StoredHandoff>()
-	const purgeExpired = (): void => {
-		const current = now()
-		for (const [token, stored] of entries) {
-			if (stored.expiresAt <= current) entries.delete(token)
-		}
-	}
-	return {
-		put (handoff) {
-			purgeExpired()
-			while (entries.size >= maxEntries) {
-				const oldest = entries.keys().next().value as string | undefined
-				if (!oldest) break
-				entries.delete(oldest)
-			}
-			for (let attempt = 0; attempt < 3; attempt += 1) {
-				let token: string
-				try {
-					token = hexToken(randomBytes(32))
-				} catch {
-					return null
-				}
-				if (!TOKEN.test(token) || entries.has(token)) continue
-				entries.set(token, { expiresAt: now() + ttlMs, handoff })
-				return token
-			}
-			return null
-		},
-		take (token) {
-			purgeExpired()
-			const stored = entries.get(token)
-			entries.delete(token)
-			return stored?.handoff ?? null
-		},
-		discard (token) {
-			entries.delete(token)
-		},
-	}
-}
+const INVALID_STORE_BOUNDS = 'Invalid Snallt\u00e5get checkout store bounds'
 
-/** Convert a verified Snalltåget quote into a one-use automatic handoff. */
+/** Create a bounded one-use store for an exact Snallt\u00e5get fare. */
+export const createSnalltagetCheckoutHandoffStore = (
+	options: SnalltagetCheckoutHandoffStoreOptions = {},
+): SnalltagetCheckoutHandoffStore =>
+	createOneUseHandoffStore<SnalltagetCheckoutHandoff>(options, INVALID_STORE_BOUNDS)
+
+/** Convert a verified Snallt\u00e5get quote into a one-use automatic handoff. */
 export const createSnalltagetAutomatedBookingResolver = (
 	store: SnalltagetCheckoutHandoffStore,
-): SnalltagetExactBookingResolver => async (
-	context,
-): Promise<SnalltagetExactBookingLink | null> => {
-	const handoff = handoffFrom(context)
-	if (!handoff) return null
-	const token = store.put(handoff)
-	if (!token) return null
-	const link = createAutomatedSellerBookingLink(
-		SNALLTAGET_SELLER_ID,
-		context.request,
-		context.productFamilyId,
-		context.fareName,
-		token,
-	)
-	if (!link) {
-		store.discard(token)
-		return null
-	}
-	return { ...link, precision: 'fare', automation: 'same-origin-webview' }
-}
+): SnalltagetExactBookingResolver => createHandoffBookingResolver(store, handoffFrom, context => ({
+	sellerId: SNALLTAGET_SELLER_ID,
+	fareId: context.productFamilyId,
+	fareName: context.fareName,
+}))
 
 const entryUrl = (handoff: SnalltagetCheckoutHandoff): string => {
 	const query = new URLSearchParams({
@@ -185,13 +142,8 @@ const entryUrl = (handoff: SnalltagetCheckoutHandoff): string => {
 	return `${BOOKING_ORIGIN}/en?${query.toString()}`
 }
 
-const scriptJson = (value: unknown): string => JSON.stringify(value)
-	.replace(/</g, '\\u003c')
-	.replace(/>/g, '\\u003e')
-	.replace(/&/g, '\\u0026')
-	.replace(/\u2028/g, '\\u2028')
-	.replace(/\u2029/g, '\\u2029')
-
+// A plain template literal on purpose: its unicode-escaped names must cook to characters,
+// so every emitted whitespace class is written with a doubled backslash.
 const pageScript = (handoff: SnalltagetCheckoutHandoff): string =>
 	`void (async () => {
 	const expected=${scriptJson(handoff)};
@@ -251,7 +203,7 @@ const pageScript = (handoff: SnalltagetCheckoutHandoff): string =>
 				const matches=cards.filter(card=>text(card.querySelector('.time')?.textContent).includes(departure)&&
 					text(card.querySelector('.time')?.textContent).includes(arrival)&&
 					/^(direct|no changes)$/i.test(text(card.querySelector('.segments-overview')?.textContent))&&
-					text(card.querySelector('.price')?.textContent).replace(/\s+/g,'').includes(String(expected.totalSek)));
+					text(card.querySelector('.price')?.textContent).replace(/\\s+/g,'').includes(String(expected.totalSek)));
 				if(matches.length===1){if(!matches[0].classList.contains('selected'))matches[0].click();
 					else{const next=root.querySelector('.footer .submit button.btn-primary:not([disabled])');
 						if(next){stage='fare';next.click();}}}setTimeout(tick,150);return;}
@@ -261,27 +213,21 @@ const pageScript = (handoff: SnalltagetCheckoutHandoff): string =>
 			const bundle=Array.from(root.querySelectorAll('input[type=radio]')).find(input=>
 				input.id==='bundle_'+expected.bundleId);
 			if(bundle&&!bundle.checked){bundle.click();setTimeout(tick,150);return;}
-			const normalized=text(root.textContent).replace(/\s+/g,' ').toLowerCase();
+			const normalized=text(root.textContent).replace(/\\s+/g,' ').toLowerCase();
 			if(flex&&flex.checked&&bundle&&bundle.checked&&normalized.includes(String(expected.totalSek))){
 				window.mobileApp.postMessage({detail:{kind:'bahnsparer-seller-ready',providerId:'snalltaget'}});return;}
 			setTimeout(tick,150);};tick();
 	} catch (_) { fail('Snallt\u00e5get konnte den exakten Tarif nicht vorbereiten'); }
 })();`
 
-/** Create the strict Snalltåget flow that stops before its order-creating Continue action. */
+/** Create the strict Snallt\u00e5get flow that stops before its order-creating Continue action. */
 export const createSnalltagetSellerCheckoutFlow = (
 	store: SnalltagetCheckoutHandoffStore,
 ): SellerCheckoutFlow => {
-	const claimed = new Map<string, SnalltagetCheckoutHandoff>()
-	const claim = (state: AutomatedSellerCheckoutState): SnalltagetCheckoutHandoff | null => {
-		const token = state.handoffToken
-		if (!token) return null
-		const existing = claimed.get(token)
-		if (existing) return existing
-		const handoff = store.take(token)
-		if (!handoff) return null
-		claimed.set(token, handoff)
-		return handoff
+	const { claim, release } = createHandoffClaims(store)
+	const isEntryUrl = (url: string, state: AutomatedSellerCheckoutState): boolean => {
+		const handoff = claim(state)
+		return handoff !== null && url === entryUrl(handoff)
 	}
 	return {
 		providerId: SNALLTAGET_SELLER_ID,
@@ -290,26 +236,18 @@ export const createSnalltagetSellerCheckoutFlow = (
 			const handoff = claim(state)
 			return handoff ? entryUrl(handoff) : `${BOOKING_ORIGIN}/en`
 		},
-		allowsUrl: (url, state) => {
-			const handoff = claim(state)
-			return handoff !== null && url === entryUrl(handoff)
-		},
+		allowsUrl: isEntryUrl,
 		scriptFor: (url, state) => {
 			const handoff = claim(state)
-			if (!handoff) return sellerCheckoutErrorScript(
-				SNALLTAGET_SELLER_ID,
-				'Die Snallt\u00e5get-Auswahl ist abgelaufen',
-			)
+			if (!handoff) {
+				return sellerCheckoutErrorScript(
+					SNALLTAGET_SELLER_ID,
+					'Die Snallt\u00e5get-Auswahl ist abgelaufen',
+				)
+			}
 			return url === entryUrl(handoff) ? pageScript(handoff) : null
 		},
-		isReadyUrl: (url, state) => {
-			const handoff = claim(state)
-			return handoff !== null && url === entryUrl(handoff)
-		},
-		finish: state => {
-			if (!state.handoffToken) return
-			claimed.delete(state.handoffToken)
-			store.discard(state.handoffToken)
-		},
+		isReadyUrl: isEntryUrl,
+		finish: release,
 	}
 }

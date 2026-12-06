@@ -33,6 +33,13 @@ interface CohortProof {
 const cohortHash = (value: unknown): string =>
 	createHash('sha256').update(JSON.stringify(value)).digest('hex')
 
+/** Publication needs every discovered trip to carry a complete price and an exact fare handoff. */
+const allTripsPublishable = (artifact: OperatorDiscoveryArtifact): boolean => {
+	const { completePricedTrips, exactFareHandoffTrips, independentlyDiscoveredTrips } = artifact.summary
+	return completePricedTrips === independentlyDiscoveredTrips &&
+		exactFareHandoffTrips === independentlyDiscoveredTrips
+}
+
 const argument = (name: string): string | null => {
 	const index = process.argv.indexOf(name)
 	return index >= 0 ? process.argv[index + 1] ?? null : null
@@ -89,11 +96,11 @@ const main = async (): Promise<void> => {
 			coverageLimitation: parsed.coverageLimitation,
 			samples: actualSamples,
 		}
-		if (!parsed.completed || parsed.providerId !== provider.id || parsed.target !== provider.target ||
-			expectedSamples.length !== provider.target ||
-			cohortHash(currentCohort) !== cohortHash(artifactCohort) ||
-			parsed.summary.completePricedTrips !== parsed.summary.independentlyDiscoveredTrips ||
-			parsed.summary.exactFareHandoffTrips !== parsed.summary.independentlyDiscoveredTrips) {
+		const matchesProvider = parsed.providerId === provider.id &&
+			parsed.target === provider.target &&
+			expectedSamples.length === provider.target
+		const sameCohort = cohortHash(currentCohort) === cohortHash(artifactCohort)
+		if (!parsed.completed || !matchesProvider || !sameCohort || !allTripsPublishable(parsed)) {
 			throw new Error(`Provider artifact is not publication-ready: ${provider.id}`)
 		}
 		artifacts.push(parsed)

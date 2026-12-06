@@ -27,13 +27,21 @@ const round = (value: number): number => Number(value.toFixed(2))
 
 /** A stored list, sanitized: positive amounts and minimums only, largest first. */
 export const migrateVouchers = (raw: unknown): DbVoucher[] => {
-	if (!Array.isArray(raw)) return []
+	if (!Array.isArray(raw)) {
+		return []
+	}
 	const vouchers: DbVoucher[] = []
 	for (const entry of raw) {
-		if (!entry || typeof entry !== 'object') continue
+		if (!entry || typeof entry !== 'object') {
+			continue
+		}
 		const { amount, minimum } = entry as { amount?: unknown, minimum?: unknown }
-		if (typeof amount !== 'number' || typeof minimum !== 'number') continue
-		if (!Number.isFinite(amount) || !Number.isFinite(minimum) || amount <= 0 || minimum < 0) continue
+		if (typeof amount !== 'number' || typeof minimum !== 'number') {
+			continue
+		}
+		if (!Number.isFinite(amount) || !Number.isFinite(minimum) || amount <= 0 || minimum < 0) {
+			continue
+		}
 		vouchers.push({ amount: round(amount), minimum: round(minimum) })
 	}
 	return sortVouchers(vouchers)
@@ -54,15 +62,25 @@ export const applyVoucher = (
 	price: number | null | undefined,
 	vouchers: readonly DbVoucher[] | undefined,
 ): VoucherPrice | null => {
-	if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null
-	if (!vouchers || vouchers.length === 0) return null
+	if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) {
+		return null
+	}
+	if (!vouchers || vouchers.length === 0) {
+		return null
+	}
 	let best: DbVoucher | null = null
 	for (const voucher of vouchers) {
-		if (voucher.amount <= 0 || price + 0.005 < voucher.minimum) continue
+		if (voucher.amount <= 0 || price + 0.005 < voucher.minimum) {
+			continue
+		}
 		if (!best || voucher.amount > best.amount ||
-			(voucher.amount === best.amount && voucher.minimum < best.minimum)) best = voucher
+			(voucher.amount === best.amount && voucher.minimum < best.minimum)) {
+				best = voucher
+			}
 	}
-	if (!best) return null
+	if (!best) {
+		return null
+	}
 	return { price: round(Math.max(0, price - best.amount)), listPrice: round(price), voucher: best }
 }
 

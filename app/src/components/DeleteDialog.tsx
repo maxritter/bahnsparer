@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
+import { useModalDialog } from './ConfirmationDialogModal.js'
 import { TrashIcon } from './Icons.js'
 
 /** One confirmation pattern for removing locally stored watches and journeys. */
@@ -14,23 +15,10 @@ export const DeleteDialog = ({
 	onConfirm: () => void
 }) => {
 	const [open, setOpen] = useState(false)
-	const dialogRef = useRef<HTMLDialogElement>(null)
+	const close = (): void => setOpen(false)
+	const { dialogRef, dismissProps } = useModalDialog(open, close)
 	const titleId = useId()
 	const descriptionId = useId()
-
-	useEffect(() => {
-		const dialog = dialogRef.current
-		if (!dialog) return
-		if (open && !dialog.open) {
-			if (typeof dialog.showModal === 'function') dialog.showModal()
-			else dialog.setAttribute('open', '')
-		} else if (!open && dialog.open) {
-			if (typeof dialog.close === 'function') dialog.close()
-			else dialog.removeAttribute('open')
-		}
-	}, [open])
-
-	const close = (): void => setOpen(false)
 	const confirm = (): void => {
 		close()
 		onConfirm()
@@ -59,10 +47,7 @@ export const DeleteDialog = ({
 					close()
 				}}
 				onClose={close}
-				onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); close() } }}
-				onClick={event => {
-					if (event.target === event.currentTarget) close()
-				}}
+				{...dismissProps}
 			>
 				<div className="delete-dialog-shell">
 					<h2 id={titleId}>{title}</h2>

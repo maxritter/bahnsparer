@@ -6,7 +6,9 @@ const unchanged = new Set(unchangedAppMessages.map(normalizeAppMessage))
 const candidates = await appTranslationCandidates()
 const missing = candidates.filter(({ message }) => {
 	const source = normalizeAppMessage(message)
-	if (!/[A-Za-z\u00c0-\u024f]/.test(source)) return false
+	if (!/[A-Za-z\u00c0-\u024f]/.test(source)) {
+		return false
+	}
 	return !englishAppCopy.has(source) && !unchanged.has(source)
 })
 

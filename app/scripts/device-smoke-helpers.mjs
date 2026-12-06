@@ -9,7 +9,9 @@
 const screenBottom = (nodes) => {
 	const application = nodes.find(node => node.type?.toLowerCase() === 'application')
 	const declared = application?.rect?.height
-	if (declared) return declared
+	if (declared) {
+		return declared
+	}
 	return nodes.reduce(
 		(lowest, node) => Math.max(lowest, (node.rect?.y ?? 0) + (node.rect?.height ?? 0)),
 		0,
@@ -29,7 +31,9 @@ const screenBottom = (nodes) => {
  */
 export const bottomTabRef = (nodes, label) => {
 	const screenHeight = screenBottom(nodes)
-	if (!screenHeight) throw new Error('The device snapshot has no bounds on any node.')
+	if (!screenHeight) {
+		throw new Error('The device snapshot has no bounds on any node.')
+	}
 
 	const matches = nodes.filter(node =>
 		(node.label === label || node.label?.startsWith(`${label},`)) &&
@@ -44,7 +48,9 @@ export const bottomTabRef = (nodes, label) => {
 /** Select a search-flow step above the content, never the same-named bottom tab. */
 export const topFlowStepRef = (nodes, label) => {
 	const screenHeight = screenBottom(nodes)
-	if (!screenHeight) throw new Error('The device snapshot has no bounds on any node.')
+	if (!screenHeight) {
+		throw new Error('The device snapshot has no bounds on any node.')
+	}
 
 	const matches = nodes.filter(node =>
 		node.label === label &&
@@ -75,8 +81,12 @@ export const versionAtLeast = (actual, required) => {
 	const left = parts(actual)
 	const right = parts(required)
 	for (let index = 0; index < Math.max(left.length, right.length); index++) {
-		if ((left[index] || 0) > (right[index] || 0)) return true
-		if ((left[index] || 0) < (right[index] || 0)) return false
+		if ((left[index] || 0) > (right[index] || 0)) {
+			return true
+		}
+		if ((left[index] || 0) < (right[index] || 0)) {
+			return false
+		}
 	}
 	return true
 }

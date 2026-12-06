@@ -5,15 +5,13 @@ import userEvent from '@testing-library/user-event'
 import { StationInput, type StationInputHandle } from '../../src/components/StationInput.js'
 import type { DbApi } from '../../src/lib/db-api.js'
 import type { Station } from '../../src/lib/types.js'
+import { makeDbApi, required, type DbApiStub } from '../support/factories.js'
 
 const BERLIN: Station = { id: 'A=1@O=Berlin Hbf@', extId: '8011160', name: 'Berlin Hbf' }
 const BERLIN_ALL: Station = { id: 'A=1@O=BERLIN@', extId: '8096003', name: 'BERLIN' }
 
-const api = (): DbApi => ({
-	locations: vi.fn(async () => [BERLIN, BERLIN_ALL]),
-	bestPriceForDay: vi.fn(),
-	journeysAt: vi.fn(),
-	fareLadder: vi.fn(),
+const api = (): DbApiStub => makeDbApi({
+	locations: vi.fn<DbApi['locations']>(async () => [BERLIN, BERLIN_ALL]),
 })
 
 /** Mirrors App.tsx: the picked station is owned by the parent. */
@@ -168,7 +166,7 @@ describe('StationInput', () => {
 
 		online = true
 		let resolved: Station | null = null
-		await act(async () => { resolved = await handle.current!.resolve() })
+		await act(async () => { resolved = await required(handle.current, 'station input handle').resolve() })
 		expect(resolved).toEqual(BERLIN)
 		expect(onChange).toHaveBeenLastCalledWith(BERLIN)
 		expect(field().value).toBe('Berlin Hbf')
@@ -181,11 +179,11 @@ describe('StationInput', () => {
 		const locations = vi.fn(async () => [BERLIN])
 		const user = userEvent.setup()
 		render(<StationInput api={{ ...api(), locations }} label="Startbahnhof" placeholder="Von" value={null} onChange={vi.fn()} ref={handle} />)
-		expect(handle.current!.canResolve()).toBe(false)
+		expect(required(handle.current, 'station input handle').canResolve()).toBe(false)
 		await user.type(field(), 'B')
-		expect(handle.current!.canResolve()).toBe(false)
+		expect(required(handle.current, 'station input handle').canResolve()).toBe(false)
 		await user.type(field(), 'e')
-		expect(handle.current!.canResolve()).toBe(true)
+		expect(required(handle.current, 'station input handle').canResolve()).toBe(true)
 	})
 
 	it('resolves to nothing when the lookup keeps failing', async () => {
@@ -195,7 +193,7 @@ describe('StationInput', () => {
 		render(<StationInput api={down} label="Startbahnhof" placeholder="Von" value={null} onChange={vi.fn()} ref={handle} />)
 		await user.type(field(), 'Ber')
 		let resolved: Station | null = BERLIN
-		await act(async () => { resolved = await handle.current!.resolve() })
+		await act(async () => { resolved = await required(handle.current, 'station input handle').resolve() })
 		expect(resolved).toBeNull()
 		expect(field().value).toBe('Ber')
 	})

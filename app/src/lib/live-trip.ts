@@ -29,14 +29,18 @@ export const departureMs = (stop: RunStop): number | null => ms(stop.departureAc
 export const nextStopIndex = (stops: RunStop[], nowMs: number): number => {
 	for (let i = 0; i < stops.length; i++) {
 		const dep = departureMs(stops[i])
-		if (dep === null || dep > nowMs) return i
+		if (dep === null || dep > nowMs) {
+			return i
+		}
 	}
 	return Math.max(0, stops.length - 1)
 }
 
 /** Index of the stop with this key, or `fallback` when it is not on the run. */
 export const indexOfStop = (stops: RunStop[], key: string | null, fallback: number): number => {
-	if (key === null) return fallback
+	if (key === null) {
+		return fallback
+	}
 	const found = stops.findIndex(stop => stopKey(stop) === key)
 	return found >= 0 ? found : fallback
 }
@@ -47,7 +51,9 @@ export const indexOfStop = (stops: RunStop[], key: string | null, fallback: numb
  * this is the fallback when the eva numbers are formatted differently.
  */
 export const indexOfStopByName = (stops: RunStop[], name: string | null): number => {
-	if (!name) return -1
+	if (!name) {
+		return -1
+	}
 	const target = name.trim().toLowerCase()
 	return stops.findIndex(stop => stop.name.trim().toLowerCase() === target)
 }
@@ -58,7 +64,9 @@ export const indexOfStopByName = (stops: RunStop[], name: string | null): number
  * already passed - a past alarm would fire at once, which is worse than none.
  */
 export const arrivalAlarmAt = (destArrivalIso: string | null, leadMinutes: number, nowMs: number): number | null => {
-	if (!destArrivalIso) return null
+	if (!destArrivalIso) {
+		return null
+	}
 	const at = Date.parse(destArrivalIso) - leadMinutes * 60_000
 	return at > nowMs ? at : null
 }
@@ -95,6 +103,34 @@ export interface LiveStatus {
 	currentDelay: number | null
 }
 
+const tripPhase = (destArr: number | null, boardDep: number | null, nowMs: number): TripPhase => {
+	if (destArr !== null && destArr <= nowMs) {
+		return 'arrived'
+	}
+	if (boardDep !== null && nowMs < boardDep) {
+		return 'before'
+	}
+	return 'running'
+}
+
+/** Arrival delay from the stop's planned/actual arrival pair, else its general delay. */
+const arrivalPairDelay = (stop: RunStop): number | null => {
+	const plannedArrMs = ms(stop.arrival)
+	const actualArrMs = ms(stop.arrivalActual)
+	if (plannedArrMs === null || actualArrMs === null) {
+		return stop.delayMinutes
+	}
+	return Math.round((actualArrMs - plannedArrMs) / 60_000)
+}
+
+/** The alight stop's reported arrival delay; an absent field falls back to the arrival pair. */
+const alightArrivalDelay = (stop: RunStop): number | null => {
+	if (stop.arrivalDelayMinutes === undefined) {
+		return arrivalPairDelay(stop)
+	}
+	return stop.arrivalDelayMinutes
+}
+
 /**
  * Live status for one passenger on one train. `boardIndex`/`destIndex` are the
  * boarding and alighting stops; the dest defaults to the run's final stop and
@@ -106,7 +142,9 @@ export const computeLiveStatus = (
 	destIndex: number,
 	nowMs: number,
 ): LiveStatus | null => {
-	if (stops.length === 0) return null
+	if (stops.length === 0) {
+		return null
+	}
 	const last = stops.length - 1
 	const board = Math.min(Math.max(boardIndex, 0), last)
 	const dest = Math.min(Math.max(destIndex, 0), last)
@@ -116,12 +154,7 @@ export const computeLiveStatus = (
 	const destArr = arrivalMs(destStop)
 	const boardDep = departureMs(stops[board]) ?? arrivalMs(stops[board])
 
-	const phase: TripPhase =
-		destArr !== null && destArr <= nowMs
-			? 'arrived'
-			: boardDep !== null && nowMs < boardDep
-				? 'before'
-				: 'running'
+	const phase = tripPhase(destArr, boardDep, nowMs)
 
 	const minutesToDest = destArr === null ? null : Math.round((destArr - nowMs) / 60_000)
 	// The next stop through the destination, counted inclusively: when the next
@@ -133,13 +166,7 @@ export const computeLiveStatus = (
 	// prefers the departure event, which at an intermediate alight stop is a
 	// different number; deriving it straight from the arrival pair keeps the
 	// Ankunft chip and the Zugbindung banner honest.
-	const plannedArrMs = ms(destStop.arrival)
-	const actualArrMs = ms(destStop.arrivalActual)
-	const destDelay = destStop.arrivalDelayMinutes !== undefined
-		? destStop.arrivalDelayMinutes
-		: plannedArrMs !== null && actualArrMs !== null
-		? Math.round((actualArrMs - plannedArrMs) / 60_000)
-		: destStop.delayMinutes
+	const destDelay = alightArrivalDelay(destStop)
 
 	return {
 		phase,

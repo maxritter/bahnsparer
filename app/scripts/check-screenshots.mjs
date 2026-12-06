@@ -39,34 +39,53 @@ const EXPECTED = STORE_PRESETS
 let failures = 0
 
 const check = (ok, label, detail) => {
-	if (!ok) failures++
-	console.log(`  ${ok ? 'pass' : 'FAIL'}  ${label}${detail ? `  ${detail}` : ''}`)
+	if (!ok) {
+		failures++
+	}
+	const suffix = detail ? `  ${detail}` : ''
+	console.log(`  ${ok ? 'pass' : 'FAIL'}  ${label}${suffix}`)
 }
 
 /** Width and height straight out of the PNG IHDR - no image library needed. */
 const pngSize = file => {
 	const header = readFileSync(file).subarray(0, 24)
-	if (header.readUInt32BE(0) !== 0x89504e47) throw new Error('not a PNG')
+	if (header.readUInt32BE(0) !== 0x89_50_4e_47) {
+		throw new Error('not a PNG')
+	}
 	return [header.readUInt32BE(16), header.readUInt32BE(20)]
 }
 
-for (const locale of STORE_LOCALES) {
-for (const variant of ['control', 'results-first']) {
-for (const [set, [width, height]] of Object.entries(EXPECTED)) {
-	const dir = storeImageDirectory(ROOT, set, locale, variant)
-	console.log(`\n${locale}/${variant}/${set} (${width}x${height})`)
-
-	let entries
+const listScreenshots = dir => {
 	try {
-		entries = readdirSync(dir).filter(name => name.endsWith('.png')).sort()
+		return readdirSync(dir).filter(name => name.endsWith('.png')).sort()
 	} catch {
 		check(false, 'directory exists', dir)
-		continue
+		return null
+	}
+}
+
+const checkScreenshotSize = (file, name, width, height) => {
+	try {
+		const [actualWidth, actualHeight] = pngSize(file)
+		check(
+			actualWidth === width && actualHeight === height,
+			name,
+			`${actualWidth}x${actualHeight}`,
+		)
+	} catch (error) {
+		check(false, name, error.message)
+	}
+}
+
+const checkSet = (dir, width, height) => {
+	const entries = listScreenshots(dir)
+	if (entries === null) {
+		return
 	}
 
 	if (entries.length === 0) {
 		check(false, 'has at least one screenshot', 'the directory is empty')
-		continue
+		return
 	}
 
 	// The number is the display order, so 01,02,04 is not "three screenshots"
@@ -79,21 +98,18 @@ for (const [set, [width, height]] of Object.entries(EXPECTED)) {
 	)
 
 	for (const name of entries) {
-		const file = join(dir, name)
-		try {
-			const [actualWidth, actualHeight] = pngSize(file)
-			check(
-				actualWidth === width && actualHeight === height,
-				name,
-				`${actualWidth}x${actualHeight}`,
-			)
-		} catch (error) {
-			check(false, name, error.message)
-		}
+		checkScreenshotSize(join(dir, name), name, width, height)
 	}
 }
 
-}
+const VARIANTS = ['control', 'results-first']
+for (const locale of STORE_LOCALES) {
+	for (const variant of VARIANTS) {
+		for (const [set, [width, height]] of Object.entries(EXPECTED)) {
+			console.log(`\n${locale}/${variant}/${set} (${width}x${height})`)
+			checkSet(storeImageDirectory(ROOT, set, locale, variant), width, height)
+		}
+	}
 }
 
 // A set that is not in EXPECTED is either a new device family nobody wired up

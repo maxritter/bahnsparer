@@ -26,15 +26,23 @@ export { translateAppText, type AppLocale } from './i18n-core.js'
 const TRANSLATABLE_PROPS = new Set(['alt', 'aria-description', 'aria-label', 'placeholder', 'title'])
 
 const localizeNode = (locale: AppLocale, value: unknown): unknown => {
-	if (typeof value === 'string') return translateAppText(locale, value)
-	if (Array.isArray(value)) return value.map(item => localizeNode(locale, item))
+	if (typeof value === 'string') {
+		return translateAppText(locale, value)
+	}
+	if (Array.isArray(value)) {
+		return value.map(item => localizeNode(locale, item))
+	}
 	return value
 }
 
 export const needsIntrinsicLocalization = (props: Record<string, unknown>): boolean => {
-	if (typeof props.children === 'string') return /[A-Za-z\u00c0-\u024f]/.test(props.children)
+	if (typeof props.children === 'string') {
+		return /[A-Za-z\u00c0-\u024f]/.test(props.children)
+	}
 	if (Array.isArray(props.children) && props.children.some(child =>
-		typeof child === 'string' && /[A-Za-z\u00c0-\u024f]/.test(child))) return true
+		typeof child === 'string' && /[A-Za-z\u00c0-\u024f]/.test(child))) {
+			return true
+		}
 	return [...TRANSLATABLE_PROPS].some(name => typeof props[name] === 'string')
 }
 
@@ -45,9 +53,13 @@ export const LocalizedIntrinsic = ({ as, sourceProps }: {
 }) => {
 	const locale = useAppLocale()
 	const props: Record<string, unknown> = { ...sourceProps }
-	if ('children' in props) props.children = localizeNode(locale, props.children)
+	if ('children' in props) {
+		props.children = localizeNode(locale, props.children)
+	}
 	for (const name of TRANSLATABLE_PROPS) {
-		if (typeof props[name] === 'string') props[name] = translateAppText(locale, props[name])
+		if (typeof props[name] === 'string') {
+			props[name] = translateAppText(locale, props[name])
+		}
 	}
 	const element = as as ElementType
 	return Array.isArray(props.children) ? reactJsxs(element, props) : reactJsx(element, props)

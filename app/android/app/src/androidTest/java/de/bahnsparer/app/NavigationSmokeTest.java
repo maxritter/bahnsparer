@@ -47,13 +47,22 @@ public class NavigationSmokeTest {
     private static final String SEARCH_FORM = "form.card.search";
     private static final String SEARCH_DATES = SEARCH_FORM + " .when-legs";
     private static final String OPEN_DIALOG = "dialog.sheet[open]";
+    private static final String ALERT_ROLE = " [role='alert']";
+    private static final String TAB_SEARCH = "Suche";
+    private static final String TAB_PRICES = "Preise";
+    private static final String TAB_JOURNEYS = "Fahrten";
+    private static final String SEARCH_ACTION_TEXT = "Preise";
+    private static final String ALERTS_SECTION = "section[aria-labelledby='alerts-title']";
+    private static final String JOURNEYS_SECTION = "section[aria-labelledby='journeys-title']";
+    private static final String ALERTS_HEADING = "Preisalarme";
+    private static final String JOURNEYS_HEADING = "Begleitet bis zur Ankunft.";
 
     @Before
     public void resetToSearch() {
         ensureAppIsRunning();
         completeOnboardingWhenPresent();
         closeOpenDialogWhenPresent();
-        openAndAssert("Suche", SEARCH_FORM, "Preise für");
+        openAndAssert(TAB_SEARCH, SEARCH_FORM, "Preise für");
     }
 
     private static void ensureAppIsRunning() {
@@ -73,10 +82,10 @@ public class NavigationSmokeTest {
 
     @Test
     public void primaryNavigationIsReachable() {
-        openAndAssert("Preise", "section[aria-labelledby='alerts-title']", "Preisalarme");
-        openAndAssert("Fahrten", "section[aria-labelledby='journeys-title']", "Begleitet bis zur Ankunft.");
+        openAndAssert(TAB_PRICES, ALERTS_SECTION, ALERTS_HEADING);
+        openAndAssert(TAB_JOURNEYS, JOURNEYS_SECTION, JOURNEYS_HEADING);
         openAndAssert("Profil", "section[aria-labelledby='profile-title']", "Darstellung");
-        openAndAssert("Suche", SEARCH_FORM, "Preise für");
+        openAndAssert(TAB_SEARCH, SEARCH_FORM, "Preise für");
     }
 
     @Test
@@ -89,9 +98,9 @@ public class NavigationSmokeTest {
         clickSearchModeButton("Zeitraum");
         assertElementAppears(SEARCH_DATES + " button.when-card", "Range mode did not show its calendar summary");
 
-        openAndAssert("Preise", "section[aria-labelledby='alerts-title']", "Preisalarme");
-        openAndAssert("Fahrten", "section[aria-labelledby='journeys-title']", "Begleitet bis zur Ankunft.");
-        openAndAssert("Suche", SEARCH_DATES, "Hinfahrt");
+        openAndAssert(TAB_PRICES, ALERTS_SECTION, ALERTS_HEADING);
+        openAndAssert(TAB_JOURNEYS, JOURNEYS_SECTION, JOURNEYS_HEADING);
+        openAndAssert(TAB_SEARCH, SEARCH_DATES, "Hinfahrt");
         assertElementAppears(
             SEARCH_DATES + " button.when-card",
             "Range search lost its calendar summary after tab navigation"
@@ -102,19 +111,19 @@ public class NavigationSmokeTest {
             "Fixed-date controls came back over the flexible search"
         );
 
-        clickElement(SEARCH_FORM + " button[type='submit']", "Preise", "Search action is missing");
+        clickElement(SEARCH_FORM + " button[type='submit']", SEARCH_ACTION_TEXT, "Search action is missing");
         // Since 1.21.1 the answer stands above the button, inside the form.
         assertMissingStationsError(
-            SEARCH_FORM + " [role='alert']",
+            SEARCH_FORM + ALERT_ROLE,
             "Incomplete search did not stop before a network request"
         );
     }
 
     @Test
     public void manualAddDialogsRejectMissingStations() {
-        openAndAssert("Preise", "section[aria-labelledby='alerts-title']", "Preisalarme");
+        openAndAssert(TAB_PRICES, ALERTS_SECTION, ALERTS_HEADING);
         clickElement(
-            "section[aria-labelledby='alerts-title'] button[aria-label='Preisalarm hinzufügen']",
+            ALERTS_SECTION + " button[aria-label='Preisalarm hinzufügen']",
             "Neu",
             "Price-alert trigger is missing"
         );
@@ -125,14 +134,14 @@ public class NavigationSmokeTest {
             "Price-alert submit action is missing"
         );
         assertMissingStationsError(
-            OPEN_DIALOG + " [role='alert']",
+            OPEN_DIALOG + ALERT_ROLE,
             "Price-alert dialog accepted an incomplete route"
         );
         closeOpenDialog();
 
-        openAndAssert("Fahrten", "section[aria-labelledby='journeys-title']", "Begleitet bis zur Ankunft.");
+        openAndAssert(TAB_JOURNEYS, JOURNEYS_SECTION, JOURNEYS_HEADING);
         clickElement(
-            "section[aria-labelledby='journeys-title'] button[aria-label='Fahrt hinzufügen']",
+            JOURNEYS_SECTION + " button[aria-label='Fahrt hinzufügen']",
             "Neu",
             "Journey trigger is missing"
         );
@@ -152,7 +161,7 @@ public class NavigationSmokeTest {
             "Journey submit action is missing"
         );
         assertMissingStationsError(
-            OPEN_DIALOG + " [role='alert']",
+            OPEN_DIALOG + ALERT_ROLE,
             "Journey dialog accepted an incomplete route"
         );
         closeOpenDialog();
@@ -252,7 +261,7 @@ public class NavigationSmokeTest {
     }
 
     private static void assertSearchFormRendered(String failureMessage) {
-        assertElementTextContains(SEARCH_FORM, "Preise", failureMessage);
+        assertElementTextContains(SEARCH_FORM, SEARCH_ACTION_TEXT, failureMessage);
     }
 
     private static void assertMissingStationsError(String selector, String failureMessage) {
@@ -274,7 +283,7 @@ public class NavigationSmokeTest {
 
     private static boolean elementExists(String selector) {
         return "true".equals(evaluateJavascript(
-            "document.querySelector(" + quoteJavascript(selector) + ") !== null"
+            querySelector(selector) + " !== null"
         ));
     }
 
@@ -284,7 +293,7 @@ public class NavigationSmokeTest {
             if (elementExists(selector)) return;
             SystemClock.sleep(100);
         } while (SystemClock.uptimeMillis() < deadline);
-        String context = evaluateJavascript("document.querySelector(" + quoteJavascript(SEARCH_FORM) + ")?.outerHTML || document.body.innerText");
+        String context = evaluateJavascript(querySelector(SEARCH_FORM) + "?.outerHTML || document.body.innerText");
         throw new AssertionError(failureMessage + ": no element matches " + selector + "; search context: " + context);
     }
 
@@ -332,8 +341,12 @@ public class NavigationSmokeTest {
 
     private static String elementText(String selector) {
         return evaluateJavascript(
-            "document.querySelector(" + quoteJavascript(selector) + ")?.textContent || \"\""
+            querySelector(selector) + "?.textContent || \"\""
         );
+    }
+
+    private static String querySelector(String selector) {
+        return "document.querySelector(" + quoteJavascript(selector) + ")";
     }
 
     private static String quoteJavascript(String value) {

@@ -17,6 +17,8 @@ const leg = (over: Partial<Leg> = {}): Leg => ({
 	arrival: '2026-09-14T12:46:00',
 	fromPlatform: '4',
 	toPlatform: '20',
+	fromUic: null,
+	toUic: null,
 	fromPlatformActual: null,
 	toPlatformActual: null,
 	departureRealtime: null,
@@ -63,7 +65,7 @@ const raw = (): RawDelayTable => ({
 describe('decodeRow', () => {
 	it('unpacks base36 values in the documented field order', () => {
 		// The builder writes base36 because plain arrays cost 643 KB against 595 KB
-		// packed, and the shipped table has a 600 KB ceiling. If this drifts from
+		// packed, and the shipped table has a 700 KB ceiling. If this drifts from
 		// scripts/build-delay-table.py, every figure in the app is silently wrong.
 		expect(decodeRow('1f.m.8.1j.5.5t')).toEqual({
 			arrivalPunctualPercent: 51,

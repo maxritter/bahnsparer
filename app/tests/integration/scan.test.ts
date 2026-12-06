@@ -8,6 +8,9 @@ import {
 } from '../../src/lib/calendar.js'
 import { defaultFareOptions, noFilters, type Connection, type DayFares, type FareFilters } from '../../src/lib/types.js'
 import type { DbApi } from '../../src/lib/db-api.js'
+import {
+	makeConnection, makeDayFares, makeDbApi, makeFareInterval, makeLeg, required, type DbApiStub,
+} from '../support/factories.js'
 
 const OPTIONS = defaultFareOptions()
 
@@ -21,30 +24,19 @@ const OPTIONS = defaultFareOptions()
  */
 const SCAN_START = addDays(todayInBerlin(), 1)
 
-const connection = (over: Partial<Connection> = {}): Connection => ({
+const connection = (over: Partial<Connection> = {}): Connection => makeConnection({
 	departure: '2026-08-19T06:00:00Z',
 	arrival: '2026-08-19T10:00:00Z',
-	durationMs: 4 * 3600_000,
-	changes: 0,
-	price: 40,
-	legs: [{ line: 'ICE 1', product: 'ICE', from: 'A', to: 'B', departure: '', arrival: '', fromPlatform: null, toPlatform: null, direction: null, amenities: [], occupancy: null, cancelled: false }],
-	stopovers: [],
-	occupancy: null,
-	notices: [],
-	hasPartialPrice: false,
-	cancelled: false,
+	refreshToken: undefined,
+	legs: [makeLeg({ from: 'A', to: 'B', departure: '', arrival: '' })],
 	...over,
 })
 
 /** Every day returns the same set of connections. */
-const apiWith = (connections: Connection[]): DbApi => ({
-	locations: vi.fn(),
-	journeysAt: vi.fn(),
-	bestPriceForDay: vi.fn(async (_from, _to, isoDay): Promise<DayFares> => ({
+const apiWith = (connections: Connection[]): DbApiStub => makeDbApi({
+	bestPriceForDay: vi.fn<DbApi['bestPriceForDay']>(async (_from, _to, isoDay): Promise<DayFares> => makeDayFares({
 		isoDay,
-		messages: [],
-		lastBookableDay: null,
-		intervals: [{ from: '', to: '', price: 40, isBest: false, partial: false, connections }],
+		intervals: [makeFareInterval({ from: '', to: '', price: 40, connections })],
 	})),
 })
 
@@ -158,7 +150,7 @@ describe('scanCalendar', () => {
 	it('never requests a past day', async () => {
 		const api = apiWith([connection()])
 		const result = await scanCalendar(api, { from: 'a', to: 'b', weeks: 1, options: OPTIONS, spacingMs: 0, startDay: SCAN_START })
-		const requestedDays = (api.bestPriceForDay as ReturnType<typeof vi.fn>).mock.calls.map(call => call[2])
+		const requestedDays = api.bestPriceForDay.mock.calls.map(call => call[2])
 		const pastDays = result.cells.filter(cell => cell.past).map(cell => cell.isoDay)
 		for (const day of pastDays) expect(requestedDays).not.toContain(day)
 	})
@@ -174,7 +166,7 @@ describe('scanCalendar', () => {
 		const api = apiWith([connection()])
 		const span = gridSpan(
 			{ kind: 'range', from: SCAN_START, to: addDays(SCAN_START, MAX_RANGE_DAYS - 1) },
-			todayInBerlin(),
+			{ today: todayInBerlin() },
 		)
 		const result = await scanCalendar(api, {
 			from: 'a', to: 'b', options: OPTIONS, spacingMs: 0,
@@ -184,7 +176,7 @@ describe('scanCalendar', () => {
 
 		expect(result.requested).toBe(4)
 		expect(api.bestPriceForDay).toHaveBeenCalledTimes(4)
-		const requestedDays = (api.bestPriceForDay as ReturnType<typeof vi.fn>).mock.calls.map(call => call[2])
+		const requestedDays = api.bestPriceForDay.mock.calls.map(call => call[2])
 		expect(requestedDays.every(day => weekdayIndex(day as string) >= 5)).toBe(true)
 	})
 
@@ -192,7 +184,7 @@ describe('scanCalendar', () => {
 		const api = apiWith([connection()])
 		const span = gridSpan(
 			{ kind: 'range', from: SCAN_START, to: addDays(SCAN_START, MAX_RANGE_DAYS - 1) },
-			todayInBerlin(),
+			{ today: todayInBerlin() },
 		)
 		const result = await scanCalendar(api, {
 			from: 'a', to: 'b', options: OPTIONS, spacingMs: 0,
@@ -232,7 +224,7 @@ describe('scanCalendar', () => {
 			from: 'a', to: 'b', weeks: 2, options: OPTIONS, spacingMs: 0,
 			startDay: SCAN_START, priorityDay, concurrency: 1,
 		})
-		const requestedDays = (api.bestPriceForDay as ReturnType<typeof vi.fn>).mock.calls.map(call => call[2])
+		const requestedDays = api.bestPriceForDay.mock.calls.map(call => call[2])
 		// Both halves matter: that the named day was scanned at all, and that it
 		// went first. Without the first, a nearest-neighbour hit would pass again.
 		expect(requestedDays).toContain(priorityDay)
@@ -264,15 +256,13 @@ describe('scanCalendar', () => {
 
 	it('survives a failing day without losing the rest', async () => {
 		let calls = 0
-		const api: DbApi = {
-			locations: vi.fn(),
-			journeysAt: vi.fn(),
-			bestPriceForDay: vi.fn(async (_f, _t, isoDay): Promise<DayFares> => {
+		const api = makeDbApi({
+			bestPriceForDay: vi.fn<DbApi['bestPriceForDay']>(async (_f, _t, isoDay): Promise<DayFares> => {
 				calls++
 				if (calls === 1) throw new Error('upstream hiccup')
-				return { isoDay, messages: [], lastBookableDay: null, intervals: [{ from: '', to: '', price: 30, isBest: false, partial: false, connections: [connection({ price: 30 })] }] }
+				return makeDayFares({ isoDay, intervals: [makeFareInterval({ from: '', to: '', price: 30, connections: [connection({ price: 30 })] })] })
 			}),
-		}
+		})
 		// Two weeks, not one: this is the only scan here that spends its FIRST
 		// day on the error and then asserts a later day still priced, so it
 		// needs at least two scannable days. `SCAN_START` pins the window to
@@ -293,7 +283,7 @@ describe('applyFilters', () => {
 			connection({ durationMs: 9 * 3600_000, price: 20 }),
 		])
 		const result = await scanCalendar(api, { from: 'a', to: 'b', weeks: 1, options: OPTIONS, spacingMs: 0, startDay: SCAN_START })
-		const requestsAfterScan = (api.bestPriceForDay as ReturnType<typeof vi.fn>).mock.calls.length
+		const requestsAfterScan = api.bestPriceForDay.mock.calls.length
 
 		// Unfiltered, the 20 EUR nine-hour connection wins.
 		expect(result.cheapest).toBe(20)
@@ -304,25 +294,21 @@ describe('applyFilters', () => {
 		// Now the two-hour 50 EUR connection is the only candidate...
 		expect(filtered.filter(cell => typeof cell.price === 'number').every(cell => cell.price === 50)).toBe(true)
 		// ...and no further request was made to work that out.
-		expect((api.bestPriceForDay as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(requestsAfterScan)
+		expect(api.bestPriceForDay.mock.calls).toHaveLength(requestsAfterScan)
 	})
 
 	it('re-marks the cheapest day after filtering', async () => {
-		const api: DbApi = {
-			locations: vi.fn(),
-			journeysAt: vi.fn(),
-			bestPriceForDay: vi.fn(async (_f, _t, isoDay): Promise<DayFares> => ({
+		const api = makeDbApi({
+			bestPriceForDay: vi.fn<DbApi['bestPriceForDay']>(async (_f, _t, isoDay): Promise<DayFares> => makeDayFares({
 				isoDay,
-				messages: [],
-				lastBookableDay: null,
-				intervals: [{
+				intervals: [makeFareInterval({
 					from: '', to: '', price: null, isBest: false,
 					connections: isoDay.endsWith('9')
 						? [connection({ price: 15, durationMs: 9 * 3600_000 })]
 						: [connection({ price: 25, durationMs: 2 * 3600_000 })],
-				}],
+				})],
 			})),
-		}
+		})
 		const result = await scanCalendar(api, { from: 'a', to: 'b', weeks: 2, options: OPTIONS, spacingMs: 0, startDay: SCAN_START })
 		const filtered = applyFilters(result.cells, { ...noFilters(), maxDurationHours: 4 })
 		const cheapestCells = filtered.filter(cell => cell.isCheapest)
@@ -401,7 +387,7 @@ describe('occupancy and disruption on a grid cell', () => {
 		const result = await scanCalendar(apiWith(connections), {
 			from: 'a', to: 'b', weeks: 2, options: OPTIONS, spacingMs: 0, startDay: SCAN_START, filters,
 		})
-		return result.cells.find(cell => cell.resolved) as (typeof result.cells)[number]
+		return required(result.cells.find(cell => cell.resolved), 'resolved cell')
 	}
 
 	it('carries the expected occupancy of the cheapest connection, for the searched class', async () => {
@@ -424,7 +410,7 @@ describe('occupancy and disruption on a grid cell', () => {
 		const scanned = await scanCalendar(api, {
 			from: 'a', to: 'b', weeks: 2, options: OPTIONS, spacingMs: 0, startDay: SCAN_START,
 		})
-		const calls = (api.bestPriceForDay as ReturnType<typeof vi.fn>).mock.calls.length
+		const calls = api.bestPriceForDay.mock.calls.length
 		// Cheapest overall is the busy 40 EUR train.
 		expect(scanned.cells.find(cell => cell.resolved)?.occupancy).toBe(3)
 
@@ -432,7 +418,7 @@ describe('occupancy and disruption on a grid cell', () => {
 		const cell = quiet.find(item => item.resolved)
 		expect(cell?.price).toBe(55)
 		expect(cell?.occupancy).toBe(1)
-		expect((api.bestPriceForDay as ReturnType<typeof vi.fn>).mock.calls.length).toBe(calls)
+		expect(api.bestPriceForDay.mock.calls.length).toBe(calls)
 	})
 
 	it('says unknown for a day restored from a legacy summary, never "no disruption"', async () => {

@@ -12,22 +12,22 @@ import {
 	resolvePkpRequestStation, resolvePkpReturnedStation,
 	resolveMavRequestStation,
 	resolveMeasuredCdRoute,
+	resolveEuropeanSleeperRequestStation, resolveSnalltagetRequestStation,
 } from './seller-stations.js'
 import { reservationProviderPool } from './throttle.js'
 import type { Transport } from './types.js'
 import {
-	createEuropeanSleeperSellerProvider, type EuropeanSleeperExactBookingResolver,
+	createEuropeanSleeperSellerProvider, EUROPEAN_SLEEPER_SELLER_ID, type EuropeanSleeperExactBookingResolver,
 } from './seller-european-sleeper.js'
 import {
 	createSnalltagetSellerProvider, type SnalltagetExactBookingResolver,
 } from './seller-snalltaget.js'
-import { resolveEuropeanSleeperRequestStation, resolveSnalltagetRequestStation } from './seller-stations.js'
 
 export const AUTOMATIC_TICKET_SELLERS = [
 	{ id: 'pkp', name: 'PKP Intercity' },
 	{ id: 'mav', name: 'M\u00c1V' },
 	{ id: 'cd', name: '\u010cD' },
-	{ id: 'european-sleeper', name: 'European Sleeper' },
+	{ id: EUROPEAN_SLEEPER_SELLER_ID, name: 'European Sleeper' },
 	{ id: 'snalltaget', name: 'Sn\u00e4llt\u00e5get' },
 ] as const
 
@@ -98,8 +98,8 @@ export const createSellerQuoteRegistry = (
 			resolveFareEvidence: cdFareEvidence,
 			resolveExactBooking: cdBooking,
 		})] : []),
-		...(automaticTicketSellerEnabled('european-sleeper') && checkout && europeanSleeperBooking ? [createEuropeanSleeperSellerProvider({
-			transport: pooledTransport(transport, 'european-sleeper'),
+		...(automaticTicketSellerEnabled(EUROPEAN_SLEEPER_SELLER_ID) && checkout && europeanSleeperBooking ? [createEuropeanSleeperSellerProvider({
+			transport: pooledTransport(transport, EUROPEAN_SLEEPER_SELLER_ID),
 			resolveStation: resolveEuropeanSleeperRequestStation,
 			resolveExactBooking: europeanSleeperBooking,
 		})] : []),

@@ -163,7 +163,7 @@ A release candidate is accepted only after:
 
 1. `app/npm run check` and production builds pass;
 2. the release build is installed on Android and high-risk flows are exercised
-   through the installed WebView;
+    through the installed WebView;
 3. the site typecheck, lint, tests and production build pass;
 4. app, handbook and store screenshots are regenerated from the current UI;
 5. no store screenshot uses onboarding.

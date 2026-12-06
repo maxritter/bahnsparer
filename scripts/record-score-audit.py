@@ -9,7 +9,8 @@ from pathlib import Path
 
 FIT_SCRIPT = Path(__file__).with_name("fit-verbindungs-score.py")
 SPEC = importlib.util.spec_from_file_location("fit_verbindungs_score", FIT_SCRIPT)
-assert SPEC and SPEC.loader
+if SPEC is None or SPEC.loader is None:
+    raise ImportError(f"cannot load {FIT_SCRIPT}")
 FIT = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = FIT
 SPEC.loader.exec_module(FIT)
@@ -32,8 +33,10 @@ def build_audited_production(
 
     audited = copy.deepcopy(production)
     before = FIT.model_hash(production)
-    training_verified = (FIT.verify_model_hash(production)
-                         and bool(production["manifest"].get("data", {}).get("pinned")))
+    training_verified = (
+        FIT.verify_model_hash(production)
+        and bool(production["manifest"].get("data", {}).get("pinned"))
+    )
     audited["audit"] = {
         "schemaVersion": 1,
         "predictiveModelSha256": before,

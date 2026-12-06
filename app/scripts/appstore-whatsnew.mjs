@@ -40,9 +40,6 @@ const EDITABLE = new Set([
 	'INVALID_BINARY',
 ])
 
-const base64url = value =>
-	Buffer.from(value).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
-
 /**
  * An ES256 JWT for App Store Connect.
  *
@@ -54,10 +51,10 @@ const base64url = value =>
  */
 const token = (keyId, issuerId, privateKey) => {
 	const now = Math.floor(Date.now() / 1000)
-	const header = base64url(JSON.stringify({ alg: 'ES256', kid: keyId, typ: 'JWT' }))
-	const claims = base64url(JSON.stringify({
+	const header = Buffer.from(JSON.stringify({ alg: 'ES256', kid: keyId, typ: 'JWT' })).toString('base64url')
+	const claims = Buffer.from(JSON.stringify({
 		iss: issuerId, iat: now, exp: now + TOKEN_LIFETIME_SECONDS, aud: 'appstoreconnect-v1',
-	}))
+	})).toString('base64url')
 	const signingInput = `${header}.${claims}`
 	const signature = sign('sha256', Buffer.from(signingInput), { key: privateKey, dsaEncoding: 'ieee-p1363' })
 	return `${signingInput}.${signature.toString('base64url')}`
@@ -67,15 +64,81 @@ const token = (keyId, issuerId, privateKey) => {
 const call = async (jwt, path, init = {}) => {
 	const response = await fetchWithPolicy(`${API}${path}`, {
 		...init,
-		headers: { authorization: `Bearer ${jwt}`, 'content-type': 'application/json', ...(init.headers ?? {}) },
+		headers: { authorization: `Bearer ${jwt}`, 'content-type': 'application/json', ...init.headers },
 	})
 	const text = await response.text()
 	const body = text ? JSON.parse(text) : null
 	if (!response.ok) {
-		const detail = body?.errors?.map(e => `${e.code}: ${e.detail}`).join('; ')
+		const detail = body?.errors?.map(error => `${error.code}: ${error.detail}`).join('; ')
 		throw new Error(`${response.status} ${detail ?? text}`)
 	}
 	return body
+}
+
+const describeVersions = versions =>
+	versions.map(version => `${version.attributes.versionString} (${version.attributes.appStoreState})`).join(', ')
+
+const readNote = async (version, suffix) => {
+	const raw = await readFile(new URL(`../../docs/release-notes/${version}${suffix}.md`, import.meta.url), 'utf8')
+	// The `# 0.10.1` heading is for whoever reads the directory; the store
+	// renders plain text and would show it as junk.
+	return raw.replace(/^#[^\n]*\n/, '').trim()
+}
+
+/** The notes per locale, or null after a warning when they cannot be written. */
+const readNotes = async version => {
+	let germanNote
+	try {
+		germanNote = await readNote(version, '')
+	} catch {
+		console.log(`::warning::No docs/release-notes/${version}.md - App Store "What's New" left unchanged.`)
+		return null
+	}
+	const englishNote = await readNote(version, '.en').catch(() => germanNote)
+	const notes = { 'de-DE': germanNote, 'en-US': englishNote }
+	const tooLong = Object.entries(notes).find(([, note]) => note.length > MAX_WHATS_NEW)
+	if (tooLong) {
+		const [locale, note] = tooLong
+		console.log(`::error::${locale} release note is ${note.length} characters, Apple's limit is ${MAX_WHATS_NEW}.`)
+		return null
+	}
+	return notes
+}
+
+/** The editable version record for `version`, or null after a warning. */
+const editableTarget = async (jwt, version) => {
+	const versions = await call(jwt, `/apps/${APP_ID}/appStoreVersions?limit=5`)
+	const target = versions.data?.find(v => v.attributes?.versionString === version)
+	if (!target) {
+		const seen = describeVersions(versions.data ?? [])
+		console.log(`::warning::No App Store version record for ${version} yet - found: ${seen || 'none'}.`)
+		console.log('::warning::Create it once the current submission clears, then re-run this script.')
+		return null
+	}
+	if (!EDITABLE.has(target.attributes.appStoreState)) {
+		console.log(`::warning::Version ${version} is ${target.attributes.appStoreState} - Apple will not accept a metadata write.`)
+		return null
+	}
+	return target
+}
+
+const noteFor = (notes, localization) => notes[localization.attributes.locale] ?? notes['de-DE']
+
+const writeNotes = async (jwt, target, notes) => {
+	const locales = await call(jwt, `/appStoreVersions/${target.id}/appStoreVersionLocalizations?limit=20`)
+	let wrote = 0
+	for (const locale of locales.data ?? []) {
+		const note = noteFor(notes, locale)
+		await call(jwt, `/appStoreVersionLocalizations/${locale.id}`, {
+			method: 'PATCH',
+			body: JSON.stringify({
+				data: { type: 'appStoreVersionLocalizations', id: locale.id, attributes: { whatsNew: note } },
+			}),
+		})
+		console.log(`[whatsnew] ${locale.attributes.locale}: ${note.length} characters written`)
+		wrote++
+	}
+	return wrote
 }
 
 const main = async () => {
@@ -89,66 +152,23 @@ const main = async () => {
 		return
 	}
 
-	const readNote = async suffix => {
-		const raw = await readFile(new URL(`../../docs/release-notes/${version}${suffix}.md`, import.meta.url), 'utf8')
-		// The `# 0.10.1` heading is for whoever reads the directory; the store
-		// renders plain text and would show it as junk.
-		return raw.replace(/^#[^\n]*\n/, '').trim()
-	}
-	let germanNote
-	try {
-		germanNote = await readNote('')
-	} catch {
-		console.log(`::warning::No docs/release-notes/${version}.md - App Store "What's New" left unchanged.`)
+	const notes = await readNotes(version)
+	if (!notes) {
 		return
-	}
-	const englishNote = await readNote('.en').catch(() => germanNote)
-	const notes = { 'de-DE': germanNote, 'en-US': englishNote }
-	for (const [locale, note] of Object.entries(notes)) {
-		if (note.length > MAX_WHATS_NEW) {
-			console.log(`::error::${locale} release note is ${note.length} characters, Apple's limit is ${MAX_WHATS_NEW}.`)
-			return
-		}
 	}
 
 	const jwt = token(keyId, issuerId, privateKey)
-
-	const versions = await call(jwt, `/apps/${APP_ID}/appStoreVersions?limit=5`)
-	const target = versions.data?.find(v => v.attributes?.versionString === version)
-
+	const target = await editableTarget(jwt, version)
 	if (!target) {
-		const seen = versions.data
-			?.map(v => `${v.attributes.versionString} (${v.attributes.appStoreState})`).join(', ')
-		console.log(`::warning::No App Store version record for ${version} yet - found: ${seen || 'none'}.`)
-		console.log('::warning::Create it once the current submission clears, then re-run this script.')
 		return
 	}
-	if (!EDITABLE.has(target.attributes.appStoreState)) {
-		console.log(`::warning::Version ${version} is ${target.attributes.appStoreState} - Apple will not accept a metadata write.`)
-		return
-	}
-
-	const locales = await call(jwt, `/appStoreVersions/${target.id}/appStoreVersionLocalizations?limit=20`)
-	let wrote = 0
-	for (const locale of locales.data ?? []) {
-		const note = notes[locale.attributes.locale] ?? germanNote
-		await call(jwt, `/appStoreVersionLocalizations/${locale.id}`, {
-			method: 'PATCH',
-			body: JSON.stringify({
-				data: { type: 'appStoreVersionLocalizations', id: locale.id, attributes: { whatsNew: note } },
-			}),
-		})
-		console.log(`[whatsnew] ${locale.attributes.locale}: ${note.length} characters written`)
-		wrote++
-	}
+	const wrote = await writeNotes(jwt, target, notes)
 
 	// Read it back. A 2xx on a PATCH is not evidence the field holds what we
 	// sent - the same lesson the TestFlight hand-off learned the hard way.
 	const check = await call(jwt, `/appStoreVersions/${target.id}/appStoreVersionLocalizations?limit=20`)
-	const mismatched = (check.data ?? []).filter(localization => {
-		const note = notes[localization.attributes.locale] ?? germanNote
-		return localization.attributes.whatsNew !== note
-	})
+	const mismatched = (check.data ?? []).filter(localization =>
+		localization.attributes.whatsNew !== noteFor(notes, localization))
 	if (mismatched.length) {
 		console.log(`::error::${mismatched.length} localisation(s) do not hold the note after the write.`)
 		return

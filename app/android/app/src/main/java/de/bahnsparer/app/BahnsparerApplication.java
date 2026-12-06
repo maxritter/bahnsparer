@@ -17,15 +17,17 @@ public final class BahnsparerApplication extends Application implements OfferTra
     @Override
     public JSONObject requestOffer(JSONObject data) {
         CompletableFuture<JSObject> result = new CompletableFuture<>();
-        UrlRequest request;
         try {
-            request = AndroidDbTransportPlugin.send(this, data, result::complete, error ->
+            UrlRequest request = AndroidDbTransportPlugin.send(this, data, result::complete, error ->
                 result.completeExceptionally(new IllegalStateException(error))
             );
+            return awaitOffer(result, request);
         } catch (IllegalArgumentException error) {
             return failure(error.getMessage());
         }
+    }
 
+    private static JSONObject awaitOffer(CompletableFuture<JSObject> result, UrlRequest request) {
         try {
             // QuickJS calls its own Android fetch synchronously too. Bound the
             // native call so it can always hand control back to the runner.

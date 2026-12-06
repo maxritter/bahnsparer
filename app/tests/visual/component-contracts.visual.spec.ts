@@ -174,7 +174,8 @@ for (const [fixture, name] of [
 			await expect(section.getByRole('link', { name: /Bei bahn\.de \u00f6ffnen/ })).toHaveCount(1)
 			await expect(section).toContainText('Der Preis ist unverbindlich')
 		}
-		await section.evaluate((element, block) => element.scrollIntoView({ block }), fixture === 'bahncard-fares' ? 'start' : 'center')
+		const block: ScrollLogicalPosition = fixture === 'bahncard-fares' ? 'start' : 'center'
+		await section.evaluate((element, position) => element.scrollIntoView({ block: position }), block)
 		await expectSafeScreenshot(page, name)
 	})
 }

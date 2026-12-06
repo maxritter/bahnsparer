@@ -5,7 +5,9 @@ const KEY = 'bahnsparer.arrival-reminder-minutes'
 const preferences = (): Record<string, ArrivalReminderMinutes> => {
 	try {
 		const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+			return {}
+		}
 		return Object.fromEntries(Object.entries(parsed).filter(([, value]) =>
 			ARRIVAL_REMINDER_MINUTES.includes(value as ArrivalReminderMinutes)))
 	} catch { return {} }

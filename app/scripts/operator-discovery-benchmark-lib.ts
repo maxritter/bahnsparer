@@ -1,3 +1,12 @@
+import {
+	assertObservation,
+	positiveMoney,
+	readOnlySafety,
+	requestCountsMatch,
+	validArtifactConfig,
+	validArtifactIdentity,
+} from './operator-discovery-benchmark-lib-checks.js'
+
 export type OperatorDiscoveryResult = 'discovered' | 'unavailable' | 'error'
 export type OperatorDiscoveryPriceKind = 'exact-eur' | 'ecb-approximation'
 
@@ -93,11 +102,6 @@ const objectValue = (value: unknown): Record<string, unknown> | null =>
 		? value as Record<string, unknown>
 		: null
 
-const positiveMoney = (value: number): boolean => Number.isFinite(value) && value > 0
-
-const validInstant = (value: string): boolean =>
-	/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) && Number.isFinite(Date.parse(value))
-
 const sortedRecord = (record: Record<string, number>): Record<string, number> =>
 	Object.fromEntries(Object.entries(record).sort(([left], [right]) => left.localeCompare(right)))
 
@@ -149,70 +153,12 @@ export const aggregateOperatorDiscovery = (
 	}
 }
 
-const assertPriceEvidence = (value: OperatorDiscoveryPriceEvidence): void => {
-	if (!positiveMoney(value.eur)) throw new Error('Invalid price provenance: euro amount')
-	if (value.kind === 'exact-eur') {
-		if (value.original !== null || value.ecb !== null) {
-			throw new Error('Invalid price provenance: exact EUR must not include conversion evidence')
-		}
-		return
-	}
-	if (value.kind !== 'ecb-approximation' || !value.original || !value.ecb ||
-		value.original.currency === 'EUR' || !positiveMoney(value.original.amount) ||
-		!/^[A-Z]{3}$/.test(value.original.currency) || value.ecb.source !== 'ECB' ||
-		!/^\d{4}-\d{2}-\d{2}$/.test(value.ecb.observedOn) ||
-		!positiveMoney(value.ecb.unitsPerEuro) || value.ecb.cardOrIssuerFxFeesExcluded !== true) {
-		throw new Error('Invalid price provenance: ECB approximation')
-	}
-}
-
-const assertObservation = (observation: OperatorDiscoveryObservation, providerId: string): void => {
-	if (!observation.id || observation.providerId !== providerId || !observation.corridor ||
-		!/^\d{4}-\d{2}-\d{2}$/.test(observation.isoDay) ||
-		!['discovered', 'unavailable', 'error'].includes(observation.result) ||
-		![observation.transportRequestCount, observation.browserSessionCount,
-			observation.handoffPreparationCount].every(value => Number.isSafeInteger(value) && value >= 0)) {
-		throw new Error('Invalid discovery observation')
-	}
-	if (observation.result === 'discovered' && (observation.trips.length === 0 || observation.error !== null)) {
-		throw new Error('Invalid discovery observation result')
-	}
-	if (observation.result === 'unavailable' && (observation.trips.length !== 0 || observation.error !== null)) {
-		throw new Error('Invalid discovery observation result')
-	}
-	if (observation.result === 'error' && (observation.trips.length !== 0 || !observation.error)) {
-		throw new Error('Invalid discovery observation result')
-	}
-	if (new Set(observation.trips.map(trip => trip.id)).size !== observation.trips.length) {
-		throw new Error('Duplicate trip evidence')
-	}
-	for (const trip of observation.trips) {
-		if (!trip.id || !trip.operator || !validInstant(trip.departure) || !validInstant(trip.arrival) ||
-			Date.parse(trip.arrival) <= Date.parse(trip.departure) ||
-			trip.durationMs !== Date.parse(trip.arrival) - Date.parse(trip.departure) ||
-			!Number.isSafeInteger(trip.changes) || trip.changes < 0 ||
-			typeof trip.exactFareHandoff !== 'boolean') {
-			throw new Error('Invalid discovery trip')
-		}
-		assertPriceEvidence(trip.price)
-	}
-}
-
 /** Reject incomplete, internally inconsistent or purchase-side benchmark artifacts. */
 export function assertOperatorDiscoveryArtifact (
 	value: unknown,
 ): asserts value is OperatorDiscoveryArtifact {
 	const root = objectValue(value)
-	if (!root || root.schemaVersion !== 1 || root.benchmark !== 'independent-provider-discovery' ||
-		typeof root.collectedAt !== 'string' || !validInstant(root.collectedAt) ||
-		typeof root.completed !== 'boolean' || typeof root.providerId !== 'string' || !root.providerId ||
-		typeof root.providerName !== 'string' || !root.providerName ||
-		!['operator', 'journey-seller'].includes(String(root.providerRole)) ||
-		!Number.isSafeInteger(root.target) || (root.target as number) < 1 ||
-		typeof root.configPath !== 'string' || typeof root.configSha256 !== 'string' ||
-		!/^[a-f0-9]{64}$/.test(root.configSha256) ||
-		typeof root.coverageLimitation !== 'string' || !root.coverageLimitation ||
-		!Array.isArray(root.observations)) {
+	if (!root || !validArtifactIdentity(root) || !validArtifactConfig(root)) {
 		throw new Error('Invalid operator discovery artifact')
 	}
 	const artifact = value as OperatorDiscoveryArtifact
@@ -223,26 +169,17 @@ export function assertOperatorDiscoveryArtifact (
 		new Set(artifact.observations.map(row => row.id)).size !== artifact.observations.length) {
 		throw new Error('Invalid observation target or duplicate id')
 	}
-	if (artifact.safety?.readOnly !== true || artifact.safety.cartOrderPaymentCalls !== 0 ||
-		artifact.safety.bookingPagesOpened !== 0) {
+	if (!readOnlySafety(artifact)) {
 		throw new Error('Benchmark must remain read-only')
 	}
-	for (const observation of artifact.observations) assertObservation(observation, artifact.providerId)
+	for (const observation of artifact.observations) {
+		assertObservation(observation, artifact.providerId)
+	}
 	const summary = summarizeOperatorDiscovery(artifact.observations)
 	if (JSON.stringify(summary) !== JSON.stringify(artifact.summary)) {
 		throw new Error('Artifact summary does not match observations')
 	}
-	const transportRequests = artifact.observations.reduce((sum, row) => sum + row.transportRequestCount, 0)
-	const browserSessions = artifact.observations.reduce((sum, row) => sum + row.browserSessionCount, 0)
-	const handoffPreparations = artifact.observations.reduce((sum, row) => sum + row.handoffPreparationCount, 0)
-	const hostRequests = Object.values(artifact.requestCounts.byHostAndMethod)
-		.reduce((sum, count) => sum + count, 0)
-	if (artifact.requestCounts.totalTransport !== transportRequests ||
-		hostRequests !== artifact.requestCounts.totalTransport ||
-		artifact.requestCounts.browserSessions !== browserSessions ||
-		artifact.requestCounts.handoffPreparations !== handoffPreparations ||
-		Object.values(artifact.requestCounts.byHostAndMethod)
-			.some(count => !Number.isSafeInteger(count) || count < 1)) {
+	if (!requestCountsMatch(artifact)) {
 		throw new Error('Artifact request counts do not match observations')
 	}
 }

@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Connection } from '../../src/lib/types.js'
 import { IMPORT_URL } from '../../src/lib/share-import.js'
+import { makeConnection, makeLeg } from '../support/factories.js'
 
 const { getLaunchUrl, journeyFromShare } = vi.hoisted(() => ({
 	getLaunchUrl: vi.fn(),
@@ -52,24 +53,18 @@ vi.mock('../../src/lib/db-api.js', async () => {
 	}
 })
 
-const sharedConnection: Connection = {
+const sharedConnection: Connection = makeConnection({
 	departure: '2026-08-24T10:00:00+02:00',
 	arrival: '2026-08-24T11:00:00+02:00',
 	durationMs: 3600_000,
 	changes: 0,
 	price: null,
-	legs: [{
-		line: 'ICE 100', product: 'ICE', from: 'Berlin Hbf', to: 'Hamburg Hbf',
+	refreshToken: undefined,
+	legs: [makeLeg({
+		line: 'ICE 100', number: '100', from: 'Berlin Hbf', to: 'Hamburg Hbf',
 		departure: '2026-08-24T10:00:00+02:00', arrival: '2026-08-24T11:00:00+02:00',
-		fromPlatform: null, toPlatform: null, direction: null,
-		amenities: [], occupancy: null, cancelled: false,
-	}],
-	stopovers: [],
-	occupancy: null,
-	notices: [],
-	hasPartialPrice: false,
-	cancelled: false,
-} as Connection
+	})],
+})
 
 const { App } = await import('../../src/App.js')
 

@@ -24,7 +24,9 @@ const main = async () => {
 		try {
 			const value = JSON.parse(line)
 			id = typeof value?.id === 'string' ? value.id : ''
-			if (!/^[a-f0-9]{32}$/.test(id)) throw new Error('invalid benchmark request id')
+			if (!/^[a-f0-9]{32}$/.test(id)) {
+				throw new Error('invalid benchmark request id')
+			}
 			const request = validateDbRequest(value.request)
 			if (new URL(request.url).hostname !== ALLOWED_HOST) {
 				throw new Error('benchmark host is not allowed')
@@ -37,7 +39,9 @@ const main = async () => {
 				signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 			})
 			const body = Buffer.from(await response.arrayBuffer())
-			if (body.byteLength > MAX_RESPONSE_BYTES) throw new Error('benchmark response is too large')
+			if (body.byteLength > MAX_RESPONSE_BYTES) {
+				throw new Error('benchmark response is too large')
+			}
 			send({ id, status: response.status, body: body.toString('utf8') })
 		} catch (error) {
 			send({ id, error: error instanceof Error ? error.message.slice(0, 240) : 'request failed' })

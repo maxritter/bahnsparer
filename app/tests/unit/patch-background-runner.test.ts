@@ -15,24 +15,30 @@ const pluginPath = (appRoot: string) =>
 	join(packageRoot(appRoot), 'android', 'src', 'main', 'java', 'io', 'ionic', 'backgroundrunner',
 		'plugin', 'BackgroundRunnerPlugin.kt')
 
-const RUNNER_SOURCE = `class BackgroundRunner(context: android.content.Context) {
-    fun start() {
-        this.runner = Runner()
-    }
-    private fun initContext() {
-        newContext.execute(srcFile, false)
-    }
-}
-`
+// The vendor Kotlin source is space-indented and the patch matches it exactly,
+// so the indentation lives inside the string literals.
+const sourceFile = (lines: readonly string[]) => `${lines.join('\n')}\n`
 
-const PLUGIN_SOURCE = `class BackgroundRunnerPlugin {
-    fun handleOnStop() {
-        Log.d("Background Runner", "shutting down foreground runner")
-        appState.isActive = false
-        impl?.shutdown()
-    }
-}
-`
+const RUNNER_SOURCE = sourceFile([
+	'class BackgroundRunner(context: android.content.Context) {',
+	'    fun start() {',
+	'        this.runner = Runner()',
+	'    }',
+	'    private fun initContext() {',
+	'        newContext.execute(srcFile, false)',
+	'    }',
+	'}',
+])
+
+const PLUGIN_SOURCE = sourceFile([
+	'class BackgroundRunnerPlugin {',
+	'    fun handleOnStop() {',
+	'        Log.d("Background Runner", "shutting down foreground runner")',
+	'        appState.isActive = false',
+	'        impl?.shutdown()',
+	'    }',
+	'}',
+])
 
 const roots: string[] = []
 
@@ -67,7 +73,7 @@ describe('Background Runner vendor patch', () => {
 		await patchBackgroundRunner({ appRoot, logger: silentLogger })
 		await expect(patchBackgroundRunner({ appRoot, checkOnly: true, logger: silentLogger })).resolves.toBeUndefined()
 		expect(await readFile(runnerPath(appRoot), 'utf8')).toContain('if (this.runner == null)')
-	expect(await readFile(runnerPath(appRoot), 'utf8')).toContain('registerFunction("_dbOfferRequest"')
+		expect(await readFile(runnerPath(appRoot), 'utf8')).toContain('registerFunction("_dbOfferRequest"')
 		expect(await readFile(pluginPath(appRoot), 'utf8')).not.toContain('impl?.shutdown()')
 	})
 

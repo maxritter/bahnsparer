@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CHECK_DEADLINE_MS, TripSummary, type SummaryLeg } from '../../src/components/TripSummary.js'
+import { LegCard } from '../../src/components/TripSummaryLegCard.js'
 import { VouchersContext } from '../../src/components/VoucherContext.js'
 import type { DbVoucher } from '../../src/lib/voucher.js'
 import { NamedDayWatch, type WatchDay } from '../../src/components/WatchCta.js'
@@ -11,6 +12,7 @@ import { loadScoreModel } from '../../src/lib/score.js'
 import type { DbApi } from '../../src/lib/db-api.js'
 import type { OperatorProvider } from '../../src/lib/operators.js'
 import type { ReservationProviderRegistry } from '../../src/lib/reservation-provider-registry.js'
+import type { ReservationProvider } from '../../src/lib/reservation-providers.js'
 import type { SellerQuoteRegistry } from '../../src/lib/seller-registry.js'
 import type { SellerFareQuote, SellerQuoteProvider } from '../../src/lib/seller-quotes.js'
 import { resolveCorridor } from '../../src/lib/flix-route.js'
@@ -18,9 +20,10 @@ import {
 	defaultFareOptions,
 	type Connection, type FareOptions, type Leg, type Station, type Stopover, type Traveller,
 } from '../../src/lib/types.js'
+import { makeConnection, makeDbApi, makeLeg, makeVendoApi } from '../support/factories.js'
 
 const { openShareSheet } = vi.hoisted(() => ({
-	openShareSheet: vi.fn(async () => 'shared' as const),
+	openShareSheet: vi.fn<typeof import('../../src/lib/share.js').openShareSheet>(async () => 'shared' as const),
 }))
 
 vi.mock('../../src/lib/share.js', async () => {
@@ -62,34 +65,15 @@ const station = (name: string): Station => ({ id: `A=1@O=${name}@`, extId: name,
 const KOELN = station('Koeln Hbf')
 const HAMBURG = station('Hamburg Hbf')
 
-const leg = (over: Partial<Leg> = {}): Leg => ({
-	line: 'ICE 1', product: 'ICE', category: 'ICE', number: '1',
+const leg = (over: Partial<Leg> = {}): Leg => makeLeg({
 	// German station ids by default: DB names every stop it returns, and a
 	// Deutschlandticket is only confirmed for a journey that stays in Germany.
-	from: 'Koeln Hbf', to: 'Hamburg Hbf', fromExtId: '8000207', toExtId: '8002549',
-	departure: '2026-08-20T06:00:00Z', arrival: '2026-08-20T10:00:00Z',
-	fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
-	departureRealtime: null, arrivalRealtime: null,
-	direction: null, amenities: [], occupancy: null, cancelled: false,
+	from: 'Koeln Hbf', fromExtId: '8000207',
 	...over,
 })
 
-const connection = (over: Partial<Connection> = {}): Connection => ({
-	departure: '2026-08-20T06:00:00Z',
-	arrival: '2026-08-20T10:00:00Z',
-	durationMs: 4 * 3600_000,
-	changes: 0,
-	price: 40,
-	refreshToken: 'ctx-1',
+const connection = (over: Partial<Connection> = {}): Connection => makeConnection({
 	legs: [leg()],
-	stopovers: [],
-	occupancy: null,
-	departureRealtime: null,
-	arrivalRealtime: null,
-	disruption: null,
-	notices: [],
-	hasPartialPrice: false,
-	cancelled: false,
 	...over,
 })
 
@@ -121,10 +105,12 @@ const inboundLeg = (over: Partial<SummaryLeg> = {}): SummaryLeg => ({
 })
 
 const api = (over: Partial<DbApi> = {}): DbApi => ({
-	locations: vi.fn(),
-	bestPriceForDay: vi.fn(),
-	journeysAt: vi.fn(async () => []),
-	fareLadder: vi.fn(async () => []),
+	...makeDbApi({
+		locations: vi.fn<DbApi['locations']>(),
+		bestPriceForDay: vi.fn<DbApi['bestPriceForDay']>(),
+		journeysAt: vi.fn<DbApi['journeysAt']>(async () => []),
+		fareLadder: vi.fn<DbApi['fareLadder']>(async () => []),
+	}),
 	...over,
 })
 
@@ -165,7 +151,9 @@ const renderSummary = async (
 			<TripSummary
 				legs={legs}
 				api={client}
+				vendoApi={makeVendoApi()}
 				operators={flixClient}
+				hiddenOperators={[]}
 				reservationRegistry={reservationRegistry}
 				sellerRegistry={sellerRegistry}
 				options={options}
@@ -216,7 +204,7 @@ it('does not hold independent split pricing behind a slow operator response', as
 describe('booking the trip', () => {
 	it('automatically finds and re-quotes seller splits even when no seller supports the through route', async () => {
 		const open = vi.fn(async () => undefined)
-		const quote: SellerQuoteProvider['quotes'] = vi.fn(async request => ({
+		const quote = vi.fn<SellerQuoteProvider['quotes']>(async request => ({
 			kind: 'success', quotes: [{
 				id: 'segment-fare', providerId: 'segments', seller: { id: 'segments', name: 'Segmentshop' },
 				operators: [{ id: 'rail', name: 'Rail' }], fareName: 'Saver',
@@ -732,7 +720,7 @@ describe('the decision hierarchy', () => {
 			],
 		}) })
 		const client = api({ reservationPrice: vi.fn(async () => 5.5) })
-		const quote = vi.fn(async () => ({
+		const quote = vi.fn<ReservationProvider['quote']>(async () => ({
 			kind: 'available' as const,
 			price: { amount: 74, currency: 'CZK' },
 			booking: { url: 'https://www.cd.cz/', precision: 'fare' as const, automation: 'direct-link' as const },
@@ -1288,6 +1276,7 @@ describe('the decision hierarchy', () => {
 			<TripSummary
 				legs={[outboundLeg()]}
 				api={api()}
+				vendoApi={makeVendoApi()}
 				operators={[]}
 				hiddenOperators={[]}
 				options={defaultFareOptions()}
@@ -1334,6 +1323,7 @@ describe('the decision hierarchy', () => {
 			<TripSummary
 				legs={[outboundLeg(), inboundLeg()]}
 				api={api()}
+				vendoApi={makeVendoApi()}
 				operators={[]}
 				hiddenOperators={[]}
 				options={defaultFareOptions()}
@@ -1385,6 +1375,7 @@ describe('the decision hierarchy', () => {
 			<TripSummary
 				legs={[outboundLeg()]}
 				api={api()}
+				vendoApi={makeVendoApi()}
 				operators={[]}
 				hiddenOperators={[]}
 				options={defaultFareOptions()}
@@ -1427,6 +1418,7 @@ describe('the decision hierarchy', () => {
 			<TripSummary
 				legs={[outboundLeg()]}
 				api={api()}
+				vendoApi={makeVendoApi()}
 				operators={[]}
 				hiddenOperators={[]}
 				options={defaultFareOptions()}
@@ -1694,7 +1686,9 @@ describe('the facts checked last', () => {
 			<TripSummary
 				legs={[outboundLeg(), inboundLeg()]}
 				api={api()}
+				vendoApi={makeVendoApi()}
 				operators={[]}
+				hiddenOperators={[]}
 				options={defaultFareOptions()}
 				ownsDeutschlandTicket={false}
 				nights={5}
@@ -2096,6 +2090,7 @@ describe('the fare question after tracking', () => {
 	const trackProps = (legs: SummaryLeg[], onTrackedFare: (connection: Connection, fare: number) => void) => ({
 		legs,
 		api: api(),
+		vendoApi: makeVendoApi(),
 		operators: [] as OperatorProvider[],
 		hiddenOperators: [] as string[],
 		options: defaultFareOptions(),
@@ -2274,7 +2269,7 @@ describe('the missed-connection preview', () => {
 				departure: '2026-08-20T08:30:00Z', arrival: '2026-08-20T10:52:00Z',
 			})],
 		})
-		const journeysAt = vi.fn(async () => [alternative])
+		const journeysAt = vi.fn<DbApi['journeysAt']>(async () => [alternative])
 		await renderSummary([outboundLeg({ connection: tightTrip() })], api({ locations, journeysAt }))
 
 		expect(screen.queryByRole('button', { name: 'Nächste Verbindung prüfen' })).toBeNull()
@@ -2382,4 +2377,73 @@ it('adds the regional ticket sparcheck without replacing the selected fare foote
 	expect(await screen.findByRole('link', { name: 'Bayern-Ticket bei DB ausw\u00e4hlen' })).not.toBeNull()
 	expect(container.querySelector('.trip-pay')?.textContent).toContain('31,00')
 	expect(client.fareLadder).toHaveBeenCalledTimes(1)
+})
+
+/**
+ * The leg card owns the row's details and share answer, so switching the leg
+ * to an operator trip and back does not reset either.
+ */
+describe('the leg card across an operator switch', () => {
+	const sellers: SellerQuoteRegistry = {
+		providers: [],
+		aliases: () => [],
+		rates: {
+			rates: async () => ({
+				kind: 'failure' as const,
+				failure: { code: 'network' as const, retryable: true },
+			}),
+			toApproximateEur: async () => null,
+			savingAgainstEuro: async () => null,
+		},
+		checkout: { open: async () => undefined },
+	}
+	const card = (summaryLeg: SummaryLeg) => (
+		<LegCard
+			leg={summaryLeg}
+			roundTrip={false}
+			operators={[]}
+			hiddenOperators={[]}
+			options={defaultFareOptions()}
+			ownsDeutschlandTicket={false}
+			sellerRegistry={sellers}
+			searchFirstClass={false}
+			onEdit={vi.fn()}
+		/>
+	)
+
+	it('keeps the details open and the share answer after an operator trip and back', async () => {
+		const dbLeg = outboundLeg()
+		const operatorLeg: SummaryLeg = {
+			...dbLeg,
+			operatorTrip: {
+				id: 'trip-1',
+				providerId: 'stub',
+				operator: 'FlixTrain',
+				departure: '2026-08-20T08:00:00+02:00',
+				arrival: '2026-08-20T13:00:00+02:00',
+				durationMs: 5 * 3600_000,
+				price: 22.98,
+				changes: 0,
+				departureStation: 'Koeln Hbf',
+				arrivalStation: 'Hamburg Hbf',
+				departureStopId: 'koeln-hbf',
+				arrivalStopId: 'hamburg-hbf',
+			},
+		}
+		openShareSheet.mockResolvedValueOnce('copied')
+		const { rerender } = render(card(dbLeg))
+		await act(async () => { await Promise.all([loadDelayTable(), loadScoreModel()]) })
+
+		await openDetails()
+		await userEvent.click(screen.getByRole('button', { name: 'Verbindung teilen' }))
+		expect(await screen.findByText('Kopiert')).not.toBeNull()
+
+		rerender(card(operatorLeg))
+		expect(screen.queryByRole('button', { name: 'Verbindung teilen' })).toBeNull()
+		rerender(card(dbLeg))
+
+		const details = screen.getAllByRole('button').filter(button => button.hasAttribute('aria-expanded'))
+		expect(details[0]?.getAttribute('aria-expanded')).toBe('true')
+		expect(screen.getByText('Kopiert')).not.toBeNull()
+	})
 })

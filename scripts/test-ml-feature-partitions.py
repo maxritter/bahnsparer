@@ -1,43 +1,79 @@
-"""Small synthetic SQL tests; no real cache, model import or training."""
+"""Small synthetic SQL tests; no real cache or training."""
 
-import ast
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta
+import importlib.util
 import io
 from pathlib import Path
+import sys
 import unittest
+from unittest.mock import patch
 
 import duckdb
-import numpy as np
 
 
 SOURCE = Path(__file__).with_name('fit-verbindungs-score.py')
+SPEC = importlib.util.spec_from_file_location('fit_verbindungs_score_partitions', SOURCE)
+if SPEC is None or SPEC.loader is None:
+    raise ImportError(f'cannot load {SOURCE}')
+MODULE = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = MODULE
+SPEC.loader.exec_module(MODULE)
+# The query builders read the partition count and constants from this module.
+FEATURES = importlib.import_module(MODULE.build_feature_table.__module__)
+
+
+def partitioned(partitions, function, **constants):
+    """Run `function` with a fixed station/ride partition count."""
+    def run(*args):
+        with patch.multiple(FEATURES, feature_partition_count=lambda: partitions, **constants):
+            return function(*args)
+    return run
 
 
 def feature_builder(partitions):
-    module = ast.parse(SOURCE.read_text())
-    function = next(node for node in module.body
-                    if isinstance(node, ast.FunctionDef) and node.name == 'build_feature_table')
-    names = {'PUNCTUAL_UNDER_MINUTES', 'MIN_OBSERVATIONS', 'HUB_MIN_LONG_DISTANCE_STOPS'}
-    constants = {target.id: ast.literal_eval(node.value)
-                 for node in module.body if isinstance(node, ast.Assign)
-                 for target in node.targets if isinstance(target, ast.Name) and target.id in names}
-    namespace = {'duckdb': duckdb, 'feature_partition_count': lambda: partitions, **constants}
-    exec(compile(ast.Module(body=[function], type_ignores=[]), str(SOURCE), 'exec'), namespace)
-    return namespace['build_feature_table']
+    return partitioned(partitions, MODULE.build_feature_table)
 
 
 def segment_builder(partitions):
-    module = ast.parse(SOURCE.read_text())
-    function = next(node for node in module.body
-                    if isinstance(node, ast.FunctionDef) and node.name == 'arrival_segment_rows')
-    namespace = {
-        'duckdb': duckdb, 'np': np, 'MAX_FIT_ROWS': 250_000,
-        'PUNCTUAL_UNDER_MINUTES': 6, 'LONG_DISTANCE': ('ICE', 'IC', 'EC'),
-        'feature_partition_count': lambda: partitions,
-    }
-    exec(compile(ast.Module(body=[function], type_ignores=[]), str(SOURCE), 'exec'), namespace)
-    return namespace['arrival_segment_rows']
+    return partitioned(
+        partitions, MODULE.arrival_segment_rows,
+        PUNCTUAL_UNDER_MINUTES=6, LONG_DISTANCE=('ICE', 'IC', 'EC'),
+    )
+
+
+SEGMENT_START = datetime(2026, 1, 20, 12)
+FEATURE_PLANNED = datetime(2026, 1, 20, 12)
+
+
+def segment_stop(ride, station):
+    """One stop of a six-stop ride: no arrival at the origin, no departure at the end."""
+    event = SEGMENT_START + timedelta(minutes=station * 20)
+    departure = event if station < 5 else None
+    arrival = event if station else None
+    delay = None if ride % 11 == 0 else ride % 15
+    month = '2026-02' if ride % 7 == 0 else '2026-01'
+    return (f'ride-{ride}', str(station), station, departure, arrival,
+            delay, ride % 9 == 0, 'ICE', str(ride), month)
+
+
+def feature_stop(station, category, number, index):
+    """One synthetic observation with missing delays, events and cancellations."""
+    arrival_delay = None if index % 11 == 0 else index % 17 - 3
+    departure_delay = None if index % 13 == 0 else index % 19 - 2
+    arrival = None if index % 7 == 0 else FEATURE_PLANNED
+    departure = None if index % 5 == 0 else FEATURE_PLANNED
+    return (station, category, number, arrival_delay, departure_delay,
+            index % 9 == 0, arrival, departure, '2026-01')
+
+
+SNAPSHOT_QUERIES = {
+    'train_rows': 'SELECT * FROM train_rows ORDER BY ALL',
+    'base_rows': 'SELECT * FROM base_rows ORDER BY ALL',
+    'regional_rows': 'SELECT * FROM regional_rows ORDER BY ALL',
+    'features': 'SELECT * FROM features ORDER BY ALL',
+    'hubs': 'SELECT * FROM hubs ORDER BY ALL',
+}
 
 
 class SegmentPartitionsTest(unittest.TestCase):
@@ -56,17 +92,7 @@ class SegmentPartitionsTest(unittest.TestCase):
         for station in range(5):
             self.connection.execute('INSERT INTO features VALUES (?, ?, 80, 14, 2, 3)',
                                     [str(station), 'ICE'])
-        start = datetime(2026, 1, 20, 12)
-        rows = []
-        for ride in range(160):
-            for station in range(6):
-                event = start + timedelta(minutes=station * 20)
-                rows.append((f'ride-{ride}', str(station), station,
-                             event if station < 5 else None,
-                             event if station else None,
-                             None if ride % 11 == 0 else ride % 15,
-                             ride % 9 == 0, 'ICE', str(ride),
-                             '2026-02' if ride % 7 == 0 else '2026-01'))
+        rows = [segment_stop(ride, station) for ride in range(160) for station in range(6)]
         self.connection.executemany('INSERT INTO stops VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', rows)
 
     def sample(self, partitions, maximum):
@@ -110,24 +136,16 @@ class FeaturePartitionsTest(unittest.TestCase):
             ap TIMESTAMP, dp TIMESTAMP, month VARCHAR)''')
 
     def add_station(self, station):
-        rows = []
-        planned = datetime(2026, 1, 20, 12)
-        for category, number in [('ICE', '100'), ('IC', '100'), ('EC', '7'), ('RE', '9')]:
-            for index in range(64):
-                rows.append((station, category, number,
-                             None if index % 11 == 0 else index % 17 - 3,
-                             None if index % 13 == 0 else index % 19 - 2,
-                             index % 9 == 0,
-                             None if index % 7 == 0 else planned,
-                             None if index % 5 == 0 else planned,
-                             '2026-01'))
+        rows = [feature_stop(station, category, number, index)
+                for category, number in [('ICE', '100'), ('IC', '100'), ('EC', '7'), ('RE', '9')]
+                for index in range(64)]
         self.connection.executemany('INSERT INTO stops VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', rows)
 
     def snapshot(self, partitions):
         with redirect_stdout(io.StringIO()):
             feature_builder(partitions)(self.connection, ['2026-01'])
-        return {table: self.connection.execute(f'SELECT * FROM {table} ORDER BY ALL').fetchall()
-                for table in ('train_rows', 'base_rows', 'regional_rows', 'features', 'hubs')}
+        return {table: self.connection.execute(query).fetchall()
+                for table, query in SNAPSHOT_QUERIES.items()}
 
     def test_all_aggregates_match_with_cancellations_missing_events_and_null_station(self):
         for station in ('8000001', '8000002', '8000003', None):
@@ -142,8 +160,10 @@ class FeaturePartitionsTest(unittest.TestCase):
         self.assertEqual(self.snapshot(32), expected)
 
     def test_empty_first_partition_still_creates_the_correct_output_schema(self):
-        station = next(str(number) for number in range(8000001, 8000033)
-                       if self.connection.execute('SELECT hash(?) % 32', [str(number)]).fetchone()[0] != 0)
+        station = next(
+            str(number) for number in range(8000001, 8000033)
+            if self.connection.execute('SELECT hash(?) % 32', [str(number)]).fetchone()[0] != 0
+        )
         self.add_station(station)
         expected = self.snapshot(1)
         self.assertTrue(expected['features'])

@@ -27,7 +27,9 @@ const run = (file, args, options = {}) => execFileSync(file, args, {
 
 const valueAfter = (name, argv = process.argv) => {
 	const direct = argv.find(argument => argument.startsWith(`${name}=`))
-	if (direct) return direct.slice(name.length + 1)
+	if (direct) {
+		return direct.slice(name.length + 1)
+	}
 	const index = argv.indexOf(name)
 	return index === -1 ? null : argv[index + 1]
 }
@@ -46,10 +48,14 @@ export const selectPhysicalIosDevice = (devices, requestedDevice = null) => {
 	const physical = devices.filter(device => device.platform === 'ios' && device.kind === 'device' && device.booted)
 	if (requestedDevice) {
 		const selected = physical.find(device => device.id === requestedDevice || device.name === requestedDevice)
-		if (selected) return selected
+		if (selected) {
+			return selected
+		}
 		throw new Error(`No booted physical iOS device matches ${requestedDevice}. Found: ${physical.map(device => `${device.name} (${device.id})`).join(', ') || 'none'}`)
 	}
-	if (physical.length === 1) return physical[0]
+	if (physical.length === 1) {
+		return physical[0]
+	}
 	throw new Error(`Expected exactly one booted physical iOS device. Found: ${physical.map(device => `${device.name} (${device.id})`).join(', ') || 'none'}`)
 }
 
@@ -59,8 +65,11 @@ const filesBelow = directory => {
 	const files = []
 	for (const entry of readdirSync(directory, { withFileTypes: true })) {
 		const path = resolve(directory, entry.name)
-		if (entry.isDirectory()) files.push(...filesBelow(path))
-		else if (entry.isFile()) files.push(path)
+		if (entry.isDirectory()) {
+			files.push(...filesBelow(path))
+		} else if (entry.isFile()) {
+			files.push(path)
+		}
 	}
 	return files.sort()
 }
@@ -79,7 +88,9 @@ export const directorySha256 = directory => {
 export const installedAppEvidence = (payload, expected) => {
 	const apps = payload.result?.apps || []
 	const installed = apps.find(app => app.bundleIdentifier === expected.bundleId)
-	if (!installed) throw new Error(`${expected.bundleId} was not found on the device after installation.`)
+	if (!installed) {
+		throw new Error(`${expected.bundleId} was not found on the device after installation.`)
+	}
 	if (installed.version !== expected.version || installed.bundleVersion !== expected.build) {
 		throw new Error(
 			`Installed app does not match the built bundle: built ${expected.version} (${expected.build}), ` +
@@ -109,7 +120,9 @@ export const installIosLocal = ({
 	const artifactDirectory = resolve(ROOT, 'tmp', 'device-artifacts')
 	mkdirSync(artifactDirectory, { recursive: true })
 
-	if (sync) run('npm', ['run', 'sync:ios'], { timeout: 300_000 })
+	if (sync) {
+		run('npm', ['run', 'sync:ios'], { timeout: 300_000 })
+	}
 	run('xcodebuild', iosAppBuildArgs({ deviceId: device.id, derivedDataPath }), {
 		cwd: IOS,
 		timeout: 300_000,
@@ -125,7 +138,9 @@ export const installIosLocal = ({
 		version: plistValue(appPath, 'CFBundleShortVersionString'),
 		build: plistValue(appPath, 'CFBundleVersion'),
 	}
-	if (built.bundleId !== BUNDLE_ID) throw new Error(`Expected ${BUNDLE_ID}, built ${built.bundleId}.`)
+	if (built.bundleId !== BUNDLE_ID) {
+		throw new Error(`Expected ${BUNDLE_ID}, built ${built.bundleId}.`)
+	}
 
 	run('xcrun', ['devicectl', 'device', 'install', 'app', '--device', device.id, appPath], { timeout: 120_000 })
 	const safeDevice = device.id.replaceAll(/[^a-zA-Z0-9.-]/g, '-')

@@ -1,20 +1,26 @@
-import type { SellerItinerary, SellerStationIdentity } from './seller-match.js'
+import type { SellerStationIdentity } from './seller-match.js'
 import {
-	isCompleteSellerFareQuote, type SellerQuoteRequest, type SellerTravelClass,
+	isCompleteSellerFareQuote, type SellerFareQuote, type SellerTravelClass,
 } from './seller-quotes.js'
 import { createAutomatedSellerBookingLink } from './seller-checkout-link.js'
-import { sellerExplicitInstant } from './seller-request.js'
 import {
 	createSncfSellerProvider, type SncfExactBookingResolver, type SncfNormalizedProposal,
 	type SncfOfferSource, type SncfSearchEvidence, type SncfSellerProviderOptions,
 	type SncfStationRecord,
 } from './seller-sncf.js'
 import {
+	candidateFrom, discoveryRequest,
+	type SncfCandidate, type SncfDay, type SncfRoute,
+} from './operator-sncf-candidates.js'
+import { sncfBlocker as blocker, isSncfOperatedLeg } from './operator-sncf-eligibility.js'
+import {
 	resolveSncfOperatorRequestStation, resolveSncfOperatorReturnedStation,
 	sncfOperatorRouteServed,
 } from './operator-sncf-stations.js'
-import type { OperatorBlocker, OperatorProvider, OperatorRoute, OperatorTrip } from './operators.js'
-import type { FareOptions, Leg, Station } from './types.js'
+import type {
+	OperatorBookingLink, OperatorProvider, OperatorRoute, OperatorTrip,
+} from './operators.js'
+import type { FareOptions, Station } from './types.js'
 
 export const SNCF_OPERATOR_ID = 'sncf'
 
@@ -30,15 +36,6 @@ const SCAN_BOOKING: SncfExactBookingResolver = async context => {
 	return link ? { ...link, precision: 'fare', automation: 'same-origin-webview' } : null
 }
 
-interface SncfRoute extends OperatorRoute {
-	origin: Station
-	destination: Station
-	originIdentity: SellerStationIdentity
-	destinationIdentity: SellerStationIdentity
-	from: SncfStationRecord
-	to: SncfStationRecord
-}
-
 export interface SncfOperatorOptions {
 	/** The strict BFF source backed by the resilient native/same-origin session factory. */
 	source: SncfOfferSource
@@ -47,21 +44,15 @@ export interface SncfOperatorOptions {
 	resolveReturnedStation?: SncfSellerProviderOptions['resolveReturnedStation']
 }
 
-interface SncfCandidate {
-	proposal: SncfNormalizedProposal
-	request: SellerQuoteRequest
-	departure: string
-	arrival: string
-}
-
 const objectValue = (value: unknown): Record<string, unknown> | null =>
 	typeof value === 'object' && value !== null && !Array.isArray(value)
 		? value as Record<string, unknown>
 		: null
 
-const isRoute = (route: OperatorRoute): route is SncfRoute =>
-	route.providerId === SNCF_OPERATOR_ID && objectValue(route)?.from !== undefined &&
-	objectValue(route)?.to !== undefined
+const isRoute = (route: OperatorRoute): route is SncfRoute => {
+	const value = objectValue(route)
+	return route.providerId === SNCF_OPERATOR_ID && value?.from !== undefined && value.to !== undefined
+}
 
 const stationIdentity = (station: Station): SellerStationIdentity => {
 	const extId = (station.extId || station.id).replace(/@p=.*$/, '').trim()
@@ -79,107 +70,6 @@ const stationIdentity = (station: Station): SellerStationIdentity => {
 	} : base
 }
 
-const oneSupportedAdult = (options: FareOptions): boolean => {
-	if (options.travellers.length !== 1) return false
-	const traveller = options.travellers[0]
-	return traveller?.type === 'ERWACHSENER' &&
-		(traveller.age === undefined ||
-			(Number.isInteger(traveller.age) && traveller.age >= 30 && traveller.age <= 59)) &&
-		traveller.bahncard === null && traveller.deutschlandTicket !== true
-}
-
-const blocker = (options: FareOptions): OperatorBlocker | null =>
-	oneSupportedAdult(options) && !options.bikeCarriage ? null : 'party'
-
-const discoveryItinerary = (
-	origin: SellerStationIdentity,
-	destination: SellerStationIdentity,
-	isoDay: string,
-): SellerItinerary | null => {
-	const departure = sellerExplicitInstant(`${isoDay}T04:00:00`)
-	const arrival = sellerExplicitInstant(`${isoDay}T04:01:00`)
-	if (!departure || !arrival) return null
-	return { legs: [{
-		mode: 'rail',
-		origin,
-		destination,
-		departure,
-		arrival,
-		trainCategory: 'TRAIN',
-		trainNumber: 'DISCOVERY',
-	}] }
-}
-
-const discoveryRequest = (
-	route: SncfRoute,
-	isoDay: string,
-	options: FareOptions,
-): SellerQuoteRequest | null => {
-	const itinerary = discoveryItinerary(route.originIdentity, route.destinationIdentity, isoDay)
-	if (!itinerary) return null
-	return {
-		origin: route.originIdentity,
-		destination: route.destinationIdentity,
-		isoDay,
-		travelClass: options.firstClass ? 'first' : 'second',
-		travellers: options.travellers,
-		bikeCarriage: false,
-		itinerary,
-	}
-}
-
-const returnedEndpointMatches = (
-	label: string,
-	expected: SellerStationIdentity,
-	resolveReturned: SncfSellerProviderOptions['resolveReturnedStation'],
-): boolean => {
-	try {
-		const returned = resolveReturned(label)
-		if (!returned) return false
-		return returned.identifiers.some(identifier => expected.identifiers.includes(identifier))
-	} catch {
-		return false
-	}
-}
-
-const candidateFrom = (
-	proposal: SncfNormalizedProposal,
-	route: SncfRoute,
-	isoDay: string,
-	travelClass: SellerTravelClass,
-	options: FareOptions,
-	resolveReturned: SncfSellerProviderOptions['resolveReturnedStation'],
-): SncfCandidate | null => {
-	if (!proposal.bookable || proposal.partyCount !== options.travellers.length || proposal.legs.length !== 1) {
-		return null
-	}
-	const leg = proposal.legs[0]
-	if (!leg || leg.departureDay !== isoDay || !leg.trainCategory.trim() || !leg.trainNumber.trim() ||
-		!returnedEndpointMatches(leg.originLabel, route.originIdentity, resolveReturned) ||
-		!returnedEndpointMatches(leg.destinationLabel, route.destinationIdentity, resolveReturned)) return null
-	const departure = sellerExplicitInstant(`${leg.departureDay}T${leg.departureTime}:00`)
-	const arrival = sellerExplicitInstant(`${leg.arrivalDay}T${leg.arrivalTime}:00`)
-	if (!departure || !arrival || Date.parse(arrival) <= Date.parse(departure)) return null
-	const request: SellerQuoteRequest = {
-		origin: route.originIdentity,
-		destination: route.destinationIdentity,
-		isoDay,
-		travelClass,
-		travellers: options.travellers,
-		bikeCarriage: false,
-		itinerary: { legs: [{
-			mode: 'rail',
-			origin: route.originIdentity,
-			destination: route.destinationIdentity,
-			departure,
-			arrival,
-			trainCategory: leg.trainCategory,
-			trainNumber: leg.trainNumber,
-		}] },
-	}
-	return { proposal, request, departure, arrival }
-}
-
 const replaySource = (
 	base: SncfOfferSource,
 	proposal: SncfNormalizedProposal,
@@ -189,13 +79,172 @@ const replaySource = (
 	search: async () => ({ kind: 'success', proposals: [proposal], evidence }),
 })
 
-const isSncfOperatedLeg = (leg: Leg): boolean => {
-	const category = leg.category?.trim().toLowerCase() ?? ''
-	if (category === 'ice' || category === 'rhi') return false
-	const isSncfTrain = category.includes('tgv') || category.includes('ouigo')
-	const operator = leg.operator?.trim().toLowerCase() ?? ''
-	return isSncfTrain && (operator.includes('sncf') || operator.includes('ouigo'))
+const routeOf = (
+	origin: Station,
+	destination: Station,
+	identities: { originIdentity: SellerStationIdentity, destinationIdentity: SellerStationIdentity },
+	stations: { from: SncfStationRecord, to: SncfStationRecord },
+): SncfRoute => ({
+	providerId: SNCF_OPERATOR_ID,
+	origin,
+	destination,
+	...identities,
+	...stations,
+})
+
+/** Everything a day search needs besides the route and the day. */
+interface SncfSearchContext {
+	source: SncfOfferSource
+	resolveExactBooking: SncfExactBookingResolver
+	resolveRequestStation: SncfSellerProviderOptions['resolveRequestStation']
+	resolveReturnedStation: SncfSellerProviderOptions['resolveReturnedStation']
 }
+
+const preparedFareCheckout = (quote: SellerFareQuote): boolean =>
+	quote.booking.precision === 'fare' && quote.booking.href.trim().length > 0
+
+/** A complete euro fare with a prepared checkout, sold for one named operator. */
+const presentableQuote = (quote: SellerFareQuote): boolean =>
+	isCompleteSellerFareQuote(quote) && quote.total.currency === 'EUR' &&
+	preparedFareCheckout(quote) && quote.operators.length === 1
+
+const tripFrom = (route: SncfRoute, candidate: SncfCandidate, quote: SellerFareQuote): OperatorTrip => ({
+	id: quote.id,
+	providerId: SNCF_OPERATOR_ID,
+	operator: quote.operators[0].name,
+	departure: candidate.departure,
+	arrival: candidate.arrival,
+	durationMs: Date.parse(candidate.arrival) - Date.parse(candidate.departure),
+	price: quote.total.amount,
+	changes: 0,
+	departureStation: route.origin.name,
+	arrivalStation: route.destination.name,
+	departureStopId: route.from.id,
+	arrivalStopId: route.to.id,
+	className: quote.fareName,
+	booking: { href: quote.booking.href, precision: 'fare' },
+	itinerary: quote.itinerary,
+})
+
+type CandidateQuotes = { kind: 'quotes', quotes: SellerFareQuote[] } | { kind: 'failure', code: string } | { kind: 'skip' }
+
+const quoteCandidate = async (
+	context: SncfSearchContext,
+	candidate: SncfCandidate,
+	travelClass: SellerTravelClass,
+	evidence: SncfSearchEvidence,
+): Promise<CandidateQuotes> => {
+	const availability = candidate.proposal.availability[travelClass]
+	if (availability === 'invalid') {
+		return { kind: 'failure', code: 'incomplete-response' }
+	}
+	if (availability !== 'complete') {
+		return { kind: 'skip' }
+	}
+	const seller = createSncfSellerProvider({
+		source: replaySource(context.source, candidate.proposal, evidence),
+		resolveRequestStation: context.resolveRequestStation,
+		resolveReturnedStation: context.resolveReturnedStation,
+		resolveExactBooking: context.resolveExactBooking,
+	})
+	const quoted = await seller.quotes(candidate.request)
+	return quoted.kind === 'failure'
+		? { kind: 'failure', code: quoted.failure.code }
+		: { kind: 'quotes', quotes: quoted.quotes }
+}
+
+interface SncfSearchResult {
+	candidates: SncfCandidate[]
+	travelClass: SellerTravelClass
+	evidence: SncfSearchEvidence
+}
+
+const searchCandidates = async (
+	context: SncfSearchContext,
+	route: SncfRoute,
+	isoDay: string,
+	fareOptions: FareOptions,
+): Promise<SncfSearchResult | null> => {
+	const request = discoveryRequest(route, isoDay, fareOptions)
+	if (!request) {
+		return null
+	}
+	const searched = await context.source.search({ request, origin: route.from, destination: route.to })
+	if (searched.kind === 'failure') {
+		throw new Error(`SNCF Connect -> ${searched.failure.code}`)
+	}
+	const day: SncfDay = {
+		route,
+		isoDay,
+		travelClass: request.travelClass,
+		fareOptions,
+		resolveReturned: context.resolveReturnedStation,
+	}
+	const candidates = searched.proposals
+		.map(proposal => candidateFrom(proposal, day))
+		.filter((candidate): candidate is SncfCandidate => candidate !== null)
+	return { candidates, travelClass: request.travelClass, evidence: searched.evidence }
+}
+
+/** Presentable quotes for one candidate, skipping fare ids already listed. */
+const freshTrips = (
+	route: SncfRoute,
+	candidate: SncfCandidate,
+	quotes: readonly SellerFareQuote[],
+	seen: Set<string>,
+): OperatorTrip[] => {
+	const trips: OperatorTrip[] = []
+	for (const quote of quotes) {
+		if (!seen.has(quote.id) && presentableQuote(quote)) {
+			seen.add(quote.id)
+			trips.push(tripFrom(route, candidate, quote))
+		}
+	}
+	return trips
+}
+
+const quotedTrips = async (
+	context: SncfSearchContext,
+	route: SncfRoute,
+	{ candidates, travelClass, evidence }: SncfSearchResult,
+): Promise<OperatorTrip[]> => {
+	const trips: OperatorTrip[] = []
+	const seen = new Set<string>()
+	const technicalFailures: string[] = []
+	for (const candidate of candidates) {
+		const quoted = await quoteCandidate(context, candidate, travelClass, evidence)
+		if (quoted.kind === 'failure') {
+			technicalFailures.push(quoted.code)
+		}
+		if (quoted.kind === 'quotes') {
+			trips.push(...freshTrips(route, candidate, quoted.quotes, seen))
+		}
+	}
+	if (trips.length === 0 && candidates.length > 0 &&
+		technicalFailures.length === candidates.length) {
+		throw new Error(`SNCF Connect -> ${technicalFailures[0] ?? 'incomplete-response'}`)
+	}
+	return trips
+}
+
+const dayTrips = async (
+	context: SncfSearchContext,
+	route: SncfRoute,
+	isoDay: string,
+	fareOptions: FareOptions,
+): Promise<OperatorTrip[]> => {
+	const searched = await searchCandidates(context, route, isoDay, fareOptions)
+	return searched ? quotedTrips(context, route, searched) : []
+}
+
+/** Scan prices carry no one-use checkout. */
+const withoutBooking = (trips: OperatorTrip[]): OperatorTrip[] =>
+	trips.map(trip => ({ ...trip, booking: undefined }))
+
+const preparedBooking = (trip: OperatorTrip | undefined): OperatorBookingLink =>
+	trip?.providerId === SNCF_OPERATOR_ID && trip.booking
+		? trip.booking
+		: { href: '', precision: 'fare' }
 
 /** Create SNCF Connect as an opened-day journey seller with fare-bound handoff. */
 export const createSncfOperator = ({
@@ -211,96 +260,26 @@ export const createSncfOperator = ({
 	scanPolicy: { concurrency: 1, spacingMs: 12_000 },
 	matchesLeg: isSncfOperatedLeg,
 	serves (origin, destination) {
-		const originIdentity = stationIdentity(origin)
-		const destinationIdentity = stationIdentity(destination)
-		const from = resolveRequestStation(originIdentity)
-		const to = resolveRequestStation(destinationIdentity)
-		if (!from || !to || !sncfOperatorRouteServed(from, to)) return null
-		return {
-			providerId: SNCF_OPERATOR_ID,
-			origin,
-			destination,
-			originIdentity,
-			destinationIdentity,
-			from,
-			to,
+		const identities = {
+			originIdentity: stationIdentity(origin),
+			destinationIdentity: stationIdentity(destination),
 		}
+		const from = resolveRequestStation(identities.originIdentity)
+		const to = resolveRequestStation(identities.destinationIdentity)
+		return from && to && sncfOperatorRouteServed(from, to)
+			? routeOf(origin, destination, identities, { from, to })
+			: null
 	},
 	blocks: blocker,
 	blockReason () {
 		return 'SNCF Connect kann hier nur eine erwachsene Person ohne Rabattkarte oder Fahrrad vollst\u00e4ndig bepreisen.'
 	},
 	async day (rawRoute, isoDay, fareOptions) {
-		if (!resolveExactBooking) return []
-		if (!isRoute(rawRoute) || blocker(fareOptions) !== null) return []
-		const request = discoveryRequest(rawRoute, isoDay, fareOptions)
-		if (!request) return []
-		const searched = await source.search({
-			request,
-			origin: rawRoute.from,
-			destination: rawRoute.to,
-		})
-		if (searched.kind === 'failure') throw new Error(`SNCF Connect -> ${searched.failure.code}`)
-		const travelClass = request.travelClass
-		const candidates = searched.proposals
-			.map(proposal => candidateFrom(
-				proposal,
-				rawRoute,
-				isoDay,
-				travelClass,
-				fareOptions,
-				resolveReturnedStation,
-			))
-			.filter((candidate): candidate is SncfCandidate => candidate !== null)
-		const trips: OperatorTrip[] = []
-		const seen = new Set<string>()
-		const technicalFailures: string[] = []
-		for (const candidate of candidates) {
-			if (candidate.proposal.availability[travelClass] === 'invalid') {
-				technicalFailures.push('incomplete-response')
-				continue
-			}
-			if (candidate.proposal.availability[travelClass] !== 'complete') continue
-			const seller = createSncfSellerProvider({
-				source: replaySource(source, candidate.proposal, searched.evidence),
-				resolveRequestStation,
-				resolveReturnedStation,
-				resolveExactBooking,
-			})
-			const quoted = await seller.quotes(candidate.request)
-			if (quoted.kind === 'failure') {
-				technicalFailures.push(quoted.failure.code)
-				continue
-			}
-			for (const quote of quoted.quotes) {
-				if (seen.has(quote.id) || !isCompleteSellerFareQuote(quote) ||
-					quote.total.currency !== 'EUR' || quote.booking.precision !== 'fare' ||
-					quote.booking.href.trim().length === 0 || quote.operators.length !== 1) continue
-				seen.add(quote.id)
-				trips.push({
-					id: quote.id,
-					providerId: SNCF_OPERATOR_ID,
-					operator: quote.operators[0]!.name,
-					departure: candidate.departure,
-					arrival: candidate.arrival,
-					durationMs: Date.parse(candidate.arrival) - Date.parse(candidate.departure),
-					price: quote.total.amount,
-					changes: 0,
-					departureStation: rawRoute.origin.name,
-					arrivalStation: rawRoute.destination.name,
-					departureStopId: rawRoute.from.id,
-					arrivalStopId: rawRoute.to.id,
-					className: quote.fareName,
-					booking: { href: quote.booking.href, precision: 'fare' },
-					itinerary: quote.itinerary,
-				})
-			}
+		if (!resolveExactBooking || !isRoute(rawRoute) || blocker(fareOptions) !== null) {
+			return []
 		}
-		if (trips.length === 0 && candidates.length > 0 &&
-			technicalFailures.length === candidates.length) {
-			throw new Error(`SNCF Connect -> ${technicalFailures[0] ?? 'incomplete-response'}`)
-		}
-		return trips
+		const context = { source, resolveExactBooking, resolveRequestStation, resolveReturnedStation }
+		return dayTrips(context, rawRoute, isoDay, fareOptions)
 	},
 	async scanDay (route, isoDay, fareOptions) {
 		const scanner = createSncfOperator({
@@ -309,14 +288,7 @@ export const createSncfOperator = ({
 			resolveRequestStation,
 			resolveReturnedStation,
 		})
-		return (await scanner.day(route, isoDay, fareOptions)).map(trip => ({
-			...trip,
-			booking: undefined,
-		}))
+		return withoutBooking(await scanner.day(route, isoDay, fareOptions))
 	},
-	bookingLink (_route, _isoDay, _fareOptions, trip) {
-		return trip?.providerId === SNCF_OPERATOR_ID && trip.booking
-			? trip.booking
-			: { href: '', precision: 'fare' }
-	},
+	bookingLink: (_route, _isoDay, _fareOptions, trip) => preparedBooking(trip),
 })

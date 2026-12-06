@@ -38,8 +38,8 @@ const QUALIFIER = /\b(hbf|hauptbahnhof|bf|bahnhof|pbf|flughafen|airport|messe|no
 const REGION = /\((?:main|westf|rhein|saale|oldb|hess|bay|wuertt|neckar|elbe|ruhr)\.?\)/g
 
 const foldUmlauts = (value: string): string => value
-	.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
-	.replace(/ß/g, 'ss')
+	.replaceAll('\u00e4', 'ae').replaceAll('\u00f6', 'oe').replaceAll('\u00fc', 'ue')
+	.replaceAll('\u00df', 'ss')
 
 /**
  * A station or city name reduced to comparable word tokens.
@@ -50,13 +50,15 @@ const foldUmlauts = (value: string): string => value
  */
 export const nameTokens = (value: string): string[] => {
 	const flat = foldUmlauts(value.toLowerCase())
-		.replace(REGION, ' ')
-		.replace(QUALIFIER, ' ')
-		.replace(/[^a-z0-9]+/g, ' ')
+		.replaceAll(REGION, ' ')
+		.replaceAll(QUALIFIER, ' ')
+		.replaceAll(/[^a-z0-9]+/g, ' ')
 	const tokens: string[] = []
 	for (const token of flat.split(' ')) {
 		// Two-letter fragments match far too much to be evidence of anything.
-		if (token.length > 2 && !tokens.includes(token)) tokens.push(token)
+		if (token.length > 2 && !tokens.includes(token)) {
+			tokens.push(token)
+		}
 	}
 	return tokens
 }
@@ -72,6 +74,18 @@ export const distanceKm = (lat1: number, lon1: number, lat2: number, lon2: numbe
 	return 2 * radius * Math.asin(Math.sqrt(a))
 }
 
+type Located = Station & { lat: number, lon: number }
+
+const isLocated = (station: Station): station is Located =>
+	typeof station.lat === 'number' && typeof station.lon === 'number'
+
+/**
+ * The name veto. Coordinates decide WHICH candidate; the shared token
+ * decides whether the nearest one is the same place at all.
+ */
+const sharesNameToken = (city: FlixCityRecord, wanted: string[]): boolean =>
+	nameTokens(city.name).some(token => wanted.includes(token))
+
 /**
  * The Flix city this DB station is, or null when Flix sells no train there.
  *
@@ -79,24 +93,22 @@ export const distanceKm = (lat1: number, lon1: number, lat2: number, lon2: numbe
  * Muenchen search show nothing rather than an empty panel.
  */
 export const resolveFlixCity = (station: Station): FlixCityRecord | null => {
-	if (typeof station.lat !== 'number' || typeof station.lon !== 'number') return null
+	if (!isLocated(station)) {
+		return null
+	}
 	const wanted = nameTokens(station.name)
-	if (wanted.length === 0) return null
+	if (wanted.length === 0) {
+		return null
+	}
 
 	let best: FlixCityRecord | null = null
 	let bestDistance = Number.POSITIVE_INFINITY
 	for (const city of FLIX_TRAIN_CITIES) {
 		const away = distanceKm(station.lat, station.lon, city.lat, city.lon)
-		if (away > MAX_MATCH_KM || away >= bestDistance) continue
-		// The name veto. Coordinates decide WHICH candidate; the shared token
-		// decides whether the nearest one is the same place at all.
-		let shares = false
-		for (const token of nameTokens(city.name)) {
-			if (wanted.includes(token)) { shares = true; break }
+		if (away <= MAX_MATCH_KM && away < bestDistance && sharesNameToken(city, wanted)) {
+			best = city
+			bestDistance = away
 		}
-		if (!shares) continue
-		best = city
-		bestDistance = away
 	}
 	return best
 }
@@ -115,11 +127,17 @@ export interface FlixCorridor {
  */
 export const resolveCorridor = (origin: Station, destination: Station): FlixCorridor | null => {
 	const from = resolveFlixCity(origin)
-	if (!from) return null
+	if (!from) {
+		return null
+	}
 	const to = resolveFlixCity(destination)
-	if (!to) return null
+	if (!to) {
+		return null
+	}
 	// Both stations inside one Flix city is not a journey Flix can sell, and
 	// searching it would return the whole city's departures against itself.
-	if (from.id === to.id) return null
+	if (from.id === to.id) {
+		return null
+	}
 	return { from, to }
 }

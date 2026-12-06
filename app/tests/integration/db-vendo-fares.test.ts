@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { createVendoFareApi } from '../../src/lib/db-vendo-fares.js'
 import { defaultFareOptions } from '../../src/lib/types.js'
+import { makeFareOptions } from '../support/factories.js'
 import type { Transport } from '../../src/lib/types.js'
 
 const CONNECTION = {
@@ -107,16 +108,15 @@ describe('DB Navigator fare fallback', () => {
 				}],
 			}),
 		}))
-		const options = {
-			...defaultFareOptions(),
+		const options = makeFareOptions({
 			arriveBy: true,
 			bikeCarriage: true,
 			maxTransfers: 1,
 			minTransferMinutes: 20,
-			products: ['ICE', 'REGIONAL'] as const,
-			travellers: [{ type: 'KIND', age: 12, bahncard: 'BC25_2' }] as const,
+			products: ['ICE', 'REGIONAL'],
+			travellers: [{ type: 'KIND', age: 12, bahncard: 'BC25_2' }],
 			via: [{ id: 'A=1@L=8000152@', name: 'Hannover Hbf', dwellMinutes: 30 }],
-		}
+		})
 		const result = await createVendoFareApi({ transport }).bestPriceForDay(
 			'A=1@L=8000207@', 'A=1@L=8002549@', '2026-09-05', options,
 		)

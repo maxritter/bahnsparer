@@ -25,7 +25,8 @@ from sklearn.preprocessing import StandardScaler
 
 SCRIPT = Path(__file__).with_name("fit-verbindungs-score.py")
 SPEC = importlib.util.spec_from_file_location("fit_verbindungs_score", SCRIPT)
-assert SPEC and SPEC.loader
+if SPEC is None or SPEC.loader is None:
+    raise ImportError(f"cannot load {SCRIPT}")
 FIT = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = FIT
 SPEC.loader.exec_module(FIT)
@@ -85,17 +86,29 @@ class Candidate:
     transfer_monotone: tuple[int, ...] | None = None
 
 
+# The default lbfgs solver is deterministic and never reads `random_state`; the
+# seed is pinned so a solver change could not make the comparison irreproducible.
+LOGISTIC_RANDOM_STATE = 0
+# scikit-learn's default step size, written out so the comparison floor is explicit.
+GRADIENT_LEARNING_RATE = 0.1
+
+
 def logistic() -> LogisticRegression:
-    return LogisticRegression(max_iter=1000)
+    return LogisticRegression(max_iter=1000, random_state=LOGISTIC_RANDOM_STATE)
 
 
 def scaled_logistic() -> object:
-    return make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
+    return make_pipeline(
+        StandardScaler(),
+        LogisticRegression(max_iter=1000, random_state=LOGISTIC_RANDOM_STATE),
+        memory=None,
+    )
 
 
 def gradient_boosting() -> HistGradientBoostingClassifier:
     """The 2026-08-17 shipped configuration, kept as the comparison floor."""
     return HistGradientBoostingClassifier(
+        learning_rate=GRADIENT_LEARNING_RATE,
         max_iter=100,
         max_leaf_nodes=15,
         l2_regularization=1,
@@ -104,8 +117,19 @@ def gradient_boosting() -> HistGradientBoostingClassifier:
 
 
 def gradient_boosting_large() -> HistGradientBoostingClassifier:
-    """The 2026-08-19 configuration: 200 trees, 31 leaves, buffer-monotone."""
-    return HistGradientBoostingClassifier(**FIT.TREE_PARAMETERS)
+    """The 2026-08-19 configuration: 200 trees, 31 leaves, buffer-monotone.
+
+    Reads the production fit's `FIT.TREE_*` constants, so the benchmark and
+    `FIT.fit_tree` cannot drift apart. The buffer-monotone constraint is set on
+    the transfer model from the candidate's `transfer_monotone`.
+    """
+    return HistGradientBoostingClassifier(
+        learning_rate=FIT.TREE_LEARNING_RATE,
+        max_iter=FIT.TREE_MAX_ITER,
+        max_leaf_nodes=FIT.TREE_MAX_LEAF_NODES,
+        l2_regularization=FIT.TREE_L2_REGULARIZATION,
+        random_state=FIT.TREE_RANDOM_STATE,
+    )
 
 
 CANDIDATES = (

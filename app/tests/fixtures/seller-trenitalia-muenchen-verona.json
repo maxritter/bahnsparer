@@ -1,281 +1,281 @@
 {
-  "whitelist": {
-    "token": "fixture-csrf-token"
-  },
-  "solutions": {
-    "cartId": "cart-rj85",
-    "solutions": [
-      {
-        "solution": {
-          "id": "solution-rj85",
-          "origin": "Muenchen Hbf",
-          "destination": "Verona Porta Nuova",
-          "departureTime": "2026-10-13T11:23:00.000+02:00",
-          "arrivalTime": "2026-10-13T16:59:00.000+02:00",
-          "status": "SALEABLE",
-          "price": {
-            "currency": "€",
-            "amount": 1,
-            "indicative": true
-          },
-          "trains": [
-            {
-              "description": "DB AG 85",
-              "trainCategory": "Rail jet",
-              "acronym": "RJ",
-              "denomination": "Rail jet DB AG",
-              "name": "85"
-            }
-          ],
-          "nodes": [
-            {
-              "id": "node-rj85",
-              "origin": "Muenchen Hbf",
-              "destination": "Verona Porta Nuova",
-              "departureTime": "2026-10-13T11:23:00.000+02:00",
-              "arrivalTime": "2026-10-13T16:59:00.000+02:00",
-              "train": {
-                "description": "DB AG 85",
-                "trainCategory": "Rail jet",
-                "acronym": "RJ",
-                "denomination": "Rail jet DB AG",
-                "name": "85"
-              }
-            }
-          ]
-        },
-        "grids": [
-          {
-            "id": "node-rj85",
-            "selectedOfferId": 123,
-            "selectedServiceId": 300009,
-            "services": [
-              {
-                "id": 300009,
-                "name": "2ª CLASSE",
-                "offers": [
-                  {
-                    "offerId": 123,
-                    "serviceId": 300009,
-                    "serviceName": "2ª CLASSE",
-                    "name": "Sparschiene Adult",
-                    "description": "Offer subject to limited availability, change and refund not allowed.",
-                    "price": {
-                      "currency": "€",
-                      "amount": 24.4,
-                      "indicative": true
-                    },
-                    "status": "SALEABLE",
-                    "selected": true,
-                    "selecteable": true
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  "reservation": {
-    "solutions": [
-      {
-        "id": "solution-rj85",
-        "origin": "Muenchen Hbf",
-        "destination": "Verona Porta Nuova",
-        "departureTime": "2026-10-13T11:23:00.000+02:00",
-        "arrivalTime": "2026-10-13T16:59:00.000+02:00",
-        "status": "SALEABLE",
-        "price": {
-          "currency": "€",
-          "amount": 24.4,
-          "indicative": false
-        }
-      }
-    ],
-    "outcomes": [],
-    "message": null
-  },
-  "cart": {
-    "status": "TICKETS_ONLY",
-    "totalPrice": {
-      "currency": "€",
-      "amount": 24.4,
-      "indicative": false
-    },
-    "solutionContainers": [
-      {
-        "id": "solution-rj85",
-        "solutionSummary": {
-          "originId": 800020347,
-          "origin": "Muenchen Hbf",
-          "destinationId": 830002430,
-          "destination": "Verona Porta Nuova",
-          "departureTime": "2026-10-13T11:23:00.000+02:00",
-          "arrivalTime": "2026-10-13T16:59:00.000+02:00",
-          "adults": 1,
-          "children": 0,
-          "totalPrice": {
-            "currency": "€",
-            "amount": 24.4,
-            "indicative": false
-          }
-        },
-        "nodeSummaries": [
-          {
-            "nodeView": {
-              "id": "node-rj85",
-              "origin": "Muenchen Hbf",
-              "destination": "Verona Porta Nuova",
-              "departureTime": "2026-10-13T11:23:00.000+02:00",
-              "arrivalTime": "2026-10-13T16:59:00.000+02:00",
-              "train": {
-                "description": "DB AG 85",
-                "trainCategory": "Rail jet",
-                "acronym": "RJ",
-                "denomination": "Rail jet DB AG",
-                "name": "85"
-              }
-            },
-            "price": {
-              "currency": "€",
-              "amount": 24.4,
-              "indicative": false
-            },
-            "offerContainerSummaryViews": [
-              {
-                "offerSummaryViews": [
-                  {
-                    "serviceId": 300009,
-                    "serviceName": "2ª CLASSE",
-                    "offerId": 123,
-                    "offerName": "Sparschiene Adult",
-                    "offerDescritpion": "Offer subject to limited availability, change and refund not allowed.",
-                    "price": {
-                      "currency": "€",
-                      "amount": 24.4,
-                      "indicative": false
-                    },
-                    "seatInfo": [
-                      {
-                        "wagon": "264",
-                        "seat": "65"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ],
-        "otherServices": {
-          "additionalFees": []
-        },
-        "totalPrice": {
-          "currency": "€",
-          "amount": 24.4,
-          "indicative": false
-        }
-      }
-    ]
-  },
-  "partialFrankfurt": {
-    "cartId": "cart-partial",
-    "solutions": [
-      {
-        "solution": {
-          "id": "solution-partial",
-          "origin": "Frankfurt (main) Hbf",
-          "destination": "Milano Centrale",
-          "departureTime": "2026-10-13T06:50:00.000+02:00",
-          "arrivalTime": "2026-10-13T14:50:00.000+02:00",
-          "status": "SALEABLE",
-          "price": {
-            "currency": "€",
-            "amount": 66.5,
-            "indicative": false
-          },
-          "trains": [
-            {
-              "description": "DB AG 275",
-              "trainCategory": "ICE",
-              "acronym": "ICE",
-              "denomination": "ICE DB AG",
-              "name": "275"
-            },
-            {
-              "description": "19",
-              "trainCategory": "EuroCity",
-              "acronym": "EC",
-              "denomination": "EuroCity",
-              "name": "19"
-            }
-          ],
-          "nodes": [
-            {
-              "id": "node-ice275",
-              "origin": "Frankfurt (main) Hbf",
-              "destination": "Zuerich Hb",
-              "departureTime": "2026-10-13T06:50:00.000+02:00",
-              "arrivalTime": "2026-10-13T11:03:00.000+02:00",
-              "train": {
-                "description": "DB AG 275",
-                "acronym": "ICE",
-                "denomination": "ICE DB AG",
-                "name": "275"
-              }
-            },
-            {
-              "id": "node-ec19",
-              "origin": "Zuerich Hb",
-              "destination": "Milano Centrale",
-              "departureTime": "2026-10-13T11:33:00.000+02:00",
-              "arrivalTime": "2026-10-13T14:50:00.000+02:00",
-              "train": {
-                "description": "19",
-                "acronym": "EC",
-                "denomination": "EuroCity",
-                "name": "19"
-              }
-            }
-          ]
-        },
-        "grids": [
-          {
-            "id": "node-ice275",
-            "selectedOfferId": null,
-            "selectedServiceId": null,
-            "services": []
-          },
-          {
-            "id": "node-ec19",
-            "selectedOfferId": 1494,
-            "selectedServiceId": 323005,
-            "services": [
-              {
-                "id": 323005,
-                "name": "2ª Classe",
-                "offers": [
-                  {
-                    "offerId": 1494,
-                    "serviceId": 323005,
-                    "serviceName": "2ª Classe",
-                    "name": "Smart2",
-                    "price": {
-                      "currency": "€",
-                      "amount": 66.5,
-                      "indicative": false
-                    },
-                    "status": "SALEABLE",
-                    "selected": true,
-                    "selecteable": true
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    ]
-  }
+	"whitelist": {
+		"token": "fixture-csrf-token"
+	},
+	"solutions": {
+		"cartId": "cart-rj85",
+		"solutions": [
+			{
+				"solution": {
+					"id": "solution-rj85",
+					"origin": "Muenchen Hbf",
+					"destination": "Verona Porta Nuova",
+					"departureTime": "2026-10-13T11:23:00.000+02:00",
+					"arrivalTime": "2026-10-13T16:59:00.000+02:00",
+					"status": "SALEABLE",
+					"price": {
+						"currency": "€",
+						"amount": 1,
+						"indicative": true
+					},
+					"trains": [
+						{
+							"description": "DB AG 85",
+							"trainCategory": "Rail jet",
+							"acronym": "RJ",
+							"denomination": "Rail jet DB AG",
+							"name": "85"
+						}
+					],
+					"nodes": [
+						{
+							"id": "node-rj85",
+							"origin": "Muenchen Hbf",
+							"destination": "Verona Porta Nuova",
+							"departureTime": "2026-10-13T11:23:00.000+02:00",
+							"arrivalTime": "2026-10-13T16:59:00.000+02:00",
+							"train": {
+								"description": "DB AG 85",
+								"trainCategory": "Rail jet",
+								"acronym": "RJ",
+								"denomination": "Rail jet DB AG",
+								"name": "85"
+							}
+						}
+					]
+				},
+				"grids": [
+					{
+						"id": "node-rj85",
+						"selectedOfferId": 123,
+						"selectedServiceId": 300009,
+						"services": [
+							{
+								"id": 300009,
+								"name": "2ª CLASSE",
+								"offers": [
+									{
+										"offerId": 123,
+										"serviceId": 300009,
+										"serviceName": "2ª CLASSE",
+										"name": "Sparschiene Adult",
+										"description": "Offer subject to limited availability, change and refund not allowed.",
+										"price": {
+											"currency": "€",
+											"amount": 24.4,
+											"indicative": true
+										},
+										"status": "SALEABLE",
+										"selected": true,
+										"selecteable": true
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	"reservation": {
+		"solutions": [
+			{
+				"id": "solution-rj85",
+				"origin": "Muenchen Hbf",
+				"destination": "Verona Porta Nuova",
+				"departureTime": "2026-10-13T11:23:00.000+02:00",
+				"arrivalTime": "2026-10-13T16:59:00.000+02:00",
+				"status": "SALEABLE",
+				"price": {
+					"currency": "€",
+					"amount": 24.4,
+					"indicative": false
+				}
+			}
+		],
+		"outcomes": [],
+		"message": null
+	},
+	"cart": {
+		"status": "TICKETS_ONLY",
+		"totalPrice": {
+			"currency": "€",
+			"amount": 24.4,
+			"indicative": false
+		},
+		"solutionContainers": [
+			{
+				"id": "solution-rj85",
+				"solutionSummary": {
+					"originId": 800020347,
+					"origin": "Muenchen Hbf",
+					"destinationId": 830002430,
+					"destination": "Verona Porta Nuova",
+					"departureTime": "2026-10-13T11:23:00.000+02:00",
+					"arrivalTime": "2026-10-13T16:59:00.000+02:00",
+					"adults": 1,
+					"children": 0,
+					"totalPrice": {
+						"currency": "€",
+						"amount": 24.4,
+						"indicative": false
+					}
+				},
+				"nodeSummaries": [
+					{
+						"nodeView": {
+							"id": "node-rj85",
+							"origin": "Muenchen Hbf",
+							"destination": "Verona Porta Nuova",
+							"departureTime": "2026-10-13T11:23:00.000+02:00",
+							"arrivalTime": "2026-10-13T16:59:00.000+02:00",
+							"train": {
+								"description": "DB AG 85",
+								"trainCategory": "Rail jet",
+								"acronym": "RJ",
+								"denomination": "Rail jet DB AG",
+								"name": "85"
+							}
+						},
+						"price": {
+							"currency": "€",
+							"amount": 24.4,
+							"indicative": false
+						},
+						"offerContainerSummaryViews": [
+							{
+								"offerSummaryViews": [
+									{
+										"serviceId": 300009,
+										"serviceName": "2ª CLASSE",
+										"offerId": 123,
+										"offerName": "Sparschiene Adult",
+										"offerDescritpion": "Offer subject to limited availability, change and refund not allowed.",
+										"price": {
+											"currency": "€",
+											"amount": 24.4,
+											"indicative": false
+										},
+										"seatInfo": [
+											{
+												"wagon": "264",
+												"seat": "65"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				],
+				"otherServices": {
+					"additionalFees": []
+				},
+				"totalPrice": {
+					"currency": "€",
+					"amount": 24.4,
+					"indicative": false
+				}
+			}
+		]
+	},
+	"partialFrankfurt": {
+		"cartId": "cart-partial",
+		"solutions": [
+			{
+				"solution": {
+					"id": "solution-partial",
+					"origin": "Frankfurt (main) Hbf",
+					"destination": "Milano Centrale",
+					"departureTime": "2026-10-13T06:50:00.000+02:00",
+					"arrivalTime": "2026-10-13T14:50:00.000+02:00",
+					"status": "SALEABLE",
+					"price": {
+						"currency": "€",
+						"amount": 66.5,
+						"indicative": false
+					},
+					"trains": [
+						{
+							"description": "DB AG 275",
+							"trainCategory": "ICE",
+							"acronym": "ICE",
+							"denomination": "ICE DB AG",
+							"name": "275"
+						},
+						{
+							"description": "19",
+							"trainCategory": "EuroCity",
+							"acronym": "EC",
+							"denomination": "EuroCity",
+							"name": "19"
+						}
+					],
+					"nodes": [
+						{
+							"id": "node-ice275",
+							"origin": "Frankfurt (main) Hbf",
+							"destination": "Zuerich Hb",
+							"departureTime": "2026-10-13T06:50:00.000+02:00",
+							"arrivalTime": "2026-10-13T11:03:00.000+02:00",
+							"train": {
+								"description": "DB AG 275",
+								"acronym": "ICE",
+								"denomination": "ICE DB AG",
+								"name": "275"
+							}
+						},
+						{
+							"id": "node-ec19",
+							"origin": "Zuerich Hb",
+							"destination": "Milano Centrale",
+							"departureTime": "2026-10-13T11:33:00.000+02:00",
+							"arrivalTime": "2026-10-13T14:50:00.000+02:00",
+							"train": {
+								"description": "19",
+								"acronym": "EC",
+								"denomination": "EuroCity",
+								"name": "19"
+							}
+						}
+					]
+				},
+				"grids": [
+					{
+						"id": "node-ice275",
+						"selectedOfferId": null,
+						"selectedServiceId": null,
+						"services": []
+					},
+					{
+						"id": "node-ec19",
+						"selectedOfferId": 1494,
+						"selectedServiceId": 323005,
+						"services": [
+							{
+								"id": 323005,
+								"name": "2ª Classe",
+								"offers": [
+									{
+										"offerId": 1494,
+										"serviceId": 323005,
+										"serviceName": "2ª Classe",
+										"name": "Smart2",
+										"price": {
+											"currency": "€",
+											"amount": 66.5,
+											"indicative": false
+										},
+										"status": "SALEABLE",
+										"selected": true,
+										"selecteable": true
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
+	}
 }

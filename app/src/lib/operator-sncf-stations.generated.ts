@@ -9,24 +9,20 @@ export interface SncfOperatorStationAsset {
 	resultLabel: string
 }
 
+/** A station that DB and SNCF Connect both call by the same single name. */
+const stationWithOneName = (extId: string, id: string, name: string): SncfOperatorStationAsset => ({
+	extId, names: [name], id, searchLabel: name, resultLabel: name,
+})
+
 export const SNCF_OPERATOR_STATIONS: readonly SncfOperatorStationAsset[] = [
 	{
 		extId: '8000105', names: ['Frankfurt(Main)Hbf', 'Frankfurt (Main) Hbf'],
 		id: 'RESARAIL_STA_8011068', searchLabel: 'Frankfurt (Main) Hbf',
 		resultLabel: 'Frankfurt Am Main Hbf',
 	},
-	{
-		extId: '8000191', names: ['Karlsruhe Hbf'], id: 'RESARAIL_STA_8014229',
-		searchLabel: 'Karlsruhe Hbf', resultLabel: 'Karlsruhe Hbf',
-	},
-	{
-		extId: '8000096', names: ['Stuttgart Hbf'], id: 'RESARAIL_STA_8029034',
-		searchLabel: 'Stuttgart Hbf', resultLabel: 'Stuttgart Hbf',
-	},
-	{
-		extId: '8000244', names: ['Mannheim Hbf'], id: 'RESARAIL_STA_8014008',
-		searchLabel: 'Mannheim Hbf', resultLabel: 'Mannheim Hbf',
-	},
+	stationWithOneName('8000191', 'RESARAIL_STA_8014229', 'Karlsruhe Hbf'),
+	stationWithOneName('8000096', 'RESARAIL_STA_8029034', 'Stuttgart Hbf'),
+	stationWithOneName('8000244', 'RESARAIL_STA_8014008', 'Mannheim Hbf'),
 	{
 		extId: '8000323', names: ['Saarbr\u00fccken Hbf', 'Saarbruecken Hbf'],
 		id: 'RESARAIL_STA_8025391', searchLabel: 'Saarbrucken Hbf', resultLabel: 'Saarbrucken Hbf',

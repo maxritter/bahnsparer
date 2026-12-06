@@ -30,7 +30,9 @@ const DEVICE_APK = join(ANDROID, 'app', 'build', 'outputs', 'apk', 'deviceTest',
 
 const requestedDeviceFrom = (argv = process.argv) => {
 	const direct = argv.find(argument => argument.startsWith('--device='))
-	if (direct) return direct.slice('--device='.length)
+	if (direct) {
+		return direct.slice('--device='.length)
+	}
 	const index = argv.indexOf('--device')
 	return index === -1 ? null : argv[index + 1]
 }
@@ -43,14 +45,20 @@ const JDK_CANDIDATES = [
 ]
 
 const findJdk21 = () => {
-	for (const path of JDK_CANDIDATES) if (existsSync(path)) return path
+	for (const path of JDK_CANDIDATES) {
+		if (existsSync(path)) {
+			return path
+		}
+	}
 	// A JAVA_HOME already pointing at 21 is fine; anything else is not, and
 	// saying which is more useful than Gradle's error two minutes later.
 	const current = process.env.JAVA_HOME
 	if (current && existsSync(current)) {
 		try {
 			const version = execFileSync(join(current, 'bin', 'java'), ['-version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-			if (/"21\./.test(version)) return current
+			if (/"21\./.test(version)) {
+				return current
+			}
 		} catch {
 			// Falls through to the error below.
 		}
@@ -87,12 +95,18 @@ const devices = () => {
 const selectDevice = (attached, requestedDevice = null) => {
 	if (requestedDevice) {
 		const selected = attached.find(device => device.serial === requestedDevice)
-		if (!selected) throw new Error(`Device ${requestedDevice} is not attached. Found: ${attached.map(device => device.serial).join(', ')}`)
+		if (!selected) {
+			throw new Error(`Device ${requestedDevice} is not attached. Found: ${attached.map(device => device.serial).join(', ')}`)
+		}
 		return selected
 	}
 	const physical = attached.filter(device => !device.emulator)
-	if (physical.length === 1) return physical[0]
-	if (attached.length === 1) return attached[0]
+	if (physical.length === 1) {
+		return physical[0]
+	}
+	if (attached.length === 1) {
+		return attached[0]
+	}
 	throw new Error(
 		`More than one device is attached. Choose one explicitly:\n${attached.map(device => `  npm run android:local -- --device ${device.serial}`).join('\n')}`,
 	)
@@ -130,7 +144,9 @@ const sha256 = value => createHash('sha256').update(value).digest('hex')
 const installedApkSha256 = serial => {
 	const output = execFileSync('adb', ['-s', serial, 'shell', 'pm', 'path', PACKAGE], { encoding: 'utf8' }).trim()
 	const path = output.split('\n').find(line => line.startsWith('package:'))?.slice('package:'.length)
-	if (!path) throw new Error(`${PACKAGE} has no installed APK path after installation.`)
+	if (!path) {
+		throw new Error(`${PACKAGE} has no installed APK path after installation.`)
+	}
 	const apk = execFileSync('adb', ['-s', serial, 'exec-out', 'cat', path], { maxBuffer: 128 * 1024 * 1024 })
 	return sha256(apk)
 }
@@ -147,11 +163,15 @@ export const verifyInstalledApkSha256 = ({
 		try {
 			const installedSha256 = readSha256()
 			observed.push(installedSha256)
-			if (installedSha256 === expectedSha256) return installedSha256
+			if (installedSha256 === expectedSha256) {
+				return installedSha256
+			}
 		} catch (error) {
 			observed.push(`read error: ${error instanceof Error ? error.message : String(error)}`)
 		}
-		if (attempt < attempts - 1) waitBeforeRetry()
+		if (attempt < attempts - 1) {
+			waitBeforeRetry()
+		}
 	}
 	throw new Error(
 		`Installed APK hash differs from the built APK: expected ${expectedSha256}; ` +

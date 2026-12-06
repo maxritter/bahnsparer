@@ -1,15 +1,18 @@
-import {
-	createAutomatedSellerBookingLink, type AutomatedSellerCheckoutState,
-} from './seller-checkout-link.js'
+import type { AutomatedSellerCheckoutState } from './seller-checkout-link.js'
 import {
 	sellerCheckoutErrorScript, type SellerCheckoutFlow,
 } from './seller-checkout-runtime.js'
 import {
+	createHandoffBookingResolver, createHandoffClaims, createOneUseHandoffStore, scriptJson,
+	type OneUseHandoffStore, type OneUseHandoffStoreOptions,
+} from './seller-checkout-handoff.js'
+import {
 	SNCF_CONNECT_ITINERARIES_ENDPOINT, SNCF_CONNECT_PUBLIC_BFF_KEY, SNCF_SELLER_ID,
-	sncfFareIdentity, sncfLinkFareName, sncfTrainCategoriesEquivalent, type SncfConnectItineraryRequest,
-	type SncfExactBookingContext, type SncfExactBookingLink, type SncfExactBookingResolver,
+	sncfTrainCategoriesEquivalent, type SncfExactBookingResolver,
 } from './seller-sncf.js'
-import { sellerExplicitInstant } from './seller-request.js'
+import { checkoutHandoff, type SncfCheckoutHandoff } from './seller-sncf-checkout-handoff.js'
+
+export type { SncfCheckoutHandoff } from './seller-sncf-checkout-handoff.js'
 
 const SNCF_ORIGIN = 'https://www.sncf-connect.com'
 const SNCF_DATADOME_ENDPOINT = 'https://api-js.datadome.co/js/'
@@ -18,262 +21,25 @@ const SNCF_DATADOME_TAG_VERSION = '5.9.2'
 const SNCF_ENTRY_URL = `${SNCF_ORIGIN}/en-en`
 const SNCF_SEARCH_PATH = '/en-en/home/search/od'
 const SNCF_RESULTS_PATH = '/en-en/home/shop/results/outward'
-const DEFAULT_TTL_MS = 5 * 60_000
-const DEFAULT_MAX_ENTRIES = 8
-const SNCF_STATION_ID = /^RESARAIL_STA_\d{7,9}$/
-const ISO_INSTANT =
-	/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
-export interface SncfCheckoutHandoff {
-	originId: string
-	destinationId: string
-	originSearchLabel: string
-	destinationSearchLabel: string
-	originResultLabel: string
-	destinationResultLabel: string
-	isoDay: string
-	travelClass: 'first' | 'second'
-	departure: string
-	arrival: string
-	trainCategory: string
-	trainNumber: string
-	fareId: string
-	linkFareName: string
-	fareName: string
-	rawOfferId: string
-	totalEur: number
-	uiFlexibility: 'conditional' | 'free' | 'none'
-	searchRequest: SncfConnectItineraryRequest
-}
+export type SncfCheckoutHandoffStore = OneUseHandoffStore<SncfCheckoutHandoff>
 
-export interface SncfCheckoutHandoffStore {
-	put (handoff: SncfCheckoutHandoff): string | null
-	take (token: string): SncfCheckoutHandoff | null
-	discard (token: string): void
-}
-
-export interface SncfCheckoutHandoffStoreOptions {
-	now?: () => number
-	randomBytes?: (length: number) => Uint8Array
-	ttlMs?: number
-	maxEntries?: number
-}
-
-interface StoredHandoff {
-	expiresAt: number
-	handoff: SncfCheckoutHandoff
-}
-
-const boundedText = (value: string, maximum = 180): string | null => {
-	const trimmed = value.trim()
-	return trimmed.length > 0 && trimmed.length <= maximum ? trimmed : null
-}
-
-const providerId = (identifiers: readonly string[]): string | null => {
-	const prefix = `${SNCF_SELLER_ID}:`
-	const found = identifiers.find(identifier => identifier.startsWith(prefix))?.slice(prefix.length).trim()
-	return found && SNCF_STATION_ID.test(found) ? found : null
-}
-
-const supportedTerms = (context: SncfExactBookingContext): boolean =>
-	context.fare.terms.trainBinding === 'bound' &&
-	context.fare.terms.validity.kind === 'itinerary' &&
-	context.fare.terms.refund !== 'unknown' &&
-	context.fare.terms.exchange !== 'unknown' &&
-	context.fare.terms.seatReservation === 'included' &&
-	context.fare.terms.localTransit === 'not-included'
-
-const requestIsExact = (
-	request: SncfConnectItineraryRequest,
-	context: SncfExactBookingContext,
-): boolean => {
-	const passenger = request.passengers[0]
-	const departure = context.request.itinerary.legs[0]?.departure
-	const discoveryDeparture = sellerExplicitInstant(`${context.request.isoDay}T04:00:00`)
-	const expectedAnchors = [departure, discoveryDeparture]
-		.map(value => value ? Date.parse(value) - 60 * 60_000 : Number.NaN)
-		.filter(Number.isFinite)
-	const actualAnchor = Date.parse(request.schedule.outward.date)
-	return request.mainJourney.origin.id === context.origin.id &&
-		request.mainJourney.origin.label === context.origin.searchLabel &&
-		request.mainJourney.origin.codes.length === 0 && request.mainJourney.origin.geolocation === false &&
-		request.mainJourney.destination.id === context.destination.id &&
-		request.mainJourney.destination.label === context.destination.searchLabel &&
-		request.mainJourney.destination.codes.length === 0 &&
-		request.mainJourney.destination.geolocation === false &&
-		UUID.test(request.itineraryId) && UUID.test(passenger.id) &&
-		passenger.typology === 'ADULT' && passenger.age >= 30 && passenger.age <= 59 &&
-		passenger.discountCards.length === 0 && passenger.withoutSeatAssignment === false &&
-		passenger.hasDisability === false && passenger.hasWheelchair === false &&
-		request.pets.length === 0 && request.trainExpected === true && request.wishBike === false &&
-		request.strictMode === false && request.directJourney === false &&
-		request.forceDisplayResults === false && request.transporterLabels.length === 0 &&
-		Object.keys(request.metadataY).length === 0 && request.userNavigation.length === 1 &&
-		request.userNavigation[0] === 'IS_NOT_BUSINESS' && request.branch === 'SHOP' &&
-		request.schedule.outward.arrivalAt === false && Number.isFinite(actualAnchor) &&
-		expectedAnchors.includes(actualAnchor)
-}
-
-const checkoutHandoff = (context: SncfExactBookingContext): SncfCheckoutHandoff | null => {
-	if (context.evidence.kind !== 'connect-bff' || context.request.itinerary.legs.length !== 1 ||
-		context.proposal.legs.length !== 1 || context.proposal.partyCount !== 1 || !context.proposal.bookable ||
-		context.fare.travelClass !== context.request.travelClass ||
-		context.proposal.availability[context.request.travelClass] !== 'complete' ||
-		context.proposal.fares.filter(candidate =>
-			candidate.offerId === context.fare.offerId &&
-			sncfFareIdentity(context.proposal, candidate) === context.fareId).length !== 1 ||
-		sncfFareIdentity(context.proposal, context.fare) !== context.fareId ||
-		sncfLinkFareName(context.fare.fareName) !== context.linkFareName ||
-		!Number.isFinite(context.fare.amountEur) || context.fare.amountEur <= 0 ||
-		context.fare.amountEur > 10_000 || !supportedTerms(context) ||
-		!requestIsExact(context.evidence.request, context)) return null
-	const requestLeg = context.request.itinerary.legs[0]
-	const proposalLeg = context.proposal.legs[0]
-	const originId = providerId(context.request.origin.identifiers)
-	const destinationId = providerId(context.request.destination.identifiers)
-	const requestLegOrigin = requestLeg?.origin && providerId(requestLeg.origin.identifiers)
-	const requestLegDestination = requestLeg?.destination && providerId(requestLeg.destination.identifiers)
-	const originSearchLabel = boundedText(context.origin.searchLabel)
-	const destinationSearchLabel = boundedText(context.destination.searchLabel)
-	const originResultLabel = boundedText(context.origin.resultLabel)
-	const destinationResultLabel = boundedText(context.destination.resultLabel)
-	const trainCategory = requestLeg?.trainCategory && boundedText(requestLeg.trainCategory, 60)
-	const trainNumber = requestLeg?.trainNumber && boundedText(requestLeg.trainNumber, 30)
-	const fareName = boundedText(context.fare.fareName)
-	const rawOfferId = boundedText(context.fare.offerId, 300)
-	if (!requestLeg || !proposalLeg || !originId || !destinationId ||
-		requestLegOrigin !== originId || requestLegDestination !== destinationId ||
-		!originSearchLabel || !destinationSearchLabel || !originResultLabel || !destinationResultLabel ||
-		!requestLeg.departure || !requestLeg.arrival || !ISO_INSTANT.test(requestLeg.departure) ||
-		!ISO_INSTANT.test(requestLeg.arrival) || !trainCategory || !trainNumber || !fareName || !rawOfferId ||
-		requestLeg.departure.slice(0, 10) !== context.request.isoDay ||
-		proposalLeg.originLabel !== originResultLabel || proposalLeg.destinationLabel !== destinationResultLabel ||
-		proposalLeg.departureDay !== requestLeg.departure.slice(0, 10) ||
-		proposalLeg.departureTime !== requestLeg.departure.slice(11, 16) ||
-		proposalLeg.arrivalDay !== requestLeg.arrival.slice(0, 10) ||
-		proposalLeg.arrivalTime !== requestLeg.arrival.slice(11, 16) ||
-		!sncfTrainCategoriesEquivalent(proposalLeg.trainCategory, trainCategory) ||
-		proposalLeg.trainNumber !== trainNumber) return null
-	let searchRequest: SncfConnectItineraryRequest
-	try {
-		const serialized = JSON.stringify(context.evidence.request)
-		if (serialized.length > 20_000) return null
-		searchRequest = JSON.parse(serialized) as SncfConnectItineraryRequest
-	} catch {
-		return null
-	}
-	return {
-		originId,
-		destinationId,
-		originSearchLabel,
-		destinationSearchLabel,
-		originResultLabel,
-		destinationResultLabel,
-		isoDay: context.request.isoDay,
-		travelClass: context.request.travelClass,
-		departure: requestLeg.departure,
-		arrival: requestLeg.arrival,
-		trainCategory: proposalLeg.trainCategory,
-		trainNumber,
-		fareId: context.fareId,
-		linkFareName: context.linkFareName,
-		fareName,
-		rawOfferId,
-		totalEur: Number(context.fare.amountEur.toFixed(2)),
-		uiFlexibility: context.fare.uiFlexibility,
-		searchRequest,
-	}
-}
-
-const defaultRandomBytes = (length: number): Uint8Array => {
-	const bytes = new Uint8Array(length)
-	globalThis.crypto.getRandomValues(bytes)
-	return bytes
-}
-
-const hexToken = (bytes: Uint8Array): string =>
-	Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+export type SncfCheckoutHandoffStoreOptions = OneUseHandoffStoreOptions
 
 /** Bounded one-use store; no SNCF cookie or DataDome value leaves its owning session. */
-export const createSncfCheckoutHandoffStore = ({
-	now = Date.now,
-	randomBytes = defaultRandomBytes,
-	ttlMs = DEFAULT_TTL_MS,
-	maxEntries = DEFAULT_MAX_ENTRIES,
-}: SncfCheckoutHandoffStoreOptions = {}): SncfCheckoutHandoffStore => {
-	if (!Number.isFinite(ttlMs) || ttlMs < 1_000 || ttlMs > 15 * 60_000 ||
-		!Number.isInteger(maxEntries) || maxEntries < 1 || maxEntries > 32) {
-		throw new Error('Invalid SNCF checkout store bounds')
-	}
-	const entries = new Map<string, StoredHandoff>()
-	const purgeExpired = (): void => {
-		const current = now()
-		for (const [token, stored] of entries) {
-			if (stored.expiresAt <= current) entries.delete(token)
-		}
-	}
-	return {
-		put (handoff) {
-			purgeExpired()
-			while (entries.size >= maxEntries) {
-				const oldest = entries.keys().next().value as string | undefined
-				if (!oldest) break
-				entries.delete(oldest)
-			}
-			for (let attempt = 0; attempt < 3; attempt += 1) {
-				let token: string
-				try {
-					token = hexToken(randomBytes(32))
-				} catch {
-					return null
-				}
-				if (!/^[a-f0-9]{64}$/.test(token) || entries.has(token)) continue
-				entries.set(token, { expiresAt: now() + ttlMs, handoff })
-				return token
-			}
-			return null
-		},
-		take (token) {
-			purgeExpired()
-			const stored = entries.get(token)
-			entries.delete(token)
-			return stored?.handoff ?? null
-		},
-		discard (token) {
-			entries.delete(token)
-		},
-	}
-}
+export const createSncfCheckoutHandoffStore = (
+	options: SncfCheckoutHandoffStoreOptions = {},
+): SncfCheckoutHandoffStore =>
+	createOneUseHandoffStore<SncfCheckoutHandoff>(options, 'Invalid SNCF checkout store bounds')
 
 /** Convert a verified SNCF quote into a one-use automatic official handoff. */
 export const createSncfAutomatedBookingResolver = (
 	store: SncfCheckoutHandoffStore,
-): SncfExactBookingResolver => async (context): Promise<SncfExactBookingLink | null> => {
-	const handoff = checkoutHandoff(context)
-	if (!handoff) return null
-	const token = store.put(handoff)
-	if (!token) return null
-	const link = createAutomatedSellerBookingLink(
-		SNCF_SELLER_ID,
-		context.request,
-		handoff.fareId,
-		handoff.linkFareName,
-		token,
-	)
-	if (!link) {
-		store.discard(token)
-		return null
-	}
-	return { ...link, precision: 'fare', automation: 'same-origin-webview' }
-}
-
-const scriptJson = (value: unknown): string => JSON.stringify(value)
-	.replace(/</g, '\\u003c')
-	.replace(/>/g, '\\u003e')
-	.replace(/&/g, '\\u0026')
-	.replace(/\u2028/g, '\\u2028')
-	.replace(/\u2029/g, '\\u2029')
+): SncfExactBookingResolver => createHandoffBookingResolver(store, checkoutHandoff, (_context, handoff) => ({
+	sellerId: SNCF_SELLER_ID,
+	fareId: handoff.fareId,
+	fareName: handoff.linkFareName,
+}))
 
 const pageScript = (handoff: SncfCheckoutHandoff, token: string, body: string): string =>
 	`void (async () => {
@@ -287,23 +53,23 @@ const pageScript = (handoff: SncfCheckoutHandoff, token: string, body: string): 
 	}
 })();`
 
-const SNCF_ENTRY_BODY = `
+const SNCF_ENTRY_BODY = String.raw`
 	if (window.__bahnsparerSncfStage === 'entry') return;
 	window.__bahnsparerSncfStage = 'entry';
 	stage = 'storage';
 	sessionStorage.removeItem('bahnsparerSncfCheckout');
 	const normalized = value => String(value || '').normalize('NFKD')
-		.replace(/[\\u0300-\\u036f]/g,'').replace(/[\\u2018\\u2019]/g,"'")
-		.replace(/\\s+/g,' ').trim().toLowerCase();
+		.replace(/[\u0300-\u036f]/g,'').replace(/[\u2018\u2019]/g,"'")
+		.replace(/\s+/g,' ').trim().toLowerCase();
 	const cleanTrain = value => normalized(value).replace(/[^a-z0-9]/g,'');
 	const text = value => typeof value === 'string' ? value.trim() : '';
 	const object = value => value && typeof value === 'object' && !Array.isArray(value);
 	const number = value => typeof value === 'number' && Number.isFinite(value) ? value : null;
 	const price = value => {
-		const raw = text(value).replace(/[\\u00a0\\u202f]/g,' ').trim();
-		const match = /^(\\d{1,4}(?:[ .]\\d{3})*(?:[,.]\\d{1,2})?)\\s*(?:\\u20ac|EUR)$/.exec(raw);
+		const raw = text(value).replace(/[\u00a0\u202f]/g,' ').trim();
+		const match = /^(\d{1,4}(?:[ .]\d{3})*(?:[,.]\d{1,2})?)\s*(?:\u20ac|EUR)$/.exec(raw);
 		if (!match) return null;
-		const parsed = Number(match[1].replace(/[ .](?=\\d{3}(?:\\D|$))/g,'').replace(',','.'));
+		const parsed = Number(match[1].replace(/[ .](?=\d{3}(?:\D|$))/g,'').replace(',','.'));
 		return Number.isFinite(parsed) ? Math.round(parsed * 100) / 100 : null;
 	};
 	const request = JSON.parse(JSON.stringify(expected.searchRequest));
@@ -363,7 +129,7 @@ const SNCF_ENTRY_BODY = `
 			text(train.arrival.stationLabel) === expected.destinationResultLabel &&
 			text(train.departure.timeLabel) === departureTime && text(train.arrival.timeLabel) === arrivalTime &&
 			cleanTrain(train.transporter.description) === cleanTrain(expected.trainCategory) &&
-			text(train.transporter.number).replace(/^n\\s*[\\u00b0o.]?\\s*/i,'').trim() === expected.trainNumber;
+			text(train.transporter.number).replace(/^n\s*[\u00b0o.]?\s*/i,'').trim() === expected.trainNumber;
 	};
 	const matchingProposals = proposals.filter(proposalMatches);
 	if (matchingProposals.length !== 1) throw new Error('proposal');
@@ -494,14 +260,14 @@ const SNCF_ENTRY_BODY = `
 	search.click();
 `
 
-const SNCF_SEARCH_BODY = `
+const SNCF_SEARCH_BODY = String.raw`
 	if (window.__bahnsparerSncfStage === 'search') return;
 	window.__bahnsparerSncfStage = 'search';
 	let proof = null;
 	try { proof = JSON.parse(sessionStorage.getItem('bahnsparerSncfCheckout')); } catch (_) {}
 	if (!proof || proof.token !== expected.token || proof.fareId !== expected.fareId ||
 		proof.totalEur !== expected.totalEur || proof.stage !== 'form-submitted') throw new Error('proof');
-	const normalized = value => String(value || '').replace(/\\s+/g,' ').trim().toLowerCase();
+	const normalized = value => String(value || '').replace(/\s+/g,' ').trim().toLowerCase();
 	const started = Date.now();
 	const wait = setInterval(() => {
 		const body = normalized(document.body && document.body.innerText);
@@ -518,7 +284,7 @@ const SNCF_SEARCH_BODY = `
 	},100);
 `
 
-const SNCF_RESULTS_BODY = `
+const SNCF_RESULTS_BODY = String.raw`
 	if (window.__bahnsparerSncfStage === 'results') return;
 	window.__bahnsparerSncfStage = 'results';
 	let proof = null;
@@ -526,12 +292,12 @@ const SNCF_RESULTS_BODY = `
 	if (!proof || proof.token !== expected.token || proof.fareId !== expected.fareId ||
 		proof.totalEur !== expected.totalEur || proof.stage !== 'prices-submitted') throw new Error('proof');
 	const normalized = value => String(value || '').normalize('NFKD')
-		.replace(/[\\u0300-\\u036f]/g,'').replace(/\\s+/g,' ').trim().toLowerCase();
+		.replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
 	const time12 = value => {
 		const parts = value.split(':').map(Number); const hour = parts[0]; const minute = parts[1];
 		return (hour % 12 || 12) + ':' + String(minute).padStart(2,'0') + (hour >= 12 ? ' pm' : ' am');
 	};
-	const priceText = '\\u20ac' + (Number.isInteger(expected.totalEur)
+	const priceText = '\u20ac' + (Number.isInteger(expected.totalEur)
 		? String(expected.totalEur) : expected.totalEur.toFixed(2));
 	const classMarker = expected.travelClass === 'first' ? 'our 1st class services' : 'our 2nd class services';
 	const flexibility = expected.uiFlexibility === 'free' ? 'modifiable free of charge' :
@@ -580,46 +346,70 @@ const SNCF_RESULTS_BODY = `
 	},100);
 `
 
-const exactSncfPage = (rawUrl: string): 'entry' | 'search' | 'results' | null => {
-	let url: URL
+type SncfPage = 'entry' | 'search' | 'results'
+
+const SNCF_PAGES: ReadonlyMap<string, SncfPage> = new Map([
+	['/en-en', 'entry'],
+	['/en-en/', 'entry'],
+	[SNCF_SEARCH_PATH, 'search'],
+	[SNCF_RESULTS_PATH, 'results'],
+])
+
+const PAGE_BODIES: Readonly<Record<SncfPage, string>> = {
+	entry: SNCF_ENTRY_BODY,
+	search: SNCF_SEARCH_BODY,
+	results: SNCF_RESULTS_BODY,
+}
+
+const parsedUrl = (rawUrl: string): URL | null => {
 	try {
-		url = new URL(rawUrl)
+		return new URL(rawUrl)
 	} catch {
 		return null
 	}
-	if (url.protocol !== 'https:' || url.origin !== SNCF_ORIGIN || url.search || url.hash) return null
-	if (url.pathname === '/en-en' || url.pathname === '/en-en/') return 'entry'
-	if (url.pathname === SNCF_SEARCH_PATH) return 'search'
-	if (url.pathname === SNCF_RESULTS_PATH) return 'results'
-	return null
 }
 
-const handoffMatchesState = (
-	handoff: SncfCheckoutHandoff,
-	state: AutomatedSellerCheckoutState,
-): boolean => state.providerId === SNCF_SELLER_ID && Boolean(state.handoffToken) &&
-	state.originId === handoff.originId && state.destinationId === handoff.destinationId &&
+const isPlainSncfUrl = (url: URL): boolean =>
+	url.protocol === 'https:' && url.origin === SNCF_ORIGIN && !url.search && !url.hash
+
+const exactSncfPage = (rawUrl: string): SncfPage | null => {
+	const url = parsedUrl(rawUrl)
+	if (!url || !isPlainSncfUrl(url)) {
+		return null
+	}
+	return SNCF_PAGES.get(url.pathname) ?? null
+}
+
+type HandoffStateCheck = (handoff: SncfCheckoutHandoff, state: AutomatedSellerCheckoutState) => boolean
+
+const stateRouteMatches: HandoffStateCheck = (handoff, state) =>
+	state.providerId === SNCF_SELLER_ID && Boolean(state.handoffToken) &&
+	state.originId === handoff.originId && state.destinationId === handoff.destinationId
+
+const stateFareMatches: HandoffStateCheck = (handoff, state) =>
 	state.isoDay === handoff.isoDay && state.travelClass === handoff.travelClass &&
-	state.fareId === handoff.fareId && state.fareName === handoff.linkFareName &&
-	state.legs.length === 1 && state.legs[0]?.originId === handoff.originId &&
-	state.legs[0]?.destinationId === handoff.destinationId &&
-	state.legs[0]?.departure === handoff.departure && state.legs[0]?.arrival === handoff.arrival &&
-	sncfTrainCategoriesEquivalent(state.legs[0]?.trainCategory ?? '', handoff.trainCategory) &&
-	state.legs[0]?.trainNumber === handoff.trainNumber
+	state.fareId === handoff.fareId && state.fareName === handoff.linkFareName
+
+const stateLegMatches: HandoffStateCheck = (handoff, state) => {
+	const leg = state.legs[0]
+	if (state.legs.length !== 1 || leg === undefined) {
+		return false
+	}
+	const stationsMatch = leg.originId === handoff.originId && leg.destinationId === handoff.destinationId
+	const timesMatch = leg.departure === handoff.departure && leg.arrival === handoff.arrival
+	return stationsMatch && timesMatch &&
+		sncfTrainCategoriesEquivalent(leg.trainCategory, handoff.trainCategory) &&
+		leg.trainNumber === handoff.trainNumber
+}
+
+const HANDOFF_STATE_CHECKS: readonly HandoffStateCheck[] = [stateRouteMatches, stateFareMatches, stateLegMatches]
+
+const handoffMatchesState: HandoffStateCheck = (handoff, state) =>
+	HANDOFF_STATE_CHECKS.every(check => check(handoff, state))
 
 /** Trusted SNCF flow: revalidate JSON, fill official search, reveal the exact fare CTA. */
 export const createSncfSellerCheckoutFlow = (store: SncfCheckoutHandoffStore): SellerCheckoutFlow => {
-	const claimed = new Map<string, SncfCheckoutHandoff>()
-	const claim = (state: AutomatedSellerCheckoutState): SncfCheckoutHandoff | null => {
-		const token = state.handoffToken
-		if (!token) return null
-		const existing = claimed.get(token)
-		if (existing) return handoffMatchesState(existing, state) ? existing : null
-		const handoff = store.take(token)
-		if (!handoff || !handoffMatchesState(handoff, state)) return null
-		claimed.set(token, handoff)
-		return handoff
-	}
+	const { claim, release } = createHandoffClaims(store, handoffMatchesState)
 	return {
 		providerId: SNCF_SELLER_ID,
 		title: 'SNCF Connect',
@@ -632,15 +422,9 @@ export const createSncfSellerCheckoutFlow = (store: SncfCheckoutHandoffStore): S
 			if (!page || !handoff || !state.handoffToken) {
 				return sellerCheckoutErrorScript(SNCF_SELLER_ID, 'SNCF-Buchungsdaten sind abgelaufen')
 			}
-			if (page === 'entry') return pageScript(handoff, state.handoffToken, SNCF_ENTRY_BODY)
-			if (page === 'search') return pageScript(handoff, state.handoffToken, SNCF_SEARCH_BODY)
-			return pageScript(handoff, state.handoffToken, SNCF_RESULTS_BODY)
+			return pageScript(handoff, state.handoffToken, PAGE_BODIES[page])
 		},
 		isReadyUrl: url => exactSncfPage(url) === 'results',
-		finish: state => {
-			if (!state.handoffToken) return
-			claimed.delete(state.handoffToken)
-			store.discard(state.handoffToken)
-		},
+		finish: release,
 	}
 }

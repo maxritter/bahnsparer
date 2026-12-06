@@ -56,7 +56,9 @@ for (const asset of fixedAssets) {
 	if (metadata.width !== asset.width || metadata.height !== asset.height) {
 		failures.push(`${asset.path}: expected ${asset.width}x${asset.height}, got ${metadata.width}x${metadata.height}`)
 	}
-	if (input.length > asset.maxBytes) failures.push(`${asset.path}: ${input.length} bytes exceeds ${asset.maxBytes}`)
+	if (input.length > asset.maxBytes) {
+		failures.push(`${asset.path}: ${input.length} bytes exceeds ${asset.maxBytes}`)
+	}
 	report.push({ path: asset.path, width: metadata.width, height: metadata.height, bytes: input.length, sha256: digest(input) })
 }
 
@@ -73,7 +75,9 @@ for (const screen of appScreens) {
 			failures.push(`${path}: expected ${screen.width}x${screen.height}, got ${metadata.width}x${metadata.height}`)
 		}
 	}
-	if (avif.length >= webp.length) failures.push(`${avifRelative}: ${avif.length} bytes is not smaller than WebP source ${webp.length}`)
+	if (avif.length >= webp.length) {
+		failures.push(`${avifRelative}: ${avif.length} bytes is not smaller than WebP source ${webp.length}`)
+	}
 	report.push({
 		path: avifRelative,
 		width: avifMetadata.width,
@@ -100,7 +104,9 @@ for (const name of editorial) {
 	const generated = await sharp(source)
 		.avif({ quality: 62, effort: 6, chromaSubsampling: '4:4:4' })
 		.toBuffer()
-	if (write && (!existsSync(outputPath) || !readFileSync(outputPath).equals(generated))) writeFileSync(outputPath, generated)
+	if (write && (!existsSync(outputPath) || !readFileSync(outputPath).equals(generated))) {
+		writeFileSync(outputPath, generated)
+	}
 	if (!write && !existsSync(outputPath)) {
 		failures.push(`${outputRelative}: missing; run npm run images:build`)
 		continue
@@ -110,7 +116,9 @@ for (const name of editorial) {
 	if (outputMetadata.width !== sourceMetadata.width || outputMetadata.height !== sourceMetadata.height) {
 		failures.push(`${outputRelative}: dimensions differ from ${sourceRelative}`)
 	}
-	if (output.length >= source.length) failures.push(`${outputRelative}: ${output.length} bytes is not smaller than WebP source ${source.length}`)
+	if (output.length >= source.length) {
+		failures.push(`${outputRelative}: ${output.length} bytes is not smaller than WebP source ${source.length}`)
+	}
 	report.push({
 		path: outputRelative,
 		width: outputMetadata.width,

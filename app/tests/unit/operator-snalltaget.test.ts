@@ -123,7 +123,7 @@ const operatorOf = (rateProvider = rates()): {
 		if (request.url === SNALLTAGET_SEARCH_ENDPOINT) return response(200, searchBody())
 		return { status: 404, body: '' }
 	})
-	const resolveExactBooking: SnalltagetOperatorOptions['resolveExactBooking'] = vi.fn(async context => ({
+	const resolveExactBooking = vi.fn<NonNullable<SnalltagetOperatorOptions['resolveExactBooking']>>(async context => ({
 		href: createAutomatedSellerBookingLink(
 			'snalltaget', context.request, context.productFamilyId, context.fareName, '02'.repeat(32),
 		)?.href ?? '',

@@ -104,7 +104,9 @@ export const verifyMacosUpdateMetadata = async ({ version, dmg, zip, channel }) 
 
 /** Refresh and verify latest-mac.yml after the DMG has been signed and stapled. */
 export const finalizeMacosUpdateMetadata = async ({ version, dmg, zip, channel }) => {
-	if (!SEMVER.test(version)) throw new Error(`Invalid release version: ${version}`)
+	if (!SEMVER.test(version)) {
+		throw new Error(`Invalid release version: ${version}`)
+	}
 	const artifacts = await artifactSet({ version, dmg, zip })
 	const source = await readFile(channel, 'utf8')
 	const result = patchMetadata({ source, version, ...artifacts })

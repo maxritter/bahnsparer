@@ -14,8 +14,10 @@ def pack_station_index(station_data: dict) -> dict:
     return {
         'metadata': station_data['metadata'],
         'trainKeys': keys,
-        'stations': [{**station, 'trains': [indexes[slug] for slug in station['trains']]}
-                     for station in station_data['stations']],
+        'stations': [
+            {**station, 'trains': [indexes[slug] for slug in station['trains']]}
+            for station in station_data['stations']
+        ],
     }
 
 
@@ -30,14 +32,18 @@ def main():
     packed = pack_station_index(original)
     restored = {
         'metadata': packed['metadata'],
-        'stations': [{**station, 'trains': [packed['trainKeys'][index] for index in station['trains']]}
-                     for station in packed['stations']],
+        'stations': [
+            {**station, 'trains': [packed['trainKeys'][index] for index in station['trains']]}
+            for station in packed['stations']
+        ],
     }
     if restored != original:
         raise ValueError('station index did not round-trip without data loss')
     encoded = json.dumps(packed, ensure_ascii=False, separators=(',', ':'))
-    print(f'{args.index}: {args.index.stat().st_size} -> {len(encoded.encode())} bytes; '
-          f"{len(packed['stations'])} stations, all ordered train associations retained")
+    print(
+        f'{args.index}: {args.index.stat().st_size} -> {len(encoded.encode())} bytes; '
+        f"{len(packed['stations'])} stations, all ordered train associations retained"
+    )
     if args.write:
         args.index.write_text(encoded)
 

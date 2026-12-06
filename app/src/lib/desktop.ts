@@ -17,7 +17,7 @@ declare global {
 
 /** The Electron preload bridge, or null in web/mobile runtimes. */
 export const desktopBridge = (): BahnsparerDesktopBridge | null =>
-	(typeof window === 'undefined' ? undefined : window.bahnsparerDesktop) ?? null
+	globalThis.window?.bahnsparerDesktop ?? null
 
 /** The Electron transport exposed by the preload bridge, or null in web/mobile runtimes. */
 export const desktopTransport = (): Transport | null => {

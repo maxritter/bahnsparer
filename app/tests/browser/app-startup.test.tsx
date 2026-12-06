@@ -48,7 +48,7 @@ it.each(['state', 'runner'] as const)('keeps an early fixed-day choice while %s 
 	}
 	render(<App />)
 	if (phase === 'runner') await waitFor(() => expect(startup.runnerStarted).toBe(true))
-	const fixed = screen.getByRole('button', { name: 'Fester Tag', exact: true })
+	const fixed = screen.getByRole('button', { name: 'Fester Tag' })
 	await userEvent.click(fixed)
 	expect(fixed.getAttribute('aria-pressed')).toBe('true')
 	release()

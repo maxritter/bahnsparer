@@ -13,9 +13,9 @@ export const ReliabilityInfo = ({ reliability, partial, good, period, uncovered 
 	const label = (
 		<>
 			<span className={'reliability-dot' + (good ? ' is-good' : '')} aria-hidden="true" />
-			<span>{reliability !== null
-				? <>{reliability}&nbsp;% zuverl&auml;ssig{partial && <> {'\u00b7'} teilweise bewertet</>}</>
-				: 'Zuverl\u00e4ssigkeit nicht bewertbar'}</span>
+			<span>{reliability === null
+				? 'Zuverl\u00e4ssigkeit nicht bewertbar'
+				: <>{reliability}&nbsp;% zuverl&auml;ssig{partial && <> {'\u00b7'} teilweise bewertet</>}</>}</span>
 		</>
 	)
 	return (

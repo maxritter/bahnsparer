@@ -2,6 +2,7 @@ export const UPDATE_CHECK_DELAY_MS = 15_000
 export const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 export const UPDATE_RETRY_DELAY_MS = 15 * 60 * 1000
 export const UPDATE_RESUME_MIN_AGE_MS = 5 * 60 * 1000
+const SESSION_END_EVENT = 'session-end'
 
 const updaterDialog = version => ({
 	type: 'info',
@@ -23,7 +24,9 @@ export const startDesktopUpdater = ({
 	getWindow,
 	timers = globalThis,
 }) => {
-	if (!app.isPackaged) return () => {}
+	if (!app.isPackaged) {
+		return () => {}
+	}
 
 	autoUpdater.allowPrerelease = false
 	autoUpdater.autoDownload = true
@@ -41,7 +44,9 @@ export const startDesktopUpdater = ({
 	let lastCheckStartedAt = Number.NEGATIVE_INFINITY
 	const check = async (minimumAge = 0) => {
 		const startedAt = Date.now()
-		if (stopped || checking || startedAt - lastCheckStartedAt < minimumAge) return
+		if (stopped || checking || startedAt - lastCheckStartedAt < minimumAge) {
+			return
+		}
 		lastCheckStartedAt = startedAt
 		checking = true
 		try {
@@ -63,7 +68,9 @@ export const startDesktopUpdater = ({
 		}
 	}
 	const showDownloaded = async info => {
-		if (promptOpen) return
+		if (promptOpen) {
+			return
+		}
 		promptOpen = true
 		try {
 			const options = updaterDialog(info?.version ?? app.getVersion())
@@ -71,7 +78,9 @@ export const startDesktopUpdater = ({
 			const result = owner && (typeof owner.isDestroyed !== 'function' || !owner.isDestroyed())
 				? await dialog.showMessageBox(owner, options)
 				: await dialog.showMessageBox(options)
-			if (result.response === 0) autoUpdater.quitAndInstall(true, true)
+			if (result.response === 0) {
+				autoUpdater.quitAndInstall(true, true)
+			}
 		} catch (error) {
 			console.warn('[desktop] could not present downloaded update', error)
 		} finally {
@@ -83,11 +92,15 @@ export const startDesktopUpdater = ({
 	// electron-updater 6 installs on an ordinary quit. Disable that path while
 	// the operating system is ending the session, because Windows or Linux can
 	// terminate the detached installer halfway through its work.
-	const guardSessionEnd = () => { autoUpdater.autoInstallOnAppQuit = false }
-	const checkAfterResume = () => { void check(UPDATE_RESUME_MIN_AGE_MS) }
-	const attachWindowGuard = (_event, window) => window?.on?.('session-end', guardSessionEnd)
+	const guardSessionEnd = () => {
+		autoUpdater.autoInstallOnAppQuit = false
+	}
+	const checkAfterResume = () => {
+		void check(UPDATE_RESUME_MIN_AGE_MS)
+	}
+	const attachWindowGuard = (_event, window) => window?.on?.(SESSION_END_EVENT, guardSessionEnd)
 	const firstWindow = getWindow()
-	firstWindow?.on?.('session-end', guardSessionEnd)
+	firstWindow?.on?.(SESSION_END_EVENT, guardSessionEnd)
 	app.on('browser-window-created', attachWindowGuard)
 	powerMonitor.on('shutdown', guardSessionEnd)
 	powerMonitor.on('resume', checkAfterResume)
@@ -102,13 +115,15 @@ export const startDesktopUpdater = ({
 		stopped = true
 		timers.clearTimeout(initial)
 		timers.clearInterval(interval)
-		if (retryTimer !== null) timers.clearTimeout(retryTimer)
+		if (retryTimer !== null) {
+			timers.clearTimeout(retryTimer)
+		}
 		autoUpdater.off('update-downloaded', showDownloaded)
 		autoUpdater.off('error', logError)
 		app.off('browser-window-created', attachWindowGuard)
 		powerMonitor.off('shutdown', guardSessionEnd)
 		powerMonitor.off('resume', checkAfterResume)
 		powerMonitor.off('unlock-screen', checkAfterResume)
-		firstWindow?.off?.('session-end', guardSessionEnd)
+		firstWindow?.off?.(SESSION_END_EVENT, guardSessionEnd)
 	}
 }

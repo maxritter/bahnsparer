@@ -41,6 +41,9 @@ android {
     // future Gradle, and the Capacitor 8 upgrade guide converts it.
     namespace = "de.bahnsparer.app"
     compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures {
+        buildConfig = true
+    }
     defaultConfig {
         applicationId = "de.bahnsparer.app"
         minSdkVersion = rootProject.ext.minSdkVersion
@@ -51,9 +54,15 @@ android {
         versionCode = releaseVersionCode
         versionName = releaseVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // DB's OAuth redirect allowlist, fixed per build. DbAccountAuthPlugin
+        // accepts only these exact paths; they mirror DB Navigator's registered
+        // client and src/lib/db-account-session.ts.
+        buildConfigField "String", "DB_AUTH_AUTHORIZATION_PATH", '"/auth/realms/db/protocol/openid-connect/auth"'
+        buildConfigField "String", "DB_AUTH_CALLBACK_PATH", '"/login/success"'
+        buildConfigField "String", "DB_AUTH_CALLBACK_CANCEL_PATH", '"/login/back"'
         aaptOptions {
-             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
-             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+            // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
@@ -86,9 +95,9 @@ android {
 }
 
 repositories {
-	flatDir{
-		dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
-		// Required by @capacitor/background-runner: its JS engine ships as an
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+        // Required by @capacitor/background-runner: its JS engine ships as an
         // .aar that `npx cap add` does not put on the repository path.
         //
         // @capacitor/cli 8 injects this same line on every `cap sync`, which

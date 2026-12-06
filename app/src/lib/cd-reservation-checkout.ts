@@ -9,45 +9,21 @@ import type {
 } from './reservation-providers.js'
 import type { SellerQuoteRequest } from './seller-quotes.js'
 import { sellerExplicitInstant } from './seller-request.js'
+import { createHandoffClaims } from './cd-reservation-checkout-claims.js'
+import { CD_ORIGIN, exactPage } from './cd-reservation-checkout-page.js'
+import type {
+	CdReservationCheckoutHandoff, CdReservationCheckoutStore,
+} from './cd-reservation-checkout-store.js'
+
+export {
+	createCdReservationCheckoutStore,
+	type CdReservationCheckoutHandoff, type CdReservationCheckoutStore, type CdReservationCheckoutStoreOptions,
+} from './cd-reservation-checkout-store.js'
 
 export const CD_RESERVATION_CHECKOUT_ID = 'cd-reservation'
-const CD_ORIGIN = 'https://www.cd.cz'
 const CD_ENTRY_URL = `${CD_ORIGIN}/en/spojeni-a-jizdenka/`
-const DEFAULT_TTL_MS = 5 * 60_000
-const DEFAULT_MAX_ENTRIES = 8
-const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const SAFE_NAME = /^[^<>\u0000-\u001f]{1,160}$/
 const SUPPORTED_CATEGORIES = new Set(['ICE', 'IC', 'EC', 'RJ'])
-
-export interface CdReservationCheckoutHandoff {
-	originId: string
-	destinationId: string
-	originName: string
-	destinationName: string
-	isoDay: string
-	departure: string
-	arrival: string
-	departureDate: string
-	arrivalDate: string
-	departureTime: string
-	arrivalTime: string
-	trainCategory: string
-	trainNumber: string
-	expectedPriceCzk: number
-}
-
-export interface CdReservationCheckoutStore {
-	put (handoff: CdReservationCheckoutHandoff): string | null
-	take (token: string): CdReservationCheckoutHandoff | null
-	discard (token: string): void
-}
-
-export interface CdReservationCheckoutStoreOptions {
-	now?: () => number
-	randomBytes?: (length: number) => Uint8Array
-	ttlMs?: number
-	maxEntries?: number
-}
 
 export interface CdReservationBookingContext {
 	request: ReservationRequest
@@ -58,111 +34,94 @@ export type CdReservationBookingResolver = (
 	context: CdReservationBookingContext,
 ) => Promise<ReservationBooking | null>
 
-interface StoredHandoff {
-	expiresAt: number
-	handoff: CdReservationCheckoutHandoff
-}
-
 const localParts = (iso: string): { date: string, time: string } | null => {
 	const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso)
-	if (!match || !sellerExplicitInstant(iso)) return null
+	if (!match || !sellerExplicitInstant(iso)) {
+		return null
+	}
 	return { date: `${Number(match[3])}.${Number(match[2])}.${match[1]}`, time: `${match[4]}:${match[5]}` }
 }
 
-const normalizedTrain = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, '')
+const normalizedTrain = (value: string): string => value.toLowerCase().replaceAll(/[^a-z0-9]/g, '')
 
-const checkoutHandoff = (
-	request: ReservationRequest,
-	expectedPriceCzk: number,
-): CdReservationCheckoutHandoff | null => {
-	const train = request.train
+const isSingleSecondClassSeat = (request: ReservationRequest): boolean =>
+	!request.firstClass && request.seats === 1
+
+const isGermanStationId = (id: string): boolean => /^80\d{5}$/.test(id)
+
+const hasSafeStationNames = (train: ReservationRequest['train']): boolean =>
+	SAFE_NAME.test(train.from) && SAFE_NAME.test(train.to)
+
+const isCentPrice = (price: number): boolean =>
+	Number.isFinite(price) && price > 0 && Math.round(price * 100) === price * 100
+
+type CheckoutTrain = Pick<CdReservationCheckoutHandoff,
+	'originId' | 'destinationId' | 'originName' | 'destinationName' | 'trainCategory' | 'trainNumber'>
+
+type CheckoutSchedule = Pick<CdReservationCheckoutHandoff,
+	'departure' | 'arrival' | 'departureDate' | 'arrivalDate' | 'departureTime' | 'arrivalTime'>
+
+const supportedTrain = (train: ReservationRequest['train']): CheckoutTrain | null => {
+	const { category, number, fromExtId, toExtId } = train
+	if (!category || !number || !SUPPORTED_CATEGORIES.has(category)) {
+		return null
+	}
+	if (!fromExtId || !toExtId || !isGermanStationId(fromExtId) || !isGermanStationId(toExtId)) {
+		return null
+	}
+	if (!hasSafeStationNames(train)) {
+		return null
+	}
+	return {
+		originId: fromExtId,
+		destinationId: toExtId,
+		originName: train.from,
+		destinationName: train.to,
+		trainCategory: category,
+		trainNumber: number,
+	}
+}
+
+const exactSchedule = (train: ReservationRequest['train']): CheckoutSchedule | null => {
 	const departure = localParts(train.departure)
 	const arrival = localParts(train.arrival)
 	const explicitDeparture = sellerExplicitInstant(train.departure)
 	const explicitArrival = sellerExplicitInstant(train.arrival)
-	if (request.firstClass || request.seats !== 1 || !train.category || !train.number ||
-		!SUPPORTED_CATEGORIES.has(train.category) || !departure || !arrival ||
-		!explicitDeparture || !explicitArrival ||
-		!train.fromExtId || !/^80\d{5}$/.test(train.fromExtId) ||
-		!train.toExtId || !/^80\d{5}$/.test(train.toExtId) ||
-		!SAFE_NAME.test(train.from) || !SAFE_NAME.test(train.to) ||
-		!Number.isFinite(expectedPriceCzk) || expectedPriceCzk <= 0 ||
-		Math.round(expectedPriceCzk * 100) !== expectedPriceCzk * 100) return null
+	if (!departure || !arrival || !explicitDeparture || !explicitArrival) {
+		return null
+	}
 	return {
-		originId: train.fromExtId,
-		destinationId: train.toExtId,
-		originName: train.from,
-		destinationName: train.to,
-		isoDay: train.departure.slice(0, 10),
 		departure: explicitDeparture,
 		arrival: explicitArrival,
 		departureDate: departure.date,
 		arrivalDate: arrival.date,
 		departureTime: departure.time,
 		arrivalTime: arrival.time,
-		trainCategory: train.category,
-		trainNumber: train.number,
-		expectedPriceCzk,
 	}
 }
 
-const defaultRandomBytes = (length: number): Uint8Array => {
-	const bytes = new Uint8Array(length)
-	globalThis.crypto.getRandomValues(bytes)
-	return bytes
-}
-
-const hexToken = (bytes: Uint8Array): string =>
-	Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
-
-/** Bounded, one-use state for an exact reservation; no CSRF token or cookie is retained. */
-export const createCdReservationCheckoutStore = ({
-	now = Date.now,
-	randomBytes = defaultRandomBytes,
-	ttlMs = DEFAULT_TTL_MS,
-	maxEntries = DEFAULT_MAX_ENTRIES,
-}: CdReservationCheckoutStoreOptions = {}): CdReservationCheckoutStore => {
-	if (!Number.isFinite(ttlMs) || ttlMs < 1_000 || ttlMs > 15 * 60_000 ||
-		!Number.isInteger(maxEntries) || maxEntries < 1 || maxEntries > 32) {
-		throw new Error('Invalid CD reservation checkout store bounds')
+const checkoutHandoff = (
+	request: ReservationRequest,
+	expectedPriceCzk: number,
+): CdReservationCheckoutHandoff | null => {
+	if (!isSingleSecondClassSeat(request) || !isCentPrice(expectedPriceCzk)) {
+		return null
 	}
-	const entries = new Map<string, StoredHandoff>()
-	const purge = (): void => {
-		const current = now()
-		for (const [token, value] of entries) {
-			if (value.expiresAt <= current) entries.delete(token)
-		}
+	const train = supportedTrain(request.train)
+	const schedule = exactSchedule(request.train)
+	if (!train || !schedule) {
+		return null
 	}
 	return {
-		put (handoff) {
-			purge()
-			while (entries.size >= maxEntries) {
-				const oldest = entries.keys().next().value as string | undefined
-				if (!oldest) break
-				entries.delete(oldest)
-			}
-			for (let attempt = 0; attempt < 3; attempt += 1) {
-				let token: string
-				try {
-					token = hexToken(randomBytes(32))
-				} catch {
-					return null
-				}
-				if (!/^[a-f0-9]{64}$/.test(token) || entries.has(token)) continue
-				entries.set(token, { handoff, expiresAt: now() + ttlMs })
-				return token
-			}
-			return null
-		},
-		take (token) {
-			purge()
-			const value = entries.get(token)
-			entries.delete(token)
-			return value?.handoff ?? null
-		},
-		discard (token) {
-			entries.delete(token)
-		},
+		originId: train.originId,
+		destinationId: train.destinationId,
+		originName: train.originName,
+		destinationName: train.destinationName,
+		isoDay: request.train.departure.slice(0, 10),
+		...schedule,
+		trainCategory: train.trainCategory,
+		trainNumber: train.trainNumber,
+		expectedPriceCzk,
 	}
 }
 
@@ -189,9 +148,13 @@ export const createCdReservationBookingResolver = (
 	store: CdReservationCheckoutStore,
 ): CdReservationBookingResolver => async ({ request, expectedPriceCzk }) => {
 	const handoff = checkoutHandoff(request, expectedPriceCzk)
-	if (!handoff) return null
+	if (!handoff) {
+		return null
+	}
 	const token = store.put(handoff)
-	if (!token) return null
+	if (!token) {
+		return null
+	}
 	const link = createAutomatedSellerBookingLink(
 		CD_RESERVATION_CHECKOUT_ID,
 		linkRequest(handoff),
@@ -207,11 +170,11 @@ export const createCdReservationBookingResolver = (
 }
 
 const scriptJson = (value: unknown): string => JSON.stringify(value)
-	.replace(/</g, '\\u003c')
-	.replace(/>/g, '\\u003e')
-	.replace(/&/g, '\\u0026')
-	.replace(/\u2028/g, '\\u2028')
-	.replace(/\u2029/g, '\\u2029')
+	.replaceAll('<', String.raw`\u003c`)
+	.replaceAll('>', String.raw`\u003e`)
+	.replaceAll('&', String.raw`\u0026`)
+	.replaceAll('\u2028', String.raw`\u2028`)
+	.replaceAll('\u2029', String.raw`\u2029`)
 
 const pageScript = (handoff: CdReservationCheckoutHandoff, body: string): string => `void (async () => {
 	const expected=${scriptJson(handoff)};
@@ -221,7 +184,7 @@ const pageScript = (handoff: CdReservationCheckoutHandoff, body: string): string
 	try { ${body} } catch (_) { fail('CD konnte die exakte Reservierung nicht vorbereiten'); }
 })();`
 
-const bootstrapBody = `
+const bootstrapBody = String.raw`
 	if(window.__bahnsparerCdReservation)return;
 	window.__bahnsparerCdReservation='searching';
 	const token=document.querySelector('input[name="__RequestVerificationToken"]')?.value;
@@ -258,7 +221,7 @@ const bootstrapBody = `
 	const html=await listResponse.text();
 	const page=new DOMParser().parseFromString(html,'text/html');
 	const listToken=page.querySelector('input[name="__RequestVerificationToken"]')?.value;
-	const end=html.search(/var\\s+isBackNavigation\\b/);
+	const end=html.search(/var\s+isBackNavigation\b/);
 	const start=html.lastIndexOf('var model = ',end);
 	const tail=html.slice(start+12,end);
 	const stop=tail.lastIndexOf(';');
@@ -292,10 +255,10 @@ const bootstrapBody = `
 	location.assign('${CD_ENTRY_URL}cesta/'+guid);
 `
 
-const readyBody = `
+const readyBody = String.raw`
 	if(window.__bahnsparerCdReservationReady)return;
 	window.__bahnsparerCdReservationReady=true;
-	const normalized=value=>String(value||'').replace(/\\s+/g,' ').trim().toLowerCase();
+	const normalized=value=>String(value||'').replace(/\s+/g,' ').trim().toLowerCase();
 	const expectedPrice='procure for '+expected.expectedPriceCzk+' czk';
 	const aliases=expected.trainCategory==='RJ'?['rj '+expected.trainNumber,'railjet '+expected.trainNumber]:
 		[expected.trainCategory+' '+expected.trainNumber];
@@ -321,53 +284,52 @@ const readyBody = `
 	},100);
 `
 
-const exactPage = (rawUrl: string): 'entry' | 'internal' | 'ready' | null => {
-	let url: URL
-	try {
-		url = new URL(rawUrl)
-	} catch {
-		return null
+type CheckoutLeg = AutomatedSellerCheckoutState['legs'][number]
+
+const isTokenedCdState = (state: AutomatedSellerCheckoutState): boolean =>
+	state.providerId === CD_RESERVATION_CHECKOUT_ID && Boolean(state.handoffToken)
+
+const isSecondClassSeatFare = (state: AutomatedSellerCheckoutState): boolean =>
+	state.travelClass === 'second' && state.fareId === 'seat-reservation' && state.fareName === 'Seat reservation'
+
+const stateMatchesFare = (state: AutomatedSellerCheckoutState): boolean =>
+	isTokenedCdState(state) && isSecondClassSeatFare(state)
+
+const stateMatchesRoute = (handoff: CdReservationCheckoutHandoff, state: AutomatedSellerCheckoutState): boolean =>
+	state.originId === handoff.originId && state.destinationId === handoff.destinationId &&
+	state.isoDay === handoff.isoDay
+
+const legMatchesStations = (handoff: CdReservationCheckoutHandoff, leg: CheckoutLeg): boolean =>
+	leg.originId === handoff.originId && leg.destinationId === handoff.destinationId
+
+const legMatchesTimes = (handoff: CdReservationCheckoutHandoff, leg: CheckoutLeg): boolean =>
+	leg.departure === handoff.departure && leg.arrival === handoff.arrival
+
+const legMatchesTrain = (handoff: CdReservationCheckoutHandoff, leg: CheckoutLeg): boolean =>
+	normalizedTrain(leg.trainCategory ?? '') === normalizedTrain(handoff.trainCategory) &&
+	leg.trainNumber === handoff.trainNumber
+
+const onlyLegMatches = (handoff: CdReservationCheckoutHandoff, legs: CheckoutLeg[]): boolean => {
+	const [leg] = legs
+	if (legs.length !== 1 || !leg) {
+		return false
 	}
-	if (url.origin !== CD_ORIGIN || url.protocol !== 'https:' || url.username || url.password ||
-		url.port || url.search || url.hash) return null
-	if (url.pathname === '/en/spojeni-a-jizdenka/') return 'entry'
-	if (url.pathname === '/en/spojeni-a-jizdenka/selectconnection/') return 'internal'
-	const listPrefix = '/en/spojeni-a-jizdenka/spojeni-tam/'
-	if (url.pathname.startsWith(listPrefix) && GUID.test(url.pathname.slice(listPrefix.length))) {
-		return 'internal'
-	}
-	const prefix = '/en/spojeni-a-jizdenka/cesta/'
-	return url.pathname.startsWith(prefix) && GUID.test(url.pathname.slice(prefix.length)) ? 'ready' : null
+	return legMatchesStations(handoff, leg) && legMatchesTimes(handoff, leg) && legMatchesTrain(handoff, leg)
 }
 
 const handoffMatchesState = (
 	handoff: CdReservationCheckoutHandoff,
 	state: AutomatedSellerCheckoutState,
-): boolean => state.providerId === CD_RESERVATION_CHECKOUT_ID && Boolean(state.handoffToken) &&
-	state.originId === handoff.originId && state.destinationId === handoff.destinationId &&
-	state.isoDay === handoff.isoDay && state.travelClass === 'second' &&
-	state.fareId === 'seat-reservation' && state.fareName === 'Seat reservation' &&
-	state.legs.length === 1 && state.legs[0]?.originId === handoff.originId &&
-	state.legs[0]?.destinationId === handoff.destinationId &&
-	state.legs[0]?.departure === handoff.departure && state.legs[0]?.arrival === handoff.arrival &&
-	normalizedTrain(state.legs[0]?.trainCategory ?? '') === normalizedTrain(handoff.trainCategory) &&
-	state.legs[0]?.trainNumber === handoff.trainNumber
+): boolean => stateMatchesFare(state) && stateMatchesRoute(handoff, state) && onlyLegMatches(handoff, state.legs)
 
 /** Trusted local flow that reveals CD only at the exact priced reservation dialog. */
 export const createCdReservationCheckoutFlow = (
 	store: CdReservationCheckoutStore,
 ): SellerCheckoutFlow => {
-	const claimed = new Map<string, CdReservationCheckoutHandoff>()
-	const claim = (state: AutomatedSellerCheckoutState): CdReservationCheckoutHandoff | null => {
-		const token = state.handoffToken
-		if (!token) return null
-		const existing = claimed.get(token)
-		if (existing) return handoffMatchesState(existing, state) ? existing : null
-		const handoff = store.take(token)
-		if (!handoff || !handoffMatchesState(handoff, state)) return null
-		claimed.set(token, handoff)
-		return handoff
-	}
+	const claims = createHandoffClaims<AutomatedSellerCheckoutState, CdReservationCheckoutHandoff>(
+		token => store.take(token),
+		handoffMatchesState,
+	)
 	return {
 		providerId: CD_RESERVATION_CHECKOUT_ID,
 		title: '\u010cD',
@@ -382,8 +344,10 @@ export const createCdReservationCheckoutFlow = (
 			// WKWebView reports the two same-origin requests made by our own trusted
 			// preparation script as URL changes. They remain hidden and never receive
 			// injected code; only the final checked journey page can become visible.
-			if (page === 'internal') return null
-			const handoff = claim(state)
+			if (page === 'internal') {
+				return null
+			}
+			const handoff = claims.claim(state.handoffToken, state)
 			if (!page || !handoff) {
 				return sellerCheckoutErrorScript(
 					CD_RESERVATION_CHECKOUT_ID, 'CD-Reservierungsdaten sind abgelaufen',
@@ -393,8 +357,10 @@ export const createCdReservationCheckoutFlow = (
 		},
 		isReadyUrl: url => exactPage(url) === 'ready',
 		finish: state => {
-			if (!state.handoffToken) return
-			claimed.delete(state.handoffToken)
+			if (!state.handoffToken) {
+				return
+			}
+			claims.release(state.handoffToken)
 			store.discard(state.handoffToken)
 		},
 	}

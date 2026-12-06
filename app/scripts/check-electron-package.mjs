@@ -49,7 +49,9 @@ export const inspectUpdateConfig = source => {
 		'repo: bahnsparer',
 		'updaterCacheDirName: bahnsparer-updater',
 	]) {
-		if (!source.includes(expected)) throw new Error(`Electron update config is missing ${expected}`)
+		if (!source.includes(expected)) {
+			throw new Error(`Electron update config is missing ${expected}`)
+		}
 	}
 	return { updater: 'maxritter/bahnsparer' }
 }
@@ -71,7 +73,9 @@ export const inspectElectronPackage = async value => {
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 if (isMain) {
 	const [binary] = process.argv.slice(2)
-	if (!binary) throw new Error('Usage: node scripts/check-electron-package.mjs <electron-binary>')
+	if (!binary) {
+		throw new Error('Usage: node scripts/check-electron-package.mjs <electron-binary>')
+	}
 	const result = await inspectElectronPackage(binary)
 	console.log(`${result.asar}: ${result.files} entries, ${result.fuses} hardened fuses, updater ${result.updater}`)
 }

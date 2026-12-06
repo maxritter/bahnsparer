@@ -24,7 +24,9 @@ const runSecurityCommand = async args => {
 const parseKeychains = output => [...output.matchAll(/"([^"]+)"/g)].map(match => match[1])
 
 const requireValue = (value, name) => {
-	if (!value) throw new Error(`${name} is required`)
+	if (!value) {
+		throw new Error(`${name} is required`)
+	}
 	return value
 }
 
@@ -87,7 +89,9 @@ export const cleanupSigningKeychain = async (config, dependencies = {}) => {
 	try {
 		state = JSON.parse(await readFile(statePath, 'utf8'))
 	} catch (error) {
-		if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error
+		if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+			throw error
+		}
 	}
 
 	const errors = []
@@ -117,7 +121,9 @@ export const cleanupSigningKeychain = async (config, dependencies = {}) => {
 	} catch {
 		// The keychain file is gone.
 	}
-	if (errors.length > 0) throw new AggregateError(errors, 'Could not restore the user keychain state')
+	if (errors.length > 0) {
+		throw new AggregateError(errors, 'Could not restore the user keychain state')
+	}
 }
 
 const configFromEnvironment = () => ({
@@ -133,7 +139,11 @@ const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(imp
 if (isMain) {
 	const [command] = process.argv.slice(2)
 	const config = configFromEnvironment()
-	if (command === 'prepare') await prepareSigningKeychain(config)
-	else if (command === 'cleanup') await cleanupSigningKeychain(config)
-	else throw new Error('Usage: node scripts/macos-signing-keychain.mjs <prepare|cleanup>')
+	if (command === 'prepare') {
+		await prepareSigningKeychain(config)
+	} else if (command === 'cleanup') {
+		await cleanupSigningKeychain(config)
+	} else {
+		throw new Error('Usage: node scripts/macos-signing-keychain.mjs <prepare|cleanup>')
+	}
 }

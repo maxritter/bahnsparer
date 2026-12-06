@@ -28,7 +28,9 @@ if (!Array.isArray(manifest.artifacts) || manifest.artifacts.length === 0) {
 }
 const artifacts = await Promise.all(manifest.artifacts.map(async item => {
 	const absolute = resolve(repoRoot, item.path)
-	if (!absolute.startsWith(`${repoRoot}/`)) throw new Error('Benchmark artifact escapes repository')
+	if (!absolute.startsWith(`${repoRoot}/`)) {
+		throw new Error('Benchmark artifact escapes repository')
+	}
 	const source = await readFile(absolute, 'utf8')
 	return {
 		path: item.path,

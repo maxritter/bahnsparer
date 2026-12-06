@@ -18,12 +18,14 @@ const connection = (departure: string, price: number, partial = false): Connecti
 	departureRealtime: null,
 	arrivalRealtime: null,
 	disruption: null,
+	runsOn: null,
 })
 
 const api = (journeys: Connection[] = []): DbApi => ({
 	locations: vi.fn(),
 	journeysAt: vi.fn(async () => journeys),
 	fareLadder: vi.fn(),
+	journeyFromShare: vi.fn(),
 	bestPriceForDay: vi.fn(async (_from, _to, isoDay): Promise<DayFares> => ({
 		isoDay,
 		messages: [],
@@ -37,7 +39,7 @@ const NOW = new Date('2026-08-21T10:00:00Z') // 12:00 in Berlin
 describe('fareForTravelDay', () => {
 	it('uses the day-price endpoint for a future day', async () => {
 		const client = api()
-		await fareForTravelDay(client, 'from', 'to', '2026-08-22', defaultFareOptions(), NOW)
+		await fareForTravelDay(client, { from: 'from', to: 'to', isoDay: '2026-08-22' }, defaultFareOptions(), NOW)
 		expect(client.bestPriceForDay).toHaveBeenCalledWith('from', 'to', '2026-08-22', expect.anything())
 		expect(client.journeysAt).not.toHaveBeenCalled()
 	})
@@ -49,7 +51,7 @@ describe('fareForTravelDay', () => {
 			connection('2026-08-22T00:30:00+02:00', 5),
 		])
 		const day = await fareForTravelDay(
-			client, 'from', 'to', '2026-08-21', defaultFareOptions(), NOW,
+			client, { from: 'from', to: 'to', isoDay: '2026-08-21' }, defaultFareOptions(), NOW,
 		)
 
 		expect(client.bestPriceForDay).not.toHaveBeenCalled()
@@ -64,7 +66,7 @@ describe('fareForTravelDay', () => {
 	it('asks for arrivals by 23:59 but still drops departed trains', async () => {
 		const client = api([connection('2026-08-21T11:00:00Z', 30)])
 		await fareForTravelDay(
-			client, 'from', 'to', '2026-08-21',
+			client, { from: 'from', to: 'to', isoDay: '2026-08-21' },
 			{ ...defaultFareOptions(), arriveBy: true }, NOW,
 		)
 		expect(client.journeysAt).toHaveBeenCalledWith(
@@ -74,11 +76,11 @@ describe('fareForTravelDay', () => {
 
 	it('pages through today only when the caller opts in, never for arrive-by', async () => {
 		const client = api([connection('2026-08-21T11:00:00Z', 30)])
-		await fareForTravelDay(client, 'from', 'to', '2026-08-21', defaultFareOptions(), NOW)
+		await fareForTravelDay(client, { from: 'from', to: 'to', isoDay: '2026-08-21' }, defaultFareOptions(), NOW)
 		const onPartial = () => undefined
-		await fareForTravelDay(client, 'from', 'to', '2026-08-21', defaultFareOptions(), NOW, { laterPages: 12, onPartial })
+		await fareForTravelDay(client, { from: 'from', to: 'to', isoDay: '2026-08-21' }, defaultFareOptions(), NOW, { laterPages: 12, onPartial })
 		await fareForTravelDay(
-			client, 'from', 'to', '2026-08-21', { ...defaultFareOptions(), arriveBy: true }, NOW, { laterPages: 12, onPartial },
+			client, { from: 'from', to: 'to', isoDay: '2026-08-21' }, { ...defaultFareOptions(), arriveBy: true }, NOW, { laterPages: 12, onPartial },
 		)
 		const extras = vi.mocked(client.journeysAt).mock.calls.map(call => (call as unknown[])[4])
 		expect(extras).toEqual([undefined, expect.objectContaining({ laterPages: 12 }), undefined])
@@ -95,7 +97,7 @@ describe('fareForTravelDay', () => {
 			return all
 		})
 		const partials: number[][] = []
-		const day = await fareForTravelDay(client, 'from', 'to', '2026-08-21', defaultFareOptions(), NOW, {
+		const day = await fareForTravelDay(client, { from: 'from', to: 'to', isoDay: '2026-08-21' }, defaultFareOptions(), NOW, {
 			laterPages: 12,
 			onPartial: partial => partials.push(partial.intervals[0].connections.map(item => item.price as number)),
 		})
@@ -109,14 +111,14 @@ describe('fareForTravelDay', () => {
 	it('still rejects when the first page fails', async () => {
 		const client = api()
 		vi.mocked(client.journeysAt).mockRejectedValue(new Error('offline'))
-		await expect(fareForTravelDay(client, 'from', 'to', '2026-08-21', defaultFareOptions(), NOW, {
+		await expect(fareForTravelDay(client, { from: 'from', to: 'to', isoDay: '2026-08-21' }, defaultFareOptions(), NOW, {
 			laterPages: 12, onPartial: () => undefined,
 		})).rejects.toThrow('offline')
 	})
 
 	it('spends no request on a past day', async () => {
 		const client = api()
-		const day = await fareForTravelDay(client, 'from', 'to', '2026-08-20', defaultFareOptions(), NOW)
+		const day = await fareForTravelDay(client, { from: 'from', to: 'to', isoDay: '2026-08-20' }, defaultFareOptions(), NOW)
 		expect(day.intervals).toEqual([])
 		expect(client.bestPriceForDay).not.toHaveBeenCalled()
 		expect(client.journeysAt).not.toHaveBeenCalled()

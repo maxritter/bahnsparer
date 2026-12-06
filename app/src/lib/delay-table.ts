@@ -230,16 +230,20 @@ export interface DelayTable {
  */
 const unpack = (packed: string, expected: number): number[] | null => {
 	const parts = packed.split('.')
-	if (parts.length !== expected) return null
-	const values = parts.map(part => parseInt(part, 36))
+	if (parts.length !== expected) {
+		return null
+	}
+	const values = parts.map(part => Number.parseInt(part, 36))
 	return values.some(value => !Number.isFinite(value)) ? null : values
 }
 
 export const decodeRow = (packed: string): DelayRow | null => {
 	const values = unpack(packed, FIELDS.length)
-	if (!values) return null
+	if (!values) {
+		return null
+	}
 	const [arrivalPunctualPercent, arrivalP90Minutes, arrivalMedianMinutes,
-		departurePunctualPercent, cancelledPercent, observations] = values as number[]
+		departurePunctualPercent, cancelledPercent, observations] = values
 	return {
 		arrivalPunctualPercent,
 		arrivalP90Minutes,
@@ -253,8 +257,10 @@ export const decodeRow = (packed: string): DelayRow | null => {
 /** Unpack one row of the recent layer, which carries three fields, not six. */
 export const decodeRecentRow = (packed: string): RecentRow | null => {
 	const values = unpack(packed, RECENT_FIELDS.length)
-	if (!values) return null
-	const [arrivalMedianMinutes, arrivalPunctualPercent, observations] = values as number[]
+	if (!values) {
+		return null
+	}
+	const [arrivalMedianMinutes, arrivalPunctualPercent, observations] = values
 	return { arrivalMedianMinutes, arrivalPunctualPercent, observations }
 }
 
@@ -265,7 +271,9 @@ export const decodeRecentRow = (packed: string): RecentRow | null => {
  * group and NJ by category, and the open dataset is keyed by category.
  */
 export const delayKey = (leg: Leg): string | null => {
-	if (!leg.category || !leg.number) return null
+	if (!leg.category || !leg.number) {
+		return null
+	}
 	return `${leg.category}${leg.number}`
 }
 
@@ -280,6 +288,19 @@ const stationKey = (leg: Leg, end: 'from' | 'to'): string | null => {
 	return eva || null
 }
 
+type WalkResult<T> = { row: T, basis: DelayRecord['basis'] }
+
+/** Decode one layer's packed row, tagged with the layer it came from. */
+const decodeLayer = <T>(
+	packed: string | undefined, decode: (packed: string) => T | null, basis: DelayRecord['basis'],
+): WalkResult<T> | null => {
+	if (!packed) {
+		return null
+	}
+	const row = decode(packed)
+	return row ? { row, basis } : null
+}
+
 /**
  * Walk one window's three layers for one leg end.
  *
@@ -288,24 +309,18 @@ const stationKey = (leg: Leg, end: 'from' | 'to'): string | null => {
  */
 const walk = <T>(
 	layers: Layers, leg: Leg, end: 'from' | 'to', decode: (packed: string) => T | null,
-): { row: T, basis: DelayRecord['basis'] } | null => {
+): WalkResult<T> | null => {
 	const eva = stationKey(leg, end)
-	if (!eva) return null
+	if (!eva) {
+		return null
+	}
 
 	const key = delayKey(leg)
 	const own = key ? layers.zuege[eva]?.[key] : undefined
-	if (own) {
-		const row = decode(own)
-		if (row) return { row, basis: 'train' }
-	}
 
 	// A long-distance train we have no row for falls back to its category at
 	// that station.
 	const category = leg.category ? layers.basis[eva]?.[leg.category] : undefined
-	if (category) {
-		const row = decode(category)
-		if (row) return { row, basis: 'category' }
-	}
 
 	// A regional leg falls back to that station's regional record, because its
 	// category cannot be matched at all (see LONG_DISTANCE above). Guarded on
@@ -315,14 +330,13 @@ const walk = <T>(
 	// There is still NO national fallback behind this. A station absent from
 	// the data - a replacement-bus stop, typically - stays unscoreable, and
 	// the app says so rather than printing a generic number next to a price.
-	if (leg.category && !LONG_DISTANCE.has(leg.category)) {
-		const regional = layers.nahverkehr?.[eva]
-		if (regional) {
-			const row = decode(regional)
-			if (row) return { row, basis: 'regional' }
-		}
-	}
-	return null
+	const regional = leg.category && !LONG_DISTANCE.has(leg.category)
+		? layers.nahverkehr?.[eva]
+		: undefined
+
+	return decodeLayer(own, decode, 'train')
+		?? decodeLayer(category, decode, 'category')
+		?? decodeLayer(regional, decode, 'regional')
 }
 
 export const createDelayTable = (raw: RawDelayTable): DelayTable => {
@@ -334,7 +348,9 @@ export const createDelayTable = (raw: RawDelayTable): DelayTable => {
 	}
 
 	const recent = (leg: Leg, end: 'from' | 'to'): RecentRecord | null => {
-		if (!recentLayers) return null
+		if (!recentLayers) {
+			return null
+		}
 		const found = walk(recentLayers, leg, end, decodeRecentRow)
 		return found && { ...found.row, basis: found.basis }
 	}

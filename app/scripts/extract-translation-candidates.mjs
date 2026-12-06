@@ -43,69 +43,96 @@ const TRANSLATABLE_ATTRIBUTES = new Set(['alt', 'aria-label', 'caption', 'placeh
 const TRANSLATABLE_COMPONENT_PROPERTIES = new Set([...SEMANTIC_PROPERTIES, 'value'])
 
 function isTranslatableJsxAttribute (node, sourceFile) {
-	if (!ts.isJsxAttribute(node)) return false
+	if (!ts.isJsxAttribute(node)) {
+		return false
+	}
 	const name = node.name.getText(sourceFile)
-	if (TRANSLATABLE_ATTRIBUTES.has(name)) return true
+	if (TRANSLATABLE_ATTRIBUTES.has(name)) {
+		return true
+	}
 	const opening = node.parent.parent
-	if (!ts.isJsxOpeningElement(opening) && !ts.isJsxSelfClosingElement(opening)) return false
+	if (!ts.isJsxOpeningElement(opening) && !ts.isJsxSelfClosingElement(opening)) {
+		return false
+	}
 	const tag = opening.tagName.getText(sourceFile)
 	return /^[A-Z]/.test(tag) && TRANSLATABLE_COMPONENT_PROPERTIES.has(name)
 }
 
 function propertyName (node, sourceFile) {
-	if (!ts.isPropertyAssignment(node)) return null
+	if (!ts.isPropertyAssignment(node)) {
+		return null
+	}
 	return node.name.getText(sourceFile).replaceAll('"', '').replaceAll("'", '')
 }
 
-function hasSemanticContext (node, sourceFile) {
-	let parent = node.parent
-	while (parent && parent !== sourceFile) {
-		const name = propertyName(parent, sourceFile)
-		if (name) return SEMANTIC_PROPERTIES.has(name)
-		if (
-			ts.isVariableDeclaration(parent) &&
-			ts.isIdentifier(parent.name) &&
-			SEMANTIC_VARIABLES.test(parent.name.text)
-		) {
-			return true
+function isSemanticVariable (node) {
+	return ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && SEMANTIC_VARIABLES.test(node.name.text)
+}
+
+/** The nearest property name or semantic variable above `node` decides; undefined walks on. */
+function semanticVerdict (parent, sourceFile) {
+	const name = propertyName(parent, sourceFile)
+	if (name) {
+		return SEMANTIC_PROPERTIES.has(name)
+	}
+	return isSemanticVariable(parent) ? true : undefined
+}
+
+/** The first defined verdict from `node`'s ancestors below the source file, or false. */
+function nearestVerdict (node, sourceFile, verdict) {
+	for (let parent = node.parent; parent && parent !== sourceFile; parent = parent.parent) {
+		const result = verdict(parent, sourceFile)
+		if (result !== undefined) {
+			return result
 		}
-		parent = parent.parent
 	}
 	return false
+}
+
+function hasSemanticContext (node, sourceFile) {
+	return nearestVerdict(node, sourceFile, semanticVerdict)
+}
+
+/** Comparisons and `in` checks use a string as a key, not as visible text. */
+const NON_RENDERING_OPERATORS = new Set([
+	ts.SyntaxKind.EqualsEqualsEqualsToken,
+	ts.SyntaxKind.EqualsEqualsToken,
+	ts.SyntaxKind.ExclamationEqualsEqualsToken,
+	ts.SyntaxKind.ExclamationEqualsToken,
+	ts.SyntaxKind.InKeyword,
+])
+
+function renderVerdict (parent, sourceFile) {
+	if (ts.isJsxAttribute(parent)) {
+		return isTranslatableJsxAttribute(parent, sourceFile)
+	}
+	if (ts.isBinaryExpression(parent) && NON_RENDERING_OPERATORS.has(parent.operatorToken.kind)) {
+		return false
+	}
+	if (ts.isJsxExpression(parent)) {
+		return ts.isJsxAttribute(parent.parent) ? isTranslatableJsxAttribute(parent.parent, sourceFile) : true
+	}
+	if (ts.isFunctionLike(parent) || ts.isVariableStatement(parent)) {
+		return false
+	}
+	return undefined
 }
 
 function isRenderedExpression (node, sourceFile) {
-	let parent = node.parent
-	while (parent && parent !== sourceFile) {
-		if (ts.isJsxAttribute(parent)) {
-			return isTranslatableJsxAttribute(parent, sourceFile)
-		}
-		if (
-			ts.isBinaryExpression(parent) &&
-			[
-				ts.SyntaxKind.EqualsEqualsEqualsToken,
-				ts.SyntaxKind.EqualsEqualsToken,
-				ts.SyntaxKind.ExclamationEqualsEqualsToken,
-				ts.SyntaxKind.ExclamationEqualsToken,
-				ts.SyntaxKind.InKeyword,
-			].includes(parent.operatorToken.kind)
-		) {
-			return false
-		}
-		if (ts.isJsxExpression(parent)) {
-			if (ts.isJsxAttribute(parent.parent)) {
-				return isTranslatableJsxAttribute(parent.parent, sourceFile)
-			}
-			return true
-		}
-		if (ts.isFunctionLike(parent) || ts.isVariableStatement(parent)) return false
-		parent = parent.parent
-	}
-	return false
+	return nearestVerdict(node, sourceFile, renderVerdict)
 }
 
 function normalized (value) {
-	return value.replace(/\s+/g, ' ').trim()
+	return value.replaceAll(/\s+/g, ' ').trim()
+}
+
+function isVisibleString (node, sourceFile) {
+	if (isRenderedExpression(node, sourceFile)) {
+		return true
+	}
+	const isTranslatedAttribute =
+		ts.isJsxAttribute(node.parent) && isTranslatableJsxAttribute(node.parent, sourceFile)
+	return isTranslatedAttribute || hasSemanticContext(node, sourceFile)
 }
 
 async function extract (file) {
@@ -121,7 +148,9 @@ async function extract (file) {
 
 	function add (value, node) {
 		const message = normalized(value)
-		if (!message || !/[A-Za-z\u00c4\u00d6\u00dc\u00e4\u00f6\u00fc\u00df]/.test(message)) return
+		if (!message || !/[A-Za-z\u00c4\u00d6\u00dc\u00e4\u00f6\u00fc\u00df]/.test(message)) {
+			return
+		}
 		candidates.push({
 			file,
 			line: sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1,
@@ -133,18 +162,14 @@ async function extract (file) {
 		if (ts.isJsxText(node)) {
 			add(node.text, node)
 		} else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-			const isTranslatedAttribute =
-				ts.isJsxAttribute(node.parent) && isTranslatableJsxAttribute(node.parent, sourceFile)
-			if (
-				isRenderedExpression(node, sourceFile) ||
-				isTranslatedAttribute ||
-				hasSemanticContext(node, sourceFile)
-			) {
+			if (isVisibleString(node, sourceFile)) {
 				add(node.text, node)
 			}
 		} else if (ts.isTemplateExpression(node) && hasSemanticContext(node, sourceFile)) {
 			add(node.head.text, node)
-			for (const span of node.templateSpans) add(span.literal.text, span.literal)
+			for (const span of node.templateSpans) {
+				add(span.literal.text, span.literal)
+			}
 		}
 		ts.forEachChild(node, visit)
 	}
@@ -159,7 +184,9 @@ export async function extractTranslationCandidates (files) {
 	const candidates = []
 	for (const file of files) {
 		for (const candidate of await extract(file)) {
-			if (seen.has(candidate.message)) continue
+			if (seen.has(candidate.message)) {
+				continue
+			}
 			seen.add(candidate.message)
 			candidates.push(candidate)
 		}
@@ -169,7 +196,9 @@ export async function extractTranslationCandidates (files) {
 
 async function main () {
 	const files = process.argv.slice(2)
-	if (files.length === 0) throw new Error('Pass one or more TypeScript or TSX files')
+	if (files.length === 0) {
+		throw new Error('Pass one or more TypeScript or TSX files')
+	}
 
 	const candidates = await extractTranslationCandidates(files)
 	for (const candidate of candidates) {
@@ -178,4 +207,6 @@ async function main () {
 	console.error(`COUNT ${candidates.length}`)
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main()
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+	await main()
+}

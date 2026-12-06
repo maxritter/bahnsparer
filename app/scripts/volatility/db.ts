@@ -42,9 +42,13 @@ const INSERT_SQL = `INSERT INTO samples
 
 /** Open (or create) the database and bring its schema up to date. */
 export const openDb = (path: string = DB_PATH): DatabaseSync => {
-	if (path !== ':memory:' && !existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true })
+	if (path !== ':memory:' && !existsSync(DATA_DIR)) {
+		mkdirSync(DATA_DIR, { recursive: true })
+	}
 	const db = new DatabaseSync(path)
-	if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL')
+	if (path !== ':memory:') {
+		db.exec('PRAGMA journal_mode = WAL')
+	}
 	db.exec('PRAGMA synchronous = NORMAL')
 	db.exec(`CREATE TABLE IF NOT EXISTS samples (
 		id INTEGER PRIMARY KEY,
@@ -56,10 +60,16 @@ export const openDb = (path: string = DB_PATH): DatabaseSync => {
 	)`)
 	// Bring a database created by an earlier version up to the current shape.
 	const existing = new Set((db.prepare('PRAGMA table_info(samples)').all() as { name: string }[]).map(c => c.name))
-	for (const [name, decl] of COLUMNS) if (!existing.has(name)) db.exec(`ALTER TABLE samples ADD COLUMN ${name} ${decl}`)
+	for (const [name, decl] of COLUMNS) {
+		if (!existing.has(name)) {
+			db.exec(`ALTER TABLE samples ADD COLUMN ${name} ${decl}`)
+		}
+	}
 	// The old column was called `intervals`; keep both readable rather than
 	// rewriting history, and write to `buckets` from now on.
-	if (!existing.has('buckets')) db.exec('ALTER TABLE samples ADD COLUMN buckets TEXT')
+	if (!existing.has('buckets')) {
+		db.exec('ALTER TABLE samples ADD COLUMN buckets TEXT')
+	}
 	db.exec('CREATE INDEX IF NOT EXISTS idx_journey_filter_ts ON samples (origin, dest, travel_day, filter, ts_epoch)')
 	db.exec('CREATE INDEX IF NOT EXISTS idx_ts ON samples (ts_epoch)')
 	db.exec('CREATE TABLE IF NOT EXISTS stations (name TEXT PRIMARY KEY, id TEXT NOT NULL)')

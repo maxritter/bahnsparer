@@ -5,8 +5,8 @@ VERSION=${1:-}
 BUILD_NUMBER=${2:-}
 OUTPUT_DIRECTORY=${3:-}
 if [[ ! "$VERSION" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || \
-   [[ ! "$BUILD_NUMBER" =~ '^[1-9][0-9]*$' ]] || \
-   [[ -z "$OUTPUT_DIRECTORY" ]]; then
+	[[ ! "$BUILD_NUMBER" =~ '^[1-9][0-9]*$' ]] || \
+	[[ -z "$OUTPUT_DIRECTORY" ]]; then
 	print -u2 'usage: build-ios-release-local.zsh <version> <buildNumber> <outputDir>'
 	exit 2
 fi

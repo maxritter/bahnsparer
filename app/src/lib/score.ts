@@ -23,288 +23,25 @@
 // one reads the historical record instead.
 
 import type { DelayRecord, DelayTable, Lateness } from './delay-table.js'
+import {
+	createArrivalWindowModel, createLiveArrivalModel,
+	type ArrivalWindowModel, type LiveArrivalModel, type RawArrivalWindowArtifact, type RawLiveArrivalModel,
+} from './score-arrival-models.js'
+import { destinationLateness, minutesBetween, notableCancellations } from './score-destination.js'
+import { applySubModel, createScoreModel, type RawScoreModel, type ScoreModel } from './score-model.js'
+import { weekendFlag } from './score-trees.js'
 import type { Connection, Leg } from './types.js'
 
-interface CalibrationCorrection {
-	scale: number
-	offset: number
-}
-
-/** The original linear model. Kept as a readable fallback for older artifacts. */
-export interface LinearSubModel {
-	algorithm?: 'linear'
-	features: string[]
-	weights: number[]
-	intercept: number
-	/**
-	 * A monotone rescaling of this sub-model's output, or null for none.
-	 *
-	 * `sigmoid(scale * logit(p) + offset)`, fitted on a summer the base model
-	 * never saw. Its absence is meaningful for older artifacts: no correction
-	 * is applied instead of silently inventing a neutral one.
-	 */
-	correction: CalibrationCorrection | null
-}
-
-/** A leaf value, or `[feature index, threshold, left, right]`. */
-export type TreeNode = number | [number, number, TreeNode, TreeNode]
-
-/** The compact histogram-gradient model selected by the held-out benchmark. */
-export interface TreeSubModel {
-	algorithm: 'hist-gradient'
-	features: string[]
-	baseline: number
-	trees: TreeNode[]
-	correction: CalibrationCorrection | null
-}
-
-export type SubModel = LinearSubModel | TreeSubModel
-
-const SCORE_FEATURES = new Set([
-	'feederArrivalPunctual', 'feederArrivalP90', 'feederCancelled',
-	'connectorDeparturePunctual', 'connectorCancelled', 'plannedGap',
-	'slackAgainstFeederP90', 'logSlack', 'hourOfDay', 'isWeekend',
-	'arrivalPunctual', 'arrivalP90', 'cancelled',
-])
-
-const ARRIVAL_WINDOW_FEATURES = new Set([
-	'arrivalPunctual', 'arrivalP90', 'cancelled', 'hourOfDay', 'isWeekend',
-	'arrivalMedian', 'plannedDuration',
-])
-
-const LIVE_ARRIVAL_FEATURES = new Set([
-	'forecastDelay', 'minutesUntilScheduledArrival', 'plannedElapsed',
-	'destinationStopIndex', 'arrivalHour', 'isWeekend', 'isRegional',
-])
-
-const assertKnownFeatures = (
-	features: string[], supported: Set<string>, artifact: string,
-): void => {
-	const unknown = features.filter(feature => !supported.has(feature))
-	if (unknown.length > 0) throw new Error(`${artifact} uses unknown features: ${unknown.join(', ')}`)
-}
-
-export interface ScoreModel {
-	/** How many minutes a change is assumed to need on the day. */
-	minTransferMinutes: number
-	transfer: SubModel
-	arrival: SubModel
-	/** The model's historical fitting window, which the UI has to be able to state. */
-	window: { from: string, to: string }
-	heldOut: string[]
-	/** Points, from the held-out calibration. What "82 means 82" rests on. */
-	calibrationError: number
-	spread: number
-}
-
-interface ArrivalQuantileSubModel {
-	baseline: number
-	trees: TreeNode[]
-}
-
-/** Local quantile models for additional minutes at the destination. */
-export interface ArrivalWindowModel {
-	schemaVersion: 1 | 2
-	target: 'arrival-delay-minutes-given-not-cancelled'
-	population: string | null
-	features: string[]
-	p50: ArrivalQuantileSubModel
-	p90: ArrivalQuantileSubModel
-	p90OffsetMinutes: number
-	p90AtLeastP50: true
-}
-
-interface RawArrivalWindowModel {
-	schemaVersion: number
-	target: string
-	population?: string
-	merkmale: string[]
-	p50: { basis: number, baeume: TreeNode[] }
-	p90: { basis: number, baeume: TreeNode[] }
-	p90OffsetMinutes?: number
-	runtimeContract: { p90AtLeastP50?: boolean }
-}
-
-type RawArrivalWindowArtifact = RawArrivalWindowModel | { model: RawArrivalWindowModel }
-
-/** Validate and map the offline quantile artifact into the runtime contract. */
-export const createArrivalWindowModel = (artifact: RawArrivalWindowArtifact): ArrivalWindowModel => {
-	const raw = 'model' in artifact ? artifact.model : artifact
-	if ((raw.schemaVersion !== 1 && raw.schemaVersion !== 2)
-		|| raw.target !== 'arrival-delay-minutes-given-not-cancelled'
-		|| raw.runtimeContract.p90AtLeastP50 !== true
-		|| (raw.schemaVersion === 2 && (typeof raw.p90OffsetMinutes !== 'number'
-			|| !Number.isFinite(raw.p90OffsetMinutes)))) {
-		throw new Error('Arrival-window model has an unsupported runtime contract')
-	}
-	assertKnownFeatures(raw.merkmale, ARRIVAL_WINDOW_FEATURES, 'Arrival-window model')
-	return {
-		schemaVersion: raw.schemaVersion,
-		target: 'arrival-delay-minutes-given-not-cancelled',
-		population: raw.population ?? null,
-		features: raw.merkmale,
-		p50: { baseline: raw.p50.basis, trees: raw.p50.baeume },
-		p90: { baseline: raw.p90.basis, trees: raw.p90.baeume },
-		p90OffsetMinutes: raw.p90OffsetMinutes ?? 0,
-		p90AtLeastP50: true,
-	}
-}
-
-/** A local uncertainty model around DB's current destination prognosis. */
-export interface LiveArrivalModel {
-	target: 'arrival-delay-minutes-from-live-db-forecast'
-	features: string[]
-	horizons: number[]
-	p50: ArrivalQuantileSubModel
-	p90: ArrivalQuantileSubModel
-	p90OffsetMinutes: number
-	p90AtLeastP50: true
-	dbForecastRemainsPrimary: true
-}
-
-interface RawLiveArrivalModel {
-	schemaVersion: number
-	target: string
-	merkmale: string[]
-	horizons: number[]
-	p50: { basis: number, baeume: TreeNode[] }
-	p90: { basis: number, baeume: TreeNode[] }
-	p90OffsetMinutes: number
-	runtimeContract: {
-		p90AtLeastP50?: boolean
-		dbForecastRemainsPrimary?: boolean
-	}
-}
-
-export interface LiveArrivalInput {
-	forecastDelay: number
-	minutesUntilScheduledArrival: number
-	plannedElapsed: number
-	destinationStopIndex: number
-	arrivalHour: number
-	isWeekend: number
-	isRegional: number
-}
-
-export interface LiveArrivalWindow {
-	p50DelayMinutes: number
-	p90DelayMinutes: number
-}
-
-/** Validate the fail-safe contract before a forecast artifact can affect UI. */
-export const createLiveArrivalModel = (raw: RawLiveArrivalModel): LiveArrivalModel => {
-	if (raw.schemaVersion !== 1
-		|| raw.target !== 'arrival-delay-minutes-from-live-db-forecast'
-		|| raw.runtimeContract.p90AtLeastP50 !== true
-		|| raw.runtimeContract.dbForecastRemainsPrimary !== true
-		|| !Number.isFinite(raw.p90OffsetMinutes)
-		|| !Array.isArray(raw.horizons) || raw.horizons.length === 0
-		|| raw.horizons.some(horizon => !Number.isFinite(horizon))) {
-		throw new Error('Live-arrival model has an unsupported runtime contract')
-	}
-	assertKnownFeatures(raw.merkmale, LIVE_ARRIVAL_FEATURES, 'Live-arrival model')
-	return {
-		target: 'arrival-delay-minutes-from-live-db-forecast',
-		features: raw.merkmale,
-		horizons: [...raw.horizons].sort((left, right) => left - right),
-		p50: { baseline: raw.p50.basis, trees: raw.p50.baeume },
-		p90: { baseline: raw.p90.basis, trees: raw.p90.baeume },
-		p90OffsetMinutes: raw.p90OffsetMinutes,
-		p90AtLeastP50: true,
-		dbForecastRemainsPrimary: true,
-	}
-}
-
-/** Predict only inside the measured horizon; unknown remains unknown. */
-export const liveArrivalWindow = (
-	model: LiveArrivalModel, input: LiveArrivalInput,
-): LiveArrivalWindow | null => {
-	const minimum = model.horizons[0]
-	const maximum = model.horizons[model.horizons.length - 1]
-	if (minimum === undefined || maximum === undefined
-		|| input.minutesUntilScheduledArrival < minimum
-		|| input.minutesUntilScheduledArrival > maximum) return null
-	const values: Record<string, number> = { ...input }
-	const features = model.features.map(feature => {
-		const value = values[feature]
-		if (value === undefined || !Number.isFinite(value)) {
-			throw new Error(`Live-arrival feature has no runtime value: ${feature}`)
-		}
-		return value
-	})
-	const p50 = quantileValue(model.p50, features)
-	const p90 = Math.max(
-		p50,
-		quantileValue(model.p90, features) + model.p90OffsetMinutes,
-	)
-	return {
-		p50DelayMinutes: Math.round(p50),
-		p90DelayMinutes: Math.round(p90),
-	}
-}
-
-/** The shape `scripts/fit-verbindungs-score.py` writes. German keys are its keys. */
-export interface RawScoreModel {
-	von: string
-	bis: string
-	zurueckgehalten: string[]
-	mindestUmstiegMinuten: number
-	umstieg: RawSubModel
-	ankunft: RawSubModel
-	korrektur?: {
-		umstieg: { skalierung: number, verschiebung: number }
-		ankunft: { skalierung: number, verschiebung: number }
-	}
-	kalibrierungsfehler: number
-	spreizung: number
-}
-
-interface RawLinearSubModel {
-	verfahren?: 'logistisch'
-	merkmale: string[]
-	gewichte: number[]
-	achsenabschnitt: number
-}
-
-interface RawTreeSubModel {
-	verfahren: 'hist-gradient'
-	merkmale: string[]
-	basis: number
-	baeume: TreeNode[]
-}
-
-type RawSubModel = RawLinearSubModel | RawTreeSubModel
-
-const subModel = (
-	raw: RawSubModel, correction: CalibrationCorrection | null,
-): SubModel => raw.verfahren === 'hist-gradient'
-	? {
-		algorithm: 'hist-gradient', features: raw.merkmale,
-		baseline: raw.basis, trees: raw.baeume, correction,
-	}
-	: {
-		algorithm: 'linear', features: raw.merkmale,
-		weights: raw.gewichte, intercept: raw.achsenabschnitt, correction,
-	}
-
-export const createScoreModel = (raw: RawScoreModel): ScoreModel => {
-	assertKnownFeatures(raw.umstieg.merkmale, SCORE_FEATURES, 'Transfer score model')
-	assertKnownFeatures(raw.ankunft.merkmale, SCORE_FEATURES, 'Arrival score model')
-	return {
-		minTransferMinutes: raw.mindestUmstiegMinuten,
-		transfer: subModel(raw.umstieg, raw.korrektur
-			? { scale: raw.korrektur.umstieg.skalierung, offset: raw.korrektur.umstieg.verschiebung }
-			: null),
-		arrival: subModel(raw.ankunft, raw.korrektur
-			? { scale: raw.korrektur.ankunft.skalierung, offset: raw.korrektur.ankunft.verschiebung }
-			: null),
-		window: { from: raw.von, to: raw.bis },
-		heldOut: raw.zurueckgehalten,
-		calibrationError: raw.kalibrierungsfehler,
-		spread: raw.spreizung,
-	}
-}
-
+export {
+	createArrivalWindowModel, createLiveArrivalModel, liveArrivalWindow,
+	type ArrivalWindowModel, type LiveArrivalInput, type LiveArrivalModel, type LiveArrivalWindow,
+} from './score-arrival-models.js'
+export {
+	createScoreModel,
+	type LinearSubModel, type RawScoreModel, type ScoreModel, type SubModel, type TreeSubModel,
+} from './score-model.js'
+export { NOTABLE_CANCELLATION_PERCENT } from './score-destination.js'
+export type { TreeNode } from './score-trees.js'
 
 export interface ReliabilityPart {
 	label: string
@@ -381,45 +118,6 @@ export interface ConnectionScore {
 	cancellations: Array<{ line: string, percent: number }>
 }
 
-/** Cancellation rates are stated from this share upward - see `cancellations`. */
-export const NOTABLE_CANCELLATION_PERCENT = 17
-
-const logistic = (value: number): number => 1 / (1 + Math.exp(-value))
-
-const minutesBetween = (from: string, to: string): number =>
-	(new Date(to).getTime() - new Date(from).getTime()) / 60_000
-
-const treeValue = (root: TreeNode, features: number[]): number => {
-	let node = root
-	while (Array.isArray(node)) {
-		const [feature, threshold, left, right] = node
-		node = (features[feature] ?? 0) <= threshold ? left : right
-	}
-	return node
-}
-
-const quantileValue = (
-	model: ArrivalQuantileSubModel, features: number[],
-): number => model.baseline + model.trees.reduce<number>(
-	(sum, tree) => sum + treeValue(tree, features), 0,
-)
-
-const apply = (model: SubModel, values: Record<string, number>): number => {
-	const features = model.features.map(feature => values[feature] ?? 0)
-	const total = model.algorithm === 'hist-gradient'
-		? model.baseline + model.trees.reduce<number>(
-			(sum, tree) => sum + treeValue(tree, features), 0)
-		: model.intercept + features.reduce(
-			(sum, value, index) => sum + (model.weights[index] ?? 0) * value, 0)
-	// The correction is applied in LOGIT space, which is where it was fitted, so
-	// this is the same arithmetic the Python side did rather than a re-derivation
-	// of it. No correction means none is applied - see `SubModel.correction`.
-	if (model.correction) {
-		return logistic(model.correction.scale * total + model.correction.offset)
-	}
-	return logistic(total)
-}
-
 /** DB's own products for a rail-replacement service, which has no delay record. */
 const REPLACEMENT_PRODUCTS = new Set(['BUS', 'FERNBUS', 'ERSATZVERKEHR'])
 
@@ -449,7 +147,7 @@ const transferHoldProbability = (
 ): number => {
 	const slack = gapMinutes - model.minTransferMinutes
 	const departure = new Date(departureIso)
-	return apply(model.transfer, {
+	return applySubModel(model.transfer, {
 		feederArrivalPunctual: feeder.arrivalPunctualPercent,
 		feederArrivalP90: feeder.arrivalP90Minutes,
 		feederCancelled: feeder.cancelledPercent,
@@ -459,8 +157,23 @@ const transferHoldProbability = (
 		slackAgainstFeederP90: slack - feeder.arrivalP90Minutes,
 		logSlack: Math.log1p(Math.max(0, slack)),
 		hourOfDay: departure.getHours(),
-		isWeekend: departure.getDay() === 0 || departure.getDay() === 6 ? 1 : 0,
-	})
+		isWeekend: weekendFlag(departure),
+	}, departure.getMonth() + 1)
+}
+
+/** Each item paired with the one after it, in order. */
+const consecutivePairs = <T>(items: T[]): Array<[T, T]> => {
+	const [first, ...rest] = items
+	if (first === undefined) {
+		return []
+	}
+	const pairs: Array<[T, T]> = []
+	let previous: T = first
+	for (const item of rest) {
+		pairs.push([previous, item])
+		previous = item
+	}
+	return pairs
 }
 
 /**
@@ -478,76 +191,55 @@ export const legTransferProbabilities = (
 	legs: Leg[], table: DelayTable, model: ScoreModel,
 ): Array<number | null> => {
 	const trains = legs.filter(one => one.product !== 'WALK')
-	const out: Array<number | null> = []
-	for (let index = 1; index < trains.length; index++) {
-		const previous = trains[index - 1]
-		const leg = trains[index]
+	return consecutivePairs(trains).map(([previous, leg]) => {
 		const feeder = table.lookup(previous, 'to')
 		const connector = table.lookup(leg, 'from')
-		out.push(feeder && connector
+		return feeder && connector
 			? transferHoldProbability(
 				feeder, connector, minutesBetween(previous.arrival, leg.departure),
 				leg.departure, model,
 			)
-			: null)
-	}
-	return out
+			: null
+	})
 }
 
 const clamp = (value: number, low = 0, high = 100): number =>
 	Math.max(low, Math.min(high, value))
 
-const reliabilityOf = (
-	connection: Connection, table: DelayTable, model: ScoreModel,
-	arrivalWindowModel?: ArrivalWindowModel,
-): ConnectionScore => {
-	const legs = ridden(connection)
-	const empty: ConnectionScore = {
-		reliability: null, uncovered: [], basis: null, observations: null, parts: [],
-		lateness: null, arrivalP90Minutes: null, cancellations: [],
-	}
-	if (!legs.length) return empty
+/** How a leg is named when the score cannot include it. */
+const nameOf = (leg: Leg): string =>
+	REPLACEMENT_PRODUCTS.has(leg.product) ? `Ersatzverkehr (${leg.line})` : leg.line
 
-	const cancellations: ConnectionScore['cancellations'] = []
-	for (const one of legs) {
-		const exactRates = [table.lookup(one, 'from'), table.lookup(one, 'to')]
-			.filter((record): record is DelayRecord => record?.basis === 'train')
-			.map(record => record.cancelledPercent)
-		const percent = exactRates.length > 0 ? Math.max(...exactRates) : 0
-		if (percent >= NOTABLE_CANCELLATION_PERCENT
-			&& !cancellations.some(existing => existing.line === one.line)) {
-			cancellations.push({ line: one.line, percent })
-		}
-	}
+/** The measured parts of one journey, their combined probability and the legs left out. */
+interface ScoredParts {
+	parts: ReliabilityPart[]
+	uncovered: string[]
+	probability: number
+}
 
-	/** How a leg is named when the score cannot include it. */
-	const nameOf = (leg: Leg): string =>
-		REPLACEMENT_PRODUCTS.has(leg.product) ? `Ersatzverkehr (${leg.line})` : leg.line
-
-	const parts: ReliabilityPart[] = []
-	const uncovered: string[] = []
-	let probability = 1
-
+const scoreTransfers = (legs: Leg[], table: DelayTable, model: ScoreModel, scored: ScoredParts): void => {
 	// Each change is scored only when BOTH its trains have a record. One leg we
 	// cannot measure removes that change and its neighbours' contribution from
 	// the figure - it does not remove the figure. A journey is Muenchen to
 	// Berlin plus a replacement bus for one stretch; the Muenchen-to-Berlin part
 	// is still the part the traveller is choosing between.
-	for (const [index, leg] of legs.entries()) {
-		if (index === 0) continue
-		const previous = legs[index - 1]
+	for (const [previous, leg] of consecutivePairs(legs)) {
 		const feeder = table.lookup(previous, 'to')
 		const connector = table.lookup(leg, 'from')
+		if (!feeder) {
+			scored.uncovered.push(nameOf(previous))
+		}
+		if (!connector) {
+			scored.uncovered.push(nameOf(leg))
+		}
 		if (!feeder || !connector) {
-			if (!feeder) uncovered.push(nameOf(previous))
-			if (!connector) uncovered.push(nameOf(leg))
 			continue
 		}
 
 		const gap = minutesBetween(previous.arrival, leg.departure)
 		const held = transferHoldProbability(feeder, connector, gap, leg.departure, model)
-		probability *= held
-		parts.push({
+		scored.probability *= held
+		scored.parts.push({
 			label: `Umstieg in ${leg.from}, ${Math.round(gap)} min`,
 			probability: held,
 			observations: Math.min(feeder.observations, connector.observations),
@@ -555,10 +247,26 @@ const reliabilityOf = (
 			minutes: Math.round(gap),
 		})
 	}
+}
 
-	const last = legs[legs.length - 1]
-	const destination = table.lookup(last, 'to')
+interface ArrivalAnchor {
+	/** The last ridden leg whose arrival has a record, with that record. */
+	anchor: { leg: Leg, record: DelayRecord } | null
+	/** The legs after the anchor - every leg when none has a record. */
+	tail: Leg[]
+}
 
+const arrivalAnchor = (legs: Leg[], table: DelayTable): ArrivalAnchor => {
+	for (const [index, leg] of [...legs.entries()].reverse()) {
+		const record = table.lookup(leg, 'to')
+		if (record) {
+			return { anchor: { leg, record }, tail: legs.slice(index + 1) }
+		}
+	}
+	return { anchor: null, tail: legs }
+}
+
+const scoreArrival = (legs: Leg[], table: DelayTable, model: ScoreModel, scored: ScoredParts): void => {
 	// The arrival term is read at the destination - and when the last legs have
 	// no record anywhere (the S-Bahn or bus to the door behind a Mindelheim ->
 	// Berlin ICE), at the last train that has one. Those tail legs are named as
@@ -566,91 +274,79 @@ const reliabilityOf = (
 	// and dropping it for the sake of an unlisted S-Bahn made the whole journey
 	// "nicht bewertbar" (2026-09-06). The destination's own lateness figures
 	// below do NOT move: they are a statement about the destination.
-	let anchorIndex = legs.length - 1
-	while (anchorIndex >= 0 && !table.lookup(legs[anchorIndex], 'to')) anchorIndex--
-	for (const tail of legs.slice(anchorIndex + 1)) {
-		if (!uncovered.includes(nameOf(tail))) uncovered.push(nameOf(tail))
-	}
-	if (anchorIndex >= 0) {
-		const anchor = legs[anchorIndex]
-		const arrivalRecord = table.lookup(anchor, 'to') as DelayRecord
-		const arrivalTime = new Date(anchor.arrival)
-		const onTime = apply(model.arrival, {
-			arrivalPunctual: arrivalRecord.arrivalPunctualPercent,
-			arrivalP90: arrivalRecord.arrivalP90Minutes,
-			cancelled: arrivalRecord.cancelledPercent,
-			hourOfDay: arrivalTime.getHours(),
-			isWeekend: arrivalTime.getDay() === 0 || arrivalTime.getDay() === 6 ? 1 : 0,
-		})
-		probability *= onTime
-		parts.push({
-			label: `Ankunft in ${anchor.to}`,
-			probability: onTime,
-			observations: arrivalRecord.observations,
-			basis: arrivalRecord.basis,
-			minutes: null,
-		})
-	}
-
-	// Lateness is read at the destination and is INDEPENDENT of the score above:
-	// a journey whose changes cannot be measured still has a known arrival, so a
-	// null reliability does not blank the minutes figure. The two are separate
-	// answers to separate questions and fail separately.
-	let lateness = table.lateness(last, 'to')
-
-	// The window guard and the spread line are both stated on the interface.
-	let arrivalP90Minutes = destination !== null && lateness !== null
-		&& lateness.window === 'season'
-		&& destination.arrivalP90Minutes - destination.arrivalMedianMinutes >= table.punctualUnderMinutes
-		? destination.arrivalP90Minutes
-		: null
-	if (arrivalWindowModel && destination && lateness?.window === 'season') {
-		const arrival = new Date(last.arrival)
-		const values: Record<string, number> = {
-			arrivalPunctual: destination.arrivalPunctualPercent,
-			arrivalP90: destination.arrivalP90Minutes,
-			cancelled: destination.cancelledPercent,
-			hourOfDay: arrival.getHours(),
-			isWeekend: arrival.getDay() === 0 || arrival.getDay() === 6 ? 1 : 0,
-			arrivalMedian: destination.arrivalMedianMinutes,
-			plannedDuration: minutesBetween(last.departure, last.arrival),
+	const { anchor, tail } = arrivalAnchor(legs, table)
+	for (const leg of tail) {
+		if (!scored.uncovered.includes(nameOf(leg))) {
+			scored.uncovered.push(nameOf(leg))
 		}
-		const features = arrivalWindowModel.features.map(feature => {
-			const value = values[feature]
-			if (value === undefined) throw new Error(`Arrival-window feature has no runtime value: ${feature}`)
-			return value
-		})
-		const p50 = quantileValue(arrivalWindowModel.p50, features)
-		const p90 = Math.max(
-			p50,
-			quantileValue(arrivalWindowModel.p90, features)
-				+ arrivalWindowModel.p90OffsetMinutes,
-		)
-		lateness = { ...lateness, minutes: Math.round(p50) }
-		arrivalP90Minutes = p90 - p50 >= table.punctualUnderMinutes ? Math.round(p90) : null
 	}
+	if (!anchor) {
+		return
+	}
+	const { leg: anchorLeg, record: arrivalRecord } = anchor
+	const arrivalTime = new Date(anchorLeg.arrival)
+	const onTime = applySubModel(model.arrival, {
+		arrivalPunctual: arrivalRecord.arrivalPunctualPercent,
+		arrivalP90: arrivalRecord.arrivalP90Minutes,
+		cancelled: arrivalRecord.cancelledPercent,
+		hourOfDay: arrivalTime.getHours(),
+		isWeekend: weekendFlag(arrivalTime),
+	}, arrivalTime.getMonth() + 1)
+	scored.probability *= onTime
+	scored.parts.push({
+		label: `Ankunft in ${anchorLeg.to}`,
+		probability: onTime,
+		observations: arrivalRecord.observations,
+		basis: arrivalRecord.basis,
+		minutes: null,
+	})
+}
+
+const EMPTY_SCORE: ConnectionScore = {
+	reliability: null, uncovered: [], basis: null, observations: null, parts: [],
+	lateness: null, arrivalP90Minutes: null, cancellations: [],
+}
+
+const commonBasis = (parts: ReliabilityPart[]): ConnectionScore['basis'] => {
+	const bases = new Set(parts.map(part => part.basis))
+	const only = bases.size === 1 ? [...bases][0] : undefined
+	return only ?? 'mixed'
+}
+
+const reliabilityOf = (
+	connection: Connection, table: DelayTable, model: ScoreModel,
+	arrivalWindowModel?: ArrivalWindowModel,
+): ConnectionScore => {
+	const legs = ridden(connection)
+	const last = legs.at(-1)
+	if (!last) {
+		return { ...EMPTY_SCORE, uncovered: [], parts: [], cancellations: [] }
+	}
+
+	const cancellations = notableCancellations(legs, table)
+	const scored: ScoredParts = { parts: [], uncovered: [], probability: 1 }
+	scoreTransfers(legs, table, model, scored)
+	scoreArrival(legs, table, model, scored)
+	const { lateness, arrivalP90Minutes } = destinationLateness(last, table, arrivalWindowModel)
+	const uncovered = [...new Set(scored.uncovered)]
 
 	// Nothing measurable at all - a single unlisted leg, typically. Then the
 	// honest answer really is nothing, because there is no rest of the journey.
-	if (!parts.length) {
-		return { ...empty, uncovered: [...new Set(uncovered)], lateness, arrivalP90Minutes, cancellations }
+	if (!scored.parts.length) {
+		return { ...EMPTY_SCORE, parts: [], uncovered, lateness, arrivalP90Minutes, cancellations }
 	}
 
-	const bases = new Set(parts.map(part => part.basis))
 	return {
-		reliability: clamp(Math.round(probability * 100)),
-		uncovered: [...new Set(uncovered)],
-		basis: bases.size === 1 ? [...bases][0] : 'mixed',
-		observations: Math.min(...parts.map(part => part.observations)),
-		parts,
+		reliability: clamp(Math.round(scored.probability * 100)),
+		uncovered,
+		basis: commonBasis(scored.parts),
+		observations: Math.min(...scored.parts.map(part => part.observations)),
+		parts: scored.parts,
 		lateness,
 		arrivalP90Minutes,
 		cancellations,
 	}
 }
-
-
-
 
 /**
  * Both scores for one connection.

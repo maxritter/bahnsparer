@@ -28,7 +28,8 @@ import numpy as np
 
 SCRIPT = Path(__file__).with_name("fit-verbindungs-score.py")
 SPEC = importlib.util.spec_from_file_location("fit_verbindungs_score", SCRIPT)
-assert SPEC and SPEC.loader
+if SPEC is None or SPEC.loader is None:
+    raise ImportError(f"cannot load {SCRIPT}")
 FIT = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = FIT
 SPEC.loader.exec_module(FIT)

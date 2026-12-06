@@ -139,7 +139,7 @@ describe('date choosing', () => {
 		fireEvent.click(screen.getByRole('button', { name: /Hinfahrt ausw\u00e4hlen/ }))
 		fireEvent.click(screen.getByRole('button', { name: 'Dienstag, 8. September 2026' }))
 		fireEvent.click(screen.getByRole('button', { name: 'N\u00e4chster Monat' }))
-		fireEvent.click(screen.getByRole('button', { name: 'Heute', exact: true }))
+		fireEvent.click(screen.getByRole('button', { name: 'Heute' }))
 		expect(screen.getByRole('grid', { name: 'September 2026' })).toBeTruthy()
 		expect(screen.getByText(/Endtag w\u00e4hlen/)).toBeTruthy()
 		expect(onOutbound).not.toHaveBeenCalled()
@@ -151,7 +151,7 @@ describe('date choosing', () => {
 		const onOutbound = vi.fn()
 		renderWhen({ outbound: { kind: 'day', day: '2026-10-20' }, onOutbound })
 		fireEvent.click(screen.getByRole('button', { name: /Reisetag ausw\u00e4hlen/ }))
-		fireEvent.click(screen.getByRole('button', { name: 'Heute', exact: true }))
+		fireEvent.click(screen.getByRole('button', { name: 'Heute' }))
 		expect(screen.getByRole('grid', { name: 'September 2026' })).toBeTruthy()
 		expect(onOutbound).not.toHaveBeenCalled()
 		fireEvent.click(screen.getByRole('button', { name: 'Schlie\u00dfen' }))
@@ -165,7 +165,7 @@ describe('date choosing', () => {
 			inbound: { kind: 'day', day: '2026-09-17' },
 		})
 		fireEvent.click(screen.getByRole('button', { name: /Reisetag R\u00fcckfahrt ausw\u00e4hlen/ }))
-		const today = screen.getByRole('button', { name: 'Heute', exact: true }) as HTMLButtonElement
+		const today = screen.getByRole('button', { name: 'Heute' }) as HTMLButtonElement
 		expect(today.disabled).toBe(true)
 		expect(document.getElementById(today.getAttribute('aria-describedby')!)?.textContent)
 			.toBe('Heute liegt vor dem fr\u00fchesten Reisetag.')

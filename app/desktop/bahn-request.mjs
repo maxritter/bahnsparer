@@ -15,7 +15,9 @@ const dbAgent = new Agent({
 export const isDbOfferUrl = rawUrl => {
 	try {
 		const url = new URL(rawUrl)
-		if (url.protocol !== 'https:') return false
+		if (url.protocol !== 'https:') {
+			return false
+		}
 		return (
 			url.hostname === 'app.services-bahn.de' && url.pathname.startsWith('/mob/angebote/')
 		) || (
@@ -29,12 +31,14 @@ export const isDbOfferUrl = rawUrl => {
 
 export const requestDbOffer = async (request, timeoutMs) => {
 	const headers = new Headers(request.headers)
-	if (!headers.has('User-Agent')) headers.set('User-Agent', 'Bahnsparer')
+	if (!headers.has('User-Agent')) {
+		headers.set('User-Agent', 'Bahnsparer')
+	}
 	const response = await fetch(request.url, {
 		method: request.method,
 		headers,
-		body: request.method !== 'GET' && request.method !== 'HEAD' && request.body !== null
-			? request.body : undefined,
+		body: request.method === 'GET' || request.method === 'HEAD' || request.body === null
+			? undefined : request.body,
 		redirect: 'error',
 		signal: AbortSignal.timeout(timeoutMs),
 		agent: dbAgent,

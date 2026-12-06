@@ -48,10 +48,17 @@ export interface PairOptions {
 	inboundDay?: string
 }
 
-const pricedDays = (cells: CalendarCell[]): Array<{ isoDay: string, price: number }> => {
-	const days: Array<{ isoDay: string, price: number }> = []
+interface PricedDay {
+	isoDay: string
+	price: number
+}
+
+const pricedDays = (cells: CalendarCell[]): PricedDay[] => {
+	const days: PricedDay[] = []
 	for (const cell of cells) {
-		if (cell.past || typeof cell.price !== 'number') continue
+		if (cell.past || typeof cell.price !== 'number') {
+			continue
+		}
 		days.push({ isoDay: cell.isoDay, price: cell.price })
 	}
 	return days
@@ -72,33 +79,43 @@ export const bestTripPairs = (
 
 	const departures = pricedDays(outbound).filter(onDay(outboundDay))
 	const returns = pricedDays(inbound).filter(onDay(inboundDay))
-	if (departures.length === 0 || returns.length === 0) return []
+	if (departures.length === 0 || returns.length === 0) {
+		return []
+	}
 
 	const best: TripPair[] = []
 	for (const out of departures) {
-		let match: TripPair | null = null
-		for (const back of returns) {
-			const nights = daysBetween(out.isoDay, back.isoDay)
-			// Coming back before leaving is never a trip.
-			if (nights < 0) continue
-			const total = out.price + back.price
-			if (match === null || total < match.total) {
-				match = {
-					outboundDay: out.isoDay,
-					inboundDay: back.isoDay,
-					outboundPrice: out.price,
-					inboundPrice: back.price,
-					total,
-					nights,
-				}
-			}
+		const match = cheapestReturnFor(out, returns)
+		if (match) {
+			best.push(match)
 		}
-		if (match) best.push(match)
 	}
 
-	const ranked = best
-		.sort((a, b) => (a.total - b.total) || a.outboundDay.localeCompare(b.outboundDay))
-	return limit === undefined ? ranked : ranked.slice(0, Math.max(1, limit))
+	best.sort((a, b) => (a.total - b.total) || a.outboundDay.localeCompare(b.outboundDay))
+	return limit === undefined ? best : best.slice(0, Math.max(1, limit))
+}
+
+const cheapestReturnFor = (out: PricedDay, returns: PricedDay[]): TripPair | null => {
+	let match: TripPair | null = null
+	for (const back of returns) {
+		const nights = daysBetween(out.isoDay, back.isoDay)
+		// Coming back before leaving is never a trip.
+		if (nights < 0) {
+			continue
+		}
+		const total = out.price + back.price
+		if (match === null || total < match.total) {
+			match = {
+				outboundDay: out.isoDay,
+				inboundDay: back.isoDay,
+				outboundPrice: out.price,
+				inboundPrice: back.price,
+				total,
+				nights,
+			}
+		}
+	}
+	return match
 }
 
 /**
@@ -110,7 +127,9 @@ export const bestTripPairs = (
 export const naiveTotal = (outbound: CalendarCell[], inbound: CalendarCell[]): number | null => {
 	const outs = pricedDays(outbound)
 	const backs = pricedDays(inbound)
-	if (outs.length === 0 || backs.length === 0) return null
+	if (outs.length === 0 || backs.length === 0) {
+		return null
+	}
 	const cheapestOut = Math.min(...outs.map(day => day.price))
 	const cheapestBack = Math.min(...backs.map(day => day.price))
 	return cheapestOut + cheapestBack

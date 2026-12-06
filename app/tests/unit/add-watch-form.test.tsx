@@ -17,6 +17,7 @@ const api = (): DbApi => ({
 	bestPriceForDay: vi.fn(),
 	journeysAt: vi.fn(),
 	fareLadder: vi.fn(),
+	journeyFromShare: vi.fn(),
 })
 
 const vendo = (): VendoApi => ({ locations: vi.fn(async () => []) } as unknown as VendoApi)
@@ -44,7 +45,7 @@ describe('AddWatchForm', () => {
 			maxTransfers: 0,
 			travellers: [{ type: 'SENIOR' as const, bahncard: 'BC25_1' as const }],
 		}
-		const link = roundTripShopLink(KOELN, HAMBURG, day, returnDay, importedOptions)
+		const link = roundTripShopLink({ origin: KOELN, destination: HAMBURG }, day, returnDay, importedOptions)
 		render(
 			<AddWatchForm
 				api={api()}

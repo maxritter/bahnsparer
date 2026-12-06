@@ -26,7 +26,9 @@ export const supportsICloudSync = (): boolean =>
 	Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios'
 
 const requireIOS = (): void => {
-	if (!supportsICloudSync()) throw new Error('iCloud sync is only available in the iOS app')
+	if (!supportsICloudSync()) {
+		throw new Error('iCloud sync is only available in the iOS app')
+	}
 }
 
 const recordsResult = (result: ICloudRecordsResult): ICloudRecordsResult => ({

@@ -69,7 +69,9 @@ const operatorOf = (availability = availabilityBody()): {
 		if (request.url === EUROPEAN_SLEEPER_AVAILABILITY_ENDPOINT) return response(200, availability)
 		return { status: 404, body: '' }
 	})
-	const resolveExactBooking: EuropeanSleeperOperatorOptions['resolveExactBooking'] = vi.fn(async context => ({
+	const resolveExactBooking: EuropeanSleeperOperatorOptions['resolveExactBooking'] = vi.fn<
+		NonNullable<EuropeanSleeperOperatorOptions['resolveExactBooking']>
+	>(async context => ({
 		href: createAutomatedSellerBookingLink(
 			'european-sleeper', context.request, 'seat-second-class:easy-night',
 			'Easy Night Seat', '01'.repeat(32),

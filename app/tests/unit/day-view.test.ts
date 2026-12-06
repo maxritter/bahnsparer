@@ -22,7 +22,7 @@ describe('day comparison', () => {
 	})
 	it('asks only the five missing weekend days when extending October', () => {
 		const end = { ...range, until: '2026-10-31' }
-		expect(missingComparisonDays(loaded(), end, [5, 6], '2026-09-11')).toEqual([
+		expect(missingComparisonDays(loaded(), end, [5, 6], { today: '2026-09-11' })).toEqual([
 			'2026-10-17', '2026-10-18', '2026-10-24', '2026-10-25', '2026-10-31',
 		])
 	})
@@ -32,11 +32,11 @@ describe('day comparison', () => {
 			{ isoDay: '2026-10-02', past: false, failed: true },
 			{ isoDay: '2026-10-03', past: false },
 		]
-		expect(missingComparisonDays(cells, { ...range, until: '2026-10-03' }, [0, 1, 2, 3, 4, 5, 6], '2026-09-11'))
+		expect(missingComparisonDays(cells, { ...range, until: '2026-10-03' }, [0, 1, 2, 3, 4, 5, 6], { today: '2026-09-11' }))
 			.toEqual(['2026-10-02', '2026-10-03'])
 	})
 	it('honours today, return-day floor and sale horizon', () => {
-		expect(missingComparisonDays([], range, [0, 1, 2, 3, 4, 5, 6], '2026-10-07', '2026-10-09', '2026-10-08'))
+		expect(missingComparisonDays([], range, [0, 1, 2, 3, 4, 5, 6], { today: '2026-10-07', horizon: '2026-10-09', minDay: '2026-10-08' }))
 			.toEqual(['2026-10-08', '2026-10-09'])
 	})
 	it('never exposes more than 14 real calendar days, including a month boundary', () => {

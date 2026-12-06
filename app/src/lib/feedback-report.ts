@@ -1,7 +1,7 @@
 export const FEEDBACK_TO = 'mail@maxritter.net'
 
 const bounded = (value: string, max = 160): string =>
-	value.replace(/[\r\n]+/g, ' ').trim().slice(0, max) || 'unbekannt'
+	value.replaceAll(/[\r\n]+/g, ' ').trim().slice(0, max) || 'unbekannt'
 
 export interface FeedbackEnvironment {
 	version: string | null

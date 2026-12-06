@@ -14,44 +14,29 @@ import {
 } from '../../src/lib/types.js'
 import type { OperatorProvider, OperatorTrip } from '../../src/lib/operators.js'
 import type { ExistingTicket } from '../../src/lib/journeys.js'
+import {
+	makeConnection, makeDbApi, makeLeg, makeOperatorProvider, makeOperatorTrip,
+} from '../support/factories.js'
 
 /**
  * A complete Leg with every field defaulted, so a field added to the type does
  * not break every fixture that only cares about two of them.
  */
-const leg = (over: Partial<Leg> = {}): Leg => ({
-	line: 'ICE 1', product: 'ICE', category: 'ICE', number: '1',
+const leg = (over: Partial<Leg> = {}): Leg => makeLeg({
 	// German station ids by default: DB names every stop it returns, and a
 	// Deutschlandticket is only confirmed for a journey that stays in Germany.
 	from: 'A', to: 'B', fromExtId: '8000001', toExtId: '8000002',
 	departure: '', arrival: '',
-	fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
-	departureRealtime: null, arrivalRealtime: null,
-	direction: null, amenities: [], occupancy: null, cancelled: false,
 	...over,
 })
 
 const station = (name: string): Station => ({ id: `A=1@O=${name}@`, extId: name, name })
 
-const connection = (over: Partial<Connection> = {}): Connection => ({
-	departure: '2026-08-20T06:00:00Z',
-	arrival: '2026-08-20T10:00:00Z',
-	durationMs: 4 * 3600_000,
-	changes: 0,
-	price: 40,
-	refreshToken: 'ctx-1',
+const connection = (over: Partial<Connection> = {}): Connection => makeConnection({
 	legs: [leg({
 		from: 'A', to: 'B', departure: '2026-08-20T06:00:00Z',
 		arrival: '2026-08-20T10:00:00Z', fromPlatform: '4', toPlatform: '9', direction: 'B',
 	})],
-	stopovers: [],
-	occupancy: null,
-	departureRealtime: null,
-	arrivalRealtime: null,
-	disruption: null,
-	notices: [],
-	hasPartialPrice: false,
-	cancelled: false,
 	...over,
 })
 
@@ -62,12 +47,13 @@ const cell = (over: Partial<CalendarCell> = {}): CalendarCell =>
 	({ isoDay: '2026-08-20', past: false, price: 40, intervals: [interval([connection()])], ...over })
 
 const api = (over: Partial<DbApi> = {}): DbApi => ({
-	locations: vi.fn(),
-	bestPriceForDay: vi.fn(async () => ({
-		isoDay: '2026-08-20', messages: [], lastBookableDay: null, intervals: [interval([connection()])],
-	})),
-	journeysAt: vi.fn(async () => []),
-	fareLadder: vi.fn(async () => []),
+	...makeDbApi({
+		bestPriceForDay: vi.fn<DbApi['bestPriceForDay']>(async () => ({
+			isoDay: '2026-08-20', messages: [], lastBookableDay: null, intervals: [interval([connection()])],
+		})),
+		journeysAt: vi.fn<DbApi['journeysAt']>(async () => []),
+		fareLadder: vi.fn<DbApi['fareLadder']>(async () => []),
+	}),
 	...over,
 })
 
@@ -107,7 +93,6 @@ const pickerElement = (
 			compareFirstClass={props.compareFirstClass ?? false}
 			{...(props.alternative ? { alternative: props.alternative } : {})}
 			ownsDeutschlandTicket={false}
-			autoFareLadder={false}
 			selected={props.selected ?? null}
 			selectedTrip={props.selectedTrip ?? null}
 			watched={props.watched ?? false}
@@ -220,7 +205,7 @@ describe('existing-ticket mode', () => {
 
 describe('optional first-class comparison', () => {
 	/** A full first-class ticket, as recon reports one. */
-	const fullFirstClassLadder = (price: number) => vi.fn(async () => [{
+	const fullFirstClassLadder = (price: number) => vi.fn<DbApi['fareLadder']>(async () => [{
 		name: 'Super Sparpreis', firstClass: true, price, conditions: ['Zugbindung'],
 		partial: false, requiresSecondClassTicket: false, bahncardSaving: null, isBahnCardOffer: false,
 	}])
@@ -257,7 +242,7 @@ describe('optional first-class comparison', () => {
 			price: 48,
 			refreshToken: 'first-complete',
 		})
-		const bestPriceForDay = vi.fn(async (_from, _to, isoDay, options) => ({
+		const bestPriceForDay = vi.fn(async (_from, _to, isoDay, _options) => ({
 			isoDay,
 			messages: [],
 			lastBookableDay: null,
@@ -368,7 +353,16 @@ describe('optional first-class comparison', () => {
 
 		const heading = await screen.findByText('Nicht best\u00e4tigt')
 		const row = heading.closest('li') as HTMLElement
-		expect(await within(row).findByRole('button', { name: 'Erneut pr\u00fcfen' })).toBeTruthy()
+		const retry = await within(row).findByRole('button', { name: 'Erneut pr\u00fcfen' })
+		expect(retry).toBeTruthy()
+		// Settled, not still checking: the retry is live and the note names the
+		// unconfirmed total rather than a check in progress.
+		expect((retry as HTMLButtonElement).disabled).toBe(false)
+		expect(row.classList.contains('is-upgrade-only')).toBe(true)
+		expect(within(row).getByText(
+			'DB konnte nicht best\u00e4tigen, dass der angezeigte Betrag der Gesamtpreis ist.',
+		)).toBeTruthy()
+		expect(within(row).queryByText('Wird gepr\u00fcft')).toBeNull()
 		expect(within(row).queryByRole('button', { name: 'W\u00e4hlen' })).toBeNull()
 	})
 
@@ -901,10 +895,6 @@ describe('a first-class search', () => {
 		name: 'Super Sparpreis', firstClass: true, price: 12.9, conditions: ['Zugbindung'],
 		partial: false, requiresSecondClassTicket: false, bahncardSaving: null, isBahnCardOffer: false,
 	}]
-
-	const dayOf = (...connections: Connection[]) => vi.fn(async (_from, _to, isoDay) => ({
-		isoDay, messages: [], lastBookableDay: null, intervals: [interval(connections)],
-	}))
 
 	it('shows the complete first-class total instead of the supplement alone', async () => {
 		const fareLadder = vi.fn(async (_token, _departure, options) => options.firstClass
@@ -1567,7 +1557,7 @@ describe('a second station the traveller named', () => {
 			endpoints: { origin: ALTERNATIVE.origin, destination: ALTERNATIVE.destination },
 		}
 		let answer: ((value: Awaited<ReturnType<DbApi['bestPriceForDay']>>) => void) | null = null
-		const bestPriceForDay = vi.fn((_from: string, _to: string, isoDay: string) =>
+		const bestPriceForDay = vi.fn((_from: string, _to: string, _isoDay: string) =>
 			new Promise<Awaited<ReturnType<DbApi['bestPriceForDay']>>>(resolve => {
 				answer = resolve
 			}),
@@ -2732,20 +2722,19 @@ describe('the connection the day opens on', () => {
  * not a vague "andere Anbieter".
  */
 describe('competing operators under a sort they cannot answer', () => {
-	const flixTrip = {
+	const flixTrip = makeOperatorTrip({
 		id: 'flix-1', providerId: 'flixtrain', operator: 'FlixTrain',
 		departure: '2026-08-20T07:00:00Z', arrival: '2026-08-20T11:00:00Z',
 		durationMs: 4 * 3600_000, price: 10, changes: 0,
 		departureStation: 'Koeln Hbf', arrivalStation: 'Hamburg Hbf',
 		departureStopId: 'koeln', arrivalStopId: 'hamburg',
-	}
-	const provider = {
+	})
+	const provider = makeOperatorProvider({
 		id: 'flixtrain', name: 'FlixTrain',
-		serves: () => ({ providerId: 'flixtrain' }),
-		blocks: () => null,
-		day: vi.fn(async () => [flixTrip]),
-		bookingLink: () => ({ href: 'https://www.flixtrain.de/', precision: 'route-day' }),
-	}
+		day: vi.fn<OperatorProvider['day']>(async () => [flixTrip]),
+		bookingLink: vi.fn<OperatorProvider['bookingLink']>(
+			() => ({ href: 'https://www.flixtrain.de/', precision: 'route-day' })),
+	})
 
 	it('names the operator and the data the sort is missing', async () => {
 		await renderPicker(api(), {}, { operators: [provider] })
@@ -3008,7 +2997,7 @@ describe('fares DB delivers only on request', () => {
 
 	it('lists the unpriced train and prices it through recon', async () => {
 		let answer: (offers: Awaited<ReturnType<DbApi['fareLadder']>>) => void = () => {}
-		const fareLadder = vi.fn(() => new Promise<Awaited<ReturnType<DbApi['fareLadder']>>>(resolve => {
+		const fareLadder = vi.fn<DbApi['fareLadder']>(() => new Promise(resolve => {
 			answer = resolve
 		}))
 

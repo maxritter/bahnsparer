@@ -38,7 +38,7 @@ describe('day result controls', () => {
 		expect(screen.queryByRole('button', { name: 'Weitere Tage laden' })).toBeNull()
 		await user.click(screen.getByRole('button', { name: 'Ansicht und Reisetage: Kalender' }))
 		const sheet = screen.getByRole('dialog', { name: 'Ansicht' })
-		await user.click(within(sheet).getByRole('button', { name: 'Liste', exact: true }))
+		await user.click(within(sheet).getByRole('button', { name: 'Liste' }))
 		await user.click(within(sheet).getByRole('button', { name: 'Sa & So' }))
 		await user.click(within(sheet).getByRole('button', { name: '\u00dcbernehmen' }))
 		expect(container.querySelectorAll('.fare-list-row')).toHaveLength(4)
@@ -53,7 +53,7 @@ describe('day result controls', () => {
 		await user.click(screen.getByRole('button', { name: 'Ansicht und Reisetage: Kalender' }))
 		const sheet = screen.getByRole('dialog', { name: 'Ansicht' })
 		for (const day of ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']) {
-			await user.click(within(sheet).getByRole('button', { name: day, exact: true }))
+			await user.click(within(sheet).getByRole('button', { name: day }))
 		}
 		expect(within(sheet).getByRole('button', { name: '\u00dcbernehmen' }).hasAttribute('disabled')).toBe(true)
 		await user.click(within(sheet).getByRole('button', { name: 'Schlie\u00dfen' }))

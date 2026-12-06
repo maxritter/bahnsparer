@@ -1,121 +1,121 @@
 {
-  "$comment": [
-    "THE EXPERIMENT DEFINITION. Edit this file to change what is measured; the",
-    "engine in *.ts never needs touching. Every field is validated on load, because",
-    "the DB API accepts an unknown product code and prices something else rather",
-    "than rejecting it - a typo here would silently answer a different question.",
-    "",
-    "Request budget: requests per cycle = corridors x profiles x (horizons due this",
-    "cycle). Measured 2026-08-10/11 over 16 h at 216 requests per 15-min cycle:",
-    "18.248 samples, 99,2 % ok, zero 429s. Stay near that and the run is safe."
-  ],
+	"$comment": [
+		"THE EXPERIMENT DEFINITION. Edit this file to change what is measured; the",
+		"engine in *.ts never needs touching. Every field is validated on load, because",
+		"the DB API accepts an unknown product code and prices something else rather",
+		"than rejecting it - a typo here would silently answer a different question.",
+		"",
+		"Request budget: requests per cycle = corridors x profiles x (horizons due this",
+		"cycle). Measured 2026-08-10/11 over 16 h at 216 requests per 15-min cycle:",
+		"18.248 samples, 99,2 % ok, zero 429s. Stay near that and the run is safe."
+	],
 
-  "intervalMinutes": 15,
+	"intervalMinutes": 15,
 
-  "$comment_horizons": [
-    "Booking horizons in days, resolved ONCE against the anchor date stored in the",
-    "database, so travel dates are absolute and every cycle re-prices the same",
-    "journeys. everyNCycles spends the request budget where the movement is: short",
-    "notice is expensive and volatile, far-out dates are cheap and quiet.",
-    "Measured Muenchen -> Hamburg, ICE direct mid-day: 99,99 EUR at +7 d against",
-    "17,99 EUR at +56 d.",
-    "",
-    "The WEEKDAY each horizon lands on is deliberate, not incidental. Against the",
-    "2026-08-11 anchor (a Tuesday), round offsets put four of five travel dates on",
-    "a Tuesday - the cheapest and quietest travel day - which understated the whole",
-    "study. The odd offsets below cover Friday departures and Sunday returns, the",
-    "slots people pay peak prices for. If the anchor ever changes, RE-DERIVE these:",
-    "the day of the week matters more than the roundness of the number.",
-    "  +3 Fr   +5 So   +7 Di   +10 Fr   +14 Di   +26 So   +28 Di   +56 Di"
-  ],
-  "horizons": [
-    { "days": 3, "everyNCycles": 1 },
-    { "days": 5, "everyNCycles": 1 },
-    { "days": 7, "everyNCycles": 1 },
-    { "days": 10, "everyNCycles": 2 },
-    { "days": 14, "everyNCycles": 2 },
-    { "days": 26, "everyNCycles": 4 },
-    { "days": 28, "everyNCycles": 4 },
-    { "days": 56, "everyNCycles": 4 }
-  ],
+	"$comment_horizons": [
+		"Booking horizons in days, resolved ONCE against the anchor date stored in the",
+		"database, so travel dates are absolute and every cycle re-prices the same",
+		"journeys. everyNCycles spends the request budget where the movement is: short",
+		"notice is expensive and volatile, far-out dates are cheap and quiet.",
+		"Measured Muenchen -> Hamburg, ICE direct mid-day: 99,99 EUR at +7 d against",
+		"17,99 EUR at +56 d.",
+		"",
+		"The WEEKDAY each horizon lands on is deliberate, not incidental. Against the",
+		"2026-08-11 anchor (a Tuesday), round offsets put four of five travel dates on",
+		"a Tuesday - the cheapest and quietest travel day - which understated the whole",
+		"study. The odd offsets below cover Friday departures and Sunday returns, the",
+		"slots people pay peak prices for. If the anchor ever changes, RE-DERIVE these:",
+		"the day of the week matters more than the roundness of the number.",
+		"  +3 Fr   +5 So   +7 Di   +10 Fr   +14 Di   +26 So   +28 Di   +56 Di"
+	],
+	"horizons": [
+		{ "days": 3, "everyNCycles": 1 },
+		{ "days": 5, "everyNCycles": 1 },
+		{ "days": 7, "everyNCycles": 1 },
+		{ "days": 10, "everyNCycles": 2 },
+		{ "days": 14, "everyNCycles": 2 },
+		{ "days": 26, "everyNCycles": 4 },
+		{ "days": 28, "everyNCycles": 4 },
+		{ "days": 56, "everyNCycles": 4 }
+	],
 
-  "$comment_corridors": [
-    "Weighted toward LONG routes, because that is where the story is: series",
-    "averaging 50-80 EUR swung 9,75 EUR and repriced 1,3x per 16 h, while series",
-    "under 25 EUR swung 1,62 EUR and repriced 0,3x. `label` is what the dashboard",
-    "and the article show; `hours` is the approximate direct journey time, used",
-    "only for grouping in the analysis.",
-    "Station names must match DB's own autocomplete spelling."
-  ],
-  "corridors": [
-    { "from": "München Hbf",        "to": "Hamburg Hbf",        "hours": 6.5 },
-    { "from": "Hamburg Hbf",        "to": "München Hbf",        "hours": 6.5 },
-    { "from": "München Hbf",        "to": "Bremen Hbf",         "hours": 6.5 },
-    { "from": "Freiburg(Breisgau) Hbf", "to": "Berlin Hbf",     "hours": 6.5 },
-    { "from": "Dresden Hbf",        "to": "Köln Hbf",           "hours": 6.5 },
-    { "from": "Kiel Hbf",           "to": "Frankfurt(Main)Hbf", "hours": 5.5 },
-    { "from": "Stuttgart Hbf",      "to": "Berlin Hbf",         "hours": 5.5 },
-    { "from": "Berlin Hbf",         "to": "Stuttgart Hbf",      "hours": 5.5 },
-    { "from": "Hamburg Hbf",        "to": "Stuttgart Hbf",      "hours": 5.5 },
-    { "from": "Nürnberg Hbf",       "to": "Hamburg Hbf",        "hours": 5.5 },
-    { "from": "München Hbf",        "to": "Düsseldorf Hbf",     "hours": 5.0 },
-    { "from": "Düsseldorf Hbf",     "to": "München Hbf",        "hours": 5.0 },
-    { "from": "Berlin Hbf",         "to": "Köln Hbf",           "hours": 4.5 },
-    { "from": "Köln Hbf",           "to": "Berlin Hbf",         "hours": 4.5 },
-    { "from": "München Hbf",        "to": "Hannover Hbf",       "hours": 4.5 },
-    { "from": "Leipzig Hbf",        "to": "Köln Hbf",           "hours": 4.5 },
-    { "from": "München Hbf",        "to": "Berlin Hbf",         "hours": 4.0 },
-    { "from": "Berlin Hbf",         "to": "München Hbf",        "hours": 4.0 },
-    { "from": "Hamburg Hbf",        "to": "Frankfurt(Main)Hbf", "hours": 4.0 },
-    { "from": "Frankfurt(Main)Hbf", "to": "Berlin Hbf",         "hours": 4.0 },
-    { "from": "Berlin Hbf",         "to": "Hamburg Hbf",        "hours": 2.0 }
-  ],
+	"$comment_corridors": [
+		"Weighted toward LONG routes, because that is where the story is: series",
+		"averaging 50-80 EUR swung 9,75 EUR and repriced 1,3x per 16 h, while series",
+		"under 25 EUR swung 1,62 EUR and repriced 0,3x. `label` is what the dashboard",
+		"and the article show; `hours` is the approximate direct journey time, used",
+		"only for grouping in the analysis.",
+		"Station names must match DB's own autocomplete spelling."
+	],
+	"corridors": [
+		{ "from": "München Hbf",        "to": "Hamburg Hbf",        "hours": 6.5 },
+		{ "from": "Hamburg Hbf",        "to": "München Hbf",        "hours": 6.5 },
+		{ "from": "München Hbf",        "to": "Bremen Hbf",         "hours": 6.5 },
+		{ "from": "Freiburg(Breisgau) Hbf", "to": "Berlin Hbf",     "hours": 6.5 },
+		{ "from": "Dresden Hbf",        "to": "Köln Hbf",           "hours": 6.5 },
+		{ "from": "Kiel Hbf",           "to": "Frankfurt(Main)Hbf", "hours": 5.5 },
+		{ "from": "Stuttgart Hbf",      "to": "Berlin Hbf",         "hours": 5.5 },
+		{ "from": "Berlin Hbf",         "to": "Stuttgart Hbf",      "hours": 5.5 },
+		{ "from": "Hamburg Hbf",        "to": "Stuttgart Hbf",      "hours": 5.5 },
+		{ "from": "Nürnberg Hbf",       "to": "Hamburg Hbf",        "hours": 5.5 },
+		{ "from": "München Hbf",        "to": "Düsseldorf Hbf",     "hours": 5.0 },
+		{ "from": "Düsseldorf Hbf",     "to": "München Hbf",        "hours": 5.0 },
+		{ "from": "Berlin Hbf",         "to": "Köln Hbf",           "hours": 4.5 },
+		{ "from": "Köln Hbf",           "to": "Berlin Hbf",         "hours": 4.5 },
+		{ "from": "München Hbf",        "to": "Hannover Hbf",       "hours": 4.5 },
+		{ "from": "Leipzig Hbf",        "to": "Köln Hbf",           "hours": 4.5 },
+		{ "from": "München Hbf",        "to": "Berlin Hbf",         "hours": 4.0 },
+		{ "from": "Berlin Hbf",         "to": "München Hbf",        "hours": 4.0 },
+		{ "from": "Hamburg Hbf",        "to": "Frankfurt(Main)Hbf", "hours": 4.0 },
+		{ "from": "Frankfurt(Main)Hbf", "to": "Berlin Hbf",         "hours": 4.0 },
+		{ "from": "Berlin Hbf",         "to": "Hamburg Hbf",        "hours": 2.0 }
+	],
 
-  "$comment_windows": [
-    "Departure windows, as the hour each tagesbestpreis bucket starts. The endpoint",
-    "returns exactly six buckets - 00, 07, 10, 13, 16, 19 (verified live) - so a",
-    "window is a subset of those, computed from a response already fetched and",
-    "therefore free. `midday` is the one that matters: the unconstrained day",
-    "minimum is almost always the 00:00 bucket, a pre-dawn departure nobody books."
-  ],
-  "windows": {
-    "all": null,
-    "daytime": ["07", "10", "13", "16", "19"],
-    "midday": ["10", "13", "16"]
-  },
+	"$comment_windows": [
+		"Departure windows, as the hour each tagesbestpreis bucket starts. The endpoint",
+		"returns exactly six buckets - 00, 07, 10, 13, 16, 19 (verified live) - so a",
+		"window is a subset of those, computed from a response already fetched and",
+		"therefore free. `midday` is the one that matters: the unconstrained day",
+		"minimum is almost always the 00:00 bucket, a pre-dawn departure nobody books."
+	],
+	"windows": {
+		"all": null,
+		"daytime": ["07", "10", "13", "16", "19"],
+		"midday": ["10", "13", "16"]
+	},
 
-  "$comment_profiles": [
-    "One profile = one API request per journey per cycle. `series` is what gets",
-    "STORED from that single response: the base key over all buckets plus any",
-    "narrower window, which costs nothing extra. maxTransfers 0 genuinely makes DB",
-    "find direct itineraries (Koeln -> Muenchen: 17,99 EUR unconstrained against",
-    "39,99 EUR direct-only), so these are real alternatives, not display filters.",
-    "",
-    "There were three profiles until 2026-08-11. The middle one - ICE while still",
-    "allowing changes - was dropped to fund the Friday and Sunday travel dates,",
-    "because the contrast the study rests on is between the two POLES: the cheapest",
-    "fare DB will sell at any hour, and the direct mid-day ICE a person actually",
-    "books. The scenario in between told neither half of that story. Re-add it only",
-    "by taking budget from somewhere else."
-  ],
-  "profiles": [
-    {
-      "key": "ice_direct",
-      "products": ["ICE", "EC_IC"],
-      "maxTransfers": 0,
-      "series": [
-        { "key": "ice_direct_midday", "window": "midday", "label": "ICE direkt, mittags" },
-        { "key": "ice_direct",        "window": "all",    "label": "ICE direkt, ganzer Tag" }
-      ]
-    },
-    {
-      "key": "best",
-      "products": ["ICE", "EC_IC", "IR", "REGIONAL", "SBAHN", "BUS", "SCHIFF", "UBAHN", "TRAM", "ANRUFPFLICHTIG"],
-      "maxTransfers": null,
-      "series": [
-        { "key": "best_daytime", "window": "daytime", "label": "Billigster, tagsüber" },
-        { "key": "best",         "window": "all",     "label": "Billigster, ganzer Tag" }
-      ]
-    }
-  ]
+	"$comment_profiles": [
+		"One profile = one API request per journey per cycle. `series` is what gets",
+		"STORED from that single response: the base key over all buckets plus any",
+		"narrower window, which costs nothing extra. maxTransfers 0 genuinely makes DB",
+		"find direct itineraries (Koeln -> Muenchen: 17,99 EUR unconstrained against",
+		"39,99 EUR direct-only), so these are real alternatives, not display filters.",
+		"",
+		"There were three profiles until 2026-08-11. The middle one - ICE while still",
+		"allowing changes - was dropped to fund the Friday and Sunday travel dates,",
+		"because the contrast the study rests on is between the two POLES: the cheapest",
+		"fare DB will sell at any hour, and the direct mid-day ICE a person actually",
+		"books. The scenario in between told neither half of that story. Re-add it only",
+		"by taking budget from somewhere else."
+	],
+	"profiles": [
+		{
+			"key": "ice_direct",
+			"products": ["ICE", "EC_IC"],
+			"maxTransfers": 0,
+			"series": [
+				{ "key": "ice_direct_midday", "window": "midday", "label": "ICE direkt, mittags" },
+				{ "key": "ice_direct",        "window": "all",    "label": "ICE direkt, ganzer Tag" }
+			]
+		},
+		{
+			"key": "best",
+			"products": ["ICE", "EC_IC", "IR", "REGIONAL", "SBAHN", "BUS", "SCHIFF", "UBAHN", "TRAM", "ANRUFPFLICHTIG"],
+			"maxTransfers": null,
+			"series": [
+				{ "key": "best_daytime", "window": "daytime", "label": "Billigster, tagsüber" },
+				{ "key": "best",         "window": "all",     "label": "Billigster, ganzer Tag" }
+			]
+		}
+	]
 }

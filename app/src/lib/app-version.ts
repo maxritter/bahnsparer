@@ -3,7 +3,9 @@ import { Capacitor } from '@capacitor/core'
 
 /** The marketing version of the installed iOS or Android build. */
 export const marketingVersion = async (): Promise<string | null> => {
-	if (!Capacitor.isNativePlatform()) return null
+	if (!Capacitor.isNativePlatform()) {
+		return null
+	}
 	try {
 		const info = await App.getInfo()
 		return typeof info.version === 'string' && info.version.length > 0 ? info.version : null
@@ -14,10 +16,14 @@ export const marketingVersion = async (): Promise<string | null> => {
 
 /** The installed native build identity as `version+build`. */
 export const buildId = async (): Promise<string | null> => {
-	if (!Capacitor.isNativePlatform()) return null
+	if (!Capacitor.isNativePlatform()) {
+		return null
+	}
 	try {
 		const info = await App.getInfo()
-		if (typeof info.version !== 'string' || info.version.length === 0) return null
+		if (typeof info.version !== 'string' || info.version.length === 0) {
+			return null
+		}
 		const build = typeof info.build === 'string' && info.build.length > 0 ? info.build : '0'
 		return `${info.version}+${build}`
 	} catch {

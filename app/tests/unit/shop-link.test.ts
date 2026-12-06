@@ -215,14 +215,14 @@ describe('the switches bahn.de needs to price the same journey', () => {
  */
 describe('roundTripShopLink', () => {
 	it('carries the return date alongside the outbound one', () => {
-		const link = roundTripShopLink(BERLIN, MUNICH, '2026-09-10', '2026-09-14', options())
+		const link = roundTripShopLink({ origin: BERLIN, destination: MUNICH }, '2026-09-10', '2026-09-14', options())
 		expect(param(link, 'hd')).toBe('2026-09-10T00:00:00')
 		expect(param(link, 'rd')).toBe('2026-09-14T00:00:00')
 		expect(param(link, 'rza')).toBe('D')
 	})
 
 	it('still opens the best-price overview, so both legs show a Sparpreis', () => {
-		expect(param(roundTripShopLink(BERLIN, MUNICH, '2026-09-10', '2026-09-14', options()), 'bp')).toBe('true')
+		expect(param(roundTripShopLink({ origin: BERLIN, destination: MUNICH }, '2026-09-10', '2026-09-14', options()), 'bp')).toBe('true')
 	})
 
 	it('reverses the via stops for the return leg', () => {
@@ -235,7 +235,7 @@ describe('roundTripShopLink', () => {
 				{ id: 'A=1@O=Erfurt Hbf@', name: 'Erfurt Hbf', dwellMinutes: 30 },
 			],
 		})
-		const link = roundTripShopLink(BERLIN, MUNICH, '2026-09-10', '2026-09-14', via)
+		const link = roundTripShopLink({ origin: BERLIN, destination: MUNICH }, '2026-09-10', '2026-09-14', via)
 		expect(param(link, 'hz')).toBe('[["A=1@O=Leipzig Hbf@","Leipzig Hbf",0],["A=1@O=Erfurt Hbf@","Erfurt Hbf",30]]')
 		expect(param(link, 'rz')).toBe('[["A=1@O=Erfurt Hbf@","Erfurt Hbf",30],["A=1@O=Leipzig Hbf@","Leipzig Hbf",0]]')
 	})
@@ -256,7 +256,7 @@ describe('roundTripShopLink', () => {
 
 describe('parseShopLink', () => {
 	it('reads a round trip back as one, so a pasted link keeps its return day', () => {
-		const link = roundTripShopLink(BERLIN, MUNICH, '2026-09-10', '2026-09-14', options())
+		const link = roundTripShopLink({ origin: BERLIN, destination: MUNICH }, '2026-09-10', '2026-09-14', options())
 		expect(parseShopLink(link)?.returnDay).toBe('2026-09-14')
 	})
 

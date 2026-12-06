@@ -278,14 +278,14 @@ describe('desktop seller checkout browser client', () => {
 	afterEach(() => vi.restoreAllMocks())
 
 	it('forwards commands and adapts only authenticated main-process events', async () => {
-		let emit: ((event: unknown) => void) | null = null
+		const bridgeEvents: { emit: ((event: unknown) => void) | null } = { emit: null }
 		const bridge = {
 			openWebView: vi.fn(async () => ({ id: ID })),
 			executeScript: vi.fn(async () => undefined),
 			show: vi.fn(async () => undefined),
 			close: vi.fn(async () => undefined),
 			onEvent: vi.fn((listener: (event: unknown) => void) => {
-				emit = listener
+				bridgeEvents.emit = listener
 			}),
 		}
 		const client = createDesktopSellerCheckoutBrowserClient(bridge)
@@ -298,15 +298,15 @@ describe('desktop seller checkout browser client', () => {
 
 		const onUrl = vi.fn()
 		const handle = await client?.addListener('urlChangeEvent', onUrl)
-		emit?.({ type: 'urlChangeEvent', id: ID, url: MAV_ENTRY })
-		emit?.({ type: 'urlChangeEvent', id: 'spoofed', url: MAV_ENTRY })
-		emit?.({ type: 'messageFromWebview', id: ID, detail: {
+		bridgeEvents.emit?.({ type: 'urlChangeEvent', id: ID, url: MAV_ENTRY })
+		bridgeEvents.emit?.({ type: 'urlChangeEvent', id: 'spoofed', url: MAV_ENTRY })
+		bridgeEvents.emit?.({ type: 'messageFromWebview', id: ID, detail: {
 			kind: 'bahnsparer-seller-ready', providerId: 'evil',
 		} })
 		expect(onUrl).toHaveBeenCalledOnce()
 		expect(onUrl).toHaveBeenCalledWith({ id: ID, url: MAV_ENTRY })
 		await handle?.remove()
-		emit?.({ type: 'urlChangeEvent', id: ID, url: MAV_ENTRY })
+		bridgeEvents.emit?.({ type: 'urlChangeEvent', id: ID, url: MAV_ENTRY })
 		expect(onUrl).toHaveBeenCalledOnce()
 	})
 

@@ -1,6 +1,8 @@
 import type { SellerStationIdentity } from './seller-match.js'
-import type { SellerQuoteRequest } from './seller-quotes.js'
-import { sellerExplicitInstant } from './seller-request.js'
+import type { SellerFareQuote, SellerQuoteProvider, SellerQuoteRequest } from './seller-quotes.js'
+import {
+	candidatesFrom, objectValue, type EuropeanSleeperCandidate,
+} from './operator-european-sleeper-candidates.js'
 import {
 	createEuropeanSleeperSellerProvider, EUROPEAN_SLEEPER_SEARCH_ENDPOINT,
 	type EuropeanSleeperExactBookingResolver,
@@ -10,7 +12,9 @@ import {
 	resolveEuropeanSleeperOperatorRequestStation, resolveEuropeanSleeperOperatorStation,
 	type ResolvedEuropeanSleeperOperatorStation,
 } from './operator-european-sleeper-stations.js'
-import type { OperatorBlocker, OperatorProvider, OperatorRoute, OperatorTrip } from './operators.js'
+import type {
+	OperatorBlocker, OperatorBookingLink, OperatorProvider, OperatorRoute, OperatorTrip,
+} from './operators.js'
 import type { FareOptions, Leg, Station, Transport, TransportResponse } from './types.js'
 
 export const EUROPEAN_SLEEPER_OPERATOR_ID = 'european-sleeper'
@@ -25,7 +29,6 @@ const BOOKING_ORIGIN = 'https://booking.europeansleeper.eu'
 const BROWSER_USER_AGENT =
 	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ' +
 	'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/
 
 interface EuropeanSleeperRoute extends OperatorRoute {
 	origin: Station
@@ -36,118 +39,33 @@ interface EuropeanSleeperRoute extends OperatorRoute {
 	to: ResolvedEuropeanSleeperOperatorStation
 }
 
-interface EuropeanSleeperCandidate {
-	routeId: string
-	trainNumber: string
-	departure: string
-	arrival: string
-	actualOriginId: string
-	actualDestinationId: string
-}
-
 export interface EuropeanSleeperOperatorOptions {
 	transport: Transport
 	resolveExactBooking?: EuropeanSleeperExactBookingResolver | null
 }
 
-const objectValue = (value: unknown): Record<string, unknown> | null =>
-	typeof value === 'object' && value !== null && !Array.isArray(value)
-		? value as Record<string, unknown>
-		: null
+const isRoute = (route: OperatorRoute): route is EuropeanSleeperRoute => {
+	const record = objectValue(route)
+	return route.providerId === EUROPEAN_SLEEPER_OPERATOR_ID &&
+		record?.from !== undefined && record?.to !== undefined
+}
 
-const stringValue = (value: unknown): string | null =>
-	typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
-
-const finiteNumber = (value: unknown): number | null =>
-	typeof value === 'number' && Number.isFinite(value) ? value : null
-
-const isRoute = (route: OperatorRoute): route is EuropeanSleeperRoute =>
-	route.providerId === EUROPEAN_SLEEPER_OPERATOR_ID &&
-	objectValue(route) !== null && objectValue(route)?.from !== undefined && objectValue(route)?.to !== undefined
+const supportedAdultAge = (age: number | undefined): boolean =>
+	age === undefined || (Number.isInteger(age) && age >= 12 && age <= 99)
 
 const oneSupportedAdult = (options: FareOptions): boolean => {
-	if (options.travellers.length !== 1) return false
+	if (options.travellers.length !== 1) {
+		return false
+	}
 	const traveller = options.travellers[0]
-	return traveller?.type === 'ERWACHSENER' &&
-		(traveller.age === undefined ||
-			(Number.isInteger(traveller.age) && traveller.age >= 12 && traveller.age <= 99))
+	return traveller?.type === 'ERWACHSENER' && supportedAdultAge(traveller.age)
 }
 
 const blocker = (options: FareOptions): OperatorBlocker | null => {
-	if (options.firstClass) return 'first-class'
+	if (options.firstClass) {
+		return 'first-class'
+	}
 	return oneSupportedAdult(options) && !options.bikeCarriage ? null : 'party'
-}
-
-const actualLocation = (
-	trip: Record<string, unknown>,
-	key: 'alternativeFromId' | 'alternativeToId',
-	fallback: string,
-): string => stringValue(objectValue(trip.detourInfo)?.[key]) ?? fallback
-
-const candidatesFrom = (
-	body: string,
-	route: EuropeanSleeperRoute,
-	isoDay: string,
-): EuropeanSleeperCandidate[] => {
-	let data: unknown
-	try {
-		data = JSON.parse(body) as unknown
-	} catch {
-		throw new Error('European Sleeper lieferte keine lesbare Verbindungsliste')
-	}
-	const root = objectValue(data)
-	if (!root || !Array.isArray(root.routeSearchResults)) {
-		throw new Error('European Sleeper lieferte keine vollst\u00e4ndige Verbindungsliste')
-	}
-	const candidates: EuropeanSleeperCandidate[] = []
-	for (const groupValue of root.routeSearchResults) {
-		const group = objectValue(groupValue)
-		if (!group || !Array.isArray(group.searchResultOutward) ||
-			!Array.isArray(group.searchResultReturn)) {
-			throw new Error('European Sleeper lieferte eine unvollst\u00e4ndige Verbindungsliste')
-		}
-		for (const resultValue of group.searchResultOutward) {
-			const result = objectValue(resultValue)
-			if (!result) throw new Error('European Sleeper lieferte eine ung\u00fcltige Verbindung')
-			if (result.trip === null) continue
-			const trip = objectValue(result.trip)
-			const routeId = stringValue(result.routeId)
-			const departure = stringValue(result.departureDateTime)
-			const trainNumber = trip && stringValue(trip.trainNumber)
-			const travelDate = trip && stringValue(trip.travelDate)
-			const arrival = trip && stringValue(trip.arrivalTime)
-			const fromLocationId = trip && stringValue(trip.fromLocationId)
-			const toLocationId = trip && stringValue(trip.toLocationId)
-			if (!trip || !routeId || !departure || !LOCAL_DATE_TIME.test(departure) ||
-				!trainNumber || !travelDate || !arrival || !LOCAL_DATE_TIME.test(arrival) ||
-				!fromLocationId || !toLocationId || typeof trip.bookable !== 'boolean' ||
-				!Array.isArray(trip.passengerTypes) || trip.passengerTypes.length !== 1 ||
-				trip.passengerTypes[0] !== 72 || finiteNumber(trip.bicycleCount) !== 0) {
-				throw new Error('European Sleeper lieferte eine unvollst\u00e4ndige Verbindung')
-			}
-			const actualOriginId = actualLocation(trip, 'alternativeFromId', fromLocationId)
-			const actualDestinationId = actualLocation(trip, 'alternativeToId', toLocationId)
-			if (trip.bookable !== true || travelDate !== isoDay ||
-				fromLocationId !== route.from.searchId || toLocationId !== route.to.searchId ||
-				!route.from.actualIds.includes(actualOriginId) ||
-				!route.to.actualIds.includes(actualDestinationId)) continue
-			const explicitDeparture = sellerExplicitInstant(departure)
-			const explicitArrival = sellerExplicitInstant(arrival)
-			if (!explicitDeparture || !explicitArrival ||
-				Date.parse(explicitArrival) <= Date.parse(explicitDeparture)) {
-				throw new Error('European Sleeper lieferte ung\u00fcltige Fahrzeiten')
-			}
-			candidates.push({
-				routeId,
-				trainNumber,
-				departure: explicitDeparture,
-				arrival: explicitArrival,
-				actualOriginId,
-				actualDestinationId,
-			})
-		}
-	}
-	return candidates
 }
 
 const searchRequest = async (
@@ -185,7 +103,7 @@ const exactRequest = (
 	destination: route.destinationIdentity,
 	isoDay,
 	travelClass: 'second',
-	travellers: [{ ...options.travellers[0]!, bahncard: null, deutschlandTicket: false }],
+	travellers: [{ ...options.travellers[0], bahncard: null, deutschlandTicket: false }],
 	bikeCarriage: false,
 	itinerary: { legs: [{
 		mode: 'rail',
@@ -202,6 +120,123 @@ const matchesLeg = (leg: Leg): boolean =>
 	['ES', 'DRF'].includes(leg.category?.trim().toUpperCase() ?? '') ||
 	/european sleeper/i.test(leg.operator ?? '')
 
+const hasFareBooking = (quote: SellerFareQuote): boolean =>
+	quote.total.currency === 'EUR' &&
+	quote.booking.precision === 'fare' &&
+	quote.booking.href.trim().length > 0
+
+const tripFromQuote = (
+	route: EuropeanSleeperRoute,
+	candidate: EuropeanSleeperCandidate,
+	quote: SellerFareQuote,
+): OperatorTrip => ({
+	id: quote.id,
+	providerId: EUROPEAN_SLEEPER_OPERATOR_ID,
+	operator: 'European Sleeper',
+	departure: candidate.departure,
+	arrival: candidate.arrival,
+	durationMs: Date.parse(candidate.arrival) - Date.parse(candidate.departure),
+	price: quote.total.amount,
+	changes: 0,
+	departureStation: route.origin.name,
+	arrivalStation: route.destination.name,
+	departureStopId: candidate.actualOriginId,
+	arrivalStopId: candidate.actualDestinationId,
+	className: quote.fareName,
+	itinerary: quote.itinerary,
+	booking: { href: quote.booking.href, precision: 'fare' },
+})
+
+const searchableDay = (route: OperatorRoute, isoDay: string, fareOptions: FareOptions): route is EuropeanSleeperRoute =>
+	isRoute(route) && blocker(fareOptions) === null &&
+	europeanSleeperPairRunsOn(route.from.providerId, route.to.providerId, isoDay)
+
+const searchCandidates = async (
+	transport: Transport,
+	route: EuropeanSleeperRoute,
+	isoDay: string,
+): Promise<{ search: TransportResponse, candidates: EuropeanSleeperCandidate[] }> => {
+	const search = await searchRequest(transport, route, isoDay)
+	if (search.status !== 200) {
+		throw new Error(`European Sleeper -> HTTP ${search.status}`)
+	}
+	return { search, candidates: candidatesFrom(search.body, route, isoDay) }
+}
+
+const candidateTrips = async (
+	seller: SellerQuoteProvider,
+	route: EuropeanSleeperRoute,
+	isoDay: string,
+	fareOptions: FareOptions,
+	candidate: EuropeanSleeperCandidate,
+): Promise<OperatorTrip[]> => {
+	const result = await seller.quotes(exactRequest(route, isoDay, fareOptions, candidate))
+	if (result.kind === 'failure') {
+		throw new Error(`European Sleeper -> ${result.failure.code}`)
+	}
+	return result.quotes
+		.filter(hasFareBooking)
+		.map(quote => tripFromQuote(route, candidate, quote))
+}
+
+const quotedTrips = async (
+	transport: Transport,
+	resolveExactBooking: EuropeanSleeperExactBookingResolver,
+	route: EuropeanSleeperRoute,
+	isoDay: string,
+	fareOptions: FareOptions,
+): Promise<OperatorTrip[]> => {
+	const { search, candidates } = await searchCandidates(transport, route, isoDay)
+	if (candidates.length === 0) {
+		return []
+	}
+	const replay: Transport = request => request.url === EUROPEAN_SLEEPER_SEARCH_ENDPOINT
+		? Promise.resolve(search)
+		: transport(request)
+	const seller = createEuropeanSleeperSellerProvider({
+		transport: replay,
+		resolveStation: resolveEuropeanSleeperOperatorRequestStation,
+		resolveExactBooking,
+	})
+	const trips: OperatorTrip[] = []
+	for (const candidate of candidates) {
+		trips.push(...await candidateTrips(seller, route, isoDay, fareOptions, candidate))
+	}
+	return trips
+}
+
+const routeBetween = (origin: Station, destination: Station): EuropeanSleeperRoute | null => {
+	const from = resolveEuropeanSleeperOperatorStation(origin)
+	const to = resolveEuropeanSleeperOperatorStation(destination)
+	if (!from || !to || !europeanSleeperPotentialPair(from.providerId, to.providerId)) {
+		return null
+	}
+	return {
+		providerId: EUROPEAN_SLEEPER_OPERATOR_ID,
+		origin,
+		destination,
+		originIdentity: from.identity,
+		destinationIdentity: to.identity,
+		from,
+		to,
+	}
+}
+
+const blockReason = (_options: FareOptions, reason: OperatorBlocker): string =>
+	reason === 'first-class'
+		? 'European Sleeper kann hier nur einen vollst\u00e4ndigen Preis f\u00fcr einen Sitzplatz der 2. Klasse liefern.'
+		: 'European Sleeper kann hier nur eine erwachsene Person ohne Fahrrad vollst\u00e4ndig bepreisen.'
+
+const bookingLink = (
+	_route: OperatorRoute,
+	_isoDay: string,
+	_fareOptions: FareOptions,
+	trip?: OperatorTrip,
+): OperatorBookingLink =>
+	trip?.providerId === EUROPEAN_SLEEPER_OPERATOR_ID && trip.booking
+		? trip.booking
+		: { href: '', precision: 'fare' }
+
 /** Create European Sleeper as an independently discoverable train operator. */
 export const createEuropeanSleeperOperator = (
 	options: EuropeanSleeperOperatorOptions,
@@ -216,72 +251,15 @@ export const createEuropeanSleeperOperator = (
 	},
 	scanPolicy: { concurrency: 1, spacingMs: 500 },
 	matchesLeg,
-	serves (origin, destination) {
-		const from = resolveEuropeanSleeperOperatorStation(origin)
-		const to = resolveEuropeanSleeperOperatorStation(destination)
-		if (!from || !to || !europeanSleeperPotentialPair(from.providerId, to.providerId)) return null
-		return {
-			providerId: EUROPEAN_SLEEPER_OPERATOR_ID,
-			origin,
-			destination,
-			originIdentity: from.identity,
-			destinationIdentity: to.identity,
-			from,
-			to,
-		}
-	},
+	serves: routeBetween,
 	blocks: blocker,
-	blockReason (_options, reason) {
-		return reason === 'first-class'
-			? 'European Sleeper kann hier nur einen vollst\u00e4ndigen Preis f\u00fcr einen Sitzplatz der 2. Klasse liefern.'
-			: 'European Sleeper kann hier nur eine erwachsene Person ohne Fahrrad vollst\u00e4ndig bepreisen.'
-	},
+	blockReason,
 	async day (rawRoute, isoDay, fareOptions) {
 		const resolveExactBooking = options.resolveExactBooking
-		if (!resolveExactBooking) return []
-		if (!isRoute(rawRoute) || blocker(fareOptions) !== null ||
-			!europeanSleeperPairRunsOn(rawRoute.from.providerId, rawRoute.to.providerId, isoDay)) return []
-		const search = await searchRequest(options.transport, rawRoute, isoDay)
-		if (search.status !== 200) throw new Error(`European Sleeper -> HTTP ${search.status}`)
-		const candidates = candidatesFrom(search.body, rawRoute, isoDay)
-		if (candidates.length === 0) return []
-		const replay: Transport = request => request.url === EUROPEAN_SLEEPER_SEARCH_ENDPOINT
-			? Promise.resolve(search)
-			: options.transport(request)
-		const seller = createEuropeanSleeperSellerProvider({
-			transport: replay,
-			resolveStation: resolveEuropeanSleeperOperatorRequestStation,
-			resolveExactBooking,
-		})
-		const trips: OperatorTrip[] = []
-		for (const candidate of candidates) {
-			const result = await seller.quotes(exactRequest(rawRoute, isoDay, fareOptions, candidate))
-			if (result.kind === 'failure') {
-				throw new Error(`European Sleeper -> ${result.failure.code}`)
-			}
-			for (const quote of result.quotes) {
-				if (quote.total.currency !== 'EUR' || quote.booking.precision !== 'fare' ||
-					quote.booking.href.trim().length === 0) continue
-				trips.push({
-					id: quote.id,
-					providerId: EUROPEAN_SLEEPER_OPERATOR_ID,
-					operator: 'European Sleeper',
-					departure: candidate.departure,
-					arrival: candidate.arrival,
-					durationMs: Date.parse(candidate.arrival) - Date.parse(candidate.departure),
-					price: quote.total.amount,
-					changes: 0,
-					departureStation: rawRoute.origin.name,
-					arrivalStation: rawRoute.destination.name,
-					departureStopId: candidate.actualOriginId,
-					arrivalStopId: candidate.actualDestinationId,
-					className: quote.fareName,
-					itinerary: quote.itinerary,
-					booking: { href: quote.booking.href, precision: 'fare' },
-				})
-			}
+		if (!resolveExactBooking || !searchableDay(rawRoute, isoDay, fareOptions)) {
+			return []
 		}
-		return trips
+		return quotedTrips(options.transport, resolveExactBooking, rawRoute, isoDay, fareOptions)
 	},
 	async scanDay (route, isoDay, fareOptions) {
 		const scanner = createEuropeanSleeperOperator({
@@ -293,9 +271,5 @@ export const createEuropeanSleeperOperator = (
 			booking: undefined,
 		}))
 	},
-	bookingLink (_route, _isoDay, _fareOptions, trip) {
-		return trip?.providerId === EUROPEAN_SLEEPER_OPERATOR_ID && trip.booking
-			? trip.booking
-			: { href: '', precision: 'fare' }
-	},
+	bookingLink,
 })

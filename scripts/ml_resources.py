@@ -6,25 +6,37 @@ from pathlib import Path
 import sys
 
 THREADS = 2
-PROCESS_BUDGET_GIB = 4
-DUCKDB_MEMORY = '1GB'
+# Raised on Max's request (2026-12-05) after 11 months overran a 1 GB DuckDB
+# working set. The machine floor below still stops a stage before the Mac is
+# starved; the start requirement is decoupled so the larger cap does not block
+# a start while other sessions use memory.
+PROCESS_BUDGET_GIB = 12
+DUCKDB_MEMORY = '8GB'
+DUCKDB_SPILL = '32GB'
 MIN_FREE_GIB = 8
-MIN_START_FREE_GIB = PROCESS_BUDGET_GIB + MIN_FREE_GIB
+MIN_START_FREE_GIB = 12
 MAX_FIT_ROWS = 250_000
 MAX_FEEDER_ROWS = 20_000
 FEATURE_PARTITIONS = 32
+
+
+def supervisor_alive(pid_text: str) -> bool:
+    # PID 0 and 1 would address the caller's own process group or init, never
+    # a supervisor. Signal 0 only probes that the process still exists.
+    if not pid_text.isdigit() or int(pid_text) <= 1:
+        return False
+    try:
+        os.kill(int(pid_text), 0)
+    except (ProcessLookupError, PermissionError):
+        return False
+    return True
 
 
 def require_guarded_run() -> None:
     if sys.platform != 'darwin' or '--help' in sys.argv or '-h' in sys.argv:
         return
     supervisor = os.environ.get('BAHNSPARER_ML_SUPERVISOR_PID', '')
-    supervised = os.environ.get('BAHNSPARER_ML_SUPERVISED') == '1' and supervisor.isdigit()
-    if supervised:
-        try:
-            os.kill(int(supervisor), 0)
-        except (ProcessLookupError, PermissionError):
-            supervised = False
+    supervised = os.environ.get('BAHNSPARER_ML_SUPERVISED') == '1' and supervisor_alive(supervisor)
     if not supervised:
         raise SystemExit(
             'Local ML/data work requires a warning and fresh approval from Max. '
@@ -46,7 +58,7 @@ def configure_duckdb(connection) -> None:
     spill = os.environ.get('BAHNSPARER_ML_SPILL')
     if spill:
         connection.execute(f"SET temp_directory = '{spill.replace(chr(39), chr(39) * 2)}'")
-        connection.execute("SET max_temp_directory_size = '8GB'")
+        connection.execute(f"SET max_temp_directory_size = '{DUCKDB_SPILL}'")
 
 
 def sample_cap(original: int, *, feeder: bool = False) -> int:
@@ -80,6 +92,10 @@ def resource_manifest() -> dict:
     return {
         'policySha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         'supervisorSha256': hashlib.sha256(Path(__file__).with_name('ml-safe-run.py').read_bytes()).hexdigest(),
+        'supervisorJobsSha256': hashlib.sha256(
+            Path(__file__).with_name('ml_safe_run_jobs.py').read_bytes()).hexdigest(),
+        'supervisorPsSha256': hashlib.sha256(
+            Path(__file__).with_name('ml_safe_run_ps.py').read_bytes()).hexdigest(),
         'conservativeLocalRun': conservative_local_run(),
         'threads': THREADS if conservative_local_run() else None,
         'duckdbMemory': DUCKDB_MEMORY if conservative_local_run() else None,

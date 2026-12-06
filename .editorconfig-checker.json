@@ -1,0 +1,10 @@
+{
+	"$schema": "https://raw.githubusercontent.com/editorconfig-checker/editorconfig-checker/main/.editorconfig-checker.schema.json",
+	"SpacesAfterTabs": true,
+	"Exclude": [
+		"(^|/)Podfile\\.lock$",
+		"(^|/)score-model-requirements\\.lock$",
+		"\\.xcassets/.*Contents\\.json$",
+		"(^|/)capacitor\\.build\\.gradle$"
+	]
+}

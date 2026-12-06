@@ -7,13 +7,13 @@
         <inset android:drawable="@mipmap/ic_launcher_foreground" android:inset="16.7%" />
     </foreground>
     <!--
-      The themed icon, Android 13 and above.
+        The themed icon, Android 13 and above.
 
-      Without it the launcher keeps the full-colour icon when "Themed icons" is
-      on, and the mark's near-black train sits on whatever dark ground the
-      wallpaper produced. The layer is a flat silhouette on purpose: the system
-      supplies the colour and reads only the alpha, so any colour left in the
-      art would either be ignored or fight the theme.
+        Without it the launcher keeps the full-colour icon when "Themed icons" is
+        on, and the mark's near-black train sits on whatever dark ground the
+        wallpaper produced. The layer is a flat silhouette on purpose: the system
+        supplies the colour and reads only the alpha, so any colour left in the
+        art would either be ignored or fight the theme.
     -->
     <monochrome>
         <inset android:drawable="@mipmap/ic_launcher_monochrome" android:inset="16.7%" />

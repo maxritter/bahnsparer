@@ -31,7 +31,7 @@ const connection = (sections: Record<string, unknown>[] = [section()]): Record<s
 	verbindungsAbschnitte: sections,
 })
 
-const orderDocument = (sections?: Record<string, unknown>[]): unknown => ({
+const orderDocument = (sections?: Record<string, unknown>[]): Record<string, unknown> => ({
 	reise: { reiseInfos: { verbindung: connection(sections) } },
 })
 
@@ -650,6 +650,27 @@ describe('DB account import merge', () => {
 
 		expect(result.journeys).toHaveLength(1)
 		expect(result.summary).toMatchObject({ added: 1, skipped: 1, failed: 1 })
+	})
+
+	it('counts an id that cannot be URI-encoded as one failure and imports the others', async () => {
+		const loadOrderJourney = vi.fn(async () => orderDocument())
+		const db = client({
+			loadJourneyOverview: vi.fn(async () => ({
+				orders: [{ orderNumber: 'A-1', customerRequestIds: ['K-1', '\ud800'] }],
+				saved: [{ rkUuid: 'saved-1' }],
+			})),
+			loadOrderJourney,
+			loadSavedJourney: vi.fn(async () => savedDocument()),
+		})
+
+		const prepared = await prepareDbAccountJourneyImport(db, 100)
+
+		expect(loadOrderJourney).toHaveBeenCalledTimes(2)
+		expect(prepared.imported.map(journey => journey.source?.externalRef)).toEqual([
+			'db-account:order:A-1:K-1',
+			'db-account:saved:saved-1',
+		])
+		expect(prepared.summary).toMatchObject({ orders: 2, saved: 1, skipped: 0, failed: 1 })
 	})
 
 	it.each(['order', 'saved'] as const)('rethrows an account 401 from a per-%s request', async kind => {

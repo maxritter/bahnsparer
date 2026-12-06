@@ -6,6 +6,7 @@ import {
 } from '../../src/lib/cloud-sync.js'
 import type { TrackedJourney } from '../../src/lib/journeys.js'
 import type { WatchConfig } from '../../src/lib/types.js'
+import { makeFareFilters } from '../support/factories.js'
 
 const watch = (id: string, label = ''): WatchConfig => ({
 	id,
@@ -22,19 +23,7 @@ const watch = (id: string, label = ''): WatchConfig => ({
 		arriveBy: false,
 		via: [],
 	},
-	filters: {
-		maxDurationHours: null,
-		departureAfterMinutes: null,
-		arrivalBeforeMinutes: null,
-		excludeBus: false,
-		hiddenOperators: [],
-		maxOccupancy: null,
-		minPunctualPercent: null,
-		minScore: null,
-		maxTransferWaitMinutes: null,
-		overnight: 'any',
-		excludeDisrupted: false,
-	},
+	filters: makeFareFilters(),
 	threshold: null,
 	days: 7,
 	createdAt: 100,
@@ -332,8 +321,8 @@ describe('record-wise iCloud reconciliation', () => {
 	it('restores local-only route price hints after a cloud merge', () => {
 		const synced = [{
 			id: 'berlin>munich',
-			origin: { id: 'berlin', name: 'Berlin Hbf' },
-			destination: { id: 'munich', name: 'Muenchen Hbf' },
+			origin: { id: 'berlin', extId: '8011160', name: 'Berlin Hbf' },
+			destination: { id: 'munich', extId: '8000261', name: 'Muenchen Hbf' },
 			lastUsedAt: 200,
 			pinned: true,
 		}]
@@ -364,8 +353,8 @@ describe('record-wise iCloud reconciliation', () => {
 			journeys: [journey('j1')],
 			routes: [{
 				id: 'berlin>munich',
-				origin: { id: 'berlin', name: 'Berlin Hbf' },
-				destination: { id: 'munich', name: 'Muenchen Hbf' },
+				origin: { id: 'berlin', extId: '8011160', name: 'Berlin Hbf' },
+				destination: { id: 'munich', extId: '8000261', name: 'Muenchen Hbf' },
 				lastUsedAt: 100,
 				pinned: true,
 				lastCheapest: 19.99,

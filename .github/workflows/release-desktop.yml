@@ -4,23 +4,76 @@ run-name: >-
     && format('Windows fallback {0} {1}', inputs.version, inputs.request_id)
     || format('Desktop release {0}', inputs.version) }}
 
-# Artifact-only desktop build workflow for Windows (and Linux) packages.
-# Publishes nothing on its own; used as the scoped Windows artifact fallback
-# when local Wine cannot run on ARM64 macOS hosts.
+# Builds the same renderer and Electron main process on the three supported
+# desktop platforms. This workflow never publishes a public release itself:
+# release.yml owns that final, cross-repository mutation after Android, iOS and
+# the site are green. A direct workflow_dispatch is therefore always artifact
+# only, including when dry_run is false.
+#
+# macOS has two explicit modes. The default builds without distribution
+# credentials. Signing is opt-in, requires every Developer ID and App
+# Store Connect secret, forces electron-builder to sign and notarize, and then
+# independently verifies the Developer ID signature, Gatekeeper assessment and
+# stapled notarization ticket before the artifact can leave the runner.
+#
+# All platforms publish one plainly named installer plus compact build metadata.
+# macOS distribution credentials are accepted only from refs/heads/main.
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       version:
-        description: 'Version from app/package.json, e.g. 1.28.5'
+        description: 'Version from app/package.json, e.g. 1.0.1'
         required: true
         type: string
       dry_run:
-        description: 'Build and verify artifacts; publish nothing'
+        description: 'When true, build and verify all artifacts but require the caller not to publish them'
+        required: false
+        default: true
+        type: boolean
+      verified:
+        description: 'The caller already ran npm run check on this commit'
+        required: false
+        default: false
+        type: boolean
+      sign_macos:
+        description: 'Require Developer ID signing and Apple notarization for the macOS artifact'
+        required: false
+        default: false
+        type: boolean
+      platform_scope:
+        description: 'Build all desktop platforms or only the Windows fallback artifact'
+        required: false
+        default: all
+        type: string
+      request_id:
+        description: 'Correlation ID supplied by the local release orchestrator'
+        required: false
+        default: ''
+        type: string
+    secrets:
+      MACOS_DEVELOPER_ID_APPLICATION_CERTIFICATE_BASE64:
+        required: false
+      MACOS_DEVELOPER_ID_APPLICATION_CERTIFICATE_PASSWORD:
+        required: false
+      APP_STORE_CONNECT_PRIVATE_KEY_BASE64:
+        required: false
+      APP_STORE_CONNECT_KEY_ID:
+        required: false
+      APP_STORE_CONNECT_ISSUER_ID:
+        required: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version from app/package.json, e.g. 1.0.1'
+        required: true
+        type: string
+      dry_run:
+        description: 'Build and verify all artifacts; publish nothing'
         required: false
         default: true
         type: boolean
       sign_macos:
-        description: 'Unused in artifact-only fallback'
+        description: 'Require Developer ID signing and Apple notarization for the macOS artifact'
         required: false
         default: false
         type: boolean
@@ -30,13 +83,13 @@ on:
         default: false
         type: boolean
       platform_scope:
-        description: 'Hosted build scope'
+        description: 'Hosted backup scope'
         required: false
-        default: windows
+        default: all
         type: choice
         options:
-          - windows
           - all
+          - windows
       request_id:
         description: 'Correlation ID supplied by the local release orchestrator'
         required: false
@@ -56,6 +109,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
+      - name: Refuse macOS distribution credentials outside main
+        if: ${{ inputs.sign_macos == true }}
+        env:
+          RELEASE_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$RELEASE_REF" != 'refs/heads/main' ]; then
+            echo "::error::Release signing is allowed only from refs/heads/main; got $RELEASE_REF."
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -77,6 +141,9 @@ jobs:
             exit 1
           fi
 
+      # release.yml already ran this exact check before approval. Direct calls
+      # have no such gate, so they must prove the source here before spending
+      # three hosted runners on packages.
       - name: Install dependencies for a direct call
         if: ${{ inputs.verified != true }}
         working-directory: app
@@ -86,6 +153,391 @@ jobs:
         if: ${{ inputs.verified != true }}
         working-directory: app
         run: xvfb-run -a npm run check
+
+  macos:
+    name: macOS universal DMG
+    needs: preflight
+    if: ${{ inputs.platform_scope != 'windows' }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    permissions:
+      actions: read
+      contents: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci
+
+      - name: Prepare the macOS signing credentials
+        if: ${{ inputs.sign_macos == true }}
+        env:
+          DEVELOPER_ID_CERTIFICATE: ${{ secrets.MACOS_DEVELOPER_ID_APPLICATION_CERTIFICATE_BASE64 }}
+          DEVELOPER_ID_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_APPLICATION_CERTIFICATE_PASSWORD }}
+          DEVELOPER_ID_P12: ${{ runner.temp }}/desktop-developer-id.p12
+          CSC_KEYCHAIN: ${{ runner.temp }}/desktop-developer-id.keychain-db
+          CSC_KEYCHAIN_STATE: ${{ runner.temp }}/desktop-developer-id-keychain-state.json
+          EXPECTED_IDENTITY: 'Developer ID Application: Maximilian Ritter (T9RHL46525)'
+          ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          for name in DEVELOPER_ID_CERTIFICATE DEVELOPER_ID_PASSWORD ASC_PRIVATE_KEY ASC_KEY_ID ASC_ISSUER_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is required when sign_macos is true."
+              exit 1
+            fi
+          done
+          umask 077
+          cleanup_developer_id_on_failure() {
+            STATUS=$?
+            if [ "$STATUS" -eq 0 ]; then
+              return
+            fi
+            node scripts/macos-signing-keychain.mjs cleanup || true
+            rm -f "$DEVELOPER_ID_P12" "$RUNNER_TEMP/AuthKey_desktop.p8"
+            exit "$STATUS"
+          }
+          trap cleanup_developer_id_on_failure EXIT
+
+          printf '%s' "$ASC_PRIVATE_KEY" | base64 --decode > "$RUNNER_TEMP/AuthKey_desktop.p8"
+          chmod 600 "$RUNNER_TEMP/AuthKey_desktop.p8"
+          printf '%s' "$DEVELOPER_ID_CERTIFICATE" | base64 --decode > "$DEVELOPER_ID_P12"
+          chmod 600 "$DEVELOPER_ID_P12"
+
+          KEYCHAIN_PASSWORD=$(openssl rand -hex 32)
+          echo "::add-mask::$KEYCHAIN_PASSWORD"
+          export CSC_KEYCHAIN_PASSWORD="$KEYCHAIN_PASSWORD"
+          node scripts/macos-signing-keychain.mjs prepare
+          trap - EXIT
+
+      - name: Build, sign and notarize
+        if: ${{ inputs.sign_macos == true }}
+        env:
+          CSC_KEYCHAIN: ${{ runner.temp }}/desktop-developer-id.keychain-db
+          CSC_NAME: Maximilian Ritter (T9RHL46525)
+          APPLE_API_KEY: ${{ runner.temp }}/AuthKey_desktop.p8
+          APPLE_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          # Authoritative in app/ios/App/ExportOptions.plist and the Xcode project.
+          APPLE_TEAM_ID: T9RHL46525
+        run: >-
+          npm run desktop:dist -- --mac --publish never
+          -c.forceCodeSigning=true
+          -c.mac.notarize=true
+          -c.mac.hardenedRuntime=true
+          -c.mac.entitlements=assets/entitlements.mac.plist
+          -c.mac.entitlementsInherit=assets/entitlements.mac.plist
+
+      - name: Build without distribution credentials
+        if: ${{ inputs.sign_macos != true }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: >-
+          npm run desktop:dist -- --mac --publish never
+          -c.mac.identity=null
+          -c.mac.notarize=false
+          -c.mac.hardenedRuntime=false
+
+      - name: Locate and inspect the packaged application
+        id: package
+        run: |
+          set -euo pipefail
+          APP=$(find desktop-release -maxdepth 3 -type d -name 'Bahnsparer.app' -print)
+          COUNT=$(printf '%s\n' "$APP" | sed '/^$/d' | wc -l | tr -d ' ')
+          if [ "$COUNT" -ne 1 ]; then
+            echo "::error::Expected one packaged Bahnsparer.app, found $COUNT."
+            printf '%s\n' "$APP"
+            exit 1
+          fi
+          EXECUTABLE="$APP/Contents/MacOS/Bahnsparer"
+          test -x "$EXECUTABLE"
+          node scripts/check-electron-package.mjs "$EXECUTABLE"
+          echo "app=$APP" >> "$GITHUB_OUTPUT"
+          echo "executable=$EXECUTABLE" >> "$GITHUB_OUTPUT"
+
+      - name: Exercise the packaged desktop app
+        env:
+          BAHNSPARER_ELECTRON_EXECUTABLE: ${{ steps.package.outputs.executable }}
+        run: npx vitest run --config vitest.electron.config.ts
+
+      - name: Locate prior DMG notarization recovery bundle
+        id: notary_recovery
+        if: ${{ inputs.sign_macos == true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          ARTIFACT_NAME: desktop-macos-notary-recovery
+        run: |
+          set -euo pipefail
+          RESPONSE=$(gh api --method GET \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
+            -f name="$ARTIFACT_NAME")
+          TOTAL=$(printf '%s' "$RESPONSE" | jq -er '.total_count')
+          if [ "$TOTAL" -eq 0 ]; then
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$TOTAL" -ne 1 ]; then
+            echo "::error::Expected at most one $ARTIFACT_NAME artifact in run $RUN_ID, found $TOTAL."
+            exit 1
+          fi
+          VALID=$(printf '%s' "$RESPONSE" | jq -er \
+            --arg name "$ARTIFACT_NAME" \
+            '[.artifacts[] | select(.name == $name and .expired == false)] | length')
+          if [ "$VALID" -ne 1 ]; then
+            echo "::error::$ARTIFACT_NAME in run $RUN_ID is expired or has the wrong name."
+            exit 1
+          fi
+          echo 'available=true' >> "$GITHUB_OUTPUT"
+
+      - name: Recover prior DMG notarization bundle
+        if: ${{ inputs.sign_macos == true && steps.notary_recovery.outputs.available == 'true' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-macos-notary-recovery
+          path: app/desktop-release/notary-recovery
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.run_id }}
+
+      - name: Verify signing state and start DMG notarization
+        env:
+          REQUEST_SIGNING: ${{ inputs.sign_macos }}
+          VERSION: ${{ inputs.version }}
+          APP_PATH: ${{ steps.package.outputs.app }}
+          NOTARY_STATE_PATH: desktop-release/notary-recovery/macos-notary-state.json
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey_desktop.p8
+          ASC_KEY_ID: ${{ inputs.sign_macos == true && secrets.APP_STORE_CONNECT_KEY_ID || '' }}
+          ASC_ISSUER_ID: ${{ inputs.sign_macos == true && secrets.APP_STORE_CONNECT_ISSUER_ID || '' }}
+          DEVELOPER_ID_P12: ${{ runner.temp }}/desktop-developer-id.p12
+          CSC_KEYCHAIN: ${{ runner.temp }}/desktop-developer-id.keychain-db
+          CSC_KEYCHAIN_STATE: ${{ runner.temp }}/desktop-developer-id-keychain-state.json
+          EXPECTED_TEAM_ID: T9RHL46525
+        run: |
+          set -euo pipefail
+          ARTIFACT="desktop-release/Bahnsparer-$VERSION-mac-universal.dmg"
+          SOURCE_DMG="$ARTIFACT"
+          RECOVERY_DMG="desktop-release/notary-recovery/Bahnsparer-$VERSION-mac-universal.dmg"
+          RECOVERY_STATE="$NOTARY_STATE_PATH"
+          RECOVERED_DMG=false
+          if [ ! -s "$SOURCE_DMG" ]; then
+            echo "::error::Expected $ARTIFACT."
+            exit 1
+          fi
+
+          if [ -e "$RECOVERY_DMG" ] || [ -e "$RECOVERY_STATE" ]; then
+            if [ ! -f "$RECOVERY_DMG" ] || [ ! -s "$RECOVERY_DMG" ] || \
+              [ ! -f "$RECOVERY_STATE" ] || [ ! -s "$RECOVERY_STATE" ]; then
+              echo '::error::The DMG notarization recovery bundle must contain both the state and exact signed DMG.'
+              exit 1
+            fi
+            cp "$RECOVERY_DMG" "$SOURCE_DMG"
+            RECOVERED_DMG=true
+          fi
+
+          if [ "$REQUEST_SIGNING" = 'true' ]; then
+            cleanup_developer_id() {
+              rm -f "$DEVELOPER_ID_P12"
+              node scripts/macos-signing-keychain.mjs cleanup
+              if [ -e "$DEVELOPER_ID_P12" ] || [ -e "$CSC_KEYCHAIN" ] || [ -e "$CSC_KEYCHAIN_STATE" ]; then
+                echo '::error::Could not remove the temporary Developer ID credentials.'
+                return 1
+              fi
+            }
+            trap cleanup_developer_id EXIT
+
+            codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+            SIGNATURE=$(codesign -dv --verbose=4 "$APP_PATH" 2>&1)
+            printf '%s\n' "$SIGNATURE"
+            printf '%s\n' "$SIGNATURE" | grep -q '^Authority=Developer ID Application:'
+            printf '%s\n' "$SIGNATURE" | grep -q "^TeamIdentifier=$EXPECTED_TEAM_ID$"
+            spctl --assess --verbose=4 --type execute "$APP_PATH"
+            xcrun stapler validate "$APP_PATH"
+
+            if [ "$RECOVERED_DMG" = 'false' ]; then
+              ALL_IDENTITIES=$(security find-identity -v -p codesigning "$CSC_KEYCHAIN")
+              IDENTITIES=$(printf '%s\n' "$ALL_IDENTITIES" \
+                | grep '"Developer ID Application:' \
+                | grep -F "($EXPECTED_TEAM_ID)\"" || true)
+              IDENTITY_COUNT=$(printf '%s\n' "$IDENTITIES" | sed '/^$/d' | wc -l | tr -d ' ')
+              if [ "$IDENTITY_COUNT" -ne 1 ]; then
+                echo "::error::Expected one Developer ID Application identity for team $EXPECTED_TEAM_ID, found $IDENTITY_COUNT."
+                exit 1
+              fi
+              DMG_IDENTITY=$(printf '%s\n' "$IDENTITIES" | awk '{print $2}')
+              if ! printf '%s\n' "$DMG_IDENTITY" | grep -Eq '^[[:xdigit:]]{40}$'; then
+                echo '::error::Could not derive the Developer ID identity fingerprint from the imported P12.'
+                exit 1
+              fi
+
+              codesign --force --timestamp \
+                --sign "$DMG_IDENTITY" \
+                --keychain "$CSC_KEYCHAIN" \
+                "$SOURCE_DMG"
+              mkdir -p "$(dirname "$RECOVERY_DMG")"
+              cp "$SOURCE_DMG" "$RECOVERY_DMG"
+            else
+              echo "Resuming notarization with the exact recovered $(basename "$RECOVERY_DMG") bytes."
+            fi
+            codesign --verify --strict --verbose=2 "$SOURCE_DMG"
+            DMG_SIGNATURE=$(codesign -dv --verbose=4 "$SOURCE_DMG" 2>&1)
+            printf '%s\n' "$DMG_SIGNATURE"
+            printf '%s\n' "$DMG_SIGNATURE" | grep -q '^Authority=Developer ID Application:'
+            printf '%s\n' "$DMG_SIGNATURE" | grep -q "^TeamIdentifier=$EXPECTED_TEAM_ID$"
+            cleanup_developer_id
+            trap - EXIT
+            # Persist the submission identity before waiting. The next action
+            # checkpoints these exact timestamp-signed bytes, so runner loss
+            # during Apple's status polling cannot create a second submission.
+            node scripts/notarize-macos-artifact.mjs "$SOURCE_DMG" --submit-only
+          else
+            if codesign -dv --verbose=4 "$APP_PATH" 2>&1 | grep -q '^Authority=Developer ID Application:'; then
+              echo '::error::The non-distribution lane unexpectedly used a Developer ID identity.'
+              exit 1
+            fi
+          fi
+
+      - name: Checkpoint DMG notarization identity and exact bytes
+        id: notary_checkpoint
+        if: ${{ inputs.sign_macos == true }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-macos-notary-recovery
+          path: |
+            app/desktop-release/notary-recovery/macos-notary-state.json
+            app/desktop-release/notary-recovery/Bahnsparer-${{ inputs.version }}-mac-universal.dmg
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+      - name: Finish DMG notarization and prepare updater metadata
+        id: artifact
+        env:
+          REQUEST_SIGNING: ${{ inputs.sign_macos }}
+          VERSION: ${{ inputs.version }}
+          NOTARY_STATE_PATH: desktop-release/notary-recovery/macos-notary-state.json
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey_desktop.p8
+          ASC_KEY_ID: ${{ inputs.sign_macos == true && secrets.APP_STORE_CONNECT_KEY_ID || '' }}
+          ASC_ISSUER_ID: ${{ inputs.sign_macos == true && secrets.APP_STORE_CONNECT_ISSUER_ID || '' }}
+        run: |
+          set -euo pipefail
+          ARTIFACT="desktop-release/Bahnsparer-$VERSION-mac-universal.dmg"
+          if [ "$REQUEST_SIGNING" = 'true' ]; then
+            node scripts/notarize-macos-artifact.mjs "$ARTIFACT" --resume-only
+            xcrun stapler staple "$ARTIFACT"
+            xcrun stapler validate "$ARTIFACT"
+            spctl --assess --verbose=4 --type open \
+              --context context:primary-signature \
+              "$ARTIFACT"
+          fi
+
+          UPDATE_ZIP="desktop-release/Bahnsparer-$VERSION-mac-universal.zip"
+          UPDATE_BLOCKMAP="$UPDATE_ZIP.blockmap"
+          CHANNEL="desktop-release/latest-mac.yml"
+          for update_file in "$UPDATE_ZIP" "$UPDATE_BLOCKMAP" "$CHANNEL"; do
+            if [ ! -s "$update_file" ]; then
+              echo "::error::Missing macOS update artifact $update_file."
+              exit 1
+            fi
+          done
+          node scripts/finalize-macos-update-metadata.mjs \
+            "$VERSION" "$ARTIFACT" "$UPDATE_ZIP" "$CHANNEL"
+
+          FILE=$(basename "$ARTIFACT")
+          node --input-type=module -e '
+              import { writeFileSync } from "node:fs"
+              const [statusFile, file] = process.argv.slice(1)
+              const status = {
+                platform: "macos",
+                arch: "universal",
+                format: "dmg",
+                file,
+              }
+              writeFileSync(statusFile, JSON.stringify(status, null, 2) + "\n")
+            ' desktop-release/macos.json "$FILE"
+          {
+            echo "path=$ARTIFACT"
+            echo "update_zip=$UPDATE_ZIP"
+            echo "update_blockmap=$UPDATE_BLOCKMAP"
+            echo "channel=$CHANNEL"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Remove any remaining macOS signing credentials
+        if: ${{ always() && inputs.sign_macos == true }}
+        env:
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey_desktop.p8
+          DEVELOPER_ID_P12: ${{ runner.temp }}/desktop-developer-id.p12
+          CSC_KEYCHAIN: ${{ runner.temp }}/desktop-developer-id.keychain-db
+          CSC_KEYCHAIN_STATE: ${{ runner.temp }}/desktop-developer-id-keychain-state.json
+        run: |
+          set -euo pipefail
+          rm -f "$ASC_KEY_PATH" "$DEVELOPER_ID_P12"
+          node scripts/macos-signing-keychain.mjs cleanup
+          if [ -e "$ASC_KEY_PATH" ] || [ -e "$DEVELOPER_ID_P12" ] || [ -e "$CSC_KEYCHAIN" ] || [ -e "$CSC_KEYCHAIN_STATE" ]; then
+            echo '::error::Could not remove all temporary macOS signing credentials.'
+            exit 1
+          fi
+
+      - name: Validate DMG notarization recovery bundle after failure
+        id: notary_bundle
+        if: >-
+          failure() && inputs.sign_macos == true &&
+          steps.notary_checkpoint.outcome != 'success'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          STATE='desktop-release/notary-recovery/macos-notary-state.json'
+          DMG="desktop-release/notary-recovery/Bahnsparer-$VERSION-mac-universal.dmg"
+          if [ -f "$STATE" ] && [ -s "$STATE" ] && [ -f "$DMG" ] && [ -s "$DMG" ]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          elif [ ! -e "$STATE" ] && [ ! -e "$DMG" ]; then
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+          else
+            echo '::error::Refusing to retain an incomplete DMG notarization recovery bundle.'
+            exit 1
+          fi
+
+      - name: Retain DMG notarization recovery bundle after failure
+        if: >-
+          failure() && inputs.sign_macos == true &&
+          steps.notary_checkpoint.outcome != 'success' &&
+          steps.notary_bundle.outputs.ready == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-macos-notary-recovery
+          path: |
+            app/desktop-release/notary-recovery/macos-notary-state.json
+            app/desktop-release/notary-recovery/Bahnsparer-${{ inputs.version }}-mac-universal.dmg
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+      - name: Upload macOS package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-macos
+          path: |
+            app/${{ steps.artifact.outputs.path }}
+            app/${{ steps.artifact.outputs.update_zip }}
+            app/${{ steps.artifact.outputs.update_blockmap }}
+            app/${{ steps.artifact.outputs.channel }}
+            app/desktop-release/macos.json
+          if-no-files-found: error
+          # Keep the verified input recoverable if public publication is delayed.
+          retention-days: 30
 
   windows:
     name: Windows x64 NSIS
@@ -171,4 +623,109 @@ jobs:
             app/${{ steps.artifact.outputs.channel }}
             app/desktop-release/windows.json
           if-no-files-found: error
+          # Keep the verified input recoverable if public publication is delayed.
+          retention-days: 30
+
+  linux:
+    name: Linux x64 AppImage
+    needs: preflight
+    if: ${{ inputs.platform_scope != 'windows' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci
+
+      - name: Build AppImage
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run desktop:dist -- --linux --publish never
+
+      - name: Locate and inspect the packaged application
+        id: package
+        run: |
+          set -euo pipefail
+          EXECUTABLE=$(find desktop-release -maxdepth 2 -type f -path '*/linux-unpacked/*' -name bahnsparer -perm -111 -print)
+          COUNT=$(printf '%s\n' "$EXECUTABLE" | sed '/^$/d' | wc -l | tr -d ' ')
+          if [ "$COUNT" -ne 1 ]; then
+            echo "::error::Expected one packaged Linux executable, found $COUNT."
+            printf '%s\n' "$EXECUTABLE"
+            exit 1
+          fi
+          node scripts/check-electron-package.mjs "$EXECUTABLE"
+          echo "executable=$EXECUTABLE" >> "$GITHUB_OUTPUT"
+
+      - name: Exercise the packaged desktop app
+        env:
+          BAHNSPARER_ELECTRON_EXECUTABLE: ${{ steps.package.outputs.executable }}
+        run: xvfb-run -a npx vitest run --config vitest.electron.config.ts
+
+      - name: Prepare the AppImage
+        id: artifact
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          SOURCE_APPIMAGE=$(find desktop-release -maxdepth 1 -type f -name '*.AppImage' -print)
+          COUNT=$(printf '%s\n' "$SOURCE_APPIMAGE" | sed '/^$/d' | wc -l | tr -d ' ')
+          if [ "$COUNT" -ne 1 ]; then
+            echo "::error::Expected one AppImage, found $COUNT."
+            printf '%s\n' "$SOURCE_APPIMAGE"
+            exit 1
+          fi
+          ARTIFACT="desktop-release/Bahnsparer-$VERSION-linux-x64.AppImage"
+          if [ "$SOURCE_APPIMAGE" != "$ARTIFACT" ]; then
+            mv "$SOURCE_APPIMAGE" "$ARTIFACT"
+          fi
+          APPIMAGE="$ARTIFACT"
+          CHANNEL="desktop-release/latest-linux.yml"
+          node scripts/write-update-metadata.mjs "$VERSION" "$APPIMAGE" "$CHANNEL"
+          if [ ! -s "$APPIMAGE" ] || [ ! -s "$CHANNEL" ]; then
+            echo "::error::Missing Linux AppImage or update metadata."
+            exit 1
+          fi
+          test -x "$APPIMAGE"
+          node scripts/verify-desktop-update-metadata.mjs \
+            "$VERSION" "$CHANNEL" "$APPIMAGE" "$APPIMAGE"
+          FILE=$(basename "$ARTIFACT")
+          node --input-type=module -e '
+              import { writeFileSync } from "node:fs"
+              const [statusFile, file] = process.argv.slice(1)
+              const status = {
+                platform: "linux",
+                arch: "x64",
+                format: "AppImage",
+                file,
+              }
+              writeFileSync(statusFile, JSON.stringify(status, null, 2) + "\n")
+            ' desktop-release/linux.json "$FILE"
+          {
+            echo "path=$ARTIFACT"
+            echo "channel=$CHANNEL"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload Linux package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-linux
+          path: |
+            app/${{ steps.artifact.outputs.path }}
+            app/${{ steps.artifact.outputs.channel }}
+            app/desktop-release/linux.json
+          if-no-files-found: error
+          # Keep the verified input recoverable if public publication is delayed.
           retention-days: 30

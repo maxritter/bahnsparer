@@ -60,12 +60,14 @@ export interface ProviderCheckoutInfrastructure {
 export const createProviderCheckoutInfrastructure = (
 	client: SellerCheckoutBrowserClient | null,
 ): ProviderCheckoutInfrastructure => {
-	if (!client) return {
-		runtime: null, mavBooking: null, mavReservationBooking: null,
-		cdReservationBooking: null,
-		oebbReservationBooking: null, oebbFallbackFares: null,
-		cdFareEvidence: null, cdBooking: null,
-		europeanSleeperBooking: null, snalltagetBooking: null, pkpBooking: null,
+	if (!client) {
+		return {
+			runtime: null, mavBooking: null, mavReservationBooking: null,
+			cdReservationBooking: null,
+			oebbReservationBooking: null, oebbFallbackFares: null,
+			cdFareEvidence: null, cdBooking: null,
+			europeanSleeperBooking: null, snalltagetBooking: null, pkpBooking: null,
+		}
 	}
 	const mavStore = createMavCheckoutHandoffStore()
 	const mavReservationStore = createMavReservationCheckoutStore()

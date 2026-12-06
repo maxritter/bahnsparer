@@ -15,9 +15,13 @@ const b64url = value => Buffer.from(value).toString('base64url')
 
 export const credentials = async () => {
 	const inline = process.env.GOOGLE_SERVICE_ACCOUNT_JSON
-	if (inline) return JSON.parse(inline)
+	if (inline) {
+		return JSON.parse(inline)
+	}
 	const path = process.env.GOOGLE_SERVICE_ACCOUNT_PATH
-	if (path) return JSON.parse(await readFile(path, 'utf8'))
+	if (path) {
+		return JSON.parse(await readFile(path, 'utf8'))
+	}
 	throw new Error('Set GOOGLE_SERVICE_ACCOUNT_JSON or GOOGLE_SERVICE_ACCOUNT_PATH.')
 }
 

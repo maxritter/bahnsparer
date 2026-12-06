@@ -56,7 +56,9 @@ interface BoardRow extends BoardIdentity {
 export const matchRow = <Row extends BoardIdentity>(
 	rows: Row[], leg: TrackedLeg, event: 'arrival' | 'departure',
 ): Row | null => {
-	if (!leg.number) return null
+	if (!leg.number) {
+		return null
+	}
 	const wanted = leg.number.replace(/^0+/, '')
 	const planned = Date.parse(event === 'arrival' ? leg.arrival : leg.departure)
 	const eva = (event === 'arrival' ? leg.toExtId : leg.fromExtId)?.replace(/^0+/, '')
@@ -84,7 +86,9 @@ const headers = (hasBody: boolean): Record<string, string> => {
 		'X-App-Version': PROTOCOL_VERSION,
 		'X-Correlation-ID': `${globalThis.crypto?.randomUUID?.() ?? 'bahnsparer'}_capture`,
 	}
-	if (hasBody) out['Content-Type'] = BOARD_MEDIA
+	if (hasBody) {
+		out['Content-Type'] = BOARD_MEDIA
+	}
 	return out
 }
 
@@ -100,7 +104,9 @@ export const captureLeg = async (
 	transport: Transport, leg: TrackedLeg, nowMs = Date.now(),
 ): Promise<LegOutcome> => {
 	const eva = leg.toExtId?.replace(/^0+/, '')
-	if (!eva) return { actualArrival: null, cancelled: false }
+	if (!eva) {
+		return { actualArrival: null, cancelled: false }
+	}
 
 	// The board is asked around the SCHEDULED arrival, and DB returns a window
 	// around it - which is what lets a train that is already an hour late still
@@ -126,11 +132,15 @@ export const captureLeg = async (
 		headers: headers(true),
 		body,
 	})
-	if (response.status !== 200) throw new Error(`board -> HTTP ${response.status}`)
+	if (response.status !== 200) {
+		throw new Error(`board -> HTTP ${response.status}`)
+	}
 
 	const data = JSON.parse(response.body) as { bahnhofstafelAnkunftPositionen?: BoardRow[] }
 	const row = matchRow(data.bahnhofstafelAnkunftPositionen ?? [], leg, 'arrival')
-	if (!row) return { actualArrival: null, cancelled: false }
+	if (!row) {
+		return { actualArrival: null, cancelled: false }
+	}
 	const arrival = row.ezAnkunftsDatum ?? null
 	return {
 		actualArrival: arrival !== null && Date.parse(arrival) <= nowMs ? arrival : null,

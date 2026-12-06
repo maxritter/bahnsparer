@@ -3,19 +3,19 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { JourneyCompanionView } from '../../src/components/JourneyCompanionView.js'
 import { takeRescueConnection, trackedJourneyLegs, type TrackedJourney } from '../../src/lib/journeys.js'
+import type { DbApi } from '../../src/lib/db-api.js'
 import { defaultFareOptions, type Connection, type Leg, type Station } from '../../src/lib/types.js'
+import { makeDbApi, makeLeg, makeVendoApi } from '../support/factories.js'
 
 const { resolveJourneyLive } = vi.hoisted(() => ({ resolveJourneyLive: vi.fn() }))
 vi.mock('../../src/lib/journey-resolve.js', () => ({ resolveJourneyLive }))
 
 const iso = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString()
 
-const leg = (over: Partial<Leg> = {}): Leg => ({
-	line: 'ICE 691', product: 'ICE', category: 'ICE', number: '691',
+const leg = (over: Partial<Leg> = {}): Leg => makeLeg({
+	line: 'ICE 691', number: '691',
 	from: 'Berlin Hbf', to: 'Hannover Hbf', fromExtId: '8011160', toExtId: '8000152',
-	departure: iso(-20), arrival: iso(10), fromPlatform: null, toPlatform: null,
-	fromPlatformActual: null, toPlatformActual: null, departureRealtime: null, arrivalRealtime: null,
-	samePlatformAfter: false, direction: null, amenities: [], occupancy: null, cancelled: false,
+	departure: iso(-20), arrival: iso(10),
 	...over,
 })
 
@@ -45,12 +45,12 @@ describe('journey actions in a real browser', () => {
 			delays: [{ arrivalDelayMin: 10 }, {}], runs: [null, null], hasCoachSequence: [false, false],
 		})
 		const station = (name: string, extId: string): Station => ({ id: `A=1@O=${name}@`, extId, name })
-		const api = {
-			locations: vi.fn(async (name: string) => [station(
+		const api = makeDbApi({
+			locations: vi.fn<DbApi['locations']>(async (name: string) => [station(
 				name, name === 'Hannover Hbf' ? '8000152' : '8000261',
 			)]),
-			journeysAt: vi.fn(async () => [alternative]),
-		}
+			journeysAt: vi.fn<DbApi['journeysAt']>(async () => [alternative]),
+		})
 		const user = userEvent.setup()
 		let current = booked
 		const onTake = (transferIndex: number, connection: Connection): void => {
@@ -63,8 +63,8 @@ describe('journey actions in a real browser', () => {
 		render(
 			<JourneyCompanionView
 				legs={trackedJourneyLegs(booked)}
-				vendoApi={{} as never}
-				api={api as never}
+				vendoApi={makeVendoApi()}
+				api={api}
 				options={defaultFareOptions()}
 				title="Live-Begleitung"
 				onClose={() => undefined}

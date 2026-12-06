@@ -42,17 +42,27 @@ export const inspectReleaseTree = async value => {
 	for (const file of files) {
 		const path = relative(root, file)
 		const extension = extname(file).toLowerCase()
-		if (FORBIDDEN_EXTENSIONS.has(extension)) violations.push(path)
-		if (!TEXT_EXTENSIONS.has(extension)) continue
+		if (FORBIDDEN_EXTENSIONS.has(extension)) {
+			violations.push(path)
+		}
+		if (!TEXT_EXTENSIONS.has(extension)) {
+			continue
+		}
 
-		if (SCRIPT_EXTENSIONS.has(extension)) scripts += 1
+		if (SCRIPT_EXTENSIONS.has(extension)) {
+			scripts += 1
+		}
 		const source = await readFile(file, 'utf8')
 		for (const marker of FORBIDDEN_MARKERS) {
-			if (source.includes(marker)) violations.push(`${path}: ${marker}`)
+			if (source.includes(marker)) {
+				violations.push(`${path}: ${marker}`)
+			}
 		}
 		if (path === 'runners/background.js') {
 			for (const marker of RUNNER_FORBIDDEN_MARKERS) {
-				if (source.includes(marker)) violations.push(`${path}: ${marker}`)
+				if (source.includes(marker)) {
+					violations.push(`${path}: ${marker}`)
+				}
 			}
 		}
 	}
@@ -66,7 +76,9 @@ export const inspectReleaseTree = async value => {
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 if (isMain) {
 	const roots = process.argv.slice(2)
-	if (roots.length === 0) throw new Error('Usage: node scripts/check-release-artifacts.mjs <directory> [...]')
+	if (roots.length === 0) {
+		throw new Error('Usage: node scripts/check-release-artifacts.mjs <directory> [...]')
+	}
 	for (const root of roots) {
 		const result = await inspectReleaseTree(root)
 		console.log(`${root}: ${result.files} files, ${result.scripts} scripts, no source material`)

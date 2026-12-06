@@ -1,3 +1,7 @@
+import { distribution, round, type BenchmarkDistribution } from './provider-benchmark-distribution.js'
+
+export type { BenchmarkDistribution } from './provider-benchmark-distribution.js'
+
 export type ProviderBenchmarkKind = 'ticket' | 'seat'
 export type ProviderBenchmarkResult = 'priced' | 'unavailable' | 'error'
 export type ProviderBenchmarkReferenceResult = 'priced' | 'unavailable' | 'error'
@@ -37,17 +41,6 @@ export interface ProviderBenchmarkObservation {
 	providerResult: ProviderBenchmarkResult
 }
 
-export interface BenchmarkDistribution {
-	count: number
-	min: number
-	p25: number
-	median: number
-	mean: number
-	p75: number
-	max: number
-	median95: { low: number, high: number } | null
-}
-
 export interface ProviderBenchmarkGroupSummary {
 	total: number
 	comparable: number
@@ -77,160 +70,116 @@ export interface ProviderBenchmarkOptions {
 	termsMode?: 'strict' | 'known-tradeoffs'
 }
 
-const round = (value: number): number => Number(value.toFixed(2))
+type TermsMode = NonNullable<ProviderBenchmarkOptions['termsMode']>
 
-const quantile = (sorted: readonly number[], probability: number): number => {
-	if (sorted.length === 0) return 0
-	const position = (sorted.length - 1) * probability
-	const lower = Math.floor(position)
-	const upper = Math.ceil(position)
-	const left = sorted[lower] ?? 0
-	const right = sorted[upper] ?? left
-	return left + (right - left) * (position - lower)
-}
+const positiveFinite = (value: number | null): value is number =>
+	value !== null && Number.isFinite(value) && value > 0
 
-const randomGenerator = (seed: number): (() => number) => {
-	let state = seed >>> 0
-	return () => {
-		state += 0x6d2b79f5
-		let value = state
-		value = Math.imul(value ^ value >>> 15, value | 1)
-		value ^= value + Math.imul(value ^ value >>> 7, value | 61)
-		return ((value ^ value >>> 14) >>> 0) / 4_294_967_296
-	}
-}
+const completeProof = (row: ProviderBenchmarkObservation): boolean =>
+	row.exactMatch && row.automaticBooking && row.partyTotalComplete && row.itineraryComplete
 
-const distribution = (
-	values: readonly number[],
-	bootstrapSamples: number,
-	seed: number,
-): BenchmarkDistribution => {
-	const sorted = values.filter(Number.isFinite).sort((left, right) => left - right)
-	if (sorted.length === 0) {
-		return { count: 0, min: 0, p25: 0, median: 0, mean: 0, p75: 0, max: 0, median95: null }
-	}
-	let median95: BenchmarkDistribution['median95'] = null
-	if (sorted.length >= 10 && bootstrapSamples > 0) {
-		const random = randomGenerator(seed)
-		const medians: number[] = []
-		for (let sample = 0; sample < bootstrapSamples; sample += 1) {
-			const drawn = Array.from({ length: sorted.length }, () =>
-				sorted[Math.floor(random() * sorted.length)] ?? 0).sort((left, right) => left - right)
-			medians.push(quantile(drawn, 0.5))
-		}
-		medians.sort((left, right) => left - right)
-		median95 = { low: round(quantile(medians, 0.025)), high: round(quantile(medians, 0.975)) }
-	}
-	return {
-		count: sorted.length,
-		min: round(sorted[0] ?? 0),
-		p25: round(quantile(sorted, 0.25)),
-		median: round(quantile(sorted, 0.5)),
-		mean: round(sorted.reduce((sum, value) => sum + value, 0) / sorted.length),
-		p75: round(quantile(sorted, 0.75)),
-		max: round(sorted.at(-1) ?? 0),
-		median95,
-	}
-}
+const acceptableTerms = (row: ProviderBenchmarkObservation, termsMode: TermsMode): boolean =>
+	termsMode === 'strict' ? row.termsAtLeastAsGood : row.termsKnown !== false
 
-const eligible = (
-	row: ProviderBenchmarkObservation,
-	termsMode: NonNullable<ProviderBenchmarkOptions['termsMode']>,
-): boolean =>
-	row.providerResult === 'priced' && row.exactMatch && row.automaticBooking &&
-	row.partyTotalComplete && row.itineraryComplete &&
-	(termsMode === 'strict' ? row.termsAtLeastAsGood : row.termsKnown !== false) &&
-	row.candidate !== null && Number.isFinite(row.candidate.amount) && row.candidate.amount > 0 &&
-	/^[A-Z]{3}$/.test(row.candidate.currency)
+const validCandidate = (candidate: ProviderBenchmarkMoney | null): boolean =>
+	candidate !== null && positiveFinite(candidate.amount) && /^[A-Z]{3}$/.test(candidate.currency)
+
+const eligible = (row: ProviderBenchmarkObservation, termsMode: TermsMode): boolean =>
+	row.providerResult === 'priced' && completeProof(row) &&
+	acceptableTerms(row, termsMode) && validCandidate(row.candidate)
 
 const candidateEur = (row: ProviderBenchmarkObservation): number | null => {
-	if (!row.candidate) return null
+	if (!row.candidate) {
+		return null
+	}
 	const value = row.candidate.currency === 'EUR'
 		? row.candidate.amount
 		: row.candidate.approximateEur
-	return value !== null && Number.isFinite(value) && value > 0 ? value : null
+	return positiveFinite(value) ? value : null
 }
+
+/** DB's checked reference price, when it is a usable positive amount. */
+const pricedReference = (row: ProviderBenchmarkObservation): number | null =>
+	row.referenceResult === 'priced' && positiveFinite(row.referenceEur) ? row.referenceEur : null
+
+/** Where one observation lands in the summary. */
+type RowOutcome =
+	| { kind: 'unavailable', checked: boolean }
+	| { kind: 'failed' | 'ineligible' | 'reference-error' | 'coverage' }
+	| { kind: 'comparable', reference: number, saving: number }
+
+type Comparison = Extract<RowOutcome, { kind: 'comparable' }>
+
+const compareWithReference = (row: ProviderBenchmarkObservation, alternative: number): RowOutcome => {
+	if (row.referenceResult === 'error') {
+		return { kind: 'reference-error' }
+	}
+	if (row.referenceResult === 'unavailable' && row.referenceEur === null) {
+		return { kind: 'coverage' }
+	}
+	const reference = pricedReference(row)
+	return reference === null
+		? { kind: 'ineligible' }
+		: { kind: 'comparable', reference, saving: reference - alternative }
+}
+
+const classify = (row: ProviderBenchmarkObservation, termsMode: TermsMode): RowOutcome => {
+	if (row.providerResult === 'unavailable') {
+		return { kind: 'unavailable', checked: pricedReference(row) !== null }
+	}
+	if (row.providerResult === 'error') {
+		return { kind: 'failed' }
+	}
+	const alternative = eligible(row, termsMode) ? candidateEur(row) : null
+	return alternative === null ? { kind: 'ineligible' } : compareWithReference(row, alternative)
+}
+
+/** The saving a traveller sees on a successful check: zero when the provider had no offer. */
+const checkedBenefit = (outcome: RowOutcome): number[] => {
+	if (outcome.kind === 'comparable') {
+		return [Math.max(0, outcome.saving)]
+	}
+	return outcome.kind === 'unavailable' && outcome.checked ? [0] : []
+}
+
+const percentOrNull = (part: number, whole: number): number | null =>
+	whole > 0 ? round((part / whole) * 100) : null
 
 const summarize = (
 	rows: readonly ProviderBenchmarkObservation[],
 	bootstrapSamples: number,
 	seed: number,
-	termsMode: NonNullable<ProviderBenchmarkOptions['termsMode']>,
+	termsMode: TermsMode,
 ): ProviderBenchmarkGroupSummary => {
-	let comparable = 0
-	let cheaper = 0
-	let coverage = 0
-	let unavailable = 0
-	let failed = 0
-	let referenceFailed = 0
-	let ineligible = 0
-	const cheaperEur: number[] = []
-	const cheaperPercent: number[] = []
-	const allBenefit: number[] = []
-	const checkedBenefit: number[] = []
-	for (const row of rows) {
-		if (row.referenceResult === 'error') referenceFailed += 1
-		if (row.providerResult === 'unavailable') {
-			unavailable += 1
-			if (row.referenceResult === 'priced' && row.referenceEur !== null &&
-				Number.isFinite(row.referenceEur) && row.referenceEur > 0) {
-				checkedBenefit.push(0)
-			}
-			continue
-		}
-		if (row.providerResult === 'error') {
-			failed += 1
-			continue
-		}
-		if (!eligible(row, termsMode)) {
-			ineligible += 1
-			continue
-		}
-		const alternative = candidateEur(row)
-		if (alternative === null) {
-			ineligible += 1
-			continue
-		}
-		if (row.referenceResult === 'error') {
-			continue
-		}
-		if (row.referenceResult === 'unavailable' && row.referenceEur === null) {
-			coverage += 1
-			continue
-		}
-		if (row.referenceResult !== 'priced' || row.referenceEur === null ||
-			!Number.isFinite(row.referenceEur) || row.referenceEur <= 0) {
-			ineligible += 1
-			continue
-		}
-		comparable += 1
-		const saving = row.referenceEur - alternative
-		const benefit = Math.max(0, saving)
-		allBenefit.push(benefit)
-		checkedBenefit.push(benefit)
-		if (saving > 0.005) {
-			cheaper += 1
-			cheaperEur.push(saving)
-			cheaperPercent.push((saving / row.referenceEur) * 100)
-		}
-	}
+	const outcomes = rows.map(row => classify(row, termsMode))
+	const count = (kind: RowOutcome['kind']): number =>
+		outcomes.filter(outcome => outcome.kind === kind).length
+	const comparisons = outcomes.filter((outcome): outcome is Comparison => outcome.kind === 'comparable')
+	const cheaperRows = comparisons.filter(comparison => comparison.saving > 0.005)
+	const comparable = comparisons.length
+	const coverage = count('coverage')
+	const unavailable = count('unavailable')
 	return {
 		total: rows.length,
 		comparable,
-		cheaper,
+		cheaper: cheaperRows.length,
 		coverage,
 		unavailable,
-		failed,
-		referenceFailed,
-		ineligible,
-		cheaperSharePercent: comparable > 0 ? round((cheaper / comparable) * 100) : null,
-		availabilityPercent: comparable + coverage + unavailable > 0
-			? round(((comparable + coverage) / (comparable + coverage + unavailable)) * 100)
-			: null,
-		conditionalSavingEur: distribution(cheaperEur, bootstrapSamples, seed),
-		conditionalSavingPercent: distribution(cheaperPercent, bootstrapSamples, seed + 1),
-		allComparableBenefitEur: distribution(allBenefit, bootstrapSamples, seed + 2),
-		allCheckedBenefitEur: distribution(checkedBenefit, bootstrapSamples, seed + 3),
+		failed: count('failed'),
+		referenceFailed: rows.filter(row => row.referenceResult === 'error').length,
+		ineligible: count('ineligible'),
+		cheaperSharePercent: percentOrNull(cheaperRows.length, comparable),
+		availabilityPercent: percentOrNull(comparable + coverage, comparable + coverage + unavailable),
+		conditionalSavingEur: distribution(
+			cheaperRows.map(comparison => comparison.saving), bootstrapSamples, seed),
+		conditionalSavingPercent: distribution(
+			cheaperRows.map(comparison => (comparison.saving / comparison.reference) * 100),
+			bootstrapSamples,
+			seed + 1,
+		),
+		allComparableBenefitEur: distribution(
+			comparisons.map(comparison => Math.max(0, comparison.saving)), bootstrapSamples, seed + 2),
+		allCheckedBenefitEur: distribution(outcomes.flatMap(checkedBenefit), bootstrapSamples, seed + 3),
 	}
 }
 
@@ -238,7 +187,7 @@ const summarize = (
 export const benchmarkSummary = (
 	rows: readonly ProviderBenchmarkObservation[],
 	{
-		bootstrapSamples = 5_000, seed = 20_260_824, termsMode = 'strict',
+		bootstrapSamples = 5000, seed = 20_260_824, termsMode = 'strict',
 	}: ProviderBenchmarkOptions = {},
 ): ProviderBenchmarkSummary => {
 	if (!Number.isInteger(bootstrapSamples) || bootstrapSamples < 0 || bootstrapSamples > 100_000) {

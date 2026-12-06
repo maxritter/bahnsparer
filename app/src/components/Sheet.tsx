@@ -1,5 +1,21 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { CheckIcon, CloseIcon } from './Icons.js'
+import { useModalDialog } from './ConfirmationDialogModal.js'
+
+const SheetClose = ({ close, onClose }: { close: 'icon' | 'done', onClose: () => void }) => {
+	if (close === 'done') {
+		return (
+			<button type="button" className="sheet-done" onClick={onClose}>
+				<CheckIcon /> Fertig
+			</button>
+		)
+	}
+	return (
+		<button type="button" className="icon-button" aria-label="Schlie&szlig;en" onClick={onClose}>
+			<CloseIcon />
+		</button>
+	)
+}
 
 /**
  * A bottom sheet on a phone, a centred dialog on anything wider.
@@ -31,20 +47,8 @@ export const Sheet = ({ open, title, action, close = 'icon', onClose, children, 
 	children: ReactNode
 	footer?: ReactNode
 }) => {
-	const dialogRef = useRef<HTMLDialogElement>(null)
+	const { dialogRef, dismissProps } = useModalDialog(open, onClose)
 	const titleId = useId()
-
-	useEffect(() => {
-		const dialog = dialogRef.current
-		if (!dialog) return
-		if (open && !dialog.open) {
-			if (typeof dialog.showModal === 'function') dialog.showModal()
-			else dialog.setAttribute('open', '')
-		} else if (!open && dialog.open) {
-			if (typeof dialog.close === 'function') dialog.close()
-			else dialog.removeAttribute('open')
-		}
-	}, [open])
 
 	return (
 		<dialog
@@ -56,27 +60,14 @@ export const Sheet = ({ open, title, action, close = 'icon', onClose, children, 
 				onClose()
 			}}
 			onClose={onClose}
-			onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); onClose() } }}
-			onClick={event => {
-				if (event.target === event.currentTarget) onClose()
-			}}
+			{...dismissProps}
 		>
 			{open && (
 				<div className={`sheet-shell${footer ? ' has-footer' : ''}`}>
 					<header className={`sheet-head${action ? ' has-action' : ''}`}>
 						<h2 id={titleId}>{title}</h2>
 						{action}
-						{close === 'done'
-							? (
-								<button type="button" className="sheet-done" onClick={onClose}>
-									<CheckIcon /> Fertig
-								</button>
-							)
-							: (
-								<button type="button" className="icon-button" aria-label="Schlie&szlig;en" onClick={onClose}>
-									<CloseIcon />
-								</button>
-							)}
+						<SheetClose close={close} onClose={onClose} />
 					</header>
 					{/* Own layout boundaries: the body scrolls under the pinned
 					    footer, so their text lines are never one surface. */}

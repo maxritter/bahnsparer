@@ -18,8 +18,12 @@ export const acceptedBuild = (response, marketingVersion, buildNumber) => {
 	const matches = (response?.data ?? []).filter(
 		build => String(build.attributes?.version) === String(buildNumber),
 	)
-	if (matches.length === 0) return null
-	if (matches.length !== 1) throw new Error(`App Store Connect returned ${matches.length} builds numbered ${buildNumber}.`)
+	if (matches.length === 0) {
+		return null
+	}
+	if (matches.length !== 1) {
+		throw new Error(`App Store Connect returned ${matches.length} builds numbered ${buildNumber}.`)
+	}
 
 	const build = matches[0]
 	const preReleaseVersionId = build.relationships?.preReleaseVersion?.data?.id
@@ -69,7 +73,9 @@ const main = async () => {
 	if (!ipaPath || !/^\d+\.\d+\.\d+$/.test(marketingVersion ?? '') || !/^[1-9]\d*$/.test(buildNumber ?? '')) {
 		throw new Error('Usage: node scripts/testflight-upload.mjs <ipa> <version> <positive-build-number>')
 	}
-	if (!keyId || !issuerId) throw new Error('ASC_KEY_ID and ASC_ISSUER_ID are required.')
+	if (!keyId || !issuerId) {
+		throw new Error('ASC_KEY_ID and ASC_ISSUER_ID are required.')
+	}
 	await access(ipaPath)
 
 	if (await findAcceptedBuild(marketingVersion, buildNumber)) {
@@ -95,10 +101,14 @@ const main = async () => {
 		} catch (error) {
 			lastReadError = error
 		}
-		if (attempt < VISIBILITY_ATTEMPTS) await sleep(VISIBILITY_INTERVAL_MS)
+		if (attempt < VISIBILITY_ATTEMPTS) {
+			await sleep(VISIBILITY_INTERVAL_MS)
+		}
 	}
 
-	if (lastReadError) throw lastReadError
+	if (lastReadError) {
+		throw lastReadError
+	}
 	throw new Error(`altool exited ${uploadStatus} and build ${buildNumber} did not appear in App Store Connect.`)
 }
 

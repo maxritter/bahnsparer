@@ -8,8 +8,10 @@
 
 import { Share } from '@capacitor/share'
 import { delayLabel, formatClock, formatDuration, formatEuro } from './filters.js'
+import { separateFactLine } from './journey-separate-facts.js'
 import { arrivalDelayMinutes, bookedJourneyLegs, type TrackedJourney } from './journeys.js'
 import { longDate } from './labels.js'
+import { lastEntry } from './last-entry.js'
 import type { Connection, Station } from './types.js'
 
 export interface ShareTarget {
@@ -30,15 +32,53 @@ export interface ShareRoute {
 	to: Station
 }
 
-const connectionShareUrl = (
-	route: ShareRoute,
-	isoDay: string,
-	bookHref: string,
-	connection?: Connection,
-	punctualPercent?: number | null,
-	cheapest?: number | null,
-	priceIsFrom = false,
-): string => {
+interface ShareUrlInput {
+	route: ShareRoute
+	isoDay: string
+	bookHref: string
+	connection?: Connection
+	punctualPercent?: number | null
+	cheapest?: number | null
+	priceIsFrom?: boolean
+}
+
+/** The train lines of a connection, walks left out. */
+const trainLines = (connection: Connection): string => connection.legs
+	.filter(leg => leg.product !== 'WALK')
+	.map(leg => leg.line)
+	.join(', ')
+
+const routeTitle = (route: ShareRoute): string => `${route.from.name} \u2192 ${route.to.name}`
+
+const isKnown = (value: number | null | undefined): value is number => value !== null && value !== undefined
+
+const connectionFields = (connection: Connection, punctualPercent: number | null | undefined): Record<string, string> => {
+	const fields: Record<string, string> = {
+		departure: connection.departure,
+		arrival: connection.arrival,
+		duration: String(connection.durationMs),
+		changes: String(connection.changes),
+		trains: trainLines(connection),
+	}
+	if (connection.price !== null) {
+		fields.price = String(connection.price)
+	}
+	if (isKnown(punctualPercent)) {
+		fields.punctual = String(punctualPercent)
+	}
+	return fields
+}
+
+const dayPriceFields = (cheapest: number | null | undefined, priceIsFrom: boolean): Record<string, string> => {
+	if (!isKnown(cheapest)) {
+		return {}
+	}
+	return priceIsFrom ? { price: String(cheapest), priceKind: 'from' } : { price: String(cheapest) }
+}
+
+const connectionShareUrl = ({
+	route, isoDay, bookHref, connection, punctualPercent, cheapest, priceIsFrom = false,
+}: ShareUrlInput): string => {
 	const url = new URL('/teilen', HOME)
 	const fields: Record<string, string> = {
 		from: route.from.name,
@@ -49,26 +89,19 @@ const connectionShareUrl = (
 		toExtId: route.to.extId,
 		day: isoDay,
 		book: bookHref,
+		...(connection ? connectionFields(connection, punctualPercent) : dayPriceFields(cheapest, priceIsFrom)),
 	}
-	if (connection) {
-		fields.departure = connection.departure
-		fields.arrival = connection.arrival
-		fields.duration = String(connection.durationMs)
-		fields.changes = String(connection.changes)
-		fields.trains = connection.legs
-			.filter(leg => leg.product !== 'WALK')
-			.map(leg => leg.line)
-			.join(', ')
-		if (connection.price !== null) fields.price = String(connection.price)
-		if (punctualPercent !== null && punctualPercent !== undefined) {
-			fields.punctual = String(punctualPercent)
-		}
-	} else if (cheapest !== null && cheapest !== undefined) {
-		fields.price = String(cheapest)
-		if (priceIsFrom) fields.priceKind = 'from'
+	for (const [key, value] of Object.entries(fields)) {
+		url.searchParams.set(key, value)
 	}
-	for (const [key, value] of Object.entries(fields)) url.searchParams.set(key, value)
 	return url.toString()
+}
+
+const changesLabel = (changes: number): string => {
+	if (changes === 0) {
+		return 'direkt'
+	}
+	return changes === 1 ? '1 Umstieg' : `${changes} Umstiege`
 }
 
 /**
@@ -84,18 +117,11 @@ export const shareConnection = (
 	bookHref: string,
 	punctualPercent: number | null,
 ): ShareTarget => {
-	const trains = connection.legs
-		.filter(leg => leg.product !== 'WALK')
-		.map(leg => leg.line)
-		.join(', ')
-	const changes = connection.changes === 0
-		? 'direkt'
-		: `${connection.changes} Umstieg${connection.changes === 1 ? '' : 'e'}`
-
 	const lines = [
-		`${route.from.name} \u2192 ${route.to.name}`,
+		routeTitle(route),
 		`${longDate(isoDay)}, ${formatClock(connection.departure)}\u2013${formatClock(connection.arrival)}`,
-		[formatDuration(connection.durationMs), changes, trains].filter(Boolean).join(' \u00b7 '),
+		[formatDuration(connection.durationMs), changesLabel(connection.changes), trainLines(connection)]
+			.filter(Boolean).join(' \u00b7 '),
 	]
 	if (connection.price !== null) {
 		const punctual = punctualPercent === null
@@ -105,13 +131,12 @@ export const shareConnection = (
 	}
 	// Said plainly rather than in small print: by the time this is read the
 	// contingent may be gone, and the sender should not look like they promised.
-	lines.push('Preis ohne Gew\u00e4hr, gebucht wird auf bahn.de.')
-	lines.push('Gefunden mit Bahnsparer.')
+	lines.push('Preis ohne Gew\u00e4hr, gebucht wird auf bahn.de.', 'Gefunden mit Bahnsparer.')
 
 	return {
-		title: `${route.from.name} \u2192 ${route.to.name}`,
+		title: routeTitle(route),
 		text: lines.join('\n'),
-		url: connectionShareUrl(route, isoDay, bookHref, connection, punctualPercent),
+		url: connectionShareUrl({ route, isoDay, bookHref, connection, punctualPercent }),
 	}
 }
 
@@ -129,17 +154,18 @@ export const shareDay = (
 	dayHref: string,
 ): ShareTarget => {
 	const lines = [
-		`${route.from.name} \u2192 ${route.to.name}`,
+		routeTitle(route),
 		longDate(isoDay),
 	]
-	if (cheapest !== null) lines.push(`ab ${formatEuro(cheapest)} \u20ac`)
-	lines.push('Preis ohne Gew\u00e4hr, gebucht wird auf bahn.de.')
-	lines.push('Gefunden mit Bahnsparer.')
+	if (cheapest !== null) {
+		lines.push(`ab ${formatEuro(cheapest)} \u20ac`)
+	}
+	lines.push('Preis ohne Gew\u00e4hr, gebucht wird auf bahn.de.', 'Gefunden mit Bahnsparer.')
 
 	return {
-		title: `${route.from.name} \u2192 ${route.to.name}`,
+		title: routeTitle(route),
 		text: lines.join('\n'),
-		url: connectionShareUrl(route, isoDay, dayHref, undefined, undefined, cheapest, true),
+		url: connectionShareUrl({ route, isoDay, bookHref: dayHref, cheapest, priceIsFrom: true }),
 	}
 }
 
@@ -171,8 +197,9 @@ export interface SocialShareLink {
 export const socialShareLinks = (target: ShareTarget): SocialShareLink[] => {
 	const text = encodeURIComponent(target.text)
 	const url = encodeURIComponent(target.url)
+	const message = encodeURIComponent(`${target.text}\n${target.url}`)
 	return [
-		{ id: 'whatsapp', label: 'WhatsApp', href: `https://wa.me/?text=${encodeURIComponent(`${target.text}\n${target.url}`)}` },
+		{ id: 'whatsapp', label: 'WhatsApp', href: `https://wa.me/?text=${message}` },
 		{ id: 'telegram', label: 'Telegram', href: `https://t.me/share/url?url=${url}&text=${text}` },
 		{ id: 'x', label: 'X', href: `https://x.com/intent/post?text=${text}&url=${url}` },
 		{ id: 'facebook', label: 'Facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${url}` },
@@ -185,44 +212,66 @@ export const shareArrival = (
 	to: string,
 	arrival: string,
 	train: string,
-): ShareTarget => ({
-	title: `Ankunft in ${to}`,
-	text: [
-		`Ich komme voraussichtlich um ${formatClock(arrival)} Uhr in ${to} an.`,
-		`${from} \u2192 ${to}${train ? ` \u00b7 ${train}` : ''}`,
-		'Live begleitet mit Bahnsparer.',
-	].join('\n'),
-	url: HOME,
-})
+): ShareTarget => {
+	const routeLine = [`${from} \u2192 ${to}`, train].filter(Boolean).join(' \u00b7 ')
+	return {
+		title: `Ankunft in ${to}`,
+		text: [
+			`Ich komme voraussichtlich um ${formatClock(arrival)} Uhr in ${to} an.`,
+			routeLine,
+			'Live begleitet mit Bahnsparer.',
+		].join('\n'),
+		url: HOME,
+	}
+}
+
+const actualArrivalLine = (actualArrival: string | null | undefined): string => actualArrival
+	? `Tats\u00e4chliche Ankunft: ${formatClock(actualArrival)} Uhr`
+	: 'Tats\u00e4chliche Ankunft: nicht erfasst'
+
+const delayLine = (delay: number | null): string => delay === null
+	? 'Versp\u00e4tung: nicht erfasst'
+	: `${delayLabel(delay)} Versp\u00e4tung`
+
+const fareText = (farePaidEur: number | null): string => farePaidEur === null
+	? 'nicht eingetragen'
+	: `${formatEuro(farePaidEur)} \u20ac`
 
 /** The recorded facts a traveller needs beside the official claim flow. */
 export const shareClaimFacts = (journey: TrackedJourney): ShareTarget => {
 	const booked = bookedJourneyLegs(journey)
 	const travelled = journey.legs
-	const plannedLast = booked[booked.length - 1]
-	const actualLast = travelled[travelled.length - 1]
+	const firstBooked = booked[0]
+	const plannedLast = lastEntry(booked)
+	const actualLast = lastEntry(travelled)
 	const bookedLines = booked.map(leg => leg.line).join(' \u2192 ')
 	const travelledLines = travelled.map(leg => leg.line).join(' \u2192 ')
-	const delay = arrivalDelayMinutes(journey)
 	const lines = [
 		'Reisedaten f\u00fcr Fahrgastrechte',
-		`${booked[0].from} \u2192 ${plannedLast.to}`,
-		longDate(booked[0].departure.slice(0, 10)),
+		`${firstBooked.from} \u2192 ${plannedLast.to}`,
+		longDate(firstBooked.departure.slice(0, 10)),
 	]
 	// DB's claim form asks for the order number first, so it leads when known.
-	if (journey.booking?.orderNumber) lines.push(`Auftragsnummer: ${journey.booking.orderNumber}`)
+	if (journey.booking?.orderNumber) {
+		lines.push(`Auftragsnummer: ${journey.booking.orderNumber}`)
+	}
 	lines.push(`Gebuchte Z\u00fcge: ${bookedLines}`)
-	if (travelledLines !== bookedLines) lines.push(`Tats\u00e4chlich gefahren: ${travelledLines}`)
+	if (travelledLines !== bookedLines) {
+		lines.push(`Tats\u00e4chlich gefahren: ${travelledLines}`)
+	}
+	const feederFact = separateFactLine(journey)
+	if (feederFact) {
+		lines.push(feederFact)
+	}
 	lines.push(
 		`Planm\u00e4\u00dfige Ankunft: ${formatClock(plannedLast.arrival)} Uhr`,
-		`Tats\u00e4chliche Ankunft: ${actualLast.actualArrival ? formatClock(actualLast.actualArrival) : 'nicht erfasst'}`
-			+ `${actualLast.actualArrival ? ' Uhr' : ''}`,
-		`${delay === null ? 'Versp\u00e4tung: nicht erfasst' : `${delayLabel(delay)} Versp\u00e4tung`}`,
-		`Fahrpreis: ${journey.farePaidEur === null ? 'nicht eingetragen' : `${formatEuro(journey.farePaidEur)} \u20ac`}`,
+		actualArrivalLine(actualLast.actualArrival),
+		delayLine(arrivalDelayMinutes(journey)),
+		`Fahrpreis: ${fareText(journey.farePaidEur)}`,
 		'Unverbindliche Zusammenstellung. Das Verkehrsunternehmen pr\u00fcft den Anspruch.',
 	)
 	return {
-		title: `Fahrgastrechte: ${booked[0].from} \u2192 ${plannedLast.to}`,
+		title: `Fahrgastrechte: ${firstBooked.from} \u2192 ${plannedLast.to}`,
 		text: lines.join('\n'),
 		url: DB_PAST_JOURNEYS_URL,
 	}
@@ -236,11 +285,12 @@ export const shareButtonLabel = (
 	outcome: ShareOutcome | null,
 	idle: string,
 	copied: string,
-): string => outcome === 'copied'
-	? copied
-	: outcome === 'unavailable'
-		? 'Teilen nicht m\u00f6glich'
-		: idle
+): string => {
+	if (outcome === 'copied') {
+		return copied
+	}
+	return outcome === 'unavailable' ? 'Teilen nicht m\u00f6glich' : idle
+}
 
 /**
  * Hands a target to the platform's share sheet.
@@ -262,7 +312,9 @@ export const openShareSheet = async (target: ShareTarget): Promise<ShareOutcome>
 		return 'shared'
 	} catch (error) {
 		// Capacitor rejects a dismissed sheet, and the message is the only signal.
-		if (error instanceof Error && /cancel|abort/i.test(error.message)) return 'cancelled'
+		if (error instanceof Error && /cancel|abort/i.test(error.message)) {
+			return 'cancelled'
+		}
 		try {
 			await navigator.clipboard.writeText(`${target.text}\n${target.url}`)
 			return 'copied'

@@ -254,13 +254,13 @@ P(Reise laeuft wie geplant)
 Deshalb werden zwei Modelle getrennt trainiert:
 
 1. **Umstieg:** eine Beobachtung je tatsaechlicher Kombination aus Zubringer und
-   Anschluss an einem Fernverkehrsknoten.
+    Anschluss an einem Fernverkehrsknoten.
 2. **Ankunft:** Die aktuelle Pipeline waehlt je Zuglauf einen direkten
-   Start-Ziel-Abschnitt. Das historische Legacy-Modell wurde noch an der
-   letzten Station eines Anschlusszuges trainiert; seine neueren Audits pruefen
-   auch direkte Abschnitte. Welche Variante ausgeliefert ist und wie viele
-   unabhaengige Beispiele geprueft wurden, steht im
-   [aktuellen Modellstand](model-facts.json).
+    Start-Ziel-Abschnitt. Das historische Legacy-Modell wurde noch an der
+    letzten Station eines Anschlusszuges trainiert; seine neueren Audits pruefen
+    auch direkte Abschnitte. Welche Variante ausgeliefert ist und wie viele
+    unabhaengige Beispiele geprueft wurden, steht im
+    [aktuellen Modellstand](model-facts.json).
 
 In der App liest der Ankunftsterm die Ankunft am Ziel. Haben die letzten
 Abschnitte keinen Datensatz - die S-Bahn oder der Bus zur Haustuer hinter einem
@@ -484,17 +484,17 @@ Die groesste ungerundete Abweichung liegt bei **1,15 Punkten**.
 Die unabhaengige Pruefung fand fuenf Befunde; jeder ist oben einzeln belegt:
 
 1. **Die Kontingente nutzten ~10 % der Daten.** `MAX_FEEDER_ROWS` war ein
-   globales 100k-Los bei ~200k Fernverkehrsankuenften je Monat; seit 2025-11
-   traegt der Datensatz zudem die 40-fache Regionalabdeckung.
+    globales 100k-Los bei ~200k Fernverkehrsankuenften je Monat; seit 2025-11
+    traegt der Datensatz zudem die 40-fache Regionalabdeckung.
 2. **Die App bewertete eine Population, die das Training nie sah** - 43 % der
-   bewerteten Umstiege haben einen Nahverkehrszubringer; gemessene Folge: 4,3
-   Punkte systematische Unterschaetzung.
+    bewerteten Umstiege haben einen Nahverkehrszubringer; gemessene Folge: 4,3
+    Punkte systematische Unterschaetzung.
 3. **Beide Teilmodelle lasen im Training eine andere Uhr als beim Bewerten**
-   (Zubringerankunft statt Anschlussabfahrt bzw. Zielankunft).
+    (Zubringerankunft statt Anschlussabfahrt bzw. Zielankunft).
 4. **Ein Fernzug ohne Datensatzzeilen (RJ, NJ, ...) erbte im Training
-   regionale Bahnhofswerte**, die ihm die App nie gibt.
+    regionale Bahnhofswerte**, die ihm die App nie gibt.
 5. **Die Kapazitaet war nie abgestimmt** - 200x31 ist das gemessene Plateau,
-   100x15 liess 0,0005 Brier und ein halbes Umstiegsband liegen.
+    100x15 liess 0,0005 Brier und ein halbes Umstiegsband liegen.
 
 Zwei ausdruecklich geprueft und NICHT uebernommen: der Kalendermonat als
 Merkmal (+0,0012 Brier, lernt ein Jahr statt einer Saison) und Wochentag /
@@ -522,12 +522,12 @@ messbaren Teil ist eine Verbindung `nicht bewertbar`.
 ## Zwei gesetzte Annahmen
 
 1. **Ein Umstieg braucht am Reisetag fuenf Minuten.** Der offene Datensatz
-   enthaelt keine bahnhofsgenaue Mindestumsteigezeit. `--min-transfer` macht die
-   Annahme fuer Sensitivitaetslaeufe veraenderbar.
+    enthaelt keine bahnhofsgenaue Mindestumsteigezeit. `--min-transfer` macht die
+    Annahme fuer Sensitivitaetslaeufe veraenderbar.
 2. **Pro beobachtetem Fall wird genau ein Ziel gezogen.** Transferreisen waehlen
-   einen spaeteren Halt des Anschlusszugs; die separate Arrival-Population
-   waehlt je Zuglauf genau ein direktes Start-Ziel-Segment. Das bildet
-   Zwischenziele ab, ohne lange Zuglaeufe mehrfach zu gewichten.
+    einen spaeteren Halt des Anschlusszugs; die separate Arrival-Population
+    waehlt je Zuglauf genau ein direktes Start-Ziel-Segment. Das bildet
+    Zwischenziele ab, ohne lange Zuglaeufe mehrfach zu gewichten.
 
 ## Was oeffentlich gesagt werden darf
 

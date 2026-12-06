@@ -14,7 +14,9 @@ export const Sparkline = ({ points, width = 120, height = 32 }: {
 	width?: number
 	height?: number
 }) => {
-	if (points.length < 2) return null
+	if (points.length < 2) {
+		return null
+	}
 
 	const prices = points.map(point => point.price)
 	const low = Math.min(...prices)
@@ -29,8 +31,13 @@ export const Sparkline = ({ points, width = 120, height = 32 }: {
 		return `${x.toFixed(1)},${y.toFixed(1)}`
 	})
 
-	const last = points[points.length - 1]
 	const first = points[0]
+	const last = points.at(-1)
+	const lastCoord = coords.at(-1)
+	if (!first || !last || !lastCoord) {
+		return null
+	}
+	const [lastX, lastY] = lastCoord.split(',')
 	const falling = last.price < first.price
 
 	return (
@@ -43,7 +50,7 @@ export const Sparkline = ({ points, width = 120, height = 32 }: {
 			aria-label={`Preisverlauf: von ${formatEuro(first.price)} auf ${formatEuro(last.price)} Euro, Tiefstwert ${formatEuro(low)} Euro`}
 		>
 			<polyline points={coords.join(' ')} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-			<circle cx={coords[coords.length - 1].split(',')[0]} cy={coords[coords.length - 1].split(',')[1]} r="2.5" fill="currentColor" />
+			<circle cx={lastX} cy={lastY} r="2.5" fill="currentColor" />
 		</svg>
 	)
 }

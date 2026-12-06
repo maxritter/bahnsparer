@@ -46,8 +46,12 @@ const dbFares = async (
 	connection: Connection,
 	load: () => Promise<FareOffer[]>,
 ): Promise<DbFareResult> => {
-	if (connection.price === null || connection.hasPartialPrice) return { kind: 'unpriced' }
-	if (!connection.refreshToken) return { kind: 'unverified' }
+	if (connection.price === null || connection.hasPartialPrice) {
+		return { kind: 'unpriced' }
+	}
+	if (!connection.refreshToken) {
+		return { kind: 'unverified' }
+	}
 	try {
 		return { kind: 'success', offers: await load() }
 	} catch {
@@ -61,7 +65,9 @@ const ratesFor = async (
 ): Promise<EcbRateTable | null> => {
 	const needsRate = results.some(provider => provider.result.kind === 'success' &&
 		provider.result.quotes.some(quote => quote.total.currency !== 'EUR'))
-	if (!needsRate) return null
+	if (!needsRate) {
+		return null
+	}
 	try {
 		const loaded = await registry.rates.rates()
 		return loaded.kind === 'success' ? loaded.table : null
@@ -86,9 +92,13 @@ export const runSellerAudit = async ({
 	const request = sellerQuoteRequestForConnection(
 		connection, origin, destination, options, registry.aliases,
 	)
-	if (!request) return null
+	if (!request) {
+		return null
+	}
 	const providers = registry.providers.filter(provider => provider.blocks(request) === null)
-	if (providers.length === 0) return null
+	if (providers.length === 0) {
+		return null
+	}
 
 	const [providerResults, dbResult] = await Promise.all([
 		quoteSellerProviders(providers, request),

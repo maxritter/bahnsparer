@@ -9,24 +9,39 @@ import { Capacitor } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { resolveClaimNotification, type ClaimNotification, type TrackedJourney, type TrackedLeg } from './journeys.js'
 import { resolveDelayNotification } from './journey-delay.js'
+import { resolvePlanNotification } from './journey-plan-change.js'
+import { negativeNotificationId } from './journeys-notification-id.js'
 import { alertNotificationId, formatAlertBody, formatAlertTitle, resolveAlertNotification, type FareAlert } from './watch-check.js'
 import { translateAppText, type AppLocale } from './i18n-core.js'
 import type { WatchConfig } from './types.js'
 
 export type PermissionState = 'granted' | 'denied' | 'prompt' | 'unsupported'
 
-export const notificationPermission = async (): Promise<PermissionState> => {
-	if (!Capacitor.isNativePlatform()) return 'unsupported'
-	const { display } = await LocalNotifications.checkPermissions()
-	if (display === 'granted') return 'granted'
-	if (display === 'denied') return 'denied'
+/** Every other OS answer (prompt, prompt-with-rationale) still allows asking. */
+const permissionState = (display: string): PermissionState => {
+	if (display === 'granted') {
+		return 'granted'
+	}
+	if (display === 'denied') {
+		return 'denied'
+	}
 	return 'prompt'
 }
 
+export const notificationPermission = async (): Promise<PermissionState> => {
+	if (!Capacitor.isNativePlatform()) {
+		return 'unsupported'
+	}
+	const { display } = await LocalNotifications.checkPermissions()
+	return permissionState(display)
+}
+
 export const requestNotificationPermission = async (): Promise<PermissionState> => {
-	if (!Capacitor.isNativePlatform()) return 'unsupported'
+	if (!Capacitor.isNativePlatform()) {
+		return 'unsupported'
+	}
 	const { display } = await LocalNotifications.requestPermissions()
-	return display === 'granted' ? 'granted' : display === 'denied' ? 'denied' : 'prompt'
+	return permissionState(display)
 }
 
 /**
@@ -40,7 +55,9 @@ export const requestNotificationPermission = async (): Promise<PermissionState> 
  * Returns a function that removes the listener again.
  */
 export const onNotificationTapped = async (handle: (id: number) => void): Promise<() => void> => {
-	if (!Capacitor.isNativePlatform()) return () => {}
+	if (!Capacitor.isNativePlatform()) {
+		return () => {}
+	}
 	const listener = await LocalNotifications.addListener(
 		'localNotificationActionPerformed',
 		event => handle(event.notification.id),
@@ -49,7 +66,9 @@ export const onNotificationTapped = async (handle: (id: number) => void): Promis
 }
 
 export const showAlerts = async (alerts: FareAlert[], locale: AppLocale = 'de'): Promise<void> => {
-	if (alerts.length === 0 || !Capacitor.isNativePlatform()) return
+	if (alerts.length === 0 || !Capacitor.isNativePlatform()) {
+		return
+	}
 	await LocalNotifications.schedule({
 		notifications: alerts.map(alert => ({
 			id: alertNotificationId(alert.watchId, alert.isoDay, alert.reason),
@@ -64,7 +83,9 @@ export const showClaimNotifications = async (
 	notifications: ClaimNotification[],
 	locale: AppLocale = 'de',
 ): Promise<void> => {
-	if (notifications.length === 0 || !Capacitor.isNativePlatform()) return
+	if (notifications.length === 0 || !Capacitor.isNativePlatform()) {
+		return
+	}
 	await LocalNotifications.schedule({ notifications: notifications.map(notification => ({
 		...notification,
 		title: translateAppText(locale, notification.title),
@@ -77,12 +98,8 @@ export const showClaimNotifications = async (
  * the non-negative range (`alertNotificationId`), so keeping these below zero
  * means the two notification streams can never overwrite each other.
  */
-export const arrivalAlarmId = (zuglaufId: string, stopKey: string): number => {
-	const key = `${zuglaufId}:${stopKey}`
-	let hash = 0
-	for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) | 0
-	return -(Math.abs(hash) % 2147483646) - 1
-}
+export const arrivalAlarmId = (zuglaufId: string, stopKey: string): number =>
+	negativeNotificationId(`${zuglaufId}:${stopKey}`)
 
 /**
  * Schedules a one-shot arrival alarm at `at`. Re-scheduling the same id moves
@@ -92,7 +109,9 @@ export const arrivalAlarmId = (zuglaufId: string, stopKey: string): number => {
 export const scheduleArrivalAlarm = async (
 	id: number, title: string, body: string, at: Date, locale: AppLocale = 'de',
 ): Promise<void> => {
-	if (!Capacitor.isNativePlatform()) return
+	if (!Capacitor.isNativePlatform()) {
+		return
+	}
 	await LocalNotifications.schedule({ notifications: [{
 		id,
 		title: translateAppText(locale, title),
@@ -103,7 +122,9 @@ export const scheduleArrivalAlarm = async (
 
 /** Cancels a scheduled arrival alarm. Safe when none is pending. */
 export const cancelArrivalAlarm = async (id: number): Promise<void> => {
-	if (!Capacitor.isNativePlatform()) return
+	if (!Capacitor.isNativePlatform()) {
+		return
+	}
 	await LocalNotifications.cancel({ notifications: [{ id }] })
 }
 
@@ -125,6 +146,8 @@ export const arrivalAlarmIdForLeg = (leg: ArrivalAlarmLeg): number =>
 export type NotificationDestination =
 	| { kind: 'live', journeyId: string }
 	| { kind: 'claim', journeyId: string }
+	/** A plan change before the travel day: the card in Fahrten carries the hint. */
+	| { kind: 'plan', journeyId: string }
 	| { kind: 'fare', watchId: string, isoDay: string, reason: string }
 	| { kind: 'journeys' }
 	| { kind: 'alerts' }
@@ -134,20 +157,32 @@ export const resolveNotificationDestination = (
 	id: number, journeys: TrackedJourney[], watches: WatchConfig[], today: string,
 ): NotificationDestination => {
 	if (id < 0) {
-		const claim = resolveClaimNotification(id, journeys)
-		if (claim) return { kind: 'claim', journeyId: claim }
-		const delay = resolveDelayNotification(id, journeys)
-		if (delay) return { kind: 'live', journeyId: delay }
-		const arrival = journeys.find(journey => {
-			const last = journey.legs[journey.legs.length - 1]
-			return last && arrivalAlarmIdForLeg(last) === id
-		})
-		if (arrival) return { kind: 'live', journeyId: arrival.id }
-		// Deleted/replaced journeys still belong to Fahrten, never Preisalarme.
-		return { kind: 'journeys' }
+		return journeyNotificationDestination(id, journeys)
 	}
 	const fare = resolveAlertNotification(id, watches, today)
 	return fare ? { kind: 'fare', ...fare } : { kind: 'alerts' }
+}
+
+/** Negative ids belong to journeys: claims, announced delays and arrival alarms. */
+const journeyNotificationDestination = (id: number, journeys: TrackedJourney[]): NotificationDestination => {
+	const claim = resolveClaimNotification(id, journeys)
+	if (claim) {
+		return { kind: 'claim', journeyId: claim }
+	}
+	const delay = resolveDelayNotification(id, journeys)
+	if (delay) {
+		return { kind: 'live', journeyId: delay }
+	}
+	const plan = resolvePlanNotification(id, journeys)
+	if (plan) {
+		return { kind: 'plan', journeyId: plan }
+	}
+	const arrival = journeys.find(journey => {
+		const last = journey.legs.at(-1)
+		return last && arrivalAlarmIdForLeg(last) === id
+	})
+	// Deleted/replaced journeys still belong to Fahrten, never Preisalarme.
+	return arrival ? { kind: 'live', journeyId: arrival.id } : { kind: 'journeys' }
 }
 
 /**
@@ -156,7 +191,9 @@ export const resolveNotificationDestination = (
  * False off a native device, where no alarm can be armed.
  */
 export const isArrivalAlarmPending = async (id: number): Promise<boolean> => {
-	if (!Capacitor.isNativePlatform()) return false
+	if (!Capacitor.isNativePlatform()) {
+		return false
+	}
 	const { notifications } = await LocalNotifications.getPending()
 	return notifications.some(one => one.id === id)
 }
@@ -165,6 +202,8 @@ export const isArrivalAlarmPending = async (id: number): Promise<boolean> => {
 export const cancelJourneyArrivalAlarm = async (
 	journey: { legs: ReadonlyArray<ArrivalAlarmLeg> },
 ): Promise<void> => {
-	const last = journey.legs[journey.legs.length - 1]
-	if (last) await cancelArrivalAlarm(arrivalAlarmIdForLeg(last))
+	const last = journey.legs.at(-1)
+	if (last) {
+		await cancelArrivalAlarm(arrivalAlarmIdForLeg(last))
+	}
 }

@@ -107,7 +107,9 @@ export const agentDeviceRoots = ({
 	}
 	try {
 		const root = npmRoot()
-		if (root) roots.push(resolve(root, 'agent-device'))
+		if (root) {
+			roots.push(resolve(root, 'agent-device'))
+		}
 	} catch {
 		// Same: a missing npm is only fatal if nothing else answered.
 	}
@@ -121,7 +123,9 @@ export const findAgentRunnerProject = (options = {}) => {
 	for (const root of agentDeviceRoots(options)) {
 		const project = resolve(root, ...RUNNER_PROJECT)
 		tried.push(project)
-		if (exists(project)) return project
+		if (exists(project)) {
+			return project
+		}
 	}
 	throw new Error(
 		`agent-device XCTest project not found. Looked in:\n  ${tried.join('\n  ') || '(nowhere - agent-device is not on PATH and npm root -g failed)'}\n` +
@@ -156,7 +160,9 @@ export const buildIosAgentRunner = ({
 	})
 
 	const xctestrun = findXctestrun(resolve(derivedDataPath, 'Build', 'Products'))
-	if (!xctestrun) throw new Error(`xcodebuild succeeded but no .xctestrun file exists under ${derivedDataPath}`)
+	if (!xctestrun) {
+		throw new Error(`xcodebuild succeeded but no .xctestrun file exists under ${derivedDataPath}`)
+	}
 	return xctestrun
 }
 

@@ -1,0 +1,107 @@
+# Accepted build-time advisories with no compatible fix yet. Each entry expires,
+# so osv-scanner reports it again for a fresh decision. Reviewed 2026-12-05.
+
+[[IgnoredVulns]]
+id = "CVE-2026-140229"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140230"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140231"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140234"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140235"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140236"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140237"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140238"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140239"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140240"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140241"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140244"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140245"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140246"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140247"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140248"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140249"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140250"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140251"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-140252"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "tar 7 is reached only through electron-builder > app-builder-lib > @electron/rebuild > node-gyp, a build-time path that never runs (electron-builder.yml sets npmRebuild: false and the app has no native modules). Every node-gyp release requires tar ^7, and tar 8 breaks its streaming extract (measured 2026-12-05). Revisit when node-gyp supports tar 8."
+
+[[IgnoredVulns]]
+id = "CVE-2026-144291"
+ignoreUntil = 2027-01-31T00:00:00Z
+reason = "glob 7 is reached only through electron-builder's @electron/asar 3, electron-winstaller and rimraf 2 at build time; nothing ships in the app. The patched glob drops the callback API these packages call, so an override would break packaging. Revisit when electron-builder moves to @electron/asar 4."

@@ -42,7 +42,9 @@ const travelDay = (journey: TrackedJourney): string => journey.legs[0].departure
 
 /** Key-order-independent equality, so two equal queries built by different code paths match. */
 const stable = (value: unknown): string => JSON.stringify(value, (_key, inner: unknown) => {
-	if (typeof inner !== 'object' || inner === null || Array.isArray(inner)) return inner
+	if (typeof inner !== 'object' || inner === null || Array.isArray(inner)) {
+		return inner
+	}
 	const record = inner as Record<string, unknown>
 	return Object.fromEntries(Object.keys(record).sort((a, b) => a.localeCompare(b)).map(key => [key, record[key]]))
 })
@@ -69,11 +71,34 @@ const stable = (value: unknown): string => JSON.stringify(value, (_key, inner: u
  */
 const sameQuery = (watch: Watch, journey: TrackedJourney): boolean => {
 	const first = journey.legs[0]
-	const last = journey.legs[journey.legs.length - 1]
-	if (watch.origin.extId !== first.fromExtId) return false
-	if (watch.destination.extId !== last.toExtId) return false
-	if (!journey.options) return false
+	const last = journey.legs.at(-1)
+	if (!last || watch.origin.extId !== first.fromExtId) {
+		return false
+	}
+	if (watch.destination.extId !== last.toExtId) {
+		return false
+	}
+	if (!journey.options) {
+		return false
+	}
 	return stable(watch.options) === stable(journey.options)
+}
+
+interface Baseline { price: number, at: number }
+
+/** The highest same-query price for the travel day observed at or before the journey was recorded. */
+const highestBaseline = (journey: TrackedJourney, watches: Watch[]): Baseline | null => {
+	const day = travelDay(journey)
+	const recordedAt = journey.bookedAt ?? journey.createdAt
+	let best: Baseline | null = null
+	for (const watch of watches.filter(candidate => sameQuery(candidate, journey))) {
+		for (const point of watch.observations?.[day] ?? []) {
+			if (point.at <= recordedAt && (best === null || point.price > best.price)) {
+				best = { price: point.price, at: point.at }
+			}
+		}
+	}
+	return best
 }
 
 /**
@@ -100,18 +125,14 @@ export const journeySaving = (
 	journey: TrackedJourney, watches: Watch[],
 ): JourneySaving | null => {
 	const paid = journey.farePaidEur
-	if (paid === null) return null
-
-	const day = travelDay(journey)
-	let best: { price: number, at: number } | null = null
-	for (const watch of watches) {
-		if (!sameQuery(watch, journey)) continue
-		for (const point of watch.observations?.[day] ?? []) {
-			if (point.at > (journey.bookedAt ?? journey.createdAt)) continue
-			if (best === null || point.price > best.price) best = { price: point.price, at: point.at }
-		}
+	if (paid === null) {
+		return null
 	}
-	if (best === null) return null
+
+	const best = highestBaseline(journey, watches)
+	if (best === null) {
+		return null
+	}
 
 	return {
 		paidEur: paid,

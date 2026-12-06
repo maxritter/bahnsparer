@@ -47,21 +47,21 @@ const STATIONS: readonly SnalltagetNetworkStation[] = [
 ]
 
 const NIGHT_ROUTE_FROM_DAY = '2026-03-27'
-const NIGHT_ROUTE = [
+const NIGHT_ROUTE: ReadonlySet<string> = new Set([
 	'800001305', '800010100', '800020400', '860000783', '740000003', '740000120',
 	'740000260', '740000006', '740000004', '740000140', '740000009', '740000007',
 	'740000055', '740000001',
-] as const
+])
 
 const normalized = (value: string): string => value
 	.toLowerCase()
-	.replace(/\u00e4/g, 'ae')
-	.replace(/\u00f6/g, 'oe')
-	.replace(/\u00fc/g, 'ue')
-	.replace(/\u00df/g, 'ss')
+	.replaceAll('\u00e4', 'ae')
+	.replaceAll('\u00f6', 'oe')
+	.replaceAll('\u00fc', 'ue')
+	.replaceAll('\u00df', 'ss')
 	.normalize('NFKD')
-	.replace(/[\u0300-\u036f]/g, '')
-	.replace(/[^a-z0-9]+/g, ' ')
+	.replaceAll(/[\u0300-\u036f]/g, '')
+	.replaceAll(/[^a-z0-9]+/g, ' ')
 	.trim()
 
 const stableExtId = (station: Station): string =>
@@ -75,7 +75,9 @@ export const snalltagetSearchValueKnown = (value: string | null): boolean =>
 	value !== null && STATIONS.some(station => station.searchValue === value)
 
 const validIsoDay = (value: string): boolean => {
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+		return false
+	}
 	const parsed = Date.parse(`${value}T00:00:00Z`)
 	return Number.isFinite(parsed) && new Date(parsed).toISOString().slice(0, 10) === value
 }
@@ -91,7 +93,9 @@ export const resolveSnalltagetOperatorStation = (
 	const normalizedName = normalized(station.name)
 	const found = STATIONS.find(candidate => candidate.extId === extId &&
 		candidate.dbNames.some(name => normalized(name) === normalizedName))
-	if (!found) return null
+	if (!found) {
+		return null
+	}
 	return {
 		providerId: found.providerId,
 		searchValue: found.searchValue,
@@ -112,17 +116,21 @@ export const resolveSnalltagetOperatorRequestStation = (
 	const ids = identity.identifiers
 		.filter(identifier => identifier.startsWith(prefix))
 		.map(identifier => identifier.slice(prefix.length))
-	if (ids.length !== 1) return null
+	if (ids.length !== 1) {
+		return null
+	}
 	const found = stationByProviderId(ids[0] ?? '')
 	return found ? { searchValue: found.searchValue, uicCode: found.uicCode, name: found.name } : null
 }
 
+const nightRouteStop = (providerId: string): boolean =>
+	stationByProviderId(providerId) !== null &&
+	NIGHT_ROUTE.has(providerId)
+
 /** Whether the generated night-train order contains a Germany-relevant exact station pair. */
 export const snalltagetPotentialPair = (fromId: string, toId: string): boolean =>
-	fromId !== toId && stationByProviderId(fromId) !== null && stationByProviderId(toId) !== null &&
-	germanyRelevant(fromId, toId) &&
-	NIGHT_ROUTE.includes(fromId as typeof NIGHT_ROUTE[number]) &&
-	NIGHT_ROUTE.includes(toId as typeof NIGHT_ROUTE[number])
+	fromId !== toId && nightRouteStop(fromId) && nightRouteStop(toId) &&
+	germanyRelevant(fromId, toId)
 
 /** Whether the official 2026 night route can contain this exact pair on the selected day. */
 export const snalltagetPairRunsOn = (fromId: string, toId: string, isoDay: string): boolean =>

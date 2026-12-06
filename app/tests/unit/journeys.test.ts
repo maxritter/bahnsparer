@@ -44,6 +44,8 @@ const connection = (over: Partial<Connection> = {}): Connection => ({
 	legs: [{
 		...leg(),
 		product: 'ICE',
+		fromUic: null,
+		toUic: null,
 		fromPlatform: '7',
 		toPlatform: '12',
 		fromPlatformActual: null,

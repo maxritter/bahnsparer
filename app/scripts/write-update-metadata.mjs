@@ -13,9 +13,13 @@ export const writeUpdateMetadata = async ({
 	output,
 	releaseDate = new Date().toISOString(),
 }) => {
-	if (!SEMVER.test(version)) throw new Error(`Invalid release version: ${version}`)
+	if (!SEMVER.test(version)) {
+		throw new Error(`Invalid release version: ${version}`)
+	}
 	const file = basename(artifact)
-	if (!SAFE_FILE.test(file)) throw new Error(`Unsafe update artifact name: ${file}`)
+	if (!SAFE_FILE.test(file)) {
+		throw new Error(`Unsafe update artifact name: ${file}`)
+	}
 	const normalizedReleaseDate = new Date(releaseDate).toISOString()
 	if (normalizedReleaseDate !== releaseDate) {
 		throw new Error(`Release date must be an ISO timestamp: ${releaseDate}`)

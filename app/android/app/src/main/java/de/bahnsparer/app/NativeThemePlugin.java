@@ -38,6 +38,7 @@ public class NativeThemePlugin extends Plugin {
 
     /** The event `theme.ts` listens for while the preference is "system". */
     private static final String THEME_CHANGED = "systemThemeChanged";
+    private static final String THEME_KEY = "theme";
 
     /**
      * The OS theme, read from the APPLICATION context.
@@ -58,13 +59,13 @@ public class NativeThemePlugin extends Plugin {
     @PluginMethod
     public void getSystemTheme(PluginCall call) {
         JSObject result = new JSObject();
-        result.put("theme", systemTheme());
+        result.put(THEME_KEY, systemTheme());
         call.resolve(result);
     }
 
     @PluginMethod
     public void setTheme(PluginCall call) {
-        String theme = call.getString("theme");
+        String theme = call.getString(THEME_KEY);
         final int nightMode;
         if ("dark".equals(theme)) {
             nightMode = AppCompatDelegate.MODE_NIGHT_YES;
@@ -89,7 +90,7 @@ public class NativeThemePlugin extends Plugin {
     /** Fired from MainActivity when Android reports a configuration change. */
     void emitSystemTheme() {
         JSObject payload = new JSObject();
-        payload.put("theme", systemTheme());
+        payload.put(THEME_KEY, systemTheme());
         notifyListeners(THEME_CHANGED, payload);
     }
 

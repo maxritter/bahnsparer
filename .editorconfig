@@ -11,3 +11,30 @@ insert_final_newline = true
 [*.{yml,yaml}]
 indent_style = space
 indent_size = 2
+
+# Languages whose own style guides require spaces (PEP 8, Android/Gradle,
+# Swift/Xcode, Ruby) and Markdown, where list nesting is space-indented.
+[*.{py,pyi}]
+indent_style = space
+indent_size = 4
+
+[*.{java,kt,kts,gradle,xml}]
+indent_style = space
+indent_size = 4
+
+[*.{swift,storyboard,xcworkspacedata,xcscheme,plist}]
+indent_style = space
+indent_size = 4
+
+[{*.rb,Fastfile,Appfile,Gemfile,Podfile}]
+indent_style = space
+indent_size = 2
+
+[*.md]
+indent_style = space
+indent_size = 2
+
+# Tool-generated files keep their generator's layout.
+[{*.lock,*.xcassets/**/Contents.json,package-lock.json}]
+indent_style = unset
+indent_size = unset

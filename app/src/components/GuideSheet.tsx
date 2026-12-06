@@ -37,18 +37,26 @@ export const GuideSheet = ({ anchor, onClose }: {
 	const url = anchor ? `${GUIDE_URL}#${anchor}` : GUIDE_URL
 
 	useEffect(() => {
-		const onKey = (event: KeyboardEvent): void => { if (event.key === 'Escape') onClose() }
+		const onKey = (event: KeyboardEvent): void => {
+			if (event.key === 'Escape') {
+				onClose()
+			}
+		}
 		globalThis.addEventListener('keydown', onKey)
 		return () => globalThis.removeEventListener('keydown', onKey)
 	}, [onClose])
 
-	useEffect(() => { panelRef.current?.focus() }, [])
+	useEffect(() => {
+		panelRef.current?.focus()
+	}, [])
 
 	// An iframe fires no error event for a DNS failure or an offline device - it
 	// just renders nothing forever. Without this timeout the sheet would be a
 	// blank white rectangle with no way to understand it.
 	useEffect(() => {
-		if (loaded) return
+		if (loaded) {
+			return
+		}
 		const timer = setTimeout(() => setFailed(true), LOAD_TIMEOUT_MS)
 		return () => clearTimeout(timer)
 	}, [loaded])

@@ -151,8 +151,8 @@ public class MainActivity extends BridgeActivity {
         intent.setAction(Intent.ACTION_MAIN);
         intent.putExtra(LOCAL_NOTIFICATION_ID, id);
         // The plugin hands this straight to the WebView as `notification`, and
-        // the app reads `notification.id` off it. A bare id is all it needs;
-        // title and body are already on screen in the notification itself.
+        // the app reads `notification.id` off it. A bare id is all it needs,
+        // as title and body are already on screen in the notification itself.
         intent.putExtra(LOCAL_NOTIFICATION_OBJECT, "{\"id\":" + id + "}");
     }
 }

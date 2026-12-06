@@ -8,6 +8,7 @@ import '../../src/styles.css'
 const leg = (over: Partial<Leg>): Leg => ({
 	line: 'RJ 175', product: 'EC_IC', category: 'RJ', number: '175',
 	from: 'Berlin Hbf', to: 'B\u0159eclav', fromExtId: '8011160', toExtId: '5400202',
+	fromUic: null, toUic: null,
 	departure: '2026-09-17T11:28:00+02:00', arrival: '2026-09-17T18:47:00+02:00',
 	fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
 	departureRealtime: null, arrivalRealtime: null, samePlatformAfter: false,

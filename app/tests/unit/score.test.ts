@@ -5,12 +5,12 @@ import {
 	loadArrivalWindowModel, loadLiveArrivalModel, loadScoreModel, scoreConnection,
 	legTransferProbabilities, type ArrivalWindowModel, type ScoreModel,
 } from '../../src/lib/score.js'
-import type { Connection, Leg, Occupancy } from '../../src/lib/types.js'
+import { applySubModel, createScoreModel } from '../../src/lib/score-model.js'
+import type { Connection, Leg } from '../../src/lib/types.js'
+import { makeLeg } from '../support/factories.js'
 
-const leg = (over: Partial<Leg> = {}): Leg => ({
+const leg = (over: Partial<Leg> = {}): Leg => makeLeg({
 	line: 'ICE 1005',
-	product: 'ICE',
-	category: 'ICE',
 	number: '1005',
 	from: 'Berlin Hbf',
 	to: 'Frankfurt (Main) Hbf',
@@ -18,17 +18,6 @@ const leg = (over: Partial<Leg> = {}): Leg => ({
 	toExtId: '8000105',
 	departure: '2026-09-15T08:00:00',
 	arrival: '2026-09-15T12:00:00',
-	fromPlatform: null,
-	toPlatform: null,
-	fromPlatformActual: null,
-	toPlatformActual: null,
-	departureRealtime: null,
-	arrivalRealtime: null,
-	samePlatformAfter: false,
-	direction: null,
-	amenities: [],
-	occupancy: null,
-	cancelled: false,
 	...over,
 })
 
@@ -183,6 +172,56 @@ describe('the summer correction', () => {
 			...model, arrival: { ...model.arrival, correction: null },
 		})
 		expect(explicit.reliability).toBe(plain.reliability)
+	})
+
+	it('uses the seasonal correction of the travel month over the pooled one', () => {
+		// The fixture travels in September; only month 9 may be read.
+		const seasonal = scoreConnection(connection([leg()]), table(), {
+			...withIntercept,
+			arrival: {
+				...withIntercept.arrival,
+				correction: { scale: 1, offset: 0 },
+				monthlyCorrections: { 9: { scale: 1, offset: -1.5 }, 10: { scale: 1, offset: 3 } },
+			},
+		})
+		expect(seasonal.reliability!).toBeCloseTo(100 * sigmoid(-0.5), 0)
+	})
+
+	it('falls back to the pooled correction for a month without its own', () => {
+		const pooled = scoreConnection(connection([leg()]), table(), {
+			...withIntercept,
+			arrival: {
+				...withIntercept.arrival,
+				correction: { scale: 1, offset: -1.5 },
+				monthlyCorrections: { 12: { scale: 1, offset: 3 } },
+			},
+		})
+		expect(pooled.reliability!).toBeCloseTo(100 * sigmoid(-0.5), 0)
+	})
+
+	it('reads monthly corrections from the artifact by two-digit month', () => {
+		const raw = {
+			von: '2024-07', bis: '2026-09', zurueckgehalten: ['2026-10', '2026-11'],
+			mindestUmstiegMinuten: 5,
+			umstieg: { verfahren: 'hist-gradient' as const, merkmale: ['plannedGap'], basis: 0, baeume: [] },
+			ankunft: { verfahren: 'hist-gradient' as const, merkmale: ['arrivalPunctual'], basis: 1, baeume: [] },
+			korrektur: {
+				umstieg: { skalierung: 1, verschiebung: 0 },
+				ankunft: { skalierung: 1, verschiebung: 0 },
+			},
+			korrekturNachMonat: {
+				'09': {
+					umstieg: { skalierung: 0.9, verschiebung: 0.2 },
+					ankunft: { skalierung: 1, verschiebung: -1.5 },
+				},
+			},
+			kalibrierungsfehler: 1.6, spreizung: 80,
+		}
+		const parsed = createScoreModel(raw)
+		expect(parsed.arrival.monthlyCorrections?.[9]).toEqual({ scale: 1, offset: -1.5 })
+		expect(parsed.transfer.monthlyCorrections?.[9]).toEqual({ scale: 0.9, offset: 0.2 })
+		expect(applySubModel(parsed.arrival, { arrivalPunctual: 0 }, 9)).toBeCloseTo(sigmoid(-0.5), 6)
+		expect(applySubModel(parsed.arrival, { arrivalPunctual: 0 }, 3)).toBeCloseTo(sigmoid(1), 6)
 	})
 })
 

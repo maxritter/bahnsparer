@@ -135,6 +135,21 @@ describe('Trenitalia automated checkout', () => {
 		await expect(createTrenitaliaAutomatedBookingResolver(store)(value)).resolves.toBeNull()
 	})
 
+	it('rejects a mismatched first origin before reading the last leg', async () => {
+		const value = context()
+		value.request.itinerary.legs[0]!.origin = { identifiers: ['eva:8000261', 'trenitalia:800020348'] }
+		const store = createTrenitaliaCheckoutHandoffStore({ randomBytes: bytes(3) })
+		const descriptor = Object.getOwnPropertyDescriptor(Array.prototype, 'at')
+		delete (Array.prototype as { at?: unknown }).at
+		try {
+			await expect(createTrenitaliaAutomatedBookingResolver(store)(value)).resolves.toBeNull()
+		} finally {
+			if (descriptor) {
+				Object.defineProperty(Array.prototype, 'at', descriptor)
+			}
+		}
+	})
+
 	it('rechecks the final fare in a fresh cart and stops at empty passenger fields', async () => {
 		const store = createTrenitaliaCheckoutHandoffStore({ randomBytes: bytes(4) })
 		const link = await createTrenitaliaAutomatedBookingResolver(store)(context())

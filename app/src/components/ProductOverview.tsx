@@ -3,6 +3,20 @@ import { journeyOverviewStats, watchOverviewStats } from '../lib/product-stats.j
 import type { TrackedJourney } from '../lib/journeys.js'
 import type { Watch } from '../lib/types.js'
 
+const arrivalsCaption = (measuredArrivals: number): string => {
+	if (measuredArrivals <= 0) {
+		return 'noch keine Ankunft erfasst'
+	}
+	return measuredArrivals === 1 ? 'erfasster Ankunft' : 'erfassten Ank\u00fcnften'
+}
+
+const pricedDaysCaption = (pricedDays: number): string => {
+	if (pricedDays === 0) {
+		return 'noch kein Reisetag mit Preis'
+	}
+	return `${pricedDays} ${pricedDays === 1 ? 'Reisetag' : 'Reisetage'} mit Preis`
+}
+
 /**
  * The two figures a journey record can honestly carry (F2, 2026-08 design):
  * how many measured arrivals were punctual, and the delay they added up to.
@@ -18,7 +32,7 @@ export const JourneyOverview = ({ journeys, now, watches = [] }: {
 	const stats = journeyOverviewStats(journeys, now, watches)
 	const measured = stats.measuredArrivals > 0
 	return (
-		<div className="journey-overview" role="region" aria-label="Statistik deiner Fahrten">
+		<section className="journey-overview" aria-label="Statistik deiner Fahrten">
 			<div className="stats">
 				<div className="stat">
 					<span className="stat-label">P&uuml;nktlich</span>
@@ -26,9 +40,7 @@ export const JourneyOverview = ({ journeys, now, watches = [] }: {
 						{measured ? `${stats.onTimeArrivals} von ${stats.measuredArrivals}` : '\u2013'}
 					</span>
 					<span className="stat-sub">
-						{measured
-							? (stats.measuredArrivals === 1 ? 'erfasster Ankunft' : 'erfassten Ank\u00fcnften')
-							: 'noch keine Ankunft erfasst'}
+						{arrivalsCaption(stats.measuredArrivals)}
 					</span>
 				</div>
 				<div className="stat">
@@ -47,7 +59,7 @@ export const JourneyOverview = ({ journeys, now, watches = [] }: {
 					{stats.totalJourneys} {stats.totalJourneys === 1 ? 'Fahrt' : 'Fahrten'}.
 				</p>
 			)}
-		</div>
+		</section>
 	)
 }
 
@@ -59,15 +71,13 @@ export const JourneyOverview = ({ journeys, now, watches = [] }: {
 export const WatchOverview = ({ watches, today }: { watches: Watch[]; today?: string }) => {
 	const stats = watchOverviewStats(watches, today)
 	return (
-		<div className="watch-overview" role="region" aria-label="Statistik deiner Preisalarme">
+		<section className="watch-overview" aria-label="Statistik deiner Preisalarme">
 			<div className="stats">
 				<div className="stat">
 					<span className="stat-label">Aktive Alarme</span>
 					<span className="stat-value num">{stats.activeAlerts}</span>
 					<span className="stat-sub">
-						{stats.pricedDays === 0
-							? 'noch kein Reisetag mit Preis'
-							: `${stats.pricedDays} ${stats.pricedDays === 1 ? 'Reisetag' : 'Reisetage'} mit Preis`}
+						{pricedDaysCaption(stats.pricedDays)}
 					</span>
 				</div>
 				<div className="stat">
@@ -83,6 +93,6 @@ export const WatchOverview = ({ watches, today }: { watches: Watch[]; today?: st
 			<p className="caption overview-note">
 				Beobachtete Preisr&uuml;ckg&auml;nge sind keine gebuchte Ersparnis.
 			</p>
-		</div>
+		</section>
 	)
 }

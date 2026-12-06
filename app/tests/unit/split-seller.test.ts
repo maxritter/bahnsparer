@@ -4,6 +4,8 @@ import { sellerQuoteRequestForConnection } from '../../src/lib/seller-request.js
 import { defaultFareOptions, type Connection, type Leg } from '../../src/lib/types.js'
 import type { SellerFareQuote, SellerQuoteProvider } from '../../src/lib/seller-quotes.js'
 import type { SellerQuoteRegistry } from '../../src/lib/seller-registry.js'
+import type { EcbRateProvider } from '../../src/lib/seller-fx.js'
+import { makeEcbRateProvider } from '../support/factories.js'
 
 const origin = { id: 'berlin', extId: '8011160', name: 'Berlin Hbf' }
 const destination = { id: 'breclav', extId: '5400202', name: 'B\u0159eclav' }
@@ -28,13 +30,14 @@ const quote = (id = 'cd', amount = 1722, currency = 'CZK'): SellerFareQuote => (
 	discounts: { bahnCard: 'not-applicable', deutschlandTicket: 'not-applicable' },
 })
 const provider = (id: string, fares: SellerFareQuote[]): SellerQuoteProvider => ({
-	id, name: id, blocks: () => null, quotes: vi.fn(async () => ({ kind: 'success', quotes: fares })),
+	id, name: id, blocks: () => null,
+	quotes: vi.fn<SellerQuoteProvider['quotes']>(async () => ({ kind: 'success', quotes: fares })),
 })
 const registry = (providers: SellerQuoteProvider[]): SellerQuoteRegistry => ({
 	providers, aliases: () => [], checkout: null,
-	rates: { rates: async () => ({ kind: 'success', table: {
+	rates: makeEcbRateProvider({ rates: vi.fn<EcbRateProvider['rates']>(async () => ({ kind: 'success', table: {
 		source: 'ECB', baseCurrency: 'EUR', observedOn: '2026-09-17', unitsPerEuro: { EUR: 1, CZK: 24 },
-	} }) } as SellerQuoteRegistry['rates'],
+	} })) }),
 })
 const now = () => Date.parse('2026-09-17T08:00:00Z')
 

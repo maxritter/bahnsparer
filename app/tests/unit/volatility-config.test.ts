@@ -8,8 +8,8 @@
 import { describe, expect, it } from 'vitest'
 import {
 	budget, daysUntil, journeysDueOnCycle, loadScenarios, seriesList, travelDate, validateScenarios,
-} from '../../scripts/volatility/config.ts'
-import type { Scenarios } from '../../scripts/volatility/types.ts'
+} from '../../scripts/volatility/config.js'
+import type { Scenarios } from '../../scripts/volatility/types.js'
 
 /** A minimal valid document; each test breaks exactly one thing. */
 const valid = (): Record<string, unknown> => ({

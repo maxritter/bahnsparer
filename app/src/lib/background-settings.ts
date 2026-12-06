@@ -17,7 +17,9 @@ interface BackgroundSettingsPlugin {
 const nativePlugin = registerPlugin<BackgroundSettingsPlugin>('BackgroundSettings')
 
 export const backgroundPlatform = (): BackgroundPlatform => {
-	if (!Capacitor.isNativePlatform()) return 'unsupported'
+	if (!Capacitor.isNativePlatform()) {
+		return 'unsupported'
+	}
 	const platform = Capacitor.getPlatform()
 	return platform === 'android' || platform === 'ios' ? platform : 'unsupported'
 }
@@ -42,7 +44,9 @@ const validState = (value: string): BackgroundState =>
  */
 export const getBackgroundStatus = async (): Promise<BackgroundStatus> => {
 	const fallback = emptyBackgroundStatus()
-	if (fallback.platform === 'unsupported') return fallback
+	if (fallback.platform === 'unsupported') {
+		return fallback
+	}
 	try {
 		const result = await nativePlugin.status()
 		return {
@@ -59,7 +63,9 @@ export const getBackgroundStatus = async (): Promise<BackgroundStatus> => {
 
 /** Opens the app's own system-settings page, when the native shell supports it. */
 export const openBackgroundSettings = async (): Promise<boolean> => {
-	if (backgroundPlatform() === 'unsupported') return false
+	if (backgroundPlatform() === 'unsupported') {
+		return false
+	}
 	try {
 		await nativePlugin.openSettings()
 		return true

@@ -10,11 +10,21 @@
 // the price did.
 
 import { addDays, markCheapest, weekdayIndex } from './calendar.js'
-import { MONTHS_SHORT } from './labels.js'
-import { alertsOn, watchedDays } from './watch-check.js'
+import { watchedDays } from './watch-check.js'
 import { latestObservation, windowLowSeries, type WindowLowPoint } from './watch-history.js'
 import { bookingGuidance, type BookingGuidance } from './booking-guidance.js'
-import type { AltFare, CalendarCell, DayObservation, Watch, WatchConfig } from './types.js'
+import type { AltFare, CalendarCell, DayObservation, Watch } from './types.js'
+
+export {
+	alertFound,
+	alertPromise,
+	alertSentence,
+	heldLabel,
+	rateLabel,
+	scheduleSentence,
+	sinceLabel,
+	type AlertFound,
+} from './watch-view-labels.js'
 
 /**
  * One watched day, as the results table shows it.
@@ -43,6 +53,19 @@ export interface WatchDayRow {
 	guidance: BookingGuidance | null
 }
 
+/** Flags the one cheapest priced row; the earliest wins a tie. */
+const markCheapestRow = (rows: WatchDayRow[]): void => {
+	let best: { row: WatchDayRow, price: number } | null = null
+	for (const row of rows) {
+		if (row.observation && (best === null || row.observation.price < best.price)) {
+			best = { row, price: row.observation.price }
+		}
+	}
+	if (best) {
+		best.row.cheapest = true
+	}
+}
+
 /**
  * Every day this watch covers, in travel order, with what is known about each.
  *
@@ -59,19 +82,14 @@ export const watchDayRows = (watch: Watch, today: string, now = Date.now()): Wat
 		return {
 			isoDay,
 			observation,
-			previousPrice: points.length >= 2 ? points[points.length - 2].price : null,
+			previousPrice: points.at(-2)?.price ?? null,
 			cheapest: false,
 			altFare: altFares[isoDay] ?? null,
 			guidance: bookingGuidance(watch, isoDay, now),
 		}
 	})
 
-	let best: WatchDayRow | null = null
-	for (const row of rows) {
-		if (!row.observation) continue
-		if (best === null || row.observation.price < (best.observation as DayObservation).price) best = row
-	}
-	if (best) best.cheapest = true
+	markCheapestRow(rows)
 	return rows
 }
 
@@ -96,9 +114,14 @@ export interface PriceMove {
 }
 
 export const lastMove = (series: WindowLowPoint[]): PriceMove | null => {
-	if (series.length < 2) return null
-	const now = series[series.length - 1]
-	const before = series[series.length - 2]
+	if (series.length < 2) {
+		return null
+	}
+	const now = series.at(-1)
+	const before = series.at(-2)
+	if (!now || !before) {
+		return null
+	}
 	return { delta: now.price - before.price, from: before.price, at: now.at }
 }
 
@@ -120,28 +143,33 @@ export interface HistoryStats {
 	spanDays: number
 }
 
-export const historyStats = (series: WindowLowPoint[], now: number): HistoryStats | null => {
-	if (series.length === 0) return null
-	const current = series[series.length - 1].price
-	let low = current
-	let high = current
+/** The mean price weighted by how long each price held, or null over no time. */
+const timeWeightedAverage = (series: WindowLowPoint[], now: number): number | null => {
 	let weighted = 0
 	let span = 0
-	for (let i = 0; i < series.length; i++) {
-		const point = series[i]
-		if (point.price < low) low = point.price
-		if (point.price > high) high = point.price
-		const until = i + 1 < series.length ? series[i + 1].at : now
+	for (const [index, point] of series.entries()) {
+		const until = series[index + 1]?.at ?? now
 		const held = Math.max(0, until - point.at)
 		weighted += point.price * held
 		span += held
 	}
+	return span > 0 ? weighted / span : null
+}
+
+export const historyStats = (series: WindowLowPoint[], now: number): HistoryStats | null => {
+	const latest = series.at(-1)
+	const first = series[0]
+	if (!latest || !first) {
+		return null
+	}
+	const current = latest.price
+	const prices = series.map(point => point.price)
 	return {
-		low,
-		high,
+		low: Math.min(...prices),
+		high: Math.max(...prices),
 		current,
-		average: span > 0 ? weighted / span : current,
-		spanDays: Math.max(0, Math.round((now - series[0].at) / 86400_000)),
+		average: timeWeightedAverage(series, now) ?? current,
+		spanDays: Math.max(0, Math.round((now - first.at) / 86_400_000)),
 	}
 }
 
@@ -150,6 +178,34 @@ export const coverage = (rows: WatchDayRow[]): { priced: number, total: number }
 	priced: rows.filter(row => row.observation !== null).length,
 	total: rows.length,
 })
+
+/** A calendar day the watch does not cover. */
+const uncoveredCell = (isoDay: string, today: string, recurring: boolean): CalendarCell => {
+	if (isoDay <= today) {
+		return { isoDay, past: true }
+	}
+	// A weekday rule really did rule this day out; a fixed range simply
+	// never included it, and only the first deserves the deselected-day hatch.
+	return recurring ? { isoDay, past: false, skipped: true } : { isoDay, past: false, blocked: true }
+}
+
+/** A watched day: pending until the run has priced it. */
+const watchedCell = (isoDay: string, observation: DayObservation | null): CalendarCell => {
+	if (!observation) {
+		return { isoDay, past: false, pending: true }
+	}
+	const connection = observation.connection
+	return {
+		isoDay,
+		past: false,
+		resolved: true,
+		price: observation.price,
+		durationMs: connection?.durationMs ?? null,
+		changes: connection?.changes ?? null,
+		occupancy: connection?.occupancy ?? undefined,
+		disruption: connection?.disruption ?? undefined,
+	}
+}
 
 /**
  * The watched days as the search calendar draws them (2026-08 design, P3):
@@ -164,124 +220,21 @@ export const watchGridCells = (
 	today: string,
 	{ recurring = false }: { recurring?: boolean } = {},
 ): CalendarCell[] => {
-	if (rows.length === 0) return []
+	const firstRow = rows[0]
+	const lastRow = rows.at(-1)
+	if (!firstRow || !lastRow) {
+		return []
+	}
 	const byDay = new Map(rows.map(row => [row.isoDay, row]))
-	const first = rows[0].isoDay
-	const last = rows[rows.length - 1].isoDay
+	const first = firstRow.isoDay
+	const last = lastRow.isoDay
 	const start = addDays(first, -weekdayIndex(first))
 	const end = addDays(last, 6 - weekdayIndex(last))
 	const cells: CalendarCell[] = []
 	for (let isoDay = start; isoDay <= end; isoDay = addDays(isoDay, 1)) {
 		const row = byDay.get(isoDay)
-		if (!row) {
-			// A weekday rule really did rule this day out; a fixed range simply
-			// never included it, and only the first deserves the deselected-day hatch.
-			cells.push(isoDay <= today
-				? { isoDay, past: true }
-				: recurring ? { isoDay, past: false, skipped: true } : { isoDay, past: false, blocked: true })
-			continue
-		}
-		const observation = row.observation
-		if (!observation) {
-			cells.push({ isoDay, past: false, pending: true })
-			continue
-		}
-		const connection = observation.connection
-		cells.push({
-			isoDay,
-			past: false,
-			resolved: true,
-			price: observation.price,
-			durationMs: connection?.durationMs ?? null,
-			changes: connection?.changes ?? null,
-			occupancy: connection?.occupancy ?? undefined,
-			disruption: connection?.disruption ?? undefined,
-		})
+		cells.push(row ? watchedCell(isoDay, row.observation) : uncoveredCell(isoDay, today, recurring))
 	}
 	markCheapest(cells)
 	return cells
-}
-
-/** "EZB-Kurs von gestern": where a foreign fare's euro figure comes from. */
-export const rateLabel = (observedOn: string, today: string): string => {
-	if (observedOn === today) return 'EZB-Kurs von heute'
-	if (observedOn === addDays(today, -1)) return 'EZB-Kurs von gestern'
-	const date = new Date(`${observedOn}T12:00:00Z`)
-	return `EZB-Kurs vom ${date.getUTCDate()}. ${MONTHS_SHORT[date.getUTCMonth()]}.`
-}
-
-const elapsed = (at: number, now: number): { unit: 'min' | 'h' | 'Tag', count: number } => {
-	const minutes = Math.round((now - at) / 60000)
-	if (minutes < 60) return { unit: 'min', count: Math.max(1, minutes) }
-	if (minutes < 24 * 60) return { unit: 'h', count: Math.round(minutes / 60) }
-	return { unit: 'Tag', count: Math.max(1, Math.round(minutes / 1440)) }
-}
-
-/** "vor 12 min", "seit gestern", "seit 3 Tagen": when a price last moved. */
-export const sinceLabel = (at: number, now: number): string => {
-	const { unit, count } = elapsed(at, now)
-	if (unit !== 'Tag') return `vor ${count} ${unit}`
-	return count === 1 ? 'seit gestern' : `seit ${count} Tagen`
-}
-
-/** "seit 12 min", "seit gestern", "seit 3 Tagen": how long the price has held. */
-export const heldLabel = (at: number, now: number): string => {
-	const { unit, count } = elapsed(at, now)
-	if (unit !== 'Tag') return `seit ${count} ${unit}`
-	return count === 1 ? 'seit gestern' : `seit ${count} Tagen`
-}
-
-/**
- * What the checks will report, in the traveller's words.
- *
- * Derived the way `alertsOn` derives it, so no surface can promise a message
- * the run never sends: a limit means "under the limit", no limit means every
- * new low, and only exact dates or a weekday rule also report a rise.
- */
-export const alertSentence = (dated: boolean): string =>
-	'Meldung unter deinem Limit.' + (dated ? ' Auch ab 20 % Preisanstieg.' : '')
-
-/** How often the checks run - said only where they run at all. */
-export const scheduleSentence = (native: boolean): string => native
-	? 'Automatische Pr\u00fcfungen im Hintergrund.'
-	: 'Automatische Pr\u00fcfungen nur auf Android und iOS.'
-
-/** The caption under one watch: its trigger, its rise rule, and the schedule. */
-export const alertPromise = (watch: WatchConfig, _native: boolean): string => {
-	const on = alertsOn(watch)
-	const trigger = !on.everyLow
-		? 'Meldung unter deinem Limit.'
-		: watch.repeat
-			? 'Je Termin bei neuem Tiefstpreis.'
-			: 'Meldung bei neuem Tiefstpreis.'
-	const rise = on.rises
-		? ' Auch ab 20 % Preisanstieg.'
-		: ''
-	return `${trigger}${rise}`
-}
-
-/**
- * The line a tapped notification lands on (P4): what the price did, and how
- * far under the limit it sits. Null while the day carries no price.
- */
-export interface AlertFound {
-	lead: string
-	price: number
-	previousPrice: number | null
-	limitNote: string | null
-}
-
-export const alertFound = (watch: WatchConfig, row: WatchDayRow): AlertFound | null => {
-	const observation = row.observation
-	if (!observation) return null
-	const lead = row.guidance?.kind === 'returned-low'
-		? 'Wieder am Tiefstpreis'
-		: row.guidance?.kind === 'above-prior-low' ? 'Preis gefallen' : 'Neuer Tiefstpreis'
-	let limitNote: string | null = null
-	if (watch.threshold !== null) {
-		const under = Math.round((watch.threshold - observation.price) * 100) / 100
-		if (under > 0) limitNote = `${under.toFixed(2).replace('.', ',')} \u20ac unter deinem Limit.`
-		else if (under === 0) limitNote = 'genau dein Limit.'
-	}
-	return { lead, price: observation.price, previousPrice: row.previousPrice, limitNote }
 }

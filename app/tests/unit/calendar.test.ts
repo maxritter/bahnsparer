@@ -5,6 +5,7 @@ import {
 	switchWindowKind, todayInBerlin, upcomingDays, windowFloor, type SearchWindow,
 } from '../../src/lib/calendar.js'
 import type { CalendarCell } from '../../src/lib/types.js'
+import { makeCalendarCell } from '../support/factories.js'
 
 const HOUR = 3600_000
 
@@ -177,20 +178,20 @@ describe('gridSpan', () => {
 	 */
 	describe('a range', () => {
 		it('covers exactly the days between the two ends', () => {
-			expect(gridSpan({ kind: 'range', from: '2026-08-10', to: '2026-08-16' }, '2026-08-05'))
+			expect(gridSpan({ kind: 'range', from: '2026-08-10', to: '2026-08-16' }, { today: '2026-08-05' }))
 				.toEqual({ anchor: '2026-08-10', from: '2026-08-10', until: '2026-08-16', weeks: 1 })
 		})
 
 		it('grows a row when the range straddles a Monday', () => {
 			// 2026-08-14 is a Friday, so a nine-day range runs into the next week.
-			expect(gridSpan({ kind: 'range', from: '2026-08-14', to: '2026-08-22' }, '2026-08-05').weeks).toBe(2)
+			expect(gridSpan({ kind: 'range', from: '2026-08-14', to: '2026-08-22' }, { today: '2026-08-05' }).weeks).toBe(2)
 		})
 
 		it('renders every day it claims to cover, across a year of start days', () => {
 			for (let offset = 1; offset <= 365; offset += 7) {
 				const from = addDays('2026-01-02', offset)
 				const to = addDays(from, 13)
-				const span = gridSpan({ kind: 'range', from, to }, '2026-01-01')
+				const span = gridSpan({ kind: 'range', from, to }, { today: '2026-01-01' })
 				const grid = buildGrid(span.weeks, span.from, { until: span.until, today: '2026-01-01' })
 				expect(grid.some(cell => cell.isoDay === span.until), from).toBe(true)
 				expect(grid.filter(cell => !cell.past), from).toHaveLength(14)
@@ -198,26 +199,29 @@ describe('gridSpan', () => {
 		})
 
 		it('allows a flexible range to start today', () => {
-			expect(gridSpan({ kind: 'range', from: '2026-08-05', to: '2026-08-09' }, '2026-08-05').from)
+			expect(gridSpan({ kind: 'range', from: '2026-08-05', to: '2026-08-09' }, { today: '2026-08-05' }).from)
 				.toBe('2026-08-05')
 		})
 
 		it('caps at two weeks, however far the second date is typed', () => {
 			// The cap is the request budget: 14 days is 14 requests one way and 28
 			// for a round trip, which is already the most one tap spends.
-			const span = gridSpan({ kind: 'range', from: '2026-08-10', to: '2027-03-01' }, '2026-08-05')
+			const span = gridSpan({ kind: 'range', from: '2026-08-10', to: '2027-03-01' }, { today: '2026-08-05' })
 			expect(span.until).toBe('2026-08-23')
 			expect(daysBetween(span.from, span.until) + 1).toBe(MAX_RANGE_DAYS)
 		})
 
 		it('stops at the last day DB is selling', () => {
-			const span = gridSpan({ kind: 'range', from: '2026-08-10', to: '2026-09-06' }, '2026-08-05', '2026-08-20')
+			const span = gridSpan(
+				{ kind: 'range', from: '2026-08-10', to: '2026-09-06' },
+				{ today: '2026-08-05', horizon: '2026-08-20' },
+			)
 			expect(span.until).toBe('2026-08-20')
 		})
 
 		it('does not invert its own window when the ends are the wrong way round', () => {
 			// Reachable through a stale stored window or a hand-edited date field.
-			const span = gridSpan({ kind: 'range', from: '2026-08-20', to: '2026-08-10' }, '2026-08-05')
+			const span = gridSpan({ kind: 'range', from: '2026-08-20', to: '2026-08-10' }, { today: '2026-08-05' })
 			expect(span.until).toBe('2026-08-20')
 			expect(span.weeks).toBeGreaterThanOrEqual(1)
 		})
@@ -230,13 +234,13 @@ describe('gridSpan', () => {
 	 */
 	describe('a named day', () => {
 		it('covers the day plus three either side', () => {
-			const span = gridSpan({ kind: 'day', day: '2026-08-20' }, '2026-08-05')
+			const span = gridSpan({ kind: 'day', day: '2026-08-20' }, { today: '2026-08-05' })
 			expect(span.from).toBe('2026-08-17')
 			expect(span.until).toBe('2026-08-23')
 		})
 
 		it('spends seven requests, not twenty-eight', () => {
-			const span = gridSpan({ kind: 'day', day: '2026-08-20' }, '2026-08-05')
+			const span = gridSpan({ kind: 'day', day: '2026-08-20' }, { today: '2026-08-05' })
 			const grid = buildGrid(span.weeks, span.from, { until: span.until, today: '2026-08-05' })
 			expect(grid.filter(cell => !cell.past)).toHaveLength(7)
 		})
@@ -248,19 +252,22 @@ describe('gridSpan', () => {
 		 * spent on fares that traveller could not book.
 		 */
 		it('covers the named day alone when the comparison is switched off', () => {
-			const span = gridSpan({ kind: 'day', day: '2026-08-20' }, '2026-08-05', null, null, 0)
+			const span = gridSpan({ kind: 'day', day: '2026-08-20' }, { today: '2026-08-05', contextDays: 0 })
 			expect(span.from).toBe('2026-08-20')
 			expect(span.until).toBe('2026-08-20')
 		})
 
 		it('spends ONE request with the comparison off', () => {
-			const span = gridSpan({ kind: 'day', day: '2026-08-20' }, '2026-08-05', null, null, 0)
+			const span = gridSpan({ kind: 'day', day: '2026-08-20' }, { today: '2026-08-05', contextDays: 0 })
 			const grid = buildGrid(span.weeks, span.from, { until: span.until, today: '2026-08-05' })
 			expect(grid.filter(cell => !cell.past)).toHaveLength(1)
 		})
 
 		it('still honours the return floor with the comparison off', () => {
-			const span = gridSpan({ kind: 'day', day: '2026-08-20' }, '2026-08-05', null, '2026-08-25', 0)
+			const span = gridSpan(
+				{ kind: 'day', day: '2026-08-20' },
+				{ today: '2026-08-05', notBefore: '2026-08-25', contextDays: 0 },
+			)
 			expect(span.from).toBe('2026-08-25')
 			expect(span.until).toBe('2026-08-25')
 		})
@@ -275,18 +282,18 @@ describe('gridSpan', () => {
 		 * land on a dash.
 		 */
 		it('never starts before the day the outbound leaves', () => {
-			const span = gridSpan({ kind: 'day', day: '2026-08-22' }, '2026-08-05', null, '2026-08-20')
+			const span = gridSpan({ kind: 'day', day: '2026-08-22' }, { today: '2026-08-05', notBefore: '2026-08-20' })
 			expect(span.from).toBe('2026-08-20')
 			expect(span.until).toBe('2026-08-25')
 		})
 
 		it('allows coming back on the outbound day itself', () => {
-			const span = gridSpan({ kind: 'day', day: '2026-08-20' }, '2026-08-05', null, '2026-08-20')
+			const span = gridSpan({ kind: 'day', day: '2026-08-20' }, { today: '2026-08-05', notBefore: '2026-08-20' })
 			expect(span.from).toBe('2026-08-20')
 		})
 
 		it('spends no request on a day before the outbound', () => {
-			const span = gridSpan({ kind: 'day', day: '2026-08-22' }, '2026-08-05', null, '2026-08-20')
+			const span = gridSpan({ kind: 'day', day: '2026-08-22' }, { today: '2026-08-05', notBefore: '2026-08-20' })
 			const grid = buildGrid(span.weeks, span.from, { until: span.until, today: '2026-08-05' })
 			const fetched = grid.filter(cell => !cell.past).map(cell => cell.isoDay)
 			expect(fetched.filter(day => day < '2026-08-20')).toEqual([])
@@ -301,13 +308,13 @@ describe('gridSpan', () => {
 		 */
 		it('takes its floor from the outbound window, not the outbound grid', () => {
 			const outbound: SearchWindow = { kind: 'day', day: '2026-08-20' }
-			const outSpan = gridSpan(outbound, '2026-08-05')
+			const outSpan = gridSpan(outbound, { today: '2026-08-05' })
 			expect(outSpan.from).toBe('2026-08-17')
 
-			const wired = gridSpan({ kind: 'day', day: '2026-08-22' }, '2026-08-05', null, windowFloor(outbound))
+			const wired = gridSpan({ kind: 'day', day: '2026-08-22' }, { today: '2026-08-05', notBefore: windowFloor(outbound) })
 			expect(wired.from).toBe('2026-08-20')
 
-			const naive = gridSpan({ kind: 'day', day: '2026-08-22' }, '2026-08-05', null, outSpan.from)
+			const naive = gridSpan({ kind: 'day', day: '2026-08-22' }, { today: '2026-08-05', notBefore: outSpan.from })
 			expect(naive.from).toBe('2026-08-19')
 		})
 
@@ -316,7 +323,7 @@ describe('gridSpan', () => {
 			// straddles a Monday boundary and a month end.
 			for (let offset = 1; offset <= 40; offset++) {
 				const day = addDays('2026-08-05', offset)
-				const span = gridSpan({ kind: 'day', day }, '2026-08-05')
+				const span = gridSpan({ kind: 'day', day }, { today: '2026-08-05' })
 				const grid = buildGrid(span.weeks, span.from, { until: span.until, today: '2026-08-05' })
 				const cell = grid.find(item => item.isoDay === day)
 				expect(cell, day).toBeDefined()
@@ -325,7 +332,7 @@ describe('gridSpan', () => {
 		})
 
 		it('includes today as context for a nearby named day', () => {
-			const span = gridSpan({ kind: 'day', day: '2026-08-06' }, '2026-08-05')
+			const span = gridSpan({ kind: 'day', day: '2026-08-06' }, { today: '2026-08-05' })
 			expect(span.from).toBe('2026-08-05')
 			const grid = buildGrid(span.weeks, span.from, {
 				until: span.until, today: '2026-08-05', includeToday: true,
@@ -339,21 +346,21 @@ describe('gridSpan', () => {
 			// requests on days that are guaranteed to come back empty - and twice
 			// that with a return trip. The horizon is only known after a scan has
 			// reported it, so it is optional.
-			const span = gridSpan({ kind: 'day', day: '2026-12-12' }, '2026-08-05', '2026-12-12')
+			const span = gridSpan({ kind: 'day', day: '2026-12-12' }, { today: '2026-08-05', horizon: '2026-12-12' })
 			expect(span.until).toBe('2026-12-12')
 			const grid = buildGrid(span.weeks, span.from, { until: span.until, today: '2026-08-05' })
 			expect(grid.filter(cell => !cell.past)).toHaveLength(4)
 		})
 
 		it('is unaffected by a horizon beyond its own reach', () => {
-			const span = gridSpan({ kind: 'day', day: '2026-08-20' }, '2026-08-05', '2026-12-12')
+			const span = gridSpan({ kind: 'day', day: '2026-08-20' }, { today: '2026-08-05', horizon: '2026-12-12' })
 			expect(span.until).toBe('2026-08-23')
 		})
 
 		it('does not invert its own window for a date in the past', () => {
 			// Reachable through a stale stored window or a hand-edited date field.
 			// A negative span would make `weeks` zero and render nothing at all.
-			const span = gridSpan({ kind: 'day', day: '2026-07-01' }, '2026-08-05')
+			const span = gridSpan({ kind: 'day', day: '2026-07-01' }, { today: '2026-08-05' })
 			expect(span.weeks).toBeGreaterThanOrEqual(1)
 			expect(daysBetween(span.from, span.until)).toBeGreaterThanOrEqual(0)
 		})
@@ -479,7 +486,7 @@ describe('daysInRange', () => {
 	})
 
 	it('lists exactly the days a scanned span covers', () => {
-		const span = gridSpan({ kind: 'range', from: '2026-09-01', to: '2026-09-28' }, '2026-08-05')
+		const span = gridSpan({ kind: 'range', from: '2026-09-01', to: '2026-09-28' }, { today: '2026-08-05' })
 		expect(daysInRange(span.from, span.until)).toHaveLength(MAX_RANGE_DAYS)
 	})
 })
@@ -508,7 +515,7 @@ describe('markCheapest', () => {
 
 describe('price bands on awkward distributions', () => {
 	const grid = (prices: number[]) =>
-		prices.map((price, index) => ({ isoDay: `2026-08-${String(index + 1).padStart(2, '0')}`, past: false, price }))
+		prices.map((price, index) => makeCalendarCell({ isoDay: `2026-08-${String(index + 1).padStart(2, '0')}`, price }))
 
 	it('separates the two modes of a bimodal month', () => {
 		// Banding by the VALUE at the 33rd index put 59.99 there and made every

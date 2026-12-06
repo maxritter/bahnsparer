@@ -7,6 +7,7 @@ import {
 	parseAutomatedSellerCheckoutLink, type AutomatedSellerCheckoutState,
 } from '../../src/lib/seller-checkout-link.js'
 import type { ReservationRequest } from '../../src/lib/reservation-providers.js'
+import { makeLeg } from '../support/factories.js'
 
 const ENTRY_URL = 'https://www.cd.cz/en/spojeni-a-jizdenka/'
 const READY_URL =
@@ -16,10 +17,8 @@ const INTERNAL_LIST_URL =
 const INTERNAL_SELECT_URL = 'https://www.cd.cz/en/spojeni-a-jizdenka/selectconnection/'
 
 const request = (): ReservationRequest => ({
-	train: {
+	train: makeLeg({
 		line: 'ICE 1131',
-		product: 'ICE',
-		category: 'ICE',
 		number: '1131',
 		from: 'Berlin Hbf',
 		to: 'Frankfurt(Main)Hbf',
@@ -27,18 +26,7 @@ const request = (): ReservationRequest => ({
 		toExtId: '8000105',
 		departure: '2026-09-02T08:00:00+02:00',
 		arrival: '2026-09-02T11:56:00+02:00',
-		fromPlatform: null,
-		toPlatform: null,
-		fromPlatformActual: null,
-		toPlatformActual: null,
-		departureRealtime: null,
-		arrivalRealtime: null,
-		samePlatformAfter: false,
-		direction: null,
-		amenities: [],
-		occupancy: null,
-		cancelled: false,
-	},
+	}),
 	firstClass: false,
 	seats: 1,
 })
@@ -71,7 +59,7 @@ afterEach(() => {
 	vi.clearAllTimers()
 	vi.useRealTimers()
 	document.body.innerHTML = ''
-	delete (document.body as HTMLElement & { innerText?: string }).innerText
+	Reflect.deleteProperty(document.body, 'innerText')
 	const checkoutWindow = window as Window & {
 		__bahnsparerCdReservationReady?: boolean
 		mobileApp?: { postMessage: (message: unknown) => void }
@@ -289,7 +277,7 @@ describe('CD reservation checkout flow', () => {
 		const ready = flow.scriptFor(READY_URL, state) ?? ''
 		const postMessage = vi.fn()
 		const checkoutWindow = window as Window & {
-			mobileApp: { postMessage: (message: unknown) => void }
+			mobileApp?: { postMessage: (message: unknown) => void }
 		}
 		checkoutWindow.mobileApp = { postMessage }
 		document.body.innerHTML = [
@@ -317,7 +305,7 @@ describe('CD reservation checkout flow', () => {
 		const ready = flow.scriptFor(READY_URL, state) ?? ''
 		const postMessage = vi.fn()
 		const checkoutWindow = window as Window & {
-			mobileApp: { postMessage: (message: unknown) => void }
+			mobileApp?: { postMessage: (message: unknown) => void }
 		}
 		checkoutWindow.mobileApp = { postMessage }
 		document.body.innerHTML = [
@@ -347,7 +335,7 @@ describe('CD reservation checkout flow', () => {
 		const ready = flow.scriptFor(READY_URL, state) ?? ''
 		const postMessage = vi.fn()
 		const checkoutWindow = window as Window & {
-			mobileApp: { postMessage: (message: unknown) => void }
+			mobileApp?: { postMessage: (message: unknown) => void }
 		}
 		checkoutWindow.mobileApp = { postMessage }
 		document.body.innerHTML = [

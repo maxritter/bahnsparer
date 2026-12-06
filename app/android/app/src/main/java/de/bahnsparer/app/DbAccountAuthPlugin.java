@@ -47,12 +47,15 @@ import javax.crypto.spec.GCMParameterSpec;
 public final class DbAccountAuthPlugin extends Plugin {
 
     private static final String AUTHORIZATION_HOST = "accounts.bahn.de";
-    private static final String AUTHORIZATION_PATH = "/auth/realms/db/protocol/openid-connect/auth";
+    // The redirect paths are a fixed per-build allowlist from app/build.gradle.
+    private static final String AUTHORIZATION_PATH = BuildConfig.DB_AUTH_AUTHORIZATION_PATH;
     private static final String CALLBACK_SCHEME = "dbnav";
     private static final String CALLBACK_HOST = "dbnavigator.bahn.de";
-    private static final String CALLBACK_PATH = "/login/success";
-    private static final String CALLBACK_CANCEL_PATH = "/login/back";
+    private static final String CALLBACK_PATH = BuildConfig.DB_AUTH_CALLBACK_PATH;
+    private static final String CALLBACK_CANCEL_PATH = BuildConfig.DB_AUTH_CALLBACK_CANCEL_PATH;
     private static final String REFRESH_TOKEN_KEY = "db-account.refresh-token";
+    private static final String SECURE_STORAGE_FAILED_MESSAGE = "The secure DB account storage is unavailable.";
+    private static final String SECURE_STORAGE_FAILED_CODE = "DB_AUTH_SECURE_STORAGE_FAILED";
 
     private EncryptedSecretStore secrets;
     private ActivityResultLauncher<Intent> authTabLauncher;
@@ -220,7 +223,7 @@ public final class DbAccountAuthPlugin extends Plugin {
             if (value != null) response.put("value", value);
             call.resolve(response);
         } catch (GeneralSecurityException | IOException | IllegalArgumentException error) {
-            call.reject("The secure DB account storage is unavailable.", "DB_AUTH_SECURE_STORAGE_FAILED");
+            rejectStorageFailure(call);
         }
     }
 
@@ -240,7 +243,7 @@ public final class DbAccountAuthPlugin extends Plugin {
             secrets.write(key, value);
             call.resolve();
         } catch (GeneralSecurityException | IOException | IllegalArgumentException error) {
-            call.reject("The secure DB account storage is unavailable.", "DB_AUTH_SECURE_STORAGE_FAILED");
+            rejectStorageFailure(call);
         }
     }
 
@@ -264,31 +267,31 @@ public final class DbAccountAuthPlugin extends Plugin {
             secrets.delete(unique);
             call.resolve();
         } catch (JSONException | IOException error) {
-            call.reject("The secure DB account storage is unavailable.", "DB_AUTH_SECURE_STORAGE_FAILED");
+            rejectStorageFailure(call);
         }
     }
 
     static boolean isAuthorizationUri(Uri uri) {
-        if (uri == null
-            || !"https".equalsIgnoreCase(uri.getScheme())
-            || !hasExactAuthority(uri, AUTHORIZATION_HOST)
-            || !AUTHORIZATION_PATH.equals(uri.getPath())
-            || uri.getFragment() != null) {
-            return false;
-        }
-        return uri.getQueryParameters("redirect_uri").size() == 1
-            && (CALLBACK_SCHEME + "://" + CALLBACK_HOST + CALLBACK_PATH)
-                .equals(uri.getQueryParameter("redirect_uri"));
+        if (!hasExactOrigin(uri, "https", AUTHORIZATION_HOST)) return false;
+        if (!AUTHORIZATION_PATH.equals(uri.getPath())) return false;
+        return hasOnlyCallbackRedirect(uri);
     }
 
     static boolean isCallbackUri(Uri uri) {
-        if (uri == null
-            || !CALLBACK_SCHEME.equalsIgnoreCase(uri.getScheme())
-            || !hasExactAuthority(uri, CALLBACK_HOST)
-            || uri.getFragment() != null) {
-            return false;
-        }
+        if (!hasExactOrigin(uri, CALLBACK_SCHEME, CALLBACK_HOST)) return false;
         return CALLBACK_PATH.equals(uri.getPath()) || CALLBACK_CANCEL_PATH.equals(uri.getPath());
+    }
+
+    /** Scheme and authority match exactly and the URI carries no fragment. */
+    private static boolean hasExactOrigin(Uri uri, String scheme, String host) {
+        if (uri == null || uri.getFragment() != null) return false;
+        return scheme.equalsIgnoreCase(uri.getScheme()) && hasExactAuthority(uri, host);
+    }
+
+    private static boolean hasOnlyCallbackRedirect(Uri uri) {
+        if (uri.getQueryParameters("redirect_uri").size() != 1) return false;
+        return (CALLBACK_SCHEME + "://" + CALLBACK_HOST + CALLBACK_PATH)
+            .equals(uri.getQueryParameter("redirect_uri"));
     }
 
     private static boolean hasExactAuthority(Uri uri, String host) {
@@ -304,6 +307,10 @@ public final class DbAccountAuthPlugin extends Plugin {
         call.reject("The requested DB account secret is not supported.", "DB_AUTH_UNSUPPORTED_SECRET");
     }
 
+    private static void rejectStorageFailure(PluginCall call) {
+        call.reject(SECURE_STORAGE_FAILED_MESSAGE, SECURE_STORAGE_FAILED_CODE);
+    }
+
     /**
      * Stores only AES-GCM ciphertext in private SharedPreferences. The
      * non-exportable AES key stays in Android Keystore.
@@ -311,14 +318,14 @@ public final class DbAccountAuthPlugin extends Plugin {
     private static final class EncryptedSecretStore {
         private static final String ANDROID_KEY_STORE = "AndroidKeyStore";
         private static final String KEY_ALIAS = "de.bahnsparer.app.db-account.aes";
-        private static final String PREFERENCES = "db-account-secure";
+        private static final String PREFERENCES_NAME = "db-account-secure";
         private static final String TRANSFORMATION = "AES/GCM/NoPadding";
         private static final int GCM_TAG_BITS = 128;
 
         private final SharedPreferences preferences;
 
         EncryptedSecretStore(Context context) {
-            preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
+            preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE);
         }
 
         synchronized String read(String key) throws GeneralSecurityException, IOException {

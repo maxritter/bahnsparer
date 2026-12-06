@@ -1,58 +1,58 @@
 {
-  "originSearch": {
-    "d": [
-      {
-        "oItem": { "iListID": 100003, "sName": "Berlin Hbf" },
-        "sCountry": "Germany",
-        "bNeedsRegion": false
-      }
-    ]
-  },
-  "destinationSearch": {
-    "d": [
-      {
-        "oItem": { "iListID": 100003, "sName": "Praha hl.n." },
-        "sRegion": "district Praha",
-        "bNeedsRegion": false
-      }
-    ]
-  },
-  "session": { "d": { "sSessionID": "fixture-session" } },
-  "search": {
-    "d": {
-      "iHandle": 95535774,
-      "oConnInfo": {
-        "aoConnections": [
-          {
-            "iID": 174113259,
-            "aoTrains": [
-              {
-                "sNum1": "179",
-                "sNum2": "Berliner",
-                "sType": "rj",
-                "oTransportDetail": { "iTrCat": 1, "iTrSubCat": 0, "iType": 1 },
-                "iStationKey1": 8098160,
-                "sStationName1": "Berlin Hbf (tief)",
-                "dtDateTime1": "/Date(1792092480000)/",
-                "iStationKey2": 5457076,
-                "sStationName2": "Praha hl.n.",
-                "dtDateTime2": "/Date(1792107060000)/",
-                "iLinkDist": 0,
-                "bHistorical": false,
-                "iBaseFlags": 2
-              }
-            ],
-            "sTimeLength": "4:03",
-            "iFlags": 1,
-            "oPriceOffer": { "iFlags": 1 }
-          }
-        ]
-      }
-    }
-  },
-  "prices": {
-    "d": [
-      { "iPrice": 42000, "iVlakPlusActionId": 0, "iFlags": 1 }
-    ]
-  }
+	"originSearch": {
+		"d": [
+			{
+				"oItem": { "iListID": 100003, "sName": "Berlin Hbf" },
+				"sCountry": "Germany",
+				"bNeedsRegion": false
+			}
+		]
+	},
+	"destinationSearch": {
+		"d": [
+			{
+				"oItem": { "iListID": 100003, "sName": "Praha hl.n." },
+				"sRegion": "district Praha",
+				"bNeedsRegion": false
+			}
+		]
+	},
+	"session": { "d": { "sSessionID": "fixture-session" } },
+	"search": {
+		"d": {
+			"iHandle": 95535774,
+			"oConnInfo": {
+				"aoConnections": [
+					{
+						"iID": 174113259,
+						"aoTrains": [
+							{
+								"sNum1": "179",
+								"sNum2": "Berliner",
+								"sType": "rj",
+								"oTransportDetail": { "iTrCat": 1, "iTrSubCat": 0, "iType": 1 },
+								"iStationKey1": 8098160,
+								"sStationName1": "Berlin Hbf (tief)",
+								"dtDateTime1": "/Date(1792092480000)/",
+								"iStationKey2": 5457076,
+								"sStationName2": "Praha hl.n.",
+								"dtDateTime2": "/Date(1792107060000)/",
+								"iLinkDist": 0,
+								"bHistorical": false,
+								"iBaseFlags": 2
+							}
+						],
+						"sTimeLength": "4:03",
+						"iFlags": 1,
+						"oPriceOffer": { "iFlags": 1 }
+					}
+				]
+			}
+		}
+	},
+	"prices": {
+		"d": [
+			{ "iPrice": 42000, "iVlakPlusActionId": 0, "iFlags": 1 }
+		]
+	}
 }

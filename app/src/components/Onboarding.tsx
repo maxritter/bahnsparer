@@ -220,80 +220,167 @@ const STEPS: Step[] = [
 	},
 ]
 
+type SetupAction = 'done' | 'request-permission' | 'open-settings'
+
+/** What the last page's primary button does, given the system state it shows. */
+const setupAction = (setupFailed: boolean, permission: PermissionState, needsSettings: boolean): SetupAction => {
+	if (setupFailed) {
+		return 'done'
+	}
+	if (permission === 'prompt') {
+		return 'request-permission'
+	}
+	return needsSettings ? 'open-settings' : 'done'
+}
+
+const SETUP_ACTION_LABELS: Record<SetupAction, string> = {
+	'done': 'Los geht\u2019s',
+	'request-permission': 'Mitteilungen erlauben',
+	'open-settings': 'Systemeinstellungen \u00f6ffnen',
+}
+
+const backgroundNeedsSettings = (background: BackgroundStatus): boolean =>
+	background.state === 'denied' || background.state === 'restricted'
+
+// A desktop browser has neither the permission nor a background scheduler,
+// so the setup page would show nothing and ask for nothing. The tour then
+// ends on the person page rather than on a promise the platform cannot keep.
+const tourSteps = (background: BackgroundStatus, permission: PermissionState): Step[] =>
+	(background.platform === 'unsupported' && permission === 'unsupported'
+		? STEPS.filter(one => one.key !== 'setup')
+		: STEPS)
+
+interface SetupCallbacks {
+	onRequestPermission: () => Promise<PermissionState>
+	onOpenSettings: () => Promise<boolean>
+	onDone: () => void
+}
+
+/**
+ * Runs the setup page's system action. Resolves true when the setup failed and
+ * the page should offer to continue without it.
+ */
+const runSetupAction = async (action: SetupAction, {
+	onRequestPermission, onOpenSettings, onDone,
+}: SetupCallbacks): Promise<boolean> => {
+	try {
+		if (action === 'request-permission') {
+			await onRequestPermission()
+			return false
+		}
+		if (action === 'open-settings') {
+			return !await onOpenSettings()
+		}
+		onDone()
+		return false
+	} catch {
+		return true
+	}
+}
+
+/** Busy and failure state of the setup page's primary action. */
+const useSetupStep = (background: BackgroundStatus, permission: PermissionState, callbacks: SetupCallbacks) => {
+	const { onRequestPermission, onOpenSettings, onDone } = callbacks
+	const [busy, setBusy] = useState(false)
+	const [failed, setFailed] = useState(false)
+	const needsSettings = permission === 'denied' || backgroundNeedsSettings(background)
+	const action = setupAction(failed, permission, needsSettings)
+
+	const run = useCallback(async (): Promise<void> => {
+		if (failed) {
+			onDone()
+			return
+		}
+		setBusy(true)
+		const setupFailed = await runSetupAction(action, { onRequestPermission, onOpenSettings, onDone })
+		if (setupFailed) {
+			setFailed(true)
+		}
+		setBusy(false)
+	}, [action, failed, onDone, onOpenSettings, onRequestPermission])
+
+	return { busy, failed, label: SETUP_ACTION_LABELS[action], run }
+}
+
+// Escape leaves the tour the same way the skip button does. A modal that can
+// only be dismissed by finding the right control is a trap on a phone with a
+// hardware keyboard and for anyone using switch control.
+const useEscapeToLeave = (onDone: () => void): void => {
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent): void => {
+			if (event.key === 'Escape') {
+				onDone()
+			}
+		}
+		globalThis.addEventListener('keydown', onKey)
+		return () => globalThis.removeEventListener('keydown', onKey)
+	}, [onDone])
+}
+
+const OnboardingFoot = ({ steps, index, busy, label, onNext }: {
+	steps: Step[]
+	index: number
+	busy: boolean
+	label: string
+	onNext: () => void
+}) => (
+	<div className="onboarding-foot">
+		<span className="onboarding-dots" aria-hidden="true">
+			{steps.map((item, dot) => (
+				<span key={item.key} className={dot === index ? 'is-current' : ''} />
+			))}
+		</span>
+		<button
+			type="button"
+			className="is-primary"
+			onClick={onNext}
+			disabled={busy}
+			aria-busy={busy}
+		>
+			{busy ? 'Wird ge\u00f6ffnet\u00a0\u2026' : label}
+		</button>
+	</div>
+)
+
 export const Onboarding = ({
 	background, permission, onRequestPermission, onOpenSettings, onDone,
 }: {
 	background: BackgroundStatus
 	permission: PermissionState
-	onRequestPermission: () => Promise<PermissionState>
-	onOpenSettings: () => Promise<boolean>
-	onDone: () => void
-}) => {
+} & SetupCallbacks) => {
 	const [index, setIndex] = useState(0)
-	const [setupBusy, setSetupBusy] = useState(false)
-	const [setupFailed, setSetupFailed] = useState(false)
 	const panelRef = useRef<HTMLDivElement>(null)
-	// A desktop browser has neither the permission nor a background scheduler,
-	// so the setup page would show nothing and ask for nothing. The tour then
-	// ends on the person page rather than on a promise the platform cannot keep.
-	const steps = background.platform === 'unsupported' && permission === 'unsupported'
-		? STEPS.filter(one => one.key !== 'setup')
-		: STEPS
+	const steps = tourSteps(background, permission)
 	const step = steps[index]
 	const last = index === steps.length - 1
-
-	const backgroundNeedsSettings = background.state === 'denied' || background.state === 'restricted'
-	const needsSettings = permission === 'denied' || backgroundNeedsSettings
-	const primaryLabel = !last
-		? 'Weiter'
-		: setupFailed
-			? 'Los geht\u2019s'
-			: permission === 'prompt'
-				? 'Mitteilungen erlauben'
-				: needsSettings
-					? 'Systemeinstellungen \u00f6ffnen'
-					: 'Los geht\u2019s'
+	const setup = useSetupStep(background, permission, { onRequestPermission, onOpenSettings, onDone })
+	const runSetup = setup.run
+	const setupArt = (
+		<BackgroundSetup
+			background={background}
+			permission={permission}
+			onRequestPermission={onRequestPermission}
+			onOpenSettings={onOpenSettings}
+			mode="onboarding"
+		/>
+	)
 
 	const next = useCallback(async (): Promise<void> => {
 		if (!last) {
 			setIndex(current => current + 1)
 			return
 		}
-		if (setupFailed) {
-			onDone()
-			return
-		}
-		setSetupBusy(true)
-		try {
-			if (permission === 'prompt') {
-				await onRequestPermission()
-				return
-			}
-			if (needsSettings) {
-				if (!await onOpenSettings()) setSetupFailed(true)
-				return
-			}
-			onDone()
-		} catch {
-			setSetupFailed(true)
-		} finally {
-			setSetupBusy(false)
-		}
-	}, [last, needsSettings, onDone, onOpenSettings, onRequestPermission, permission, setupFailed])
+		await runSetup()
+	}, [last, runSetup])
 
-	// Escape leaves the tour the same way the skip button does. A modal that can
-	// only be dismissed by finding the right control is a trap on a phone with a
-	// hardware keyboard and for anyone using switch control.
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent): void => { if (event.key === 'Escape') onDone() }
-		globalThis.addEventListener('keydown', onKey)
-		return () => globalThis.removeEventListener('keydown', onKey)
-	}, [onDone])
+	useEscapeToLeave(onDone)
 
 	// Moving focus to the panel on each step is what makes a screen reader
 	// announce the new heading; without it the tour is silent after the first
 	// panel and the reader is left on a button labelled "Weiter".
-	useEffect(() => { panelRef.current?.focus() }, [index])
+	useEffect(() => {
+		panelRef.current?.focus()
+	}, [index])
 
 	return (
 		<div className="onboarding">
@@ -319,17 +406,7 @@ export const Onboarding = ({
 				{/* The setup page's art is the live system state itself - the two
 				  * rows the primary action below is about to change. */}
 				<div className="onboarding-art">
-					{step.key === 'setup'
-						? (
-							<BackgroundSetup
-								background={background}
-								permission={permission}
-								onRequestPermission={onRequestPermission}
-								onOpenSettings={onOpenSettings}
-								mode="onboarding"
-							/>
-						)
-						: step.art}
+					{step.key === 'setup' ? setupArt : step.art}
 				</div>
 
 				{/*
@@ -348,28 +425,19 @@ export const Onboarding = ({
 					</p>
 				)}
 
-				{last && setupFailed && (
+				{last && setup.failed && (
 					<p className="onboarding-setup-error" role="alert">
 						Die Einrichtung hat nicht funktioniert. Du kannst Bahnsparer trotzdem nutzen.
 					</p>
 				)}
 
-				<div className="onboarding-foot">
-					<span className="onboarding-dots" aria-hidden="true">
-						{steps.map((item, dot) => (
-							<span key={item.key} className={dot === index ? 'is-current' : ''} />
-						))}
-					</span>
-					<button
-						type="button"
-						className="is-primary"
-						onClick={() => void next()}
-						disabled={setupBusy}
-						aria-busy={setupBusy}
-					>
-						{setupBusy ? 'Wird ge\u00f6ffnet\u00a0\u2026' : primaryLabel}
-					</button>
-				</div>
+				<OnboardingFoot
+					steps={steps}
+					index={index}
+					busy={setup.busy}
+					label={last ? setup.label : 'Weiter'}
+					onNext={() => void next()}
+				/>
 			</div>
 		</div>
 	)

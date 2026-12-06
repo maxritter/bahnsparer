@@ -7,18 +7,16 @@ import { longDate } from '../../src/lib/labels.js'
 import { defaultFareOptions, type Connection, type Leg, type Station } from '../../src/lib/types.js'
 import type { DbApi } from '../../src/lib/db-api.js'
 import type { VendoApi } from '../../src/lib/db-vendo.js'
+import { makeLeg, makeVendoApi } from '../support/factories.js'
 
 const KOELN: Station = { id: 'A=1@O=Koeln Hbf@', extId: '8000207', name: 'Koeln Hbf' }
 const HAMBURG: Station = { id: 'A=1@O=Hamburg Hbf@', extId: '8002549', name: 'Hamburg Hbf' }
 
-const importedLeg: Leg = {
+const importedLeg: Leg = makeLeg({
 	line: 'RE 83518', product: 'RE', category: 'RE', number: '83518',
 	from: 'Gifhorn', to: 'Hannover Hbf', fromExtId: null, toExtId: null,
 	departure: '2026-07-17T13:31:00', arrival: '2026-07-17T14:11:00',
-	fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
-	departureRealtime: null, arrivalRealtime: null, samePlatformAfter: false, direction: null, amenities: [],
-	occupancy: null, cancelled: false,
-}
+})
 
 const importedConnection: Connection = {
 	departure: importedLeg.departure, arrival: importedLeg.arrival, durationMs: 40 * 60_000,
@@ -36,7 +34,8 @@ const api = (): DbApi => ({
 	journeyFromShare: vi.fn(async () => importedConnection),
 })
 
-const vendo = (): VendoApi => ({ locations: vi.fn(async () => []) } as unknown as VendoApi)
+// Station names never form a geo query, so no Vendo method may be reached.
+const vendo = (): VendoApi => makeVendoApi()
 
 const show = (over: Partial<Parameters<typeof AddJourneyForm>[0]> = {}) => {
 	const client = api()

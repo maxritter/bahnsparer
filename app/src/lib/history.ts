@@ -30,6 +30,36 @@ export const MAX_RECENT_ROUTES = 12
 
 export const routeId = (origin: Station, destination: Station): string => `${origin.id}>${destination.id}`
 
+/** Pinned first, then most recently used. */
+const byPinnedThenRecent = (a: RouteEntry, b: RouteEntry): number =>
+	(Number(b.pinned) - Number(a.pinned)) || (b.lastUsedAt - a.lastUsedAt)
+
+/** An explicit `null` is a value; only `undefined` falls back. */
+const unlessUndefined = <T>(value: T | undefined, fallback: T | undefined): T | undefined => {
+	if (value === undefined) {
+		return fallback
+	}
+	return value
+}
+
+/** Every pinned route plus the most recent unpinned ones, in the given order. */
+const keepRecent = (routes: RouteEntry[]): RouteEntry[] => {
+	let recent = 0
+	return routes.filter(route => {
+		if (route.pinned) {
+			return true
+		}
+		recent++
+		return recent <= MAX_RECENT_ROUTES
+	})
+}
+
+/** What a search reports back about the route, when it knows it. */
+export interface RememberedRouteDetails {
+	lastCheapest?: number | null
+	lastSearch?: SavedRouteSearch
+}
+
 /**
  * Records a search. Pinned entries survive eviction, so a favourite route stays
  * put no matter how much else the user looks at.
@@ -39,8 +69,7 @@ export const rememberRoute = (
 	origin: Station,
 	destination: Station,
 	at: number,
-	lastCheapest?: number | null,
-	lastSearch?: SavedRouteSearch,
+	{ lastCheapest, lastSearch }: RememberedRouteDetails = {},
 ): RouteEntry[] => {
 	const id = routeId(origin, destination)
 	const existing = routes.find(route => route.id === id)
@@ -50,25 +79,18 @@ export const rememberRoute = (
 		destination,
 		lastUsedAt: at,
 		pinned: existing?.pinned === true,
-		lastCheapest: lastCheapest === undefined ? existing?.lastCheapest : lastCheapest,
+		lastCheapest: unlessUndefined(lastCheapest, existing?.lastCheapest),
 		lastSearch: lastSearch ?? existing?.lastSearch,
 	}
 	const rest = routes.filter(route => route.id !== id)
-	const next = [entry, ...rest].sort((a, b) =>
-		(Number(b.pinned) - Number(a.pinned)) || (b.lastUsedAt - a.lastUsedAt))
-
-	const kept: RouteEntry[] = []
-	let unpinned = 0
-	for (const route of next) {
-		if (route.pinned) { kept.push(route); continue }
-		if (unpinned < MAX_RECENT_ROUTES) { kept.push(route); unpinned++ }
-	}
-	return kept
+	const next = [entry, ...rest]
+	next.sort(byPinnedThenRecent)
+	return keepRecent(next)
 }
 
 export const togglePinned = (routes: RouteEntry[], id: string): RouteEntry[] =>
 	routes.map(route => (route.id === id ? { ...route, pinned: !route.pinned } : route))
-		.sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (b.lastUsedAt - a.lastUsedAt))
+		.sort(byPinnedThenRecent)
 
 export const removeRecentRoutes = (routes: RouteEntry[], ids: readonly string[]): RouteEntry[] => {
 	const removed = new Set(ids)
@@ -78,14 +100,15 @@ export const removeRecentRoutes = (routes: RouteEntry[], ids: readonly string[])
 export const restoreRecentRoutes = (routes: RouteEntry[], removed: RouteEntry[]): RouteEntry[] => {
 	const currentIds = new Set(routes.map(route => route.id))
 	const restored = [...routes, ...removed.filter(route => !currentIds.has(route.id))]
-		.sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (b.lastUsedAt - a.lastUsedAt))
-	let recent = 0
-	return restored.filter(route => route.pinned || recent++ < MAX_RECENT_ROUTES)
+	restored.sort(byPinnedThenRecent)
+	return keepRecent(restored)
 }
 
 // ---------------------------------------------------------------------------
 // Fare cache
 // ---------------------------------------------------------------------------
+
+type Disruption = 'HOCH' | 'MITTEL' | 'NIEDRIG'
 
 /**
  * What a cached day remembers.
@@ -119,7 +142,7 @@ export interface CachedDay {
 	 * `undefined` has to keep meaning unknown rather than "nothing to report".
 	 */
 	occupancy?: number | null
-	disruption?: 'HOCH' | 'MITTEL' | 'NIEDRIG' | null
+	disruption?: Disruption | null
 	/** Headline price per time-of-day window, for the day-detail strip. */
 	intervals: Array<{ from: string, to: string, price: number | null, isBest: boolean, partial: boolean }>
 }
@@ -141,6 +164,15 @@ export interface CacheEntry {
 
 export type FareCache = Record<string, CacheEntry>
 
+// Older first-class summaries may contain an unconfirmed regional upgrade.
+const classKey = (options: FareOptions): string => {
+	if (!options.firstClass) {
+		return '2'
+	}
+	const hasDeutschlandTicket = options.travellers.some(traveller => traveller.deutschlandTicket)
+	return hasDeutschlandTicket ? '1-complete-fares-dt' : '1-complete-fares'
+}
+
 /**
  * A cache key has to include every option that changes the answer, or a search
  * with a BahnCard would silently reuse a scan made without one. Client-side
@@ -156,8 +188,7 @@ export const cacheKey = (from: string, to: string, options: FareOptions): string
 	const via = options.via.map(stop => `${stop.id}:${stop.dwellMinutes ?? '-'}`).join(',')
 	return [
 		from, to,
-		// Older first-class summaries may contain an unconfirmed regional upgrade.
-		options.firstClass ? `1-complete-fares${options.travellers.some(traveller => traveller.deutschlandTicket) ? '-dt' : ''}` : '2',
+		classKey(options),
 		travellers,
 		[...options.products].sort((a, b) => a.localeCompare(b)).join(','),
 		options.bikeCarriage ? 'bike' : '',
@@ -174,7 +205,7 @@ export const toCachedDay = (
 	intervals: FareInterval[],
 	best: {
 		price: number, durationMs: number | null, changes: number | null, partial: boolean,
-		occupancy?: number | null, disruption?: CachedDay['disruption'],
+		occupancy?: number | null, disruption?: Disruption | null,
 	} | null,
 ): CachedDay => ({
 	firstClassFareChecked: intervals.some(interval => interval.connections.some(connection => connection.firstClassFareChecked)),
@@ -210,10 +241,16 @@ export const readCache = (
 	ttlMinutes: number,
 	filtered = false,
 ): Record<string, CachedDay> => {
-	if (ttlMinutes <= 0 || filtered) return {}
+	if (ttlMinutes <= 0 || filtered) {
+		return {}
+	}
 	const entry = cache[key]
-	if (!entry) return {}
-	if (now - entry.storedAt > ttlMinutes * 60_000) return {}
+	if (!entry) {
+		return {}
+	}
+	if (now - entry.storedAt > ttlMinutes * 60_000) {
+		return {}
+	}
 	return entry.days
 }
 
@@ -244,9 +281,10 @@ export const writeCache = (
 		},
 	}
 	const keys = Object.keys(next)
-	if (keys.length <= MAX_CACHED_ROUTES) return next
-	const oldest = keys.sort((a, b) => next[a].storedAt - next[b].storedAt).slice(0, keys.length - MAX_CACHED_ROUTES)
-	for (const key of oldest) delete next[key]
+	keys.sort((a, b) => next[a].storedAt - next[b].storedAt)
+	for (const oldest of keys.slice(0, Math.max(0, keys.length - MAX_CACHED_ROUTES))) {
+		delete next[oldest]
+	}
 	return next
 }
 
@@ -258,7 +296,9 @@ export const missingDays = (cached: Record<string, CachedDay>, days: string[]): 
 export const pruneCache = (cache: FareCache, now: number, ttlMinutes: number): FareCache => {
 	const next: FareCache = {}
 	for (const key of Object.keys(cache)) {
-		if (now - cache[key].storedAt <= ttlMinutes * 60_000) next[key] = cache[key]
+		if (now - cache[key].storedAt <= ttlMinutes * 60_000) {
+			next[key] = cache[key]
+		}
 	}
 	return next
 }

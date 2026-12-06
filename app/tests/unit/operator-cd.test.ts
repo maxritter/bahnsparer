@@ -4,6 +4,7 @@ import {
 	type CdOperatorOptions,
 } from '../../src/lib/operator-cd.js'
 import { createAutomatedSellerBookingLink } from '../../src/lib/seller-checkout-link.js'
+import { cdWebInputCheck } from '../../src/lib/seller-cd-checkout-web-input.js'
 import type { EcbRateProvider } from '../../src/lib/seller-fx.js'
 import type {
 	CdExactBookingResolver, CdFareEvidence, CdFareEvidenceResolver,
@@ -34,13 +35,13 @@ const FARE: CdFareEvidence = {
 }
 
 const rates: EcbRateProvider = {
-	rates: vi.fn(async () => ({
+	rates: vi.fn<EcbRateProvider['rates']>(async () => ({
 		kind: 'success',
 		table: {
 			source: 'ECB', baseCurrency: 'EUR', observedOn: '2026-08-25', unitsPerEuro: { EUR: 1, CZK: 25 },
 		},
 	})),
-	toApproximateEur: vi.fn(async money => money.currency === 'CZK' ? {
+	toApproximateEur: vi.fn<EcbRateProvider['toApproximateEur']>(async money => money.currency === 'CZK' ? {
 		original: money,
 		approximateEur: Number((money.amount / 25).toFixed(2)),
 		rate: { source: 'ECB', observedOn: '2026-08-25', currency: 'CZK', unitsPerEuro: 25 },
@@ -90,7 +91,7 @@ const operatorOf = ({
 	connectionsForAnchor = () => [connection(1, 19, '179')],
 	pricesFor = ids => ids.map(() => ({ iPrice: 42000, iFlags: 1 })),
 	resolveFareEvidence = vi.fn(async () => FARE),
-	resolveExactBooking = vi.fn(async context => {
+	resolveExactBooking = vi.fn<CdExactBookingResolver>(async context => {
 		const link = createAutomatedSellerBookingLink(
 			'cd', context.request, context.fare.fareId, context.fare.fareName, '04'.repeat(32),
 		)
@@ -207,6 +208,22 @@ describe('\u010cD independent journey seller', () => {
 				travellers: [expect.objectContaining({ bahncard: null, deutschlandTicket: false })],
 			}),
 		}))
+	})
+
+	it('hands the fare check the station keys CD returned for Berlin Hbf (tief)', async () => {
+		const { operator, resolveFareEvidence } = operatorOf()
+		const options = { ...defaultFareOptions(), travellers: [{ type: 'ERWACHSENER' as const, age: 35, bahncard: null }] }
+		await operator.day(operator.serves(BERLIN, PRAGUE)!, '2026-10-15', options)
+
+		const context = vi.mocked(resolveFareEvidence).mock.calls[0]?.[0]
+		expect(context?.route.origin).toMatchObject({
+			stationKeys: [8098160],
+			stationNames: ['Berlin Hbf', 'Berlin Hbf (tief)'],
+		})
+		expect(context?.route.destination.stationKeys).toEqual([5457076])
+		// The real web-shop input check, which refused every Berlin Hbf candidate
+		// with `station-key` before the keys were pinned.
+		expect(cdWebInputCheck(context!)).toMatchObject({ input: expect.objectContaining({}) })
 	})
 
 	it('scans calendar and alert prices without opening fare evidence or checkout', async () => {
@@ -353,7 +370,7 @@ describe('\u010cD independent journey seller', () => {
 		const secondRoute = withoutCheckout.operator.serves(BERLIN, PRAGUE)
 		expect(await withoutCheckout.operator.day(secondRoute!, '2026-10-15', defaultFareOptions())).toEqual([])
 
-		const forgedCheckout = operatorOf({ resolveExactBooking: vi.fn(async () => ({
+		const forgedCheckout = operatorOf({ resolveExactBooking: vi.fn<CdExactBookingResolver>(async () => ({
 			href: 'https://www.cd.cz/en/spojeni-a-jizdenka/',
 			precision: 'fare',
 			automation: 'same-origin-webview',

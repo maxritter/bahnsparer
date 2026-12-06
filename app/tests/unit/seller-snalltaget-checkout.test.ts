@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { parseAutomatedSellerCheckoutLink } from '../../src/lib/seller-checkout-link.js'
+import {
+	parseAutomatedSellerCheckoutLink, type AutomatedSellerCheckoutState,
+} from '../../src/lib/seller-checkout-link.js'
 import {
 	createSnalltagetAutomatedBookingResolver, createSnalltagetCheckoutHandoffStore,
 	createSnalltagetSellerCheckoutFlow,
@@ -39,17 +41,24 @@ const context = (): SnalltagetExactBookingContext => ({
 	totalSek: 499,
 })
 
-describe('Snalltåget automatic checkout', () => {
+const requireState = (href: string): AutomatedSellerCheckoutState => {
+	const state = parseAutomatedSellerCheckoutLink(href)
+	if (!state) {
+		throw new Error('state missing')
+	}
+	return state
+}
+
+describe('Snallt\u00e5get automatic checkout', () => {
 	it('opens an exact deep link, revalidates the fare and stops before order creation', async () => {
 		const store = createSnalltagetCheckoutHandoffStore({
 			randomBytes: () => new Uint8Array(32).fill(3),
 		})
 		const link = await createSnalltagetAutomatedBookingResolver(store)(context())
-		const state = parseAutomatedSellerCheckoutLink(link?.href ?? '')
+		const state = requireState(link?.href ?? '')
 		expect(state).toMatchObject({
 			providerId: 'snalltaget', fareId: 'SPFF', handoffToken: '03'.repeat(32),
 		})
-		if (!state) throw new Error('state missing')
 		const flow = createSnalltagetSellerCheckoutFlow(store)
 		const url = flow.entryUrl(state)
 		expect(url).toContain('showBooking=true')
@@ -68,6 +77,11 @@ describe('Snalltåget automatic checkout', () => {
 		expect(script).toContain("button.closest('.cc-window')")
 		expect(script).toContain('/^(direct|no changes)$/i')
 		expect(script).toContain('mehrere Cookie-Auswahlen')
+		// Every emitted whitespace class is a real `\s`; escaped names cook to their characters.
+		expect(script).toContain(String.raw`text(button.textContent).replace(/\s+/g,' ').toLowerCase()==='necessary cookies only'`)
+		expect(script).toContain(String.raw`.replace(/\s+/g,'').includes(String(expected.totalSek))`)
+		expect(script).toContain(String.raw`const normalized=text(root.textContent).replace(/\s+/g,' ').toLowerCase();`)
+		expect(script).toContain(`Snallt${String.fromCodePoint(0xE5)}get hat den exakten Tarif nicht angezeigt`)
 		expect(script).toContain("kind:'bahnsparer-seller-ready'")
 		expect(script).not.toMatch(/\/booking(?:['"`])|createBooking|finalize|payment|booktemporary/i)
 		expect(flow.isReadyUrl(url, state)).toBe(true)
@@ -89,8 +103,7 @@ describe('Snalltåget automatic checkout', () => {
 			randomBytes: () => new Uint8Array(32).fill(5),
 		})
 		const link = await createSnalltagetAutomatedBookingResolver(store)(context())
-		const state = parseAutomatedSellerCheckoutLink(link?.href ?? '')
-		if (!state) throw new Error('state missing')
+		const state = requireState(link?.href ?? '')
 		const flow = createSnalltagetSellerCheckoutFlow(store)
 		const script = flow.scriptFor(flow.entryUrl(state), state) ?? ''
 		const messages: unknown[] = []
@@ -139,5 +152,112 @@ describe('Snalltåget automatic checkout', () => {
 
 		expect(messages).toEqual([])
 		expect(request).toBe(2)
+	})
+
+	/** Runs the emitted script against a timetable card showing cardPrice for a fare costing totalSek. */
+	const runTimetableFlow = async (
+		totalSek: number,
+		cardPrice: string,
+	): Promise<{ stage: string, kinds: string[] }> => {
+		const value = { ...context(), totalSek }
+		const store = createSnalltagetCheckoutHandoffStore({
+			randomBytes: () => new Uint8Array(32).fill(6),
+		})
+		const link = await createSnalltagetAutomatedBookingResolver(store)(value)
+		const state = requireState(link?.href ?? '')
+		const flow = createSnalltagetSellerCheckoutFlow(store)
+		const script = flow.scriptFor(flow.entryUrl(state), state) ?? ''
+		let request = 0
+		const fetch = async (): Promise<{ ok: true, json: () => Promise<object> }> => {
+			request += 1
+			return {
+				ok: true,
+				json: async () => request === 1 ? {
+					access_token: 'public_ephemeral_token_abcdefghijklmnopqrstuvwxyz',
+				} : {
+					offer: { travels: [{ routes: [{
+						id: value.routeId,
+						legs: [{
+							id: value.legId,
+							serviceName: value.trainNumber,
+							departureStation: { uicStationCode: value.originUic, departureTimestamp: value.departureTime },
+							arrivalStation: { uicStationCode: value.destinationUic, arrivalTimestamp: value.arrivalTime },
+							serviceType: { code: 'STNIGHT', modality: 'SLEEPER_RAIL_SERVICE', name: 'Sn\u00e4llt\u00e5get' },
+						}],
+						bundles: [{
+							id: value.bundleId,
+							productFamilyId: value.productFamilyId,
+							flexibility: value.flexibility,
+							price: value.totalSek,
+							requiredItems: [{ required: true, price: value.totalSek }],
+						}],
+					}] }] },
+				},
+			}
+		}
+		const element = (textContent: string) => ({ textContent })
+		const card = {
+			classList: { contains: (name: string) => name === 'selected' },
+			querySelector: (selector: string) => ({
+				'.time': element('21:11 \u2013 13:17'),
+				'.segments-overview': element('Direct'),
+				'.price': element(cardPrice),
+			})[selector] ?? null,
+		}
+		let stage = 'search'
+		const searchButton = { textContent: 'Search', click: () => { stage = 'timetable' } }
+		const nextButton = { click: () => { stage = 'fare' } }
+		const flex = { id: `flex_${value.flexibility}`, checked: true }
+		const bundle = { id: `bundle_${value.bundleId}`, checked: true }
+		const root = {
+			textContent: `Seats\n\nSitzplatz - erstattbar\t${totalSek} SEK`,
+			querySelector: (selector: string) => selector.startsWith('.footer') ? nextButton : null,
+			querySelectorAll: (selector: string) => {
+				if (selector.startsWith('button.btn-primary')) {
+					return stage === 'search' ? [searchButton] : []
+				}
+				if (selector === '.journey-advice') {
+					return [card]
+				}
+				return selector === 'input[type=radio]' ? [flex, bundle] : []
+			},
+		}
+		const document = {
+			querySelector: (selector: string) => selector === '#s3-booking-container' ? root : null,
+			querySelectorAll: () => [],
+		}
+		const pending: (() => void)[] = []
+		const messages: { detail: { kind: string } }[] = []
+		const execute = new Function('window', 'fetch', 'document', 'setTimeout', script)
+		execute(
+			{ mobileApp: { postMessage: (message: { detail: { kind: string } }) => messages.push(message) } },
+			fetch,
+			document,
+			(callback: () => void) => pending.push(callback),
+		)
+		await new Promise(resolve => setTimeout(resolve, 20))
+		for (let step = 0; step < 10 && messages.length === 0; step += 1) {
+			pending.shift()?.()
+		}
+
+		return { stage, kinds: messages.map(message => message.detail.kind) }
+	}
+
+	it('matches page prices and totals by whitespace, not by the letter s', async () => {
+		const result = await runTimetableFlow(1499, 'seats from 1 499 SEK')
+		expect(result.stage).toBe('fare')
+		expect(result.kinds).toEqual(['bahnsparer-seller-ready'])
+	})
+
+	it('matches a card price with irregular whitespace between the digit groups', async () => {
+		const result = await runTimetableFlow(1234, 'From\n 1 234\t SEK')
+		expect(result.stage).toBe('fare')
+		expect(result.kinds).toEqual(['bahnsparer-seller-ready'])
+	})
+
+	it('rejects a card whose price differs from the fare', async () => {
+		const result = await runTimetableFlow(1234, 'From 1 299 SEK')
+		expect(result.stage).toBe('timetable')
+		expect(result.kinds).toEqual([])
 	})
 })

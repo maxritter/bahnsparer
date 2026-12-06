@@ -4,24 +4,47 @@ import type { DbApi } from '../../src/lib/db-api.js'
 import { defaultFareOptions } from '../../src/lib/types.js'
 import type { Connection, FareOptions, Leg, Stopover } from '../../src/lib/types.js'
 import type { SplitSellerResolver } from '../../src/lib/split-seller.js'
+import type { SellerFareQuote, SellerQuoteRequest } from '../../src/lib/seller-quotes.js'
+import { makeConnection, makeDbApi, makeLeg, makeSellerQuoteRequest } from '../support/factories.js'
 
 /**
  * A complete Leg with every field defaulted, so a field added to the type does
  * not break every fixture that only cares about two of them.
  */
-const leg = (over: Partial<Leg> = {}): Leg => ({
-	line: 'ICE 1', product: 'ICE', category: 'ICE', number: '1',
+const leg = (over: Partial<Leg> = {}): Leg => makeLeg({
 	// German station ids by default: DB names every stop it returns, and a
 	// Deutschlandticket is only confirmed for a journey that stays in Germany.
 	from: 'A', to: 'B', fromExtId: '8000001', toExtId: '8000002',
 	departure: '', arrival: '',
-	fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
-	departureRealtime: null, arrivalRealtime: null,
-	direction: null, amenities: [], occupancy: null, cancelled: false,
 	...over,
 })
 
 const OPTIONS: FareOptions = defaultFareOptions()
+
+/** A complete seller quote for the given request; findSplit reads only the offer price. */
+const sellerQuote = (request: SellerQuoteRequest, providerId: string): SellerFareQuote => ({
+	id: `${providerId}-quote`,
+	providerId,
+	seller: { id: providerId, name: providerId },
+	operators: [],
+	fareName: 'Test',
+	quotedFor: {
+		origin: request.origin,
+		destination: request.destination,
+		isoDay: request.isoDay,
+		travelClass: request.travelClass,
+	},
+	itinerary: request.itinerary,
+	total: { amount: 20, currency: 'EUR' },
+	completeness: { partyTotal: 'complete', itinerary: 'complete', requiredFees: 'included', requiredAddOns: 'none' },
+	terms: {
+		trainBinding: 'unknown', validity: { kind: 'unknown' }, refund: 'unknown', exchange: 'unknown',
+		seatReservation: 'unknown', localTransit: 'unknown',
+	},
+	discounts: { bahnCard: 'unknown', deutschlandTicket: 'unknown' },
+	booking: { href: 'https://example.test/', precision: 'homepage' },
+})
+const sellerRequest = makeSellerQuoteRequest()
 const BERLIN = { id: 'lid-berlin', extId: '8011160', name: 'Berlin Hbf' }
 const MUNICH = { id: 'lid-munich', extId: '8000261', name: 'Muenchen Hbf' }
 
@@ -34,7 +57,7 @@ const stop = (
 	extId: string = name,
 ): Stopover => ({ id: `lid-${name}`, extId, name, arrival, departure })
 
-const through = (over: Partial<Connection> = {}): Connection => ({
+const through = (over: Partial<Connection> = {}): Connection => makeConnection({
 	departure: '2026-08-19T08:00:00Z',
 	arrival: '2026-08-19T12:00:00Z',
 	durationMs: 4 * 3600_000,
@@ -51,7 +74,7 @@ const through = (over: Partial<Connection> = {}): Connection => ({
 const segment = (departure: string, arrival: string, price: number | null): Connection => ({
 	departure, arrival, durationMs: 1, changes: 0, price, legs: [], stopovers: [],
 	occupancy: null, notices: [], hasPartialPrice: false, cancelled: false,
-	departureRealtime: null, arrivalRealtime: null, disruption: null,
+	departureRealtime: null, arrivalRealtime: null, disruption: null, runsOn: null,
 })
 
 describe('cross-provider split integration', () => {
@@ -61,11 +84,11 @@ describe('cross-provider split integration', () => {
 		stopovers: [stop('Erfurt', '2026-08-19T10:00:00Z', '2026-08-19T10:05:00Z', '8000105')],
 	})
 	it('asks sellers for exact parts even when DB has no complete part fare', async () => {
-		const resolver: SplitSellerResolver = vi.fn(async context => ({
-			offer: { price: 20, approximate: false, request: {} as never, quote: { providerId: 'test' } as never },
+		const resolver: SplitSellerResolver = vi.fn(async () => ({
+			offer: { price: 20, approximate: false, request: sellerRequest, quote: sellerQuote(sellerRequest, 'test') },
 			failures: [],
 		}))
-		const result = await findSplit({ journeysAt: async () => [] } as unknown as DbApi, exact(), BERLIN, MUNICH, OPTIONS,
+		const result = await findSplit(makeDbApi({ journeysAt: vi.fn<DbApi['journeysAt']>(async () => []) }), exact(), { origin: BERLIN, destination: MUNICH }, OPTIONS,
 			{ spacingMs: 0, sellerResolver: resolver })
 		expect(result?.options[0]).toMatchObject({ total: 40, saving: 40 })
 		expect(resolver).toHaveBeenCalledTimes(2)
@@ -75,10 +98,10 @@ describe('cross-provider split integration', () => {
 	it('does not complete a split from only one quoted part', async () => {
 		const resolver: SplitSellerResolver = async context => ({
 			offer: context.origin.extId === BERLIN.extId
-				? { price: 20, approximate: false, request: {} as never, quote: {} as never } : null,
+				? { price: 20, approximate: false, request: sellerRequest, quote: sellerQuote(sellerRequest, 'test') } : null,
 			failures: [],
 		})
-		const result = await findSplit({ journeysAt: async () => [] } as unknown as DbApi, exact(), BERLIN, MUNICH, OPTIONS,
+		const result = await findSplit(makeDbApi({ journeysAt: vi.fn<DbApi['journeysAt']>(async () => []) }), exact(), { origin: BERLIN, destination: MUNICH }, OPTIONS,
 			{ spacingMs: 0, sellerResolver: resolver })
 		expect(result?.options).toEqual([])
 	})
@@ -96,8 +119,8 @@ describe('cross-provider split integration', () => {
 		selected.stopovers = [0, 1, 2, 3].map(index => stop(`S${index}`,
 			`2026-08-19T${String(9 + Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}:00Z`,
 			`2026-08-19T${String(9 + Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '35' : '05'}:00Z`, `800010${index}`))
-		const journeysAt = vi.fn(async () => [])
-		const result = await findSplit({ journeysAt } as unknown as DbApi, selected, BERLIN, MUNICH, OPTIONS,
+		const journeysAt = vi.fn<DbApi['journeysAt']>(async () => [])
+		const result = await findSplit(makeDbApi({ journeysAt }), selected, { origin: BERLIN, destination: MUNICH }, OPTIONS,
 			{ spacingMs: 0, sellerResolver: resolver })
 		expect(journeysAt).toHaveBeenCalledTimes(14)
 		expect(resolver).toHaveBeenCalledTimes(4)
@@ -105,25 +128,25 @@ describe('cross-provider split integration', () => {
 		expect(result?.sellerCandidatesChecked).toBe(2)
 	})
 	it('does not combine a DB fare for a different train at the same times', async () => {
-		const api = { journeysAt: async (_from: string, _to: string, departure: string) => {
+		const api = makeDbApi({ journeysAt: vi.fn<DbApi['journeysAt']>(async (_from, _to, departure) => {
 			const first = departure.includes('08:00')
 			const arrival = first ? '2026-08-19T10:00:00Z' : '2026-08-19T12:00:00Z'
 			return [{ ...segment(departure, arrival, 5), legs: [leg({
 				departure, arrival, number: '999', fromExtId: first ? BERLIN.extId : '8000105', toExtId: first ? '8000105' : MUNICH.extId,
 			})] }]
-		} } as unknown as DbApi
-		const result = await findSplit(api, exact(), BERLIN, MUNICH, OPTIONS, { spacingMs: 0 })
+		}) })
+		const result = await findSplit(api, exact(), { origin: BERLIN, destination: MUNICH }, OPTIONS, { spacingMs: 0 })
 		expect(result?.options).toEqual([])
 	})
 	it('keeps a proven DB split when one seller request fails', async () => {
-		const api = { journeysAt: async (_from: string, _to: string, departure: string) => {
+		const api = makeDbApi({ journeysAt: vi.fn<DbApi['journeysAt']>(async (_from, _to, departure) => {
 			const first = departure.includes('08:00')
 			const arrival = first ? '2026-08-19T10:00:00Z' : '2026-08-19T12:00:00Z'
 			return [{ ...segment(departure, arrival, 25), legs: [leg({
 				departure, arrival, fromExtId: first ? BERLIN.extId : '8000105', toExtId: first ? '8000105' : MUNICH.extId,
 			})] }]
-		} } as unknown as DbApi
-		const result = await findSplit(api, exact(), BERLIN, MUNICH, OPTIONS, {
+		}) })
+		const result = await findSplit(api, exact(), { origin: BERLIN, destination: MUNICH }, OPTIONS, {
 			spacingMs: 0, sellerResolver: async () => { throw new Error('offline') },
 		})
 		expect(result?.options[0].total).toBe(50)
@@ -258,10 +281,8 @@ describe('splitCandidates', () => {
 
 describe('findSplit', () => {
 	/** Prices A->X and X->B, matching only on exact departure/arrival instants. */
-	const apiWith = (prices: Record<string, number | null>): DbApi => ({
-		locations: vi.fn(),
-		bestPriceForDay: vi.fn(),
-		journeysAt: vi.fn(async (from, to, when) => {
+	const apiWith = (prices: Record<string, number | null>): DbApi => makeDbApi({
+		journeysAt: vi.fn<DbApi['journeysAt']>(async (from, to, when) => {
 			const price = prices[`${from}|${to}`] ?? null
 			if (price === null) return []
 			const arrival = to === MUNICH.id ? '2026-08-19T12:00:00Z' : (from === BERLIN.id ? whenToArrival(to) : '')
@@ -277,7 +298,7 @@ describe('findSplit', () => {
 			[`${BERLIN.id}|lid-Erfurt`]: 45,
 			[`lid-Erfurt|${MUNICH.id}`]: 45,
 		})
-		const result = await findSplit(api, through({ price: 80 }), BERLIN, MUNICH, OPTIONS, { spacingMs: 0 })
+		const result = await findSplit(api, through({ price: 80 }), { origin: BERLIN, destination: MUNICH }, OPTIONS, { spacingMs: 0 })
 		expect(result?.options[0]).toMatchObject({ vias: ['Halle'], total: 50, saving: 30 })
 	})
 
@@ -290,7 +311,7 @@ describe('findSplit', () => {
 			[`${BERLIN.id}|lid-Erfurt`]: 30,
 			[`lid-Erfurt|${MUNICH.id}`]: 30,
 		})
-		const result = await findSplit(api, through({ price: 80 }), BERLIN, MUNICH, OPTIONS, { spacingMs: 0 })
+		const result = await findSplit(api, through({ price: 80 }), { origin: BERLIN, destination: MUNICH }, OPTIONS, { spacingMs: 0 })
 		expect(result?.options.map(option => option.vias.join(', '))).toEqual(['Halle', 'Erfurt'])
 		expect(result?.options.map(option => option.total)).toEqual([50, 60])
 	})
@@ -302,7 +323,7 @@ describe('findSplit', () => {
 			[`${BERLIN.id}|lid-Erfurt`]: 60,
 			[`lid-Erfurt|${MUNICH.id}`]: 60,
 		})
-		const result = await findSplit(api, through({ price: 80 }), BERLIN, MUNICH, OPTIONS, { spacingMs: 0 })
+		const result = await findSplit(api, through({ price: 80 }), { origin: BERLIN, destination: MUNICH }, OPTIONS, { spacingMs: 0 })
 		expect(result?.options).toEqual([])
 		expect(result).toMatchObject({ candidatesChecked: 2, stopsTotal: 2 })
 	})
@@ -314,37 +335,35 @@ describe('findSplit', () => {
 			[`${BERLIN.id}|lid-Erfurt`]: 90,
 			[`lid-Erfurt|${MUNICH.id}`]: 90,
 		})
-		const result = await findSplit(api, through({ price: 80 }), BERLIN, MUNICH, OPTIONS, { spacingMs: 0 })
+		const result = await findSplit(api, through({ price: 80 }), { origin: BERLIN, destination: MUNICH }, OPTIONS, { spacingMs: 0 })
 		expect(result?.options).toEqual([])
 	})
 
 	it('rejects a segment whose train does not match the original journey', async () => {
 		// Priced, but departing at a different time: a different train, so the two
 		// tickets would not actually cover the journey being taken.
-		const api: DbApi = {
-			locations: vi.fn(),
-			bestPriceForDay: vi.fn(),
-			journeysAt: vi.fn(async () => [segment('2026-08-19T07:00:00Z', '2026-08-19T11:00:00Z', 1)]),
-		}
-		const result = await findSplit(api, through({ price: 80 }), BERLIN, MUNICH, OPTIONS, { spacingMs: 0 })
+		const api: DbApi = makeDbApi({
+			journeysAt: vi.fn<DbApi['journeysAt']>(async () => [segment('2026-08-19T07:00:00Z', '2026-08-19T11:00:00Z', 1)]),
+		})
+		const result = await findSplit(api, through({ price: 80 }), { origin: BERLIN, destination: MUNICH }, OPTIONS, { spacingMs: 0 })
 		expect(result?.options).toEqual([])
 	})
 
 	it('returns null for a connection with no intermediate stops', async () => {
 		const api = apiWith({})
-		expect(await findSplit(api, through({ stopovers: [] }), BERLIN, MUNICH, OPTIONS, { spacingMs: 0 })).toBeNull()
+		expect(await findSplit(api, through({ stopovers: [] }), { origin: BERLIN, destination: MUNICH }, OPTIONS, { spacingMs: 0 })).toBeNull()
 	})
 
 	it('returns null when the through price is unknown', async () => {
 		const api = apiWith({})
-		expect(await findSplit(api, through({ price: null }), BERLIN, MUNICH, OPTIONS, { spacingMs: 0 })).toBeNull()
+		expect(await findSplit(api, through({ price: null }), { origin: BERLIN, destination: MUNICH }, OPTIONS, { spacingMs: 0 })).toBeNull()
 	})
 
 	// The DP prices every sub-segment pair except the known through fare:
 	// two candidates -> four nodes -> C(4,2) - 1 = 5 requests.
 	it('prices every sub-segment pair except the known through fare', async () => {
 		const api = apiWith({})
-		await findSplit(api, through(), BERLIN, MUNICH, OPTIONS, { spacingMs: 0, maxCandidates: 2 })
+		await findSplit(api, through(), { origin: BERLIN, destination: MUNICH }, OPTIONS, { spacingMs: 0, maxCandidates: 2 })
 		expect(api.journeysAt).toHaveBeenCalledTimes(5)
 	})
 
@@ -356,7 +375,7 @@ describe('findSplit', () => {
 		const result = await findSplit(
 			apiWith({}),
 			through({ arrival: '2026-08-19T23:00:00Z', stopovers: stops }),
-			BERLIN, MUNICH, OPTIONS,
+			{ origin: BERLIN, destination: MUNICH }, OPTIONS,
 			{ spacingMs: 0, maxCandidates: 4 },
 		)
 		expect(result).toMatchObject({ candidatesChecked: 4, stopsTotal: 9 })
@@ -364,7 +383,7 @@ describe('findSplit', () => {
 
 	it('reports progress as pairs are priced', async () => {
 		const onProgress = vi.fn()
-		await findSplit(apiWith({}), through(), BERLIN, MUNICH, OPTIONS, { spacingMs: 0, onProgress })
+		await findSplit(apiWith({}), through(), { origin: BERLIN, destination: MUNICH }, OPTIONS, { spacingMs: 0, onProgress })
 		expect(onProgress).toHaveBeenCalledTimes(5)
 	})
 
@@ -384,15 +403,13 @@ describe('findSplit', () => {
 			[`${BERLIN.id}|lid-Erfurt`]: 40, // via-Erfurt two-ticket = 40 + 15 = 55
 			[`lid-Halle|${MUNICH.id}`]: 45, // via-Halle two-ticket = 15 + 45 = 60
 		}
-		const api: DbApi = {
-			locations: vi.fn(),
-			bestPriceForDay: vi.fn(),
-			journeysAt: vi.fn(async (from, to, when) => {
+		const api: DbApi = makeDbApi({
+			journeysAt: vi.fn<DbApi['journeysAt']>(async (from, to, when) => {
 				const price = prices[`${from}|${to}`]
 				return price == null ? [] : [segment(when, arrivalOf[to], price)]
 			}),
-		}
-		const result = await findSplit(api, through({ price: 80 }), BERLIN, MUNICH, OPTIONS, { spacingMs: 0 })
+		})
+		const result = await findSplit(api, through({ price: 80 }), { origin: BERLIN, destination: MUNICH }, OPTIONS, { spacingMs: 0 })
 		expect(result?.options[0]).toMatchObject({ vias: ['Halle', 'Erfurt'], total: 45, saving: 35 })
 		expect(result?.options[0].segments).toHaveLength(3)
 		// The two-ticket alternatives are still offered, cheapest first after the winner.
@@ -426,11 +443,8 @@ describe('findSplit', () => {
 			...OPTIONS,
 			travellers: [{ type: 'ERWACHSENER', bahncard: null, deutschlandTicket: true }],
 		}
-		const api: DbApi = {
-			locations: vi.fn(),
-			bestPriceForDay: vi.fn(),
-			fareLadder: vi.fn(),
-			journeysAt: vi.fn(async (from, to, _when, requestOptions, extras) => {
+		const api: DbApi = makeDbApi({
+			journeysAt: vi.fn<DbApi['journeysAt']>(async (from, to, _when, requestOptions, extras) => {
 				if (from === BERLIN.id && to === MUNICH.id) {
 					if (requestOptions.deutschlandTicketOnly) return []
 					return [{ ...selected, price: extras?.deutschlandTicketOwned ? 70 : 80 }]
@@ -443,9 +457,9 @@ describe('findSplit', () => {
 				}
 				return []
 			}),
-		}
+		})
 
-		const result = await findSplit(api, selected, BERLIN, MUNICH, options, { spacingMs: 0 })
+		const result = await findSplit(api, selected, { origin: BERLIN, destination: MUNICH }, options, { spacingMs: 0 })
 		expect(result?.originalPrice).toBe(70)
 		expect(result?.options[0].total).toBe(40)
 		expect(result?.options[0].segments[0]).toMatchObject({
@@ -453,7 +467,7 @@ describe('findSplit', () => {
 			price: 0,
 			deutschlandTicketCoveredTravellers: 1,
 		})
-		const withVoucher = await findSplit(api, selected, BERLIN, MUNICH, options, {
+		const withVoucher = await findSplit(api, selected, { origin: BERLIN, destination: MUNICH }, options, {
 			spacingMs: 0, vouchers: [{ amount: 10, minimum: 65 }],
 		})
 		expect(withVoucher?.originalPrice).toBe(60)
@@ -491,11 +505,8 @@ describe('findSplit', () => {
 				{ type: 'ERWACHSENER', bahncard: null, deutschlandTicket: false },
 			],
 		}
-		const api: DbApi = {
-			locations: vi.fn(),
-			bestPriceForDay: vi.fn(),
-			fareLadder: vi.fn(),
-			journeysAt: vi.fn(async (from, to, _when, requestOptions, extras) => {
+		const api: DbApi = makeDbApi({
+			journeysAt: vi.fn<DbApi['journeysAt']>(async (from, to, _when, requestOptions, extras) => {
 				const count = requestOptions.travellers.length
 				if (from === BERLIN.id && to === MUNICH.id) {
 					if (requestOptions.deutschlandTicketOnly) return []
@@ -512,9 +523,9 @@ describe('findSplit', () => {
 				}
 				return []
 			}),
-		}
+		})
 
-		const result = await findSplit(api, selected, BERLIN, MUNICH, options, { spacingMs: 0 })
+		const result = await findSplit(api, selected, { origin: BERLIN, destination: MUNICH }, options, { spacingMs: 0 })
 		expect(result?.originalPrice).toBe(150)
 		expect(result?.options[0].total).toBe(100)
 		expect(result?.options[0].segments[0]).toMatchObject({

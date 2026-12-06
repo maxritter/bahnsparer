@@ -115,7 +115,9 @@ export const reconcileTestFlightMetadata = async ({
 
 	const builds = await request(`/builds?filter[app]=${appId}&filter[version]=${buildNumber}&limit=1`)
 	const build = builds.data?.[0]
-	if (!build) throw new Error(`Build ${buildNumber} does not exist.`)
+	if (!build) {
+		throw new Error(`Build ${buildNumber} does not exist.`)
+	}
 	const buildLocalizations = await request(`/builds/${build.id}/betaBuildLocalizations?limit=200`)
 	let buildLocalization = buildLocalizations.data?.find(item => item.attributes?.locale === LOCALE)
 	if (buildLocalization) {
@@ -173,7 +175,9 @@ const main = async () => {
 	try {
 		note = (await readFile(join(REPO, 'docs', 'store', 'testflight-what-to-test', `${version}.txt`), 'utf8')).trim()
 	} catch (error) {
-		if (error.code !== 'ENOENT') throw error
+		if (error.code !== 'ENOENT') {
+			throw error
+		}
 		note = releaseNoteText(await readFile(
 			join(REPO, 'docs', 'release-notes', `${version}.md`),
 			'utf8',

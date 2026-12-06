@@ -16,6 +16,10 @@
 		BA7000000000000000000001 /* AppDistributionPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA7000000000000000000011 /* AppDistributionPlugin.swift */; };
 		C10D00000000000000000001 /* ICloudSyncPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10D00000000000000000011 /* ICloudSyncPlugin.swift */; };
 		C10D00000000000000000002 /* BahnsparerBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10D00000000000000000012 /* BahnsparerBridgeViewController.swift */; };
+		C10D00000000000000000003 /* ICloudSyncModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10D00000000000000000014 /* ICloudSyncModels.swift */; };
+		C10D00000000000000000004 /* ICloudSyncRecordCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10D00000000000000000015 /* ICloudSyncRecordCodec.swift */; };
+		C10D00000000000000000005 /* ICloudRecordStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10D00000000000000000016 /* ICloudRecordStore.swift */; };
+		C10D00000000000000000006 /* ICloudRecordStore+CloudKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10D00000000000000000017 /* ICloudRecordStore+CloudKit.swift */; };
 		D8A000000000000000000001 /* DbAccountAuthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8A000000000000000000011 /* DbAccountAuthPlugin.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
@@ -35,6 +39,10 @@
 		C10D00000000000000000011 /* ICloudSyncPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudSyncPlugin.swift; sourceTree = "<group>"; };
 		C10D00000000000000000012 /* BahnsparerBridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BahnsparerBridgeViewController.swift; sourceTree = "<group>"; };
 		C10D00000000000000000013 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		C10D00000000000000000014 /* ICloudSyncModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudSyncModels.swift; sourceTree = "<group>"; };
+		C10D00000000000000000015 /* ICloudSyncRecordCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudSyncRecordCodec.swift; sourceTree = "<group>"; };
+		C10D00000000000000000016 /* ICloudRecordStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudRecordStore.swift; sourceTree = "<group>"; };
+		C10D00000000000000000017 /* ICloudRecordStore+CloudKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ICloudRecordStore+CloudKit.swift"; sourceTree = "<group>"; };
 		D8A000000000000000000011 /* DbAccountAuthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DbAccountAuthPlugin.swift; sourceTree = "<group>"; };
 		504EC30C1FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		504EC30E1FED79650016851F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -95,6 +103,10 @@
 				BA6000000000000000000011 /* BackgroundSettingsPlugin.swift */,
 				BA7000000000000000000011 /* AppDistributionPlugin.swift */,
 				C10D00000000000000000011 /* ICloudSyncPlugin.swift */,
+				C10D00000000000000000014 /* ICloudSyncModels.swift */,
+				C10D00000000000000000015 /* ICloudSyncRecordCodec.swift */,
+				C10D00000000000000000016 /* ICloudRecordStore.swift */,
+				C10D00000000000000000017 /* ICloudRecordStore+CloudKit.swift */,
 				D8A000000000000000000011 /* DbAccountAuthPlugin.swift */,
 				B5A1C0011FED79650016851F /* SceneDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -241,6 +253,10 @@
 				BA7000000000000000000001 /* AppDistributionPlugin.swift in Sources */,
 				C10D00000000000000000002 /* BahnsparerBridgeViewController.swift in Sources */,
 				C10D00000000000000000001 /* ICloudSyncPlugin.swift in Sources */,
+				C10D00000000000000000003 /* ICloudSyncModels.swift in Sources */,
+				C10D00000000000000000004 /* ICloudSyncRecordCodec.swift in Sources */,
+				C10D00000000000000000005 /* ICloudRecordStore.swift in Sources */,
+				C10D00000000000000000006 /* ICloudRecordStore+CloudKit.swift in Sources */,
 				D8A000000000000000000001 /* DbAccountAuthPlugin.swift in Sources */,
 				B5A1C0021FED79650016851F /* SceneDelegate.swift in Sources */,
 			);
@@ -392,7 +408,7 @@
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.28.5;
+				MARKETING_VERSION = 1.29.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = de.bahnsparer.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -414,7 +430,7 @@
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.28.5;
+				MARKETING_VERSION = 1.29.0;
 				PRODUCT_BUNDLE_IDENTIFIER = de.bahnsparer.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";

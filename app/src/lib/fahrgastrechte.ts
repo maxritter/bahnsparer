@@ -41,6 +41,14 @@ export interface Compensation {
 	belowMinimum: boolean
 }
 
+/** The share of the fare refunded at this arrival delay. */
+const compensationRate = (delayMinutes: number): number => {
+	if (delayMinutes >= DELAY_50_MIN) {
+		return 0.5
+	}
+	return delayMinutes >= DELAY_25_MIN ? 0.25 : 0
+}
+
 /**
  * Delay compensation for one single ticket (Einzelfahrkarte). `farePaidEur` is
  * the price of the single journey; `delayMinutes` is the arrival delay at the
@@ -48,7 +56,7 @@ export interface Compensation {
  */
 export const singleTicketCompensation = (farePaidEur: number, delayMinutes: number): Compensation => {
 	const fare = Number.isFinite(farePaidEur) && farePaidEur > 0 ? farePaidEur : 0
-	const rate = delayMinutes >= DELAY_50_MIN ? 0.5 : delayMinutes >= DELAY_25_MIN ? 0.25 : 0
+	const rate = compensationRate(delayMinutes)
 	const gross = Math.round(fare * rate * 100) / 100
 	const payout = gross >= MIN_PAYOUT_EUR ? gross : 0
 	return { rate, gross, payout, belowMinimum: rate > 0 && payout === 0 }

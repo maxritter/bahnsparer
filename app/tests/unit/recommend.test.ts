@@ -10,23 +10,17 @@ import { describe, expect, it } from 'vitest'
 import { cheapestUnderFilters } from '../../src/lib/filters.js'
 import { recommendConnection, recommendExistingTicketConnection } from '../../src/lib/recommend.js'
 import { noFilters, type Connection } from '../../src/lib/types.js'
+import { makeConnection } from '../support/factories.js'
 
 const HOUR = 3600_000
 
-const trip = (over: Partial<Connection> & { price: number }): Connection => ({
+const trip = (over: Partial<Connection> & { price: number }): Connection => makeConnection({
 	departure: '2026-09-12T08:00:00Z',
 	arrival: '2026-09-12T12:00:00Z',
 	durationMs: 4 * HOUR,
 	changes: 0,
 	legs: [],
-	stopovers: [],
-	occupancy: null,
-	departureRealtime: null,
-	arrivalRealtime: null,
-	disruption: null,
-	notices: [],
-	hasPartialPrice: false,
-	cancelled: false,
+	refreshToken: undefined,
 	...over,
 })
 
@@ -347,7 +341,7 @@ describe('with a Deutschlandticket in the party', () => {
 	// Entwurf E6 (2026-09-07): a covered chain at 0 EUR is the day's cheapest
 	// fare, and against 0 EUR no surcharge is ever affordable - so without this
 	// rule Muenchen -> Berlin opened on a 6 h 40 regional chain above every ICE.
-	const covered = (over: Partial<Connection> = {}): Connection => trip({
+	const covered = (over: Partial<Connection> & { price?: number } = {}): Connection => trip({
 		price: 0, deutschlandTicketCovered: true, changes: 2, durationMs: 6.5 * HOUR, ...over,
 	})
 

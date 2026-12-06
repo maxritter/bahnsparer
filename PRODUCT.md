@@ -29,7 +29,7 @@ Bahnsparer helps travellers save time and money across one rail trip:
 2. observe a fixed day or flexible period without repeatedly searching;
 3. follow the selected trip live;
 4. record the arrival and prepare the facts for a possible passenger-rights
-   claim.
+    claim.
 
 Success means a traveller can identify a useful fare and connection, stop
 repeating manual searches, and make the next decision with clear evidence and

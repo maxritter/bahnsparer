@@ -173,8 +173,6 @@ const providerOf = (
 	}
 }
 
-const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
-
 describe('PKP seller quote', () => {
 	it('uses the exact official itinerary and authoritative PLN party total', async () => {
 		const { provider, requests } = providerOf()
@@ -248,7 +246,7 @@ describe('PKP seller quote', () => {
 
 	it('upgrades only an exact one-use proposal resolver to fare precision', async () => {
 		let received: Parameters<NonNullable<PkpSellerProviderOptions['resolveExactBooking']>>[0] | null = null
-		const resolveExactBooking: NonNullable<PkpSellerProviderOptions['resolveExactBooking']> = vi.fn(async context => {
+		const resolveExactBooking = vi.fn<NonNullable<PkpSellerProviderOptions['resolveExactBooking']>>(async context => {
 			received = context
 			const link = createAutomatedSellerBookingLink(
 				'pkp', context.request, context.proposalId, context.fareName, 'a'.repeat(64),

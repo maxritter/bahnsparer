@@ -20,8 +20,12 @@ export const NavBar = ({ tab, watchCount, journeyCount, accessibilityHidden = fa
 	accessibilityHidden?: boolean
 	onChange: (tab: Tab) => void
 }) => {
-	const badge = (id: Tab): number =>
-		(id === 'alerts' ? watchCount : id === 'journeys' ? journeyCount : 0)
+	const badge = (id: Tab): number => {
+		if (id === 'alerts') {
+			return watchCount
+		}
+		return id === 'journeys' ? journeyCount : 0
+	}
 
 	return (
 		<nav

@@ -1,6 +1,9 @@
 FROM mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
 
-RUN sed -i '/^Types: deb$/a Architectures: arm64' /etc/apt/sources.list.d/ubuntu.sources \
+# The base image creates pwuser as 1001:1001. USER below names that uid
+# numerically, so fail the build if the base image ever changes it.
+RUN test "$(id -u pwuser):$(id -g pwuser)" = '1001:1001' \
+	&& sed -i '/^Types: deb$/a Architectures: arm64' /etc/apt/sources.list.d/ubuntu.sources \
 	&& printf '%s\n' \
 		'Types: deb' \
 		'URIs: http://archive.ubuntu.com/ubuntu/' \
@@ -44,4 +47,4 @@ RUN sed -i '/^Types: deb$/a Architectures: arm64' /etc/apt/sources.list.d/ubuntu
 		libxtst6:amd64 \
 	&& rm -rf /var/lib/apt/lists/*
 
-USER pwuser
+USER 1001

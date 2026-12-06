@@ -5,14 +5,12 @@ import { VouchersContext } from '../../src/components/VoucherContext.js'
 import { createDelayTable, type RawDelayTable } from '../../src/lib/delay-table.js'
 import type { ConnectionScore } from '../../src/lib/score.js'
 import type { Connection, Leg } from '../../src/lib/types.js'
+import { makeLeg } from '../support/factories.js'
 
-const leg = (over: Partial<Leg> = {}): Leg => ({
+const leg = (over: Partial<Leg> = {}): Leg => makeLeg({
 	line: 'ICE 519', product: 'ICE', category: 'ICE', number: '519',
 	from: 'A', to: 'B', fromExtId: null, toExtId: null,
 	departure: '', arrival: '',
-	fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
-	departureRealtime: null, arrivalRealtime: null, samePlatformAfter: false,
-	direction: null, amenities: [], occupancy: null, cancelled: false,
 	...over,
 })
 
@@ -584,9 +582,9 @@ describe('the delay evidence a traveller decides by', () => {
 
 	it('draws no arrival measurements for a leg without a record', () => {
 		renderDirect({ expanded: true })
+		// A string role name already matches the whole accessible name.
 		expect(screen.queryByRole('group', {
 			name: 'Messwerte zur Ankunft in Frankfurt (Main) Hbf',
-			exact: true,
 		})).toBeNull()
 	})
 })

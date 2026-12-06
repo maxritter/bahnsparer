@@ -1,13 +1,13 @@
 /* Bahnsparer design system. Tokens first - never hardcode a colour, size or
-   radius in a component. See DESIGN.md for the reasoning.
+	radius in a component. See DESIGN.md for the reasoning.
 
-   The palette deliberately borrows the *information-design* language of German
-   rail sites - cool greys, white cards, firm rules, dense functional type -
-   while staying clear of the one thing that creates trademark confusion.
+	The palette deliberately borrows the *information-design* language of German
+	rail sites - cool greys, white cards, firm rules, dense functional type -
+	while staying clear of the one thing that creates trademark confusion.
 
-   Red is absent by design, not by oversight: see
-   .claude/rules/bahnsparer-brand-and-legal.md. --danger is the sole exception
-   and is a dark maroon, never used for branding. */
+	Red is absent by design, not by oversight: see
+	.claude/rules/bahnsparer-brand-and-legal.md. --danger is the sole exception
+	and is a dark maroon, never used for branding. */
 
 @font-face {
 	font-family: "Manrope";
@@ -136,11 +136,21 @@ body {
 	-webkit-font-smoothing: antialiased;
 }
 
+/* Control groups are <fieldset> elements (implicit role group). Without the UA
+	frame they lay out exactly like the divs they replaced; component classes
+	still add their own spacing. */
+fieldset {
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
 /* WKWebView resolves intrinsic widths for native controls before flex items
-   shrink. On an iPhone 14 with a long return-search summary that left `main`
-   at its min-content width and widened the entire fixed tab bar. Bound every
-   root flex item to the actual viewport; individual controls still wrap or
-   stack through their own component rules. */
+	shrink. On an iPhone 14 with a long return-search summary that left `main`
+	at its min-content width and widened the entire fixed tab bar. Bound every
+	root flex item to the actual viewport; individual controls still wrap or
+	stack through their own component rules. */
 #root,
 .page > main,
 .page > main > div {
@@ -195,8 +205,8 @@ body {
 }
 
 /* jsdom has no UA rule for [hidden]; without this, a hidden tab's fields
-   stay in the a11y tree and collide with the visible one. Browsers already
-   treat [hidden] as display:none. */
+	stay in the a11y tree and collide with the visible one. Browsers already
+	treat [hidden] as display:none. */
 [hidden] {
 	display: none !important;
 }
@@ -279,7 +289,7 @@ body {
 	box-sizing: border-box;
 }
 /* The route line is brand illustration, so the sage accent is allowed here -
-   never DB red (Besser-Bahn drew it red; we do not). */
+	never DB red (Besser-Bahn drew it red; we do not). */
 .route-map-line {
 	stroke: var(--accent);
 	stroke-width: 3;
@@ -412,8 +422,8 @@ body {
 }
 
 /* The Ankunfts-Kachel (2026-08 design): navy, the destination time as the
-   largest number on the screen, the planning bound and the next stop as
-   hairline rows inside it instead of a second competing panel. */
+	largest number on the screen, the planning bound and the next stop as
+	hairline rows inside it instead of a second competing panel. */
 .jc-arrival {
 	display: flex;
 	flex-direction: column;
@@ -466,7 +476,7 @@ body {
 	overflow-wrap: break-word;
 }
 /* The value may drop to its own full-width line at large text; words wrap
-   between words, never letter-broken across three lines. */
+	between words, never letter-broken across three lines. */
 .jc-arrival-row > strong {
 	flex: 1 1 auto;
 	min-width: 0;
@@ -475,7 +485,7 @@ body {
 	overflow-wrap: break-word;
 }
 /* A cancelled destination is the one moment for danger (F6): the state,
-   not a time that no longer holds. */
+	not a time that no longer holds. */
 .jc-arrival.is-cancelled {
 	background: var(--surface);
 	color: var(--ink);
@@ -512,7 +522,7 @@ body {
 	overflow-wrap: break-word;
 }
 /* The window as a chip; ink once the change needs an action (F4). Danger
-   stays reserved for a cancellation. */
+	stays reserved for a cancellation. */
 .jc-transfer-chip {
 	flex: none;
 	padding: 2px var(--space-2);
@@ -528,8 +538,15 @@ body {
 	color: var(--surface);
 }
 .jc-transfer-detail,
-.jc-transfer-basis {
+.jc-transfer-basis,
+.jc-transfer-binding {
 	margin: 0;
+}
+/* Separate tickets (commuter design 1): the binding verdict leads in ink, the
+	reason and the next step follow in the caption's own muted ink. */
+.jc-transfer-binding strong {
+	color: var(--ink);
+	font-weight: 700;
 }
 .jc-transfer-detail {
 	color: var(--ink);
@@ -607,9 +624,9 @@ body {
 }
 
 /* Carriage order. Drawn to scale along the platform, so the sector row below
-   lines up with the carriages above it and "stand at C" is readable at a
-   glance. Scrolls horizontally on a narrow phone rather than squeezing a
-   14-carriage ICE into 320px. */
+	lines up with the carriages above it and "stand at C" is readable at a
+	glance. Scrolls horizontally on a narrow phone rather than squeezing a
+	14-carriage ICE into 320px. */
 .jc-wagons {
 	display: flex;
 	flex-direction: column;
@@ -662,7 +679,7 @@ body {
 	color: var(--ink);
 }
 /* The traveller's own class is marked with the brand navy edge, not a second
-   hue - the palette's only job here is to say "these carriages". */
+	hue - the palette's only job here is to say "these carriages". */
 .jc-wagon.is-mine {
 	border: 2px solid var(--brand);
 }
@@ -694,7 +711,7 @@ body {
 /* ---------- live journey companion ---------- */
 
 /* The arrival reminder as one switch row (F3); the caption says the platform
-   truth where notifications do not exist. */
+	truth where notifications do not exist. */
 .live-alarm {
 	display: flex;
 	flex-direction: column;
@@ -712,7 +729,7 @@ body {
 }
 
 /* The stops still ahead (FD1). On a phone the route map carries them, so the
-   card only appears beside the tile once there is room for two columns. */
+	card only appears beside the tile once there is room for two columns. */
 .jc-stops {
 	display: none;
 	flex-direction: column;
@@ -748,7 +765,7 @@ body {
 }
 
 /* Desktop (FD1): tile and urgent action left, stops and carriage order right.
-   Two independent stacks in one grid; the trains and the map span both. */
+	Two independent stacks in one grid; the trains and the map span both. */
 .jc {
 	container-type: inline-size;
 	container-name: jc;
@@ -787,7 +804,7 @@ body {
 	padding: 0 0 6px 2px;
 }
 /* Open, the chevron that closes the card sits at the end of the chip row
-   (2026-09 audit, 6b) - the one control, where the eye already is. */
+	(2026-09 audit, 6b) - the one control, where the eye already is. */
 .best-marks > .connection-disclosure {
 	margin-left: auto;
 }
@@ -807,7 +824,7 @@ body {
 	white-space: nowrap;
 }
 /* The recommendation is the one filled chip - it is the app's own pick, and the
-   fill makes it the first thing read in the row. Navy, never DB red. */
+	fill makes it the first thing read in the row. Navy, never DB red. */
 .best-mark.is-compromise {
 	color: var(--brand-ink);
 	background: var(--brand);
@@ -861,10 +878,10 @@ body {
 }
 
 /* A white header band over the grey page, the way transit sites separate
-   identity from content. Full-bleed on mobile, so it reads as chrome. */
+	identity from content. Full-bleed on mobile, so it reads as chrome. */
 /* Wordmark and slogan on one line, wrapping only when the screen is too narrow
-   to hold both. `baseline` rather than `center`: the slogan is a fifth of the
-   wordmark's size, and centring it against that mass leaves it floating. */
+	to hold both. `baseline` rather than `center`: the slogan is a fifth of the
+	wordmark's size, and centring it against that mass leaves it floating. */
 .masthead {
 	margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) 0;
 	padding: var(--space-2) var(--space-4);
@@ -888,8 +905,8 @@ body {
 }
 
 /* Sized off the wordmark, so the mark tracks its responsive display size
-   rather than drifting out of proportion. The identity stays deliberately
-   fixed while functional text follows the user's native text size. */
+	rather than drifting out of proportion. The identity stays deliberately
+	fixed while functional text follows the user's native text size. */
 .wordmark-mark {
 	width: 1.15em;
 	height: 1.15em;
@@ -922,15 +939,15 @@ body {
 }
 
 /* One phrase in a " · " caption that moves to the next line whole rather
-   than breaking after "1. Klasse:"; it still wraps inside when a line is too
-   narrow for it (320 px at 200 % text). */
+	than breaking after "1. Klasse:"; it still wraps inside when a line is too
+	narrow for it (320 px at 200 % text). */
 .caption-segment {
 	display: inline-block;
 	max-width: 100%;
 }
 
 /* Inline links in small print. Without this they fall back to the user agent's
-   blue, which is the one colour in the app nobody chose. */
+	blue, which is the one colour in the app nobody chose. */
 .caption a {
 	color: var(--ink);
 	font-weight: 600;
@@ -1089,8 +1106,8 @@ button.is-quiet svg {
 	min-height: 44px;
 }
 /* On the Fahrten surfaces a quiet hand-off is a solid control at body size
-   (F2, F3, F7, F8): `button.is-quiet` would otherwise dash its border and
-   shrink its type. Scoped, so the summary's quiet buttons keep their look. */
+	(F2, F3, F7, F8): `button.is-quiet` would otherwise dash its border and
+	shrink its type. Scoped, so the summary's quiet buttons keep their look. */
 .journeys .book.is-quiet,
 .jc .book.is-quiet,
 .add-link .book.is-quiet,
@@ -1139,7 +1156,7 @@ input::placeholder {
 	color: var(--ink-muted);
 }
 /* A field the form asked for and got nothing from: maroon is the invalid
-   state the palette reserves for exactly this, never a brand colour. */
+	state the palette reserves for exactly this, never a brand colour. */
 input[aria-invalid="true"] {
 	border-color: var(--danger);
 	box-shadow: inset 0 0 0 1px var(--danger);
@@ -1162,8 +1179,8 @@ input[type="checkbox"] {
 }
 
 /* An outline drawn outside the child is clipped by the parent's overflow, so
-   these two draw theirs inside instead. Without this there is no visible focus
-   indicator at all on a keyboard or switch device. */
+	these two draw theirs inside instead. Without this there is no visible focus
+	indicator at all on a keyboard or switch device. */
 .segmented button:focus-visible,
 .route-chip button:focus-visible {
 	outline-offset: -3px;
@@ -1195,8 +1212,8 @@ input[type="checkbox"] {
 }
 
 /* Five transfer choices do not fit one row on a phone. The separators come
-   from a 1px gap over the line colour, so the control can wrap into a second
-   row and every edge is still drawn - no per-child border arithmetic. */
+	from a 1px gap over the line colour, so the control can wrap into a second
+	row and every edge is still drawn - no per-child border arithmetic. */
 .segmented.is-wrap {
 	flex-wrap: wrap;
 	gap: 1px;
@@ -1230,8 +1247,8 @@ input[type="checkbox"] {
 /* ---------- navigation ---------- */
 
 /* A stable platform-style bottom bar. Labels never disappear while somebody is
-   deciding where to go, and the solid surface keeps content from showing
-   through the tap targets. */
+	deciding where to go, and the solid surface keeps content from showing
+	through the tap targets. */
 .navbar {
 	position: fixed;
 	inset: auto 0 0 0;
@@ -1365,9 +1382,9 @@ input[type="checkbox"] {
 }
 
 /* The search card keeps the phone's reading width on every screen (2026-09
-   design, 5b): a segmented control or a date box stretched over 900 px reads
-   as a banner, not a choice. From 60 rem the saved routes stand in a second
-   column beside the card instead of under the fold. */
+	design, 5b): a segmented control or a date box stretched over 900 px reads
+	as a banner, not a choice. From 60 rem the saved routes stand in a second
+	column beside the card instead of under the fold. */
 .search-hub {
 	display: flex;
 	flex-direction: column;
@@ -1401,7 +1418,7 @@ input[type="checkbox"] {
 	white-space: normal;
 }
 /* The one reason a search does not start, said directly above the button
-   (2026-09-17): the alert under the routes went unseen on a phone. */
+	(2026-09-17): the alert under the routes went unseen on a phone. */
 .search-error {
 	margin: 0;
 	font-size: var(--text-sm);
@@ -1416,8 +1433,8 @@ input[type="checkbox"] {
 }
 
 /* Sized up from the base chip - full-width halves at CTA height, centered so
-   the two read as one row of equal choices. The checkbox carries the state:
-   a checked chip shows its mark and the brand border (2026-08 design). */
+	the two read as one row of equal choices. The checkbox carries the state:
+	a checked chip shows its mark and the brand border (2026-08 design). */
 .search-quick-options .chip {
 	min-width: 0;
 	min-height: 48px;
@@ -1426,7 +1443,7 @@ input[type="checkbox"] {
 }
 
 /* A header line, not a card (2026-09 design, 9b): the route as heading, the
-   query's one line under it. The calendar or list below is the card. */
+	query's one line under it. The calendar or list below is the card. */
 .search-summary {
 	display: flex;
 	flex-direction: column;
@@ -1509,8 +1526,8 @@ input[type="checkbox"] {
 }
 
 /* The one row for travellers and options: what is set, and a chevron that
-   opens the sheet holding everything else. Styled like a disclosure summary
-   so the card keeps one visual grammar for "more behind this". */
+	opens the sheet holding everything else. Styled like a disclosure summary
+	so the card keeps one visual grammar for "more behind this". */
 .disclosure-row {
 	display: flex;
 	align-items: center;
@@ -1787,8 +1804,8 @@ input[type="checkbox"] {
 }
 
 /* The ordinary select labels are kept on one line. This field owns visible
-   explanatory copy, so it must wrap inside its grid column on phones and at
-   enlarged native text sizes. */
+	explanatory copy, so it must wrap inside its grid column on phones and at
+	enlarged native text sizes. */
 .connection-filter > .option-row > label:has(.filter-field-help),
 .filter-field-help {
 	min-width: 0;
@@ -1945,9 +1962,9 @@ input[type="checkbox"] {
 }
 
 /* One person is one ruled line of chips - type, BahnCard, D-Ticket - and a
-   tap on a chip opens exactly that choice (2026-09 redesign, Entwurf R2-R5).
-   Three chips fit one 390 px line at normal text; at 200 % they wrap, which is
-   the only case. */
+	tap on a chip opens exactly that choice (2026-09 redesign, Entwurf R2-R5).
+	Three chips fit one 390 px line at normal text; at 200 % they wrap, which is
+	the only case. */
 .persons {
 	display: flex;
 	flex-direction: column;
@@ -1995,7 +2012,7 @@ input[type="checkbox"] {
 	color: var(--ink-muted);
 }
 /* A set value fills; "ohne BahnCard" and an unticked D-Ticket stay quiet
-   because they are the absence of a choice. */
+	because they are the absence of a choice. */
 .choice.is-on {
 	background: var(--surface-sunken);
 	border-color: var(--ink);
@@ -2018,7 +2035,7 @@ input[type="checkbox"] {
 	outline-offset: 2px;
 }
 /* The menu spans the person's row and floats over the rows below; it is
-   absolutely positioned so the list never reflows the sheet while open. */
+	absolutely positioned so the list never reflows the sheet while open. */
 .choice-menu {
 	position: absolute;
 	z-index: 30;
@@ -2056,9 +2073,9 @@ input[type="checkbox"] {
 	background: var(--surface-sunken);
 }
 /* Takes the person away, at the row's end: 32 px wide (40 px tall) so the
-   three chips and the control still share one 390 px sheet line - measured
-   in the Suche sheet, where "Erwachsener / ohne BahnCard / D-Ticket" spans
-   323 px at 16 px text. */
+	three chips and the control still share one 390 px sheet line - measured
+	in the Suche sheet, where "Erwachsener / ohne BahnCard / D-Ticket" spans
+	323 px at 16 px text. */
 .choice-remove {
 	margin-left: auto;
 	width: 32px;
@@ -2198,7 +2215,7 @@ input[type="checkbox"] {
 }
 
 /* A labelled select on one line (2026-09 design, 3b): caption left, control
-   right. Under 200 % text the control wraps to its own full-width line. */
+	right. Under 200 % text the control wraps to its own full-width line. */
 .option-inline {
 	display: flex;
 	flex-wrap: wrap;
@@ -2226,8 +2243,8 @@ input[type="checkbox"] {
 	height: 14px;
 }
 /* A group title sharing its line with one quiet action ("Zugarten anpassen",
-   2026-09 design, 3b). The action keeps its 44 px target; the negative block
-   margin stops that target from turning the title line into a tall row. */
+	2026-09 design, 3b). The action keeps its 44 px target; the negative block
+	margin stops that target from turning the title line into a tall row. */
 .option-head {
 	display: flex;
 	flex-wrap: wrap;
@@ -2249,7 +2266,7 @@ input[type="checkbox"] {
 }
 
 /* A via stop is one box (3b): the station, the time it must allow there and
-   its Entfernen. The box only exists once a stop is being added. */
+	its Entfernen. The box only exists once a stop is being added. */
 .via-box {
 	padding: var(--space-2) var(--space-3);
 	border: 1px solid var(--line);
@@ -2257,7 +2274,7 @@ input[type="checkbox"] {
 	background: var(--surface);
 }
 /* "+ Ueber Bahnhof (max. 2)" is the longest chip on the sheet: at 320 px and
-   200 % text it wraps inside its own border instead of leaving the card. */
+	200 % text it wraps inside its own border instead of leaving the card. */
 .option-add {
 	max-width: 100%;
 	height: auto;
@@ -2342,7 +2359,7 @@ input[type="checkbox"] {
 }
 
 /* Full-width rows (2026-08 design): a route with its price and age is a line
-   of data, not a pill - wrapping pills pushed the date fields around. */
+	of data, not a pill - wrapping pills pushed the date fields around. */
 .route-chip {
 	display: flex;
 	width: 100%;
@@ -2429,7 +2446,7 @@ input[type="checkbox"] {
 }
 
 /* The label and, once a day has answered, the lowest fare so far beside it
-   (2026-09 design, S2) - in fare colour, because it is a price. */
+	(2026-09 design, S2) - in fare colour, because it is a price. */
 .search-progress-state {
 	display: flex;
 	flex-wrap: wrap;
@@ -2451,7 +2468,7 @@ input[type="checkbox"] {
 }
 
 /* transform, not width: animating a layout property re-lays out the page on
-   every one of the 28 progress updates a scan produces. */
+	every one of the 28 progress updates a scan produces. */
 .progress > span {
 	display: block;
 	width: 100%;
@@ -2564,7 +2581,7 @@ input[type="checkbox"] {
 }
 
 /* A short how-to, for the handful of things the app can only explain rather
-   than do - Android's background limits above all. */
+	than do - Android's background limits above all. */
 .hint-block {
 	margin-top: var(--space-2);
 	padding: var(--space-3);
@@ -2599,8 +2616,8 @@ input[type="checkbox"] {
 
 /* Statistics strip */
 /* Separators come from the grid gap, not from per-child borders: the column
-   count is `auto-fit`, so any nth-child rule that assumes two columns leaves
-   stray rules at three or four. */
+	count is `auto-fit`, so any nth-child rule that assumes two columns leaves
+	stray rules at three or four. */
 .stats {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
@@ -2637,9 +2654,9 @@ input[type="checkbox"] {
  * and the whole strip costs a third of the height.
  */
 /* Two statistics fit side by side on a phone (2026-08 design); only the
-   narrowest screens stack them, label over figure. 320 px is the measured
-   floor: at 360 px normal text both labels fit, and stacking there left
-   half the strip empty (store feedback, 2026-08-31). */
+	narrowest screens stack them, label over figure. 320 px is the measured
+	floor: at 360 px normal text both labels fit, and stacking there left
+	half the strip empty (store feedback, 2026-08-31). */
 @media (max-width: 30rem) {
 	.stats {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2770,14 +2787,14 @@ input[type="checkbox"] {
 	gap: var(--space-3);
 }
 /* On a phone the sticky action bar sits on the card's bottom edge, so the
-   card gives up its lower corners the way the old outer card did. */
+	card gives up its lower corners the way the old outer card did. */
 .trip-flow:not(.is-wide):has(+ .trip-nav) .day-card {
 	border-bottom-left-radius: 0;
 	border-bottom-right-radius: 0;
 }
 
 /* One line of figures under the grid: the days that tie for cheapest on the
-   left, the span on the right, wrapping under 200 % text. */
+	left, the span on the right, wrapping under 200 % text. */
 .day-stats {
 	display: flex;
 	flex-wrap: wrap;
@@ -2805,8 +2822,8 @@ input[type="checkbox"] {
 }
 
 /* The range watch as a text link under the primary action, not a dashed
-   button before the grid. The trigger itself belongs to WatchCta; only its
-   dress changes here. */
+	button before the grid. The trigger itself belongs to WatchCta; only its
+	dress changes here. */
 .day-watch {
 	display: flex;
 	justify-content: center;
@@ -2902,8 +2919,8 @@ input[type="checkbox"] {
 }
 
 /* The calendar cannot promise zero euros before the day detail confirms every
-   leg. A neutral check label makes the day visibly actionable without turning
-   an unchecked connection into a fare claim. */
+	leg. A neutral check label makes the day visibly actionable without turning
+	an unchecked connection into a fare claim. */
 .fare-cell.is-dticket {
 	background: var(--surface-sunken);
 }
@@ -2917,12 +2934,12 @@ input[type="checkbox"] {
 
 /* The travel time under a fare, or the word "direkt" (2026-08 design).
 
-   CELL-bound, not text-scaled, for the same reason as the fare figure above it:
-   seven columns share the viewport, so "direkt" set at the reading size walks
-   into the neighbouring day - measured at 42px cells, where the word overran by
-   13px. min() keeps it at --text-xs wherever there is room and shrinks it with
-   the column when there is not; the ellipsis is the last resort that keeps a
-   longer duration inside its own day rather than on top of the next one. */
+	CELL-bound, not text-scaled, for the same reason as the fare figure above it:
+	seven columns share the viewport, so "direkt" set at the reading size walks
+	into the neighbouring day - measured at 42px cells, where the word overran by
+	13px. min() keeps it at --text-xs wherever there is room and shrinks it with
+	the column when there is not; the ellipsis is the last resort that keeps a
+	longer duration inside its own day rather than on top of the next one. */
 .fare-duration {
 	/* A flex item does not shrink below its own text without this, so on a day
 	   an operator won - badge AND duration on one 42px line - the word kept its
@@ -2940,7 +2957,7 @@ input[type="checkbox"] {
 }
 
 /* The bands. Applied to the cell rather than the row so the shape of the month
-   survives the alternating-row treatment being dropped. */
+	survives the alternating-row treatment being dropped. */
 .fare-grid td.is-cheap .fare-cell {
 	background: var(--tier-cheap);
 }
@@ -2955,8 +2972,8 @@ input[type="checkbox"] {
 }
 
 /* A de-selected weekday keeps full contrast on its date and carries the hatch
-   instead. Dimming it like a past day would say "nothing here", when what is
-   true is "not asked" - and the traveller is the one who decided that. */
+	instead. Dimming it like a past day would say "nothing here", when what is
+	true is "not asked" - and the traveller is the one who decided that. */
 .fare-grid td.is-skipped .fare-cell {
 	background: repeating-linear-gradient(
 		-45deg,
@@ -2988,7 +3005,7 @@ input[type="checkbox"] {
 }
 
 /* Same cell bound as the price: "4:09 h" at a doubled text size is wider than
-   a seventh of the phone, and a clipped duration reads as a wrong one. */
+	a seventh of the phone, and a clipped duration reads as a wrong one. */
 .fare-grid .fare-meta {
 	font-size: min(var(--text-xs), 3.4vmin);
 }
@@ -3139,14 +3156,14 @@ input[type="checkbox"] {
 }
 
 /* The duration stays on a 390px phone (2026-08 design): at the compact
-   phone meta size "4:25 h" and "direkt" fit a 46px column beside the dot. */
+	phone meta size "4:25 h" and "direkt" fit a 46px column beside the dot. */
 /* Every fare is also capped by its own day cell, never only by the screen:
-   "133 99" was clipped on both sides of a Pixel 7a cell and "1206 83" on a
-   48px tablet column (2026-09-29). Measured with the cents in the Pixel 7a
-   WebView, which sets Manrope wider than desktop Chromium: two digits need
-   1.83em, three 2.43em, four 3.12em; the divisors keep about 5 % margin.
-   The table is `table-layout: fixed`, so containing the cell cannot feed back
-   into the column width. */
+	"133 99" was clipped on both sides of a Pixel 7a cell and "1206 83" on a
+	48px tablet column (2026-09-29). Measured with the cents in the Pixel 7a
+	WebView, which sets Manrope wider than desktop Chromium: two digits need
+	1.83em, three 2.43em, four 3.12em; the divisors keep about 5 % margin.
+	The table is `table-layout: fixed`, so containing the cell cannot feed back
+	into the column width. */
 .fare-grid .fare-cell {
 	container-type: inline-size;
 }
@@ -3165,7 +3182,7 @@ input[type="checkbox"] {
 	font-size: min(var(--text-fare), calc((100cqi - 3px) / 3.3));
 }
 /* The same cap for the small words in a day cell: "4:25 h" and "Heute" at
-   130 % text ran past a 48px tablet column, where 3.2vmin no longer binds. */
+	130 % text ran past a 48px tablet column, where 3.2vmin no longer binds. */
 .fare-grid .fare-duration,
 .fare-grid .fare-day,
 .fare-grid .fare-dticket-check {
@@ -3212,17 +3229,17 @@ input[type="checkbox"] {
 }
 
 /* Selection is a stronger ring than the named-day mark. It stays visible on
-   every fare band without erasing price information underneath. */
+	every fare band without erasing price information underneath. */
 .fare-grid td.is-selected .fare-cell {
 	box-shadow: inset 0 0 0 3px var(--brand);
 }
 
 /* A day the return may not use. Shown rather than removed - a hole in the grid
-   reads as "no price", which is a different and wrong answer.
+	reads as "no price", which is a different and wrong answer.
 
-   A sunken face and a muted dash, not a hatch: diagonal stripes are a texture
-   the eye reads as "broken", and the grid already uses exactly this treatment
-   for a day outside the search. Same meaning, same look. */
+	A sunken face and a muted dash, not a hatch: diagonal stripes are a texture
+	the eye reads as "broken", and the grid already uses exactly this treatment
+	for a day outside the search. Same meaning, same look. */
 .fare-grid td.is-blocked .fare-cell {
 	background: var(--surface-sunken);
 	color: var(--ink-muted);
@@ -3328,7 +3345,7 @@ input[type="checkbox"] {
 }
 
 /* Watches and journeys are different records, but deleting either is the same
-   irreversible local action. Both use this protected confirmation sheet. */
+	irreversible local action. Both use this protected confirmation sheet. */
 .delete-dialog {
 	width: min(
 		calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)),
@@ -3377,8 +3394,8 @@ input[type="checkbox"] {
 }
 
 /* DB account consent is a protected native-style task, not another card
-   nested in the settings card. iOS gets a sheet; Android gets a centered
-   Material-style dialog. */
+	nested in the settings card. iOS gets a sheet; Android gets a centered
+	Material-style dialog. */
 .confirmation-dialog {
 	width: min(
 		calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)),
@@ -3396,7 +3413,7 @@ input[type="checkbox"] {
 }
 
 /* Without a platform: a bottom sheet on a phone, centred above it - the same
-   rule the Sheet follows. */
+	rule the Sheet follows. */
 @media (min-width: 30rem) {
 	.confirmation-dialog:not(.is-ios):not(.is-android) {
 		margin: auto;
@@ -3616,7 +3633,7 @@ input[type="checkbox"] {
 }
 
 /* The add sheet (F8): the link first, the account import second, the route
-   form behind a disclosure. */
+	form behind a disclosure. */
 .add-link {
 	display: flex;
 	flex-direction: column;
@@ -3650,8 +3667,8 @@ input[type="checkbox"] {
 }
 
 /* A paid Flex ticket is a train choice, not another fare search. The source
-   stays above the familiar connection rows; manual validity is confirmed once
-   for the selected train beneath them. */
+	stays above the familiar connection rows; manual validity is confirmed once
+	for the selected train beneath them. */
 .existing-ticket-picker {
 	display: flex;
 	flex-direction: column;
@@ -3853,11 +3870,11 @@ input[type="checkbox"] {
 /* ---------- choosing a train ---------- */
 
 /* The connection list, directly under the calendar that asked for it. Sunken
-   and inset so it reads as the answer to the tapped day rather than as a
-   second, unrelated list stacked in the same card. */
+	and inset so it reads as the answer to the tapped day rather than as a
+	second, unrelated list stacked in the same card. */
 /* The day's list, flat on the page (2026-09 audit, 1b): no sunken panel, no
-   card around it - the head, the sort row, the bands and the connection cards
-   are the only surfaces. */
+	card around it - the head, the sort row, the bands and the connection cards
+	are the only surfaces. */
 .picker {
 	container-type: inline-size;
 	font-size: var(--text-base);
@@ -3916,7 +3933,7 @@ input[type="checkbox"] {
 }
 
 /* One menu button names the order and the labelled filter sits beside it.
-   Narrow screens stack the two so neither label becomes a vertical word. */
+	Narrow screens stack the two so neither label becomes a vertical word. */
 .sort-row {
 	display: flex;
 	align-items: flex-start;
@@ -3954,7 +3971,7 @@ input[type="checkbox"] {
 	flex-direction: column;
 }
 /* Three named groups under the recommendation (2026-09 audit, 7b): the label
-   is a quiet caption with room above it, the options keep their own rules. */
+	is a quiet caption with room above it, the options keep their own rules. */
 .sort-group {
 	display: flex;
 	flex-direction: column;
@@ -4042,7 +4059,7 @@ input[type="checkbox"] {
 	}
 }
 /* The active count rides the icon: a badge, never colour alone - the sheet
-   and the chip row below name every filter it stands for. */
+	and the chip row below name every filter it stands for. */
 .filter-count {
 	display: inline-flex;
 	align-items: center;
@@ -4060,7 +4077,7 @@ input[type="checkbox"] {
 }
 
 /* Active filters as chips the traveller drops one by one, with the honest
-   cheapest under them and one way to clear all (2026-08 design). */
+	cheapest under them and one way to clear all (2026-08 design). */
 .filter-chips {
 	display: flex;
 	flex-direction: column;
@@ -4094,7 +4111,7 @@ input[type="checkbox"] {
 }
 
 /* The Zug step's day heading (2026-08 design): the day, the class said once
-   for every row, the count - and the way back to the calendar or date field. */
+	for every row, the count - and the way back to the calendar or date field. */
 .flow-day-copy {
 	/* The day keeps a readable column; the edit action drops under it at
 	   200 % text rather than squeezing the caption into broken words. */
@@ -4125,9 +4142,9 @@ input[type="checkbox"] {
 }
 
 /* The twelve filters as the sheet shows them: a card per value, the word
-   behind the step inside it (2026-08 design). The card IS the control - the
-   native select or time input sits borderless under its caption, so the whole
-   surface is the target and the value reads like a fact. */
+	behind the step inside it (2026-08 design). The card IS the control - the
+	native select or time input sits borderless under its caption, so the whole
+	surface is the target and the value reads like a fact. */
 .filter-fields {
 	display: flex;
 	flex-direction: column;
@@ -4180,7 +4197,7 @@ input[type="checkbox"] {
 	gap: var(--space-2);
 }
 /* Two per row at normal text, one per row at 200 % - measured in the app's
-   text unit, so a caption never breaks mid-word to make a pair fit. */
+	text unit, so a caption never breaks mid-word to make a pair fit. */
 .filter-field-row > .filter-field {
 	flex: 1 1 calc(var(--text-base) * 8);
 }
@@ -4228,14 +4245,14 @@ input[type="checkbox"] {
 }
 
 /* The chosen row: a brand ring on the card itself, not only on its button -
-   the button scrolls out of reach on a long list, the ring does not. */
+	the button scrolls out of reach on a long list, the ring does not. */
 .connection.is-selected {
 	box-shadow: inset 0 0 0 2px var(--brand);
 }
 
 /* The picked window narrows the list underneath, so it is a selection and wears
-   the same inset brand ring as a selected fare cell and a chosen connection. A
-   border colour alone was too quiet to answer "did my tap do anything". */
+	the same inset brand ring as a selected fare cell and a chosen connection. A
+	border colour alone was too quiet to answer "did my tap do anything". */
 .interval.is-active {
 	border-color: var(--brand);
 	box-shadow: inset 0 0 0 2px var(--brand);
@@ -4299,9 +4316,9 @@ input[type="checkbox"] {
 }
 
 /* One connection as a card (2026-08 design): three anchors, one fact under
-   each, one line of Kennzahlen and the actions. The card is its own container
-   so the head can re-flow on the TEXT size rather than on the viewport - at
-   200 % text the three anchors no longer share a 320 px row. */
+	each, one line of Kennzahlen and the actions. The card is its own container
+	so the head can re-flow on the TEXT size rather than on the viewport - at
+	200 % text the three anchors no longer share a 320 px row. */
 .connection {
 	container-type: inline-size;
 	/* The card's own em IS the app text size, so the container queries below
@@ -4326,7 +4343,7 @@ input[type="checkbox"] {
 	border-style: dashed;
 }
 /* A fare that could not be matched to a complete offer stays visible and
-   unselectable (2026-08 design); the retry keeps its contrast. */
+	unselectable (2026-08 design); the retry keeps its contrast. */
 .connection.is-upgrade-only {
 	opacity: 0.75;
 }
@@ -4404,7 +4421,7 @@ input[type="checkbox"] {
 	text-align: center;
 }
 /* Under the price: the fare's source and, open, how the journey compares to
-   the day's fastest (2026-09 audit, 6b) - small, right, where the price is. */
+	the day's fastest (2026-09 audit, 6b) - small, right, where the price is. */
 .connection-price-notes {
 	grid-area: source;
 	display: flex;
@@ -4419,8 +4436,8 @@ input[type="checkbox"] {
 	font-weight: 600;
 }
 /* Open, how the journey compares to the day's fastest: the first line of the
-   details (gallery S5). In the price column it widened that column until the
-   duration and the transfer note stood one word per line. */
+	details (gallery S5). In the price column it widened that column until the
+	duration and the transfer note stood one word per line. */
 .connection-compare {
 	margin: 0;
 	overflow-wrap: anywhere;
@@ -4431,9 +4448,9 @@ input[type="checkbox"] {
 }
 
 /* Below 15 text-ems the three anchors do not share one row: the clock keeps
-   the left, the price the right, and the middle column drops to its own line
-   under the train. Below 12.5 ems - a 320 px phone at 200 % text - even clock
-   and price stack, each on a full line. */
+	the left, the price the right, and the middle column drops to its own line
+	under the train. Below 12.5 ems - a 320 px phone at 200 % text - even clock
+	and price stack, each on a full line. */
 @container (max-width: 16em) {
 	.connection-head {
 		grid-template-columns: minmax(0, 1fr) auto;
@@ -4454,8 +4471,8 @@ input[type="checkbox"] {
 }
 
 /* Provider rows can prepend `ca.` and carry a separate DB comparison. On a
-   phone that extra price width needs the compact arrangement even at normal
-   text size; the DB row keeps its denser three-anchor line where it fits. */
+	phone that extra price width needs the compact arrangement even at normal
+	text size; the DB row keeps its denser three-anchor line where it fits. */
 @container (max-width: 22em) {
 	.connection.is-alt .connection-head {
 		grid-template-columns: minmax(0, 1fr);
@@ -4510,7 +4527,7 @@ input[type="checkbox"] {
 }
 
 /* The Kennzahl line and the actions: reliability as a dot plus the figure,
-   occupancy as a seat plus the word; details and the one action right. */
+	occupancy as a seat plus the word; details and the one action right. */
 .connection-foot {
 	display: flex;
 	flex-wrap: wrap;
@@ -4532,12 +4549,12 @@ input[type="checkbox"] {
 	border-top: 1px solid var(--line);
 }
 /* The facts ask for 10 text-ems, not for their full one-line width: with the
-   full width as their basis the row always broke, and the chevron and the
-   action sat alone on a third line with an empty band to their left (Pixel
-   7a, 2026-09-07). Now they wrap INSIDE their group beside the actions; ten
-   ems still hold "Auslastung unbekannt" on one line, and a 390 px phone keeps
-   the row even under "Dieser folgen". Only a card too narrow for both - a
-   320 px phone - still puts the actions on a line of their own. */
+	full width as their basis the row always broke, and the chevron and the
+	action sat alone on a third line with an empty band to their left (Pixel
+	7a, 2026-09-07). Now they wrap INSIDE their group beside the actions; ten
+	ems still hold "Auslastung unbekannt" on one line, and a 390 px phone keeps
+	the row even under "Dieser folgen". Only a card too narrow for both - a
+	320 px phone - still puts the actions on a line of their own. */
 .connection-facts {
 	display: flex;
 	flex: 1 1 10em;
@@ -4637,7 +4654,7 @@ input[type="checkbox"] {
 	color: var(--ink-muted);
 }
 /* The covered 0-EUR trains as one named group under the paid ones (Entwurf
-   E6, 2026-09-07): a head in the list, not a second list. */
+	E6, 2026-09-07): a head in the list, not a second list. */
 .connection-group-head {
 	display: flex;
 	flex-direction: column;
@@ -4660,10 +4677,10 @@ input[type="checkbox"] {
 }
 
 /* Realtime delay, and how often this train arrives on time.
-   Both stay in ink rather than taking a colour: amber belongs to fares and
-   green to the cheapest day, and red is excluded outright by the brand rule.
-   Weight and the leading "+" carry the meaning, so they survive monochrome and
-   never rely on colour alone. */
+	Both stay in ink rather than taking a colour: amber belongs to fares and
+	green to the cheapest day, and red is excluded outright by the brand rule.
+	Weight and the leading "+" carry the meaning, so they survive monochrome and
+	never rely on colour alone. */
 .delay {
 	margin-left: 0.35em;
 	font-size: var(--text-xs);
@@ -4690,9 +4707,9 @@ input[type="checkbox"] {
 }
 
 /* The journey as a proportional bar. Riding is brand, waiting is the track
-   showing through - so the gaps ARE the transfers, at their real width. No
-   colour coding by train category: that would need a legend, and red is
-   excluded by the brand rule anyway. */
+	showing through - so the gaps ARE the transfers, at their real width. No
+	colour coding by train category: that would need a legend, and red is
+	excluded by the brand rule anyway. */
 .journey-bar {
 	position: relative;
 	display: block;
@@ -4744,8 +4761,8 @@ input[type="checkbox"] {
 }
 
 /* The itinerary as a timeline (2026-08 design): time, a dot-and-line rail,
-   the stop, the platform. Each leg is its own grid on the same four tracks -
-   the clock column is content-sized so "20:37" at 200 % text stays inside it. */
+	the stop, the platform. Each leg is its own grid on the same four tracks -
+	the clock column is content-sized so "20:37" at 200 % text stays inside it. */
 .itinerary {
 	list-style: none;
 	margin: 0;
@@ -4813,7 +4830,7 @@ input[type="checkbox"] {
 	vertical-align: baseline;
 }
 /* The train's facts as chips under its name (2026-09 audit, 6b): type,
-   occupancy, on-board facilities, operator, priced class. */
+	occupancy, on-board facilities, operator, priced class. */
 .itinerary-facts {
 	display: flex;
 	flex-wrap: wrap;
@@ -4839,7 +4856,7 @@ input[type="checkbox"] {
 	margin-top: 2px;
 }
 /* The change as one sunken box: its window, its measured chance, and where
-   the next train leaves from. */
+	the next train leaves from. */
 .itinerary-transfer {
 	grid-column: 3 / 5;
 	display: flex;
@@ -4871,8 +4888,8 @@ input[type="checkbox"] {
 }
 
 /* The measured arrival under the last measurable stop (2026-09-17, Entwurf
-   2a): one instruction in ink, one sentence in caption, the figures behind
-   them one disclosure down. No well, no bar, no tiles. */
+	2a): one instruction in ink, one sentence in caption, the figures behind
+	them one disclosure down. No well, no bar, no tiles. */
 .arrival-profile {
 	grid-column: 1 / -1;
 	display: flex;
@@ -4963,9 +4980,9 @@ input[type="checkbox"] {
 }
 
 /* The timeline at large text, after its base rules so these win. Below 15
-   text-ems the platform moves under its stop; below 12.5 ems the rail goes
-   and the timeline becomes one column, time over stop - beside a 32 px
-   "München-Pasing" a rail and a clock left too little room for the name. */
+	text-ems the platform moves under its stop; below 12.5 ems the rail goes
+	and the timeline becomes one column, time over stop - beside a 32 px
+	"München-Pasing" a rail and a clock left too little room for the name. */
 @container (max-width: 15em) {
 	.itinerary-platform {
 		grid-column: 3;
@@ -5134,8 +5151,8 @@ input[type="checkbox"] {
 }
 
 /* The day combinations of a round trip. A list, not a 28-by-28 matrix: one row
-   per departure day is the same information without 784 cells of it, and it
-   stays readable on a phone at one column. */
+	per departure day is the same information without 784 cells of it, and it
+	stays readable on a phone at one column. */
 .trip-pairs > h3 {
 	margin: 0 0 var(--space-1);
 	font-size: var(--text-base);
@@ -5212,7 +5229,7 @@ input[type="checkbox"] {
 	min-width: 0;
 }
 /* The line under "Diesen Tag beobachten" belongs to that action (7a,
-   2026-09-18), so it closes most of the column gap above it. */
+	2026-09-18), so it closes most of the column gap above it. */
 .fixed-day-empty-watch {
 	margin: calc(var(--space-2) * -1) 0 0;
 }
@@ -5224,8 +5241,8 @@ input[type="checkbox"] {
 }
 
 /* A row of numbered steps rather than a progress bar: the traveller needs to
-   know which question is on screen AND be able to go back to the previous
-   answer, which a bar cannot offer. */
+	know which question is on screen AND be able to go back to the previous
+	answer, which a bar cannot offer. */
 .trip-steps {
 	display: flex;
 	list-style: none;
@@ -5239,8 +5256,8 @@ input[type="checkbox"] {
 }
 
 /* Wraps when the visible labels cannot share a row. Flexible searches carry
-   four items; fixed dates carry three. The min-width is in text units because
-   the text scale, not the viewport alone, decides whether "Buchen" fits. */
+	four items; fixed dates carry three. The min-width is in text units because
+	the text scale, not the viewport alone, decides whether "Buchen" fits. */
 .trip-steps {
 	flex-wrap: wrap;
 }
@@ -5278,10 +5295,10 @@ input[type="checkbox"] {
 }
 
 /* A step not yet reached stays readable: the reader should be able to see how
-   many questions are left before answering the first.
-   NOT `opacity`, which multiplied against --ink-muted lands around 2:1 on the
-   dark surface - the label was there and unreadable. The absence of the brand
-   fill already says "not yet"; the text keeps its own contrast. */
+	many questions are left before answering the first.
+	NOT `opacity`, which multiplied against --ink-muted lands around 2:1 on the
+	dark surface - the label was there and unreadable. The absence of the brand
+	fill already says "not yet"; the text keeps its own contrast. */
 .trip-steps button:disabled {
 	opacity: 1;
 	cursor: default;
@@ -5311,7 +5328,7 @@ input[type="checkbox"] {
 }
 
 /* The rail sits above the search card, outside the flow card, so the gap to
-   whatever follows is its own rather than a parent's. */
+	whatever follows is its own rather than a parent's. */
 .trip-steps {
 	margin-bottom: var(--space-3);
 }
@@ -5327,8 +5344,8 @@ input[type="checkbox"] {
 }
 
 /* The Zug step's head (2026-09 audit, 1b): direction and route once as a
-   caption, the day as the heading beside the way back to the calendar or date
-   field, then the count and class. */
+	caption, the day as the heading beside the way back to the calendar or date
+	field, then the count and class. */
 .flow-day-head {
 	display: flex;
 	flex-wrap: wrap;
@@ -5349,7 +5366,7 @@ input[type="checkbox"] {
 }
 
 /* Filter access on the Zug step: one button, then the active filters said out
-   loud as chips - a count alone would make the hidden narrowing invisible. */
+	loud as chips - a count alone would make the hidden narrowing invisible. */
 .flow-filters {
 	display: flex;
 	flex-direction: column;
@@ -5383,7 +5400,7 @@ input[type="checkbox"] {
 }
 
 /* The day the step settled on, restated under the calendar - the grid marks it,
-   but the mark is 40px wide and the date is what the next step reasons about. */
+	but the mark is 40px wide and the date is what the next step reasons about. */
 .leg-chosen {
 	display: flex;
 	flex-wrap: wrap;
@@ -5399,10 +5416,10 @@ input[type="checkbox"] {
 
 /* The step navigation sticks to the bottom of the viewport.
 
-   A leg step is a calendar, a time-of-day strip and up to twelve expandable
-   connections in one card, so "Weiter" ended up several screens below the
-   decision it follows. Sticky, it is always one tap from whatever the traveller
-   is reading. */
+	A leg step is a calendar, a time-of-day strip and up to twelve expandable
+	connections in one card, so "Weiter" ended up several screens below the
+	decision it follows. Sticky, it is always one tap from whatever the traveller
+	is reading. */
 .trip-nav {
 	position: sticky;
 	/* Above the fixed tab bar - its buttons are 64px plus the home indicator;
@@ -5432,11 +5449,11 @@ input[type="checkbox"] {
 /* ---------- the summary, where a trip is booked ---------- */
 
 /* Legs, checks, what comes after, then the total with its one primary as the
-   sticky foot (2026-09 design, 2b). One column on a phone, in that reading
-   order; from 64 rem the booking column stands left and the checks column
-   right, each flowing on its own, so the primary never hangs under the
-   checks. The two wrappers only exist for the wide grid - on a phone they
-   dissolve and their children order themselves. */
+	sticky foot (2026-09 design, 2b). One column on a phone, in that reading
+	order; from 64 rem the booking column stands left and the checks column
+	right, each flowing on its own, so the primary never hangs under the
+	checks. The two wrappers only exist for the wide grid - on a phone they
+	dissolve and their children order themselves. */
 .trip-summary {
 	display: flex;
 	flex-direction: column;
@@ -5456,8 +5473,8 @@ input[type="checkbox"] {
 	order: 3;
 }
 /* Back from a provider (2b, 2026-09-18): the follow-ups stand directly under
-   the journeys, above the checks. Equal orders fall back to DOM order, so
-   the journeys stay first. */
+	the journeys, above the checks. Equal orders fall back to DOM order, so
+	the journeys stay first. */
 .trip-next-actions.is-returned {
 	order: 1;
 }
@@ -5467,8 +5484,8 @@ input[type="checkbox"] {
 	color: var(--ink);
 }
 /* The other day pairs of a round trip, after the follow-ups and before the
-   foot (Pixel review, 2026-09-08): a disclosure line, not a card, and above
-   the sticky bar rather than under it. */
+	foot (Pixel review, 2026-09-08): a disclosure line, not a card, and above
+	the sticky bar rather than under it. */
 .trip-pairs-slot {
 	order: 4;
 	display: flex;
@@ -5479,8 +5496,8 @@ input[type="checkbox"] {
 	margin: 0;
 }
 /* Name on the first line with the "+", the caption under it (Buchen S7): on
-   a phone the three do not share one line, and the "+" must not be what
-   wraps. From 64 rem the summary keeps its one-line shape (D2). */
+	a phone the three do not share one line, and the "+" must not be what
+	wraps. From 64 rem the summary keeps its one-line shape (D2). */
 .trip-pairs-slot > .disclosure > summary {
 	border-bottom: 1px solid var(--line);
 }
@@ -5516,7 +5533,7 @@ input[type="checkbox"] {
 }
 
 /* One leg as a card: the direction and day as a chip, Aendern beside it, the
-   shared row under both - without the row's own frame, the card is the frame. */
+	shared row under both - without the row's own frame, the card is the frame. */
 .summary-leg {
 	display: flex;
 	flex-direction: column;
@@ -5563,8 +5580,8 @@ input[type="checkbox"] {
 }
 
 /* One card of checks for the whole trip (2026-09 design, 2b): a row per
-   check and leg, the verdict at its right, the panel behind the row. The
-   card hides while no leg has a row (`hidden` from the summary). */
+	check and leg, the verdict at its right, the panel behind the row. The
+	card hides while no leg has a row (`hidden` from the summary). */
 .trip-checks {
 	display: flex;
 	flex-direction: column;
@@ -5582,7 +5599,7 @@ input[type="checkbox"] {
 	color: var(--ink);
 }
 /* Title and "2 von 4 geprüft" share a baseline; at 320 px / 200 % text the
-   count wraps under the title instead of squeezing it (1a, 2026-09-18). */
+	count wraps under the title instead of squeezing it (1a, 2026-09-18). */
 .trip-checks-head {
 	display: flex;
 	flex-wrap: wrap;
@@ -5603,7 +5620,7 @@ input[type="checkbox"] {
 	border-top: 1px solid var(--line);
 }
 /* The seat handoff's two real steps (22a, 2026-09-18): ink fills the step
-   that is done or running, the outstanding one stays on the line colour. */
+	that is done or running, the outstanding one stays on the line colour. */
 .check-steps {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5685,7 +5702,7 @@ input[type="checkbox"] {
 	overflow-wrap: anywhere;
 }
 /* The verdict keeps to the right and yields to the label: a long answer
-   wraps under it rather than squeezing it out at 320 px and 200 % text. */
+	wraps under it rather than squeezing it out at 320 px and 200 % text. */
 .check-verdict {
 	display: inline-flex;
 	flex: 0 1 auto;
@@ -5714,8 +5731,8 @@ input[type="checkbox"] {
 	white-space: nowrap;
 }
 /* A saving the footer price does not contain - a split, a seat, another
-   operator - keeps its amount in ink. Green stays with the one saving that
-   explains the price below (4b, 2026-09-18; the Cheapest Rule). */
+	operator - keeps its amount in ink. Green stays with the one saving that
+	explains the price below (4b, 2026-09-18; the Cheapest Rule). */
 .check-saving.is-plain {
 	padding: 1px 7px;
 	border: 1px solid var(--line);
@@ -5736,7 +5753,7 @@ input[type="checkbox"] {
 	min-height: 32px;
 }
 /* The one check that costs requests only on a tap: its chip stands under the
-   row it answers, with room before the next line. */
+	row it answers, with room before the next line. */
 .check-line > .check-action {
 	margin: 0 0 var(--space-2);
 }
@@ -5789,7 +5806,7 @@ input[type="checkbox"] {
 }
 
 /* A provider handoff is secondary to the final booking action, but it is not
-   an unfinished/add affordance: keep the quiet outline solid and explicit. */
+	an unfinished/add affordance: keep the quiet outline solid and explicit. */
 .seat-reservation-saving > .sparcheck-provider-action {
 	border-style: solid;
 }
@@ -5898,14 +5915,14 @@ input[type="checkbox"] {
 }
 
 /* The total, its one primary and the truth line, as the step's fixed foot
-   (2026-09 design, 2b): sticky above the tab bar exactly like `.trip-nav`,
-   the Weiter bar of the Zug step, so the decision is one tap away however
-   far the legs, checks and follow-ups scroll. It stays inside the card, so
-   from 64 rem it keeps to the booking column; on a phone the card's side
-   padding is bled so the bar spans the card like a foot. It stays slim
-   (Pixel review, 2026-09-08): the total, the primary and one truth line,
-   with the tightest spacing of the step, because it covers whatever the
-   traveller is reading beneath it. */
+	(2026-09 design, 2b): sticky above the tab bar exactly like `.trip-nav`,
+	the Weiter bar of the Zug step, so the decision is one tap away however
+	far the legs, checks and follow-ups scroll. It stays inside the card, so
+	from 64 rem it keeps to the booking column; on a phone the card's side
+	padding is bled so the bar spans the card like a foot. It stays slim
+	(Pixel review, 2026-09-08): the total, the primary and one truth line,
+	with the tightest spacing of the step, because it covers whatever the
+	traveller is reading beneath it. */
 .trip-pay {
 	position: sticky;
 	bottom: calc(64px + env(safe-area-inset-bottom));
@@ -5990,9 +6007,9 @@ input[type="checkbox"] {
 }
 
 /* What comes after the booking (2026-09 design, 2b): one card, a switch row
-   per follow-up with a single line under its label; the fare question and the
-   limit editor open under their rows. Hairlines between rows, none under the
-   title, none before the fare question that belongs to the row above it. */
+	per follow-up with a single line under its label; the fare question and the
+	limit editor open under their rows. Hairlines between rows, none under the
+	title, none before the fare question that belongs to the row above it. */
 .trip-next-actions {
 	display: flex;
 	flex-direction: column;
@@ -6039,7 +6056,7 @@ input[type="checkbox"] {
 	padding-bottom: var(--space-2);
 }
 /* Says once what unticking does; a switch is not read as a withdrawal by
-   everyone (Entwurf E2, 2026-09-07). */
+	everyone (Entwurf E2, 2026-09-07). */
 .trip-next-note {
 	margin: 0;
 	padding: 6px 0 8px;
@@ -6052,7 +6069,7 @@ input[type="checkbox"] {
 }
 
 /* The bridge into Preise (2026-08 design, P8): one row per chosen day, the
-   limit and the current low as its caption, one tap to watch. */
+	limit and the current low as its caption, one tap to watch. */
 .watch-days {
 	flex-direction: column;
 	align-items: stretch;
@@ -6114,7 +6131,7 @@ input[type="checkbox"] {
 	margin: 0;
 }
 /* "Oder nur Hinfahrt · Rückfahrt" and the seat panel's DB alternative - links
-   in a caption line, each still a 44 px target. */
+	in a caption line, each still a 44 px target. */
 .trip-summary-note a,
 .seat-reservation-saving a {
 	display: inline-flex;
@@ -6197,8 +6214,8 @@ input[type="checkbox"] {
 /* ---------- watches ---------- */
 
 /* A price-alert card (2026-08 design, P2-P5, P7, PD1). Everything on it is
-   derived from what the background run actually found, so the hierarchy is:
-   what is watched, what it costs now, what it did, the days, then the tools. */
+	derived from what the background run actually found, so the hierarchy is:
+	what is watched, what it costs now, what it did, the days, then the tools. */
 
 .watch.is-paused {
 	opacity: 0.85;
@@ -6230,7 +6247,7 @@ input[type="checkbox"] {
 }
 
 /* Every alert is one scan-friendly row until opened: route and price on the
-   first line, days and movement on the second (P2). */
+	first line, days and movement on the second (P2). */
 .watch-row,
 .watch-pick {
 	border: 1px solid var(--line);
@@ -6289,7 +6306,7 @@ input[type="checkbox"] {
 	min-width: 0;
 }
 /* Only beside an action or a chip does the copy claim the row; inside the
-   wide layout's selector it stacks, where a basis would become height. */
+	wide layout's selector it stacks, where a basis would become height. */
 .watch-row-line > .watch-row-copy {
 	flex: 1 1 12rem;
 }
@@ -6332,7 +6349,7 @@ input[type="checkbox"] {
 }
 
 /* Active, paused or over. A card that has quietly stopped working looks exactly
-   like one that has nothing to report, and only this tells them apart. */
+	like one that has nothing to report, and only this tells them apart. */
 .watch-state {
 	flex: none;
 	margin-left: auto;
@@ -6389,8 +6406,8 @@ input[type="checkbox"] {
 }
 
 /* The filters the alert runs under, as chips: these are the constraints the
-   background run works under, and a watch whose silence is explained by one of
-   them has to be able to say so. */
+	background run works under, and a watch whose silence is explained by one of
+	them has to be able to say so. */
 .watch-filters {
 	list-style: none;
 	display: flex;
@@ -6419,7 +6436,7 @@ input[type="checkbox"] {
 }
 
 /* The price block and the limit line (P3): the price is the biggest figure on
-   the card, the limit one quiet line whose input appears only while editing. */
+	the card, the limit one quiet line whose input appears only while editing. */
 .watch-facts {
 	display: flex;
 	flex-direction: column;
@@ -6575,7 +6592,7 @@ input[type="checkbox"] {
 }
 
 /* Maintenance as one row of tools at the foot (P3): the hand-off keeps its
-   words, the three others are icons with their names on a wide screen. */
+	words, the three others are icons with their names on a wide screen. */
 .watch-tools {
 	display: flex;
 	flex-wrap: wrap;
@@ -6585,9 +6602,9 @@ input[type="checkbox"] {
 	border-top: 1px solid var(--line);
 }
 /* The manage actions as one row of icon tools under the head (P3, 2026-09
-   audit): pause, duplicate, rename, filters, the weekday rule, and delete at
-   the far end. Icon-only in every layout; the aria-label is the name. On a
-   320 px phone the six wrap to a second row rather than leaving the card. */
+	audit): pause, duplicate, rename, filters, the weekday rule, and delete at
+	the far end. Icon-only in every layout; the aria-label is the name. On a
+	320 px phone the six wrap to a second row rather than leaving the card. */
 .watch-head-tools {
 	display: flex;
 	flex-wrap: wrap;
@@ -6664,8 +6681,8 @@ input[type="checkbox"] {
 	margin: 0;
 }
 /* Seven chips in one row (P5). Below 20 text-ems - a 320 px phone, or a
-   390 px phone at large text - they wrap and share the row evenly rather than
-   clipping "Mo" inside a column too narrow for it. */
+	390 px phone at large text - they wrap and share the row evenly rather than
+	clipping "Mo" inside a column too narrow for it. */
 .watch-weekdays {
 	display: flex;
 	flex-wrap: wrap;
@@ -6678,8 +6695,8 @@ input[type="checkbox"] {
 	padding: 0 var(--space-1);
 }
 /* From 20 ems the seven fit as one equal-width row: 7 x 44 px plus six 2 px
-   gaps is 320 px, so "So" stops sitting alone on a second line on a 390 px
-   phone while every chip keeps the 44 px floor. */
+	gaps is 320 px, so "So" stops sitting alone on a second line on a 390 px
+	phone while every chip keeps the 44 px floor. */
 @container (min-width: 20em) {
 	.watch-weekdays {
 		display: grid;
@@ -6776,8 +6793,8 @@ input[type="checkbox"] {
 }
 
 /* The wide layout (PD1, from 60 rem): the list selects on the left, the card
-   fills the right; price and limit become two equal tiles, the tools name
-   themselves. */
+	fills the right; price and limit become two equal tiles, the tools name
+	themselves. */
 .watch-pick {
 	display: flex;
 	flex-direction: column;
@@ -6871,8 +6888,8 @@ input[type="checkbox"] {
 }
 
 /* One row per travel day, mirroring the day view's connection list: when, how
-   long, how many changes, which trains, how full, what it costs. On a phone
-   the actions take a row of their own, so the day keeps its width. */
+	long, how many changes, which trains, how full, what it costs. On a phone
+	the actions take a row of their own, so the day keeps its width. */
 .wr-row {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
@@ -6934,7 +6951,7 @@ input[type="checkbox"] {
 }
 
 /* The one row that is objectively the answer, labelled the way idealo labels
-   its cheapest total - an outline, not a fill, so it marks without shouting. */
+	its cheapest total - an outline, not a fill, so it marks without shouting. */
 .wr-badge {
 	grid-column: 1 / -1;
 	align-self: center;
@@ -6951,7 +6968,7 @@ input[type="checkbox"] {
 	background: var(--cheapest-wash);
 }
 /* Where a tapped alert landed. Outlined rather than tinted, so it reads as
-   "this one" over the cheapest row's own wash. */
+	"this one" over the cheapest row's own wash. */
 .wr-row.is-marked {
 	outline: 2px solid var(--brand);
 	outline-offset: -2px;
@@ -7030,8 +7047,8 @@ input[type="checkbox"] {
 }
 
 /* A wide card has the room for a real table row; the phone keeps the card,
-   with the booking link as its own bottom edge. The wide layout's pane (PD1)
-   is a phone's width again, so it keeps the card row too. */
+	with the booking link as its own bottom edge. The wide layout's pane (PD1)
+	is a phone's width again, so it keeps the card row too. */
 @media (min-width: 40rem) {
 	.watch-list-shell:not(.is-wide) .wr-row {
 		grid-template-columns: 9rem minmax(0, 1fr) auto auto;
@@ -7081,7 +7098,7 @@ input[type="checkbox"] {
 	gap: var(--space-1);
 }
 /* One user unit is one CSS pixel (the component measures itself), so the
-   labels are exactly this size and follow the text-size setting. */
+	labels are exactly this size and follow the text-size setting. */
 .ph-chart {
 	width: 100%;
 	height: auto;
@@ -7102,7 +7119,7 @@ input[type="checkbox"] {
 }
 
 /* A step, never a smoothed curve: the data is "this fare was on sale from A
-   until B", and an interpolated line draws prices DB never offered. */
+	until B", and an interpolated line draws prices DB never offered. */
 .ph-line {
 	fill: none;
 	stroke: var(--fare);
@@ -7245,7 +7262,7 @@ input[type="checkbox"] {
 	border-top: 1px solid var(--line);
 }
 /* At 320 px and 200 % text a word cue ("Loeschen ...") drops under the copy
-   instead of squeezing the label into a column. */
+	instead of squeezing the label into a column. */
 .settings-card > .disclosure-row {
 	flex-wrap: wrap;
 }
@@ -7403,7 +7420,7 @@ input[type="checkbox"] {
 	font-weight: 700;
 }
 /* One role of providers behind one row (10a, 2026-09-18): the row carries the
-   state, the switches open in place. 48 px target like every settings row. */
+	state, the switches open in place. 48 px target like every settings row. */
 .provider-group > summary {
 	display: flex;
 	align-items: center;
@@ -7457,7 +7474,7 @@ input[type="checkbox"] {
 	margin: 0;
 }
 /* "Hintergrundpruefung testen" at 200 % text is wider than a 320 px card:
-   the word may break rather than run past the control. */
+	the word may break rather than run past the control. */
 .settings-panel .book.is-quiet {
 	width: 100%;
 	min-width: 0;
@@ -7578,8 +7595,8 @@ input[type="checkbox"] {
 /* ---------- product empty states ---------- */
 
 /* First use is a product explanation, not an absence. The primary column says
-   why the tab matters and how it fills; the supporting column previews the
-   exact price or journey facts that will replace it. */
+	why the tab matters and how it fills; the supporting column previews the
+	exact price or journey facts that will replace it. */
 .product-empty {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -7827,7 +7844,7 @@ input[type="checkbox"] {
 /* ---------- when ---------- */
 
 /* Everything about "wann" in one block, so a round trip's four dates cannot end
-   up in three different parts of the screen the way they did. */
+	up in three different parts of the screen the way they did. */
 .when {
 	display: flex;
 	flex-direction: column;
@@ -7836,14 +7853,14 @@ input[type="checkbox"] {
 }
 
 /* The date mode is the one wippe here; the return is added beside the
-   Hinfahrt card, never as a second competing choice (2026-09 design, 8b). */
+	Hinfahrt card, never as a second competing choice (2026-09 design, 8b). */
 .when-mode button {
 	min-height: 48px;
 }
 
 /* The return as its own box: the card inside gives up its border, and the
-   "x" sits in the corner, on top of the legend line, so the two cards keep
-   one height whether or not there is a return (Pixel review, 2026-09-08). */
+	"x" sits in the corner, on top of the legend line, so the two cards keep
+	one height whether or not there is a return (Pixel review, 2026-09-08). */
 .when-leg {
 	position: relative;
 	display: flex;
@@ -7892,7 +7909,7 @@ input[type="checkbox"] {
 }
 
 /* One stable control per direction. Fixed days and ranges both open the
-   app-owned calendar, so OEM WebViews cannot replace the tap target. */
+	app-owned calendar, so OEM WebViews cannot replace the tap target. */
 .when-legs {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
@@ -7900,10 +7917,10 @@ input[type="checkbox"] {
 	min-width: 0;
 }
 /* Stacked at 320 px and 200 % text, the two date cards still share one
-   height: a return range that crosses a month ("25. Sep.–1. Okt.") wraps
-   beside its "x" while the Hinfahrt range does not, and the two boxes drifted
-   43 px apart (layout guard, 2026-09-17). Only with a return leg - the dashed
-   "+ Rueckfahrt" keeps its own 48 px. */
+	height: a return range that crosses a month ("25. Sep.–1. Okt.") wraps
+	beside its "x" while the Hinfahrt range does not, and the two boxes drifted
+	43 px apart (layout guard, 2026-09-17). Only with a return leg - the dashed
+	"+ Rueckfahrt" keeps its own 48 px. */
 .when-legs:has(.when-leg) {
 	grid-auto-rows: 1fr;
 }
@@ -7930,8 +7947,8 @@ input[type="checkbox"] {
 }
 
 /* A calendar, not an editor sheet: first tap starts the range, second tap ends
-   it and closes. Seven columns use the full phone width so each day keeps a
-   real touch target even at 320px. */
+	it and closes. Seven columns use the full phone width so each day keeps a
+	real touch target even at 320px. */
 .range-calendar {
 	width: min(
 		calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)),
@@ -8110,7 +8127,7 @@ input[type="checkbox"] {
 }
 
 /* The named days and their fares, beside the one action they offer. One row per
-   direction, so a round trip's offer says which day is which. */
+	direction, so a round trip's offer says which day is which. */
 .watch-cta-days {
 	list-style: none;
 	margin: 0;
@@ -8222,7 +8239,7 @@ input[type="checkbox"] {
 	word-break: normal;
 }
 /* A quiet action such as Zuruecksetzen sits beside the close control, not
-   centred between title and close. */
+	centred between title and close. */
 .sheet-head > .link-button {
 	flex: none;
 	margin-left: auto;
@@ -8238,8 +8255,8 @@ input[type="checkbox"] {
 	border-radius: var(--radius-md);
 }
 /* "Fertig" with a check where every change already applied (Profil sheets,
-   tester report 2026-09-07): the same sunken well as the X, wide enough for
-   the word, still a 44 px target. */
+	tester report 2026-09-07): the same sunken well as the X, wide enough for
+	the word, still a 44 px target. */
 .sheet-head .sheet-done {
 	flex: none;
 	display: inline-flex;
@@ -8270,8 +8287,8 @@ input[type="checkbox"] {
 	padding: var(--space-4);
 }
 /* Keep the final control of a footer-less sheet above Android's gesture and
-   navigation exclusion zone. A safe-area value alone is not enough on every
-   WebView. Sheets with a pinned footer already reserve this space there. */
+	navigation exclusion zone. A safe-area value alone is not enough on every
+	WebView. Sheets with a pinned footer already reserve this space there. */
 .sheet-shell:not(.has-footer) > .sheet-body {
 	padding-bottom:
 		max(var(--space-8), calc(env(safe-area-inset-bottom) + var(--space-4)));
@@ -8518,8 +8535,8 @@ input[type="checkbox"] {
 /* ---------- guide sheet ---------- */
 
 /* Full-bleed rather than a card: this is a document, and every millimetre of a
-   phone viewport it does not use is a line of text the reader has to scroll
-   for. */
+	phone viewport it does not use is a line of text the reader has to scroll
+	for. */
 .guide-sheet {
 	position: fixed;
 	inset: 0;
@@ -8578,12 +8595,12 @@ input[type="checkbox"] {
 /* ---------- onboarding ---------- */
 
 /* The first run owns the screen.
-   It used to be a bottom sheet over a dimmed app: a bright-edged card clinging
-   to the bottom of a screen it could not fill, cut off by the nav bar, and
-   showing the traveller a blurred version of a search they cannot yet use. A
-   first run has nothing to return to behind it, so there is nothing to dim. */
+	It used to be a bottom sheet over a dimmed app: a bright-edged card clinging
+	to the bottom of a screen it could not fill, cut off by the nav bar, and
+	showing the traveller a blurred version of a search they cannot yet use. A
+	first run has nothing to return to behind it, so there is nothing to dim. */
 /* The tour is a bottom sheet: the app stays visible behind the dim, and the
-   panel rises from the bottom edge with the sheet's rounded top corners. */
+	panel rises from the bottom edge with the sheet's rounded top corners. */
 .onboarding {
 	position: fixed;
 	inset: 0;
@@ -8595,8 +8612,8 @@ input[type="checkbox"] {
 }
 
 /* On a tablet a full-width sheet is a banner; there the panel is a centred
-   dialog over the app, which is what a dialog is for. Gated on BOTH dimensions
-   so a landscape phone - wide and short - keeps the sheet. */
+	dialog over the app, which is what a dialog is for. Gated on BOTH dimensions
+	so a landscape phone - wide and short - keeps the sheet. */
 @media (min-width: 45rem) and (min-height: 45rem) {
 	.onboarding {
 		align-items: center;
@@ -8636,8 +8653,8 @@ input[type="checkbox"] {
 }
 
 /* The panel takes focus on every step so the new heading is announced; without
-   this it also draws a focus ring around the whole sheet, which reads as an
-   error state rather than as a step change. */
+	this it also draws a focus ring around the whole sheet, which reads as an
+	error state rather than as a step change. */
 .onboarding-panel:focus {
 	outline: none;
 }
@@ -8646,7 +8663,7 @@ input[type="checkbox"] {
 }
 
 /* Takes the room a full screen frees up, and holds a fixed minimum so the copy
-   below does not jump between steps as the artwork changes shape. */
+	below does not jump between steps as the artwork changes shape. */
 /* Every panel uses the same vertical track: top action, illustration, title,
 	 body, then the footer. Optional setup state only extends that track. */
 .onboarding-art {
@@ -8705,8 +8722,8 @@ input[type="checkbox"] {
 }
 
 /* Named, not taught. Two columns so six entries read as one glance rather than
-   as a scroll, and a plain list rather than the icon-heading-text cards the
-   craft floor calls the lazy container. */
+	as a scroll, and a plain list rather than the icon-heading-text cards the
+	craft floor calls the lazy container. */
 .onb-more {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -8730,9 +8747,9 @@ input[type="checkbox"] {
 }
 
 /* Notification permission and background execution are two independent OS
-   gates. Keep them in one compact diagnostic instead of sending the traveller
-   through two unrelated paragraphs. The state sits on its own line so the
-   longest Android label still fits at 200% text on a 320px screen. */
+	gates. Keep them in one compact diagnostic instead of sending the traveller
+	through two unrelated paragraphs. The state sits on its own line so the
+	longest Android label still fits at 200% text on a 320px screen. */
 .background-setup {
 	display: flex;
 	flex-direction: column;
@@ -8802,7 +8819,7 @@ input[type="checkbox"] {
 }
 
 /* In the Profil cards (PR3) the power-save line and the guidance are captions;
-   only their emphasis is theirs. */
+	only their emphasis is theirs. */
 .background-setup-power {
 	color: var(--danger);
 	font-weight: 600;
@@ -8884,8 +8901,8 @@ input[type="checkbox"] {
 }
 
 /* One row: progress on the left, the action on the right - the sheet's own
-   footer grammar. The action may wrap under the dots when a long label meets
-   200 % text; it stays compact rather than stretching into a banner. */
+	footer grammar. The action may wrap under the dots when a long label meets
+	200 % text; it stays compact rather than stretching into a banner. */
 .onboarding-foot {
 	display: flex;
 	flex-wrap: wrap;
@@ -8916,7 +8933,7 @@ input[type="checkbox"] {
 }
 
 /* The current step is a stadium rather than a bigger dot: at 7px a size change
-   is invisible, and a width change reads even in a monochrome rendering. */
+	is invisible, and a width change reads even in a monochrome rendering. */
 .onboarding-dots > span.is-current {
 	width: 20px;
 	border-radius: 4px;
@@ -8933,9 +8950,9 @@ input[type="checkbox"] {
 /* --- the four panels' artwork, built from the tokens the real screens use --- */
 
 /* The same tier washes the real grid paints, on two weeks of bare numbers. The
-   cheapest day keeps the real grid's own highlight - wash plus green figure -
-   rather than the mock-up's solid fill, whose white numeral fails contrast on
-   the dark theme's light green. */
+	cheapest day keeps the real grid's own highlight - wash plus green figure -
+	rather than the mock-up's solid fill, whose white numeral fails contrast on
+	the dark theme's light green. */
 .onb-grid {
 	display: grid;
 	grid-template-columns: repeat(7, 1fr);
@@ -9023,8 +9040,8 @@ input[type="checkbox"] {
 }
 
 /* Two fares and their sum, in the shape the real trip panel uses - so the
-   screen the traveller reaches later is one they have already seen: legs on
-   the left, the total standing right of its own divider. */
+	screen the traveller reaches later is one they have already seen: legs on
+	the left, the total standing right of its own divider. */
 .onb-trip {
 	display: flex;
 	align-items: center;
@@ -9234,9 +9251,9 @@ input[type="checkbox"] {
 /* ---------- footer ---------- */
 
 /* No 62ch measure here. It exists so paragraphs stay readable, and this is not
-   a paragraph - it is one legally required line, and capping it at 62ch broke it
-   after "ohne" and stranded "Gewaehr" underneath. `balance` keeps the two halves
-   even on the narrow screens where it still has to wrap. */
+	a paragraph - it is one legally required line, and capping it at 62ch broke it
+	after "ohne" and stranded "Gewaehr" underneath. `balance` keeps the two halves
+	even on the narrow screens where it still has to wrap. */
 .footer {
 	margin-top: auto;
 	display: flex;
@@ -9260,20 +9277,20 @@ input[type="checkbox"] {
 
 
 /* Grid-cell context marks: how full the cheapest train of that day is expected
-   to be, and whether DB reports a major disruption for it. Both ride in the
-   response the price already came from, so they cost no request.
+	to be, and whether DB reports a major disruption for it. Both ride in the
+	response the price already came from, so they cost no request.
 
-   Only the exceptions are drawn - high occupancy and a HOCH notice. A mark on
-   every cell of a seven-column grid is texture rather than information, and the
-   traveller hunting an EMPTY train is served by the occupancy filter instead.
+	Only the exceptions are drawn - high occupancy and a HOCH notice. A mark on
+	every cell of a seven-column grid is texture rather than information, and the
+	traveller hunting an EMPTY train is served by the occupancy filter instead.
 
-   The bars reuse `.load` so the grid and the day view speak one scale. Amber
-   carries the flag because it is this product's attention colour and the
-   departure-board reference; red is excluded outright by the brand rule. Both
-   marks are repeated in the cell's aria-label, so neither depends on colour. */
+	The bars reuse `.load` so the grid and the day view speak one scale. Amber
+	carries the flag because it is this product's attention colour and the
+	departure-board reference; red is excluded outright by the brand rule. Both
+	marks are repeated in the cell's aria-label, so neither depends on colour. */
 /* Occupancy, as three rising bars. The COUNT carries the meaning, so it still
-   reads in monochrome - and the full bar stays neutral ink rather than red,
-   which the brand rule excludes from anything but errors. */
+	reads in monochrome - and the full bar stays neutral ink rather than red,
+	which the brand rule excludes from anything but errors. */
 .load {
 	display: inline-flex;
 	align-items: flex-end;
@@ -9420,7 +9437,7 @@ input[type="checkbox"] {
 }
 
 /* A tablet has room for the four journey facts in one scan line. Phones stack
-   both overview types alike so the same labels still fit at 200 % text. */
+	both overview types alike so the same labels still fit at 200 % text. */
 @media (min-width: 50rem) {
 	.overview-grid {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -9441,6 +9458,14 @@ input[type="checkbox"] {
 }
 .claim > p {
 	margin: 0;
+}
+/* Separate tickets (Deutschlandticket feeder, paid long-distance train): no
+   amount the app can name, so no green. */
+.claim.is-separate {
+	background: var(--surface-sunken);
+}
+.claim.is-separate .claim-details > summary {
+	border-top-color: var(--line);
 }
 .claim-head {
 	display: flex;
@@ -9515,7 +9540,7 @@ input[type="checkbox"] {
 }
 
 /* Share and hand-off side by side at 390 px (F7); one under the other at
-   320 px and 200 % text. */
+	320 px and 200 % text. */
 .claim-actions {
 	display: flex;
 	flex-wrap: wrap;
@@ -9537,7 +9562,7 @@ input[type="checkbox"] {
 }
 
 /* The fact list under "Reisedaten für den Antrag": exactly what
-   shareClaimFacts sends, one row per fact, the share action beneath. */
+	shareClaimFacts sends, one row per fact, the share action beneath. */
 .claim-facts {
 	display: flex;
 	flex-direction: column;
@@ -9701,8 +9726,8 @@ input[type="checkbox"] {
 }
 
 /* The compensation card (F7, 2026-08 design): the one green surface, amount
-   beside the title, the rule and the two actions; the collected facts one
-   disclosure down. Green stays reserved for money the traveller may get. */
+	beside the title, the rule and the two actions; the collected facts one
+	disclosure down. Green stays reserved for money the traveller may get. */
 .claim-details > summary {
 	border-top: 1px solid color-mix(in srgb, var(--cheapest) 35%, transparent);
 }
@@ -9720,7 +9745,7 @@ input[type="checkbox"] {
 }
 
 /* Fahrten (F2): the balance on top, the next journey as a card with two
-   actions, earlier journeys as one-line rows that open into the full record. */
+	actions, earlier journeys as one-line rows that open into the full record. */
 .journey-overview {
 	display: flex;
 	flex-direction: column;
@@ -9759,8 +9784,8 @@ input[type="checkbox"] {
 	background: var(--surface);
 }
 /* Today's running journey is the card the tab was opened for: the accent
-   border and the dot are the only place the accent may mark a state, because
-   "unterwegs" is brand-neutral - neither a price nor a success. */
+	border and the dot are the only place the accent may mark a state, because
+	"unterwegs" is brand-neutral - neither a price nor a success. */
 .journey-card.is-live {
 	border-color: var(--accent);
 }
@@ -9768,7 +9793,7 @@ input[type="checkbox"] {
 	padding: 0;
 }
 /* Expanded, the card hosts the companion inline: the `.jc` panel keeps its
-   own layout but sheds the second card chrome it carries as an overlay. */
+	own layout but sheds the second card chrome it carries as an overlay. */
 .journey-live .jc {
 	max-width: none;
 	min-width: 0;
@@ -9778,7 +9803,7 @@ input[type="checkbox"] {
 	border-radius: 0;
 }
 /* The journey card already owns the state frame. Inside it, train legs are
-   flat evidence rather than another accent-bordered card. */
+	flat evidence rather than another accent-bordered card. */
 .journey-live .jc-leg,
 .journey-live .jc-leg.is-current {
 	padding-inline: 0;
@@ -9802,8 +9827,8 @@ input[type="checkbox"] {
 	margin: 0;
 }
 /* The status as an eyebrow over the route, the way the live card wears it -
-   beside the title it dropped under a long route as a stranded chip at the
-   right edge (store review, 2026-09-08). */
+	beside the title it dropped under a long route as a stranded chip at the
+	right edge (store review, 2026-09-08). */
 .journey-card-head {
 	display: flex;
 	flex-direction: column;
@@ -9865,8 +9890,18 @@ input[type="checkbox"] {
 	min-height: auto;
 	padding: 0;
 }
+/* A change DB already plans before the travel day (2026-12 design, variant A):
+	between fare and companion promise. */
+.journey-plan-change {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+}
+.journey-plan-change > p {
+	margin: 0;
+}
 /* The ride progress strip (4b, 2026-09 design): travelled stops filled, the
-   current one ringed, the destination open. */
+	current one ringed, the destination open. */
 .jc-progress {
 	display: flex;
 	flex-direction: column;
@@ -9921,8 +9956,8 @@ input[type="checkbox"] {
 	gap: var(--space-2);
 }
 /* Three German station names at 200% text do not fit 320 px side by side, and
-   the strip is worth more than one line: let each name wrap inside its own
-   share instead of pushing the card past the viewport. */
+	the strip is worth more than one line: let each name wrap inside its own
+	share instead of pushing the card past the viewport. */
 .jc-progress-labels > * {
 	min-width: 0;
 	overflow-wrap: anywhere;
@@ -9937,7 +9972,7 @@ input[type="checkbox"] {
 	color: var(--ink);
 }
 /* Share and collapse as quiet text under the facts, in every phase (4b): the
-   live facts and the reminder own the card. */
+	live facts and the reminder own the card. */
 .jc-quiet-actions {
 	display: flex;
 	align-items: center;
@@ -9981,7 +10016,7 @@ input[type="checkbox"] {
 	margin: 0;
 }
 /* The inline edit link keeps its 44 px hit area without opening the line:
-   the negative block margin folds the extra height back into the caption. */
+	the negative block margin folds the extra height back into the caption. */
 .journey-fare-line .link-button {
 	display: inline-flex;
 	min-height: 44px;
@@ -9998,7 +10033,7 @@ input[type="checkbox"] {
 	border-top: 1px solid var(--line);
 }
 /* Two actions side by side; at 320 px and 200 % text they stack instead of
-   squeezing "Begleiten" out of its button. */
+	squeezing "Begleiten" out of its button. */
 .journey-card-actions > * {
 	flex: 1 1 8rem;
 	min-width: 0;
@@ -10045,7 +10080,7 @@ input[type="checkbox"] {
 	overflow-wrap: anywhere;
 }
 /* The outcome keeps the right edge; when the route needs the whole row at
-   large text, it drops under it rather than squeezing the chip. */
+	large text, it drops under it rather than squeezing the chip. */
 .journey-outcome {
 	flex: 0 1 auto;
 	display: flex;
@@ -10057,7 +10092,7 @@ input[type="checkbox"] {
 	text-align: right;
 }
 /* "+18 min Ankunft": the delay names what it measures; at large text the word
-   drops under the figure instead of pushing it off the edge. */
+	drops under the figure instead of pushing it off the edge. */
 .journey-outcome-delay {
 	display: inline-flex;
 	flex-wrap: wrap;
@@ -10085,14 +10120,14 @@ input[type="checkbox"] {
 	border-top: 1px solid var(--line);
 }
 /* A run of punctual journeys on one route (13a, 2026-09-18): its rows sit one
-   step in, under a rule, so the bundle reads as one entry with a record. */
+	step in, under a rule, so the bundle reads as one entry with a record. */
 .journey-run-rows {
 	margin-top: var(--space-2);
 	padding-left: var(--space-3);
 	border-top: 1px solid var(--line);
 }
 /* How the journey ended, above the two times (2a, 2026-09-18). Weight and
-   size carry it; no colour - green stays "cheapest", sage stays neutral. */
+	size carry it; no colour - green stays "cheapest", sage stays neutral. */
 .journey-ending {
 	display: flex;
 	flex-direction: column;
@@ -10132,7 +10167,7 @@ input[type="checkbox"] {
 	font-size: var(--text-xs);
 }
 /* The remaining paid-order facts (5c): one label-value row each, kept off the
-   prose line above them by a rule so the block reads as a record, not a list. */
+	prose line above them by a rule so the block reads as a record, not a list. */
 .booking-rows {
 	display: flex;
 	flex-direction: column;
@@ -10142,8 +10177,8 @@ input[type="checkbox"] {
 	border-top: 1px solid var(--line);
 }
 /* Label and value share the line while they fit; at 200% text a long German
-   label such as "Auftragsnummer" takes the whole width, so the value drops to
-   its own line rather than leaving the card. */
+	label such as "Auftragsnummer" takes the whole width, so the value drops to
+	its own line rather than leaving the card. */
 .booking-row {
 	display: flex;
 	flex-wrap: wrap;
@@ -10466,7 +10501,7 @@ input[type="checkbox"] {
 	.train-map-fact > strong { text-align: left; }
 }
 /* MapLibre's lazy stylesheet uses position:relative on its root. Keep our
-   absolute viewport stronger, or that empty root collapses to zero height. */
+	absolute viewport stronger, or that empty root collapses to zero height. */
 .train-map-canvas > .train-map-ground {
 	position: absolute;
 	inset: 0;

@@ -5,19 +5,20 @@ import { createCapgoSellerCheckoutBrowserClient } from '../../src/lib/seller-che
 
 describe('Capgo seller checkout client', () => {
 	it('opens an isolated hidden WebView and forwards only structured message detail', async () => {
-		let messageListener: ((event: {
+		type MessageListener = (event: {
 			id?: string
 			detail?: Record<string, unknown>
 			rawMessage?: string
-		}) => void) | null = null
+		}) => void
+		const captured: { message: MessageListener | null } = { message: null }
 		const handle: PluginListenerHandle = { remove: vi.fn(async () => undefined) }
 		const plugin = {
 			openWebView: vi.fn(async () => ({ id: 'mav-webview' })),
 			executeScript: vi.fn(async () => undefined),
 			show: vi.fn(async () => undefined),
 			close: vi.fn(async () => undefined),
-			addListener: vi.fn(async (eventName: string, listener: typeof messageListener) => {
-				if (eventName === 'messageFromWebview') messageListener = listener
+			addListener: vi.fn(async (eventName: string, listener: MessageListener) => {
+				if (eventName === 'messageFromWebview') captured.message = listener
 				return handle
 			}),
 		} as unknown as InAppBrowserPlugin
@@ -31,6 +32,7 @@ describe('Capgo seller checkout client', () => {
 			persistWebViewData: false,
 			openBlankTargetInWebView: true,
 		})
+		const messageListener = captured.message
 		if (!messageListener) throw new Error('message listener missing')
 		messageListener({
 			id: 'mav-webview',

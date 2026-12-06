@@ -34,9 +34,13 @@ const uniqueMin = (pool: Connection[], key: (connection: Connection) => number |
 	let tied = false
 	for (const connection of pool) {
 		const value = key(connection)
-		if (value === null) continue
+		if (value === null) {
+			continue
+		}
 		if (value < bestKey) { best = connection; bestKey = value; tied = false }
-		else if (value === bestKey) tied = true
+		else if (value === bestKey) {
+			tied = true
+		}
 	}
 	return tied ? null : best
 }
@@ -55,13 +59,19 @@ export const bestOfMarks = (
 ): Map<Connection, BestMark[]> => {
 	const marks = new Map<Connection, BestMark[]>()
 	const add = (connection: Connection | null | undefined, mark: BestMark): void => {
-		if (!connection) return
+		if (!connection) {
+			return
+		}
 		const list = marks.get(connection) ?? []
-		if (!list.includes(mark)) list.push(mark)
+		if (!list.includes(mark)) {
+			list.push(mark)
+		}
 		marks.set(connection, list)
 	}
 	// Nothing to compare with one train.
-	if (connections.length < 2) return marks
+	if (connections.length < 2) {
+		return marks
+	}
 
 	// Cheapest among COMPLETE fares - a part-route fare is not a cheaper fare, the
 	// standing rule in this codebase (recommend.ts, split-ticket.ts).
@@ -98,7 +108,9 @@ export const bestOfMarks = (
 	// The compromise is this app's own recommendation, and only when it actually
 	// swapped away from the cheapest - a null reason means it IS the cheapest,
 	// already marked, and a second badge on it would claim a choice it did not make.
-	if (recommended && recommended.reason !== null) add(recommended.connection, 'compromise')
+	if (recommended && recommended.reason !== null) {
+		add(recommended.connection, 'compromise')
+	}
 
 	return marks
 }

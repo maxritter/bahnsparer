@@ -1,22 +1,18 @@
 import { resolveProviderStation } from './operator-route.js'
+import { party, total, type RawPrice } from './operator-westbahn-pricing.js'
 import {
 	WESTBAHN_CONNECTIONS, WESTBAHN_STATIONS, type WestbahnStationRecord,
 } from './operator-westbahn-stations.js'
-import type { OperatorBlocker, OperatorProvider, OperatorRoute, OperatorTrip } from './operators.js'
-import type { FareOptions, Station, Transport } from './types.js'
+import type {
+	OperatorBlocker, OperatorBookingLink, OperatorProvider, OperatorRoute, OperatorTrip,
+} from './operators.js'
+import type { FareOptions, Station, Transport, TravellerType } from './types.js'
 
 export const WESTBAHN_ID = 'westbahn'
 
 interface WestbahnRoute extends OperatorRoute {
 	from: WestbahnStationRecord
 	to: WestbahnStationRecord
-}
-
-interface RawPrice {
-	price?: number
-	class?: string
-	tariff?: string
-	available?: boolean
 }
 
 interface RawTrip {
@@ -29,123 +25,134 @@ interface RawTrip {
 
 const isRoute = (route: OperatorRoute): route is WestbahnRoute => route.providerId === WESTBAHN_ID
 
-const party = (options: FareOptions): { adults: number, children: number } | null => {
-	let adults = 0
-	let children = 0
-	for (const traveller of options.travellers) {
-		if (traveller.type === 'ERWACHSENER') adults++
-		else if (traveller.type === 'KIND') children++
-		else return null
+const WESTBAHN_NAME = 'Westbahn'
+
+const servedRoute = (origin: Station, destination: Station): OperatorRoute | null => {
+	const from = resolveProviderStation(origin, WESTBAHN_STATIONS) as WestbahnStationRecord | null
+	const to = resolveProviderStation(destination, WESTBAHN_STATIONS) as WestbahnStationRecord | null
+	if (!from || !to || from.id === to.id) {
+		return null
 	}
-	return adults > 0 ? { adults, children } : null
+	if (!WESTBAHN_CONNECTIONS[from.id]?.includes(to.id)) {
+		return null
+	}
+	const route: WestbahnRoute = { providerId: WESTBAHN_ID, from, to }
+	return route
 }
 
-const cents = (prices: RawPrice[], tariff: string, travelClass: string): number | null => {
-	const found = prices
-		.filter(price => price.available === true && price.class === travelClass && price.tariff === tariff)
-		.map(price => price.price)
-		.filter((price): price is number => typeof price === 'number')
-	return found.length > 0 ? Math.min(...found) : null
+/** The plural the price message names for a traveller type Westbahn cannot price. */
+const UNSUPPORTED_TRAVELLERS: Partial<Record<TravellerType, string>> = {
+	JUGENDLICHER: 'Jugendliche',
+	SENIOR: 'Senioren',
+	HUND: 'Hunde',
 }
 
-const total = (prices: RawPrice[], options: FareOptions, travelClass: string): number | null => {
+const blockReason = (options: FareOptions): string => {
+	const unsupported = options.travellers.find(traveller =>
+		traveller.type !== 'ERWACHSENER' && traveller.type !== 'KIND')
+	if (!unsupported) {
+		return 'Diese Reisegruppe kann nicht vollst\u00e4ndig bepreist werden.'
+	}
+	const travellers = UNSUPPORTED_TRAVELLERS[unsupported.type] ?? 'diesen Reisendentyp'
+	return `F\u00fcr ${travellers} liegt kein vollst\u00e4ndig pr\u00fcfbarer Gesamtpreis vor.`
+}
+
+const timetableQuery = (
+	route: WestbahnRoute,
+	isoDay: string,
+	travellers: { adults: number, children: number },
+	options: FareOptions,
+): string => [
+	`type=booking`, `stid1=${route.from.id}`, `stid2=${route.to.id}`, `date=${isoDay}`,
+	`qa=${travellers.adults}`, `qc=${travellers.children}`,
+	`qb=${options.bikeCarriage ? 1 : 0}`, 'qw=0', 'qp=0', 'qe=0',
+].join('&')
+
+const FIRST_CLASSES = [{ key: 'first', label: 'First' }]
+const SECOND_CLASSES = [{ key: 'standard', label: 'Standard' }, { key: 'comfort', label: 'Comfort' }]
+
+type PricedRawTrip = RawTrip & { departure: string, arrival: string, prices: RawPrice[] }
+
+const isPricedTrip = (item: RawTrip): item is PricedRawTrip =>
+	Boolean(item.departure && item.arrival && item.prices)
+
+/** One trip per class Westbahn prices completely for this party. */
+const classTrips = (item: PricedRawTrip, route: WestbahnRoute, options: FareOptions): OperatorTrip[] => {
+	const trips: OperatorTrip[] = []
+	const baseId = String(item.trid ?? `${item.trainnr ?? 'westbahn'}-${item.departure}`)
+	for (const travelClass of options.firstClass ? FIRST_CLASSES : SECOND_CLASSES) {
+		const price = total(item.prices, options, travelClass.key)
+		if (price === null) {
+			continue
+		}
+		trips.push({
+			id: `${baseId}-${travelClass.key}`,
+			providerId: WESTBAHN_ID,
+			operator: WESTBAHN_NAME,
+			departure: item.departure,
+			arrival: item.arrival,
+			durationMs: Math.max(0, Date.parse(item.arrival) - Date.parse(item.departure)),
+			price,
+			changes: 0,
+			departureStation: route.from.name,
+			arrivalStation: route.to.name,
+			departureStopId: route.from.id,
+			arrivalStopId: route.to.id,
+			className: `${travelClass.label} bei Westbahn`,
+		})
+	}
+	return trips
+}
+
+const dayTrips = async (
+	transport: Transport,
+	route: WestbahnRoute,
+	isoDay: string,
+	options: FareOptions,
+): Promise<OperatorTrip[]> => {
 	const travellers = party(options)
-	if (!travellers) return null
-	const adult = [cents(prices, 'superpreis', travelClass), cents(prices, 'standard', travelClass)]
-		.filter((price): price is number => price !== null)
-	const base = adult.length > 0 ? Math.min(...adult) : null
-	if (base === null) return null
-	const child = travellers.children > 0 ? cents(prices, 'child', travelClass) : 0
-	const bike = options.bikeCarriage ? cents(prices, 'bike', travelClass) : 0
-	if (child === null || bike === null) return null
-	return Number(((base * travellers.adults + child * travellers.children + bike) / 100).toFixed(2))
+	if (!travellers) {
+		return []
+	}
+	const response = await transport({
+		url: `https://westbahn.at/timetable/get-timetable?${timetableQuery(route, isoDay, travellers, options)}`,
+		method: 'POST',
+		headers: { Accept: 'application/json' },
+		body: null,
+	})
+	if (response.status !== 200) {
+		throw new Error(`Westbahn -> HTTP ${response.status}`)
+	}
+	const raw = JSON.parse(response.body) as { data?: RawTrip[] }
+	return (raw.data ?? []).filter(isPricedTrip).flatMap(item => classTrips(item, route, options))
+}
+
+const bookingLink = (route: OperatorRoute, isoDay: string): OperatorBookingLink => {
+	if (!isRoute(route)) {
+		return { href: '', precision: 'route-day' }
+	}
+	const params = [
+		'tv=a',
+		`sf=${encodeURIComponent(route.from.symbol)}`,
+		`st=${encodeURIComponent(route.to.symbol)}`,
+		`do=${encodeURIComponent(isoDay)}`,
+	].join('&')
+	return {
+		href: `https://westbahn.at/ticketshop/ticket-buchen/?${params}`,
+		precision: 'route-day',
+	}
 }
 
 export const createWestbahnProvider = (transport: Transport): OperatorProvider => ({
 	id: WESTBAHN_ID,
-	name: 'Westbahn',
-
-	serves (origin: Station, destination: Station): OperatorRoute | null {
-		const from = resolveProviderStation(origin, WESTBAHN_STATIONS) as WestbahnStationRecord | null
-		const to = resolveProviderStation(destination, WESTBAHN_STATIONS) as WestbahnStationRecord | null
-		if (!from || !to || from.id === to.id) return null
-		if (!WESTBAHN_CONNECTIONS[from.id]?.includes(to.id)) return null
-		const route: WestbahnRoute = { providerId: WESTBAHN_ID, from, to }
-		return route
-	},
-
+	name: WESTBAHN_NAME,
+	serves: servedRoute,
 	blocks (options: FareOptions): OperatorBlocker | null {
 		return party(options) ? null : 'party'
 	},
-
-	blockReason (options) {
-		const unsupported = options.travellers.find(traveller =>
-			traveller.type !== 'ERWACHSENER' && traveller.type !== 'KIND')
-		return unsupported
-			? `F\u00fcr ${unsupported.type === 'JUGENDLICHER' ? 'Jugendliche' :
-				unsupported.type === 'SENIOR' ? 'Senioren' :
-				unsupported.type === 'HUND' ? 'Hunde' : 'diesen Reisendentyp'} liegt kein vollst\u00e4ndig pr\u00fcfbarer Gesamtpreis vor.`
-			: 'Diese Reisegruppe kann nicht vollst\u00e4ndig bepreist werden.'
-	},
-
+	blockReason,
 	async day (route, isoDay, options): Promise<OperatorTrip[]> {
-		if (!isRoute(route)) return []
-		const travellers = party(options)
-		if (!travellers) return []
-		const query = [
-			`type=booking`, `stid1=${route.from.id}`, `stid2=${route.to.id}`, `date=${isoDay}`,
-			`qa=${travellers.adults}`, `qc=${travellers.children}`,
-			`qb=${options.bikeCarriage ? 1 : 0}`, 'qw=0', 'qp=0', 'qe=0',
-		].join('&')
-		const response = await transport({
-			url: `https://westbahn.at/timetable/get-timetable?${query}`,
-			method: 'POST',
-			headers: { Accept: 'application/json' },
-			body: null,
-		})
-		if (response.status !== 200) throw new Error(`Westbahn -> HTTP ${response.status}`)
-		const raw = JSON.parse(response.body) as { data?: RawTrip[] }
-		const trips: OperatorTrip[] = []
-		for (const item of raw.data ?? []) {
-			if (!item.departure || !item.arrival || !item.prices) continue
-			const classes = options.firstClass
-				? [{ key: 'first', label: 'First' }]
-				: [{ key: 'standard', label: 'Standard' }, { key: 'comfort', label: 'Comfort' }]
-			for (const travelClass of classes) {
-				const price = total(item.prices, options, travelClass.key)
-				if (price === null) continue
-				const baseId = String(item.trid ?? `${item.trainnr ?? 'westbahn'}-${item.departure}`)
-				trips.push({
-					id: `${baseId}-${travelClass.key}`,
-					providerId: WESTBAHN_ID,
-					operator: 'Westbahn',
-					departure: item.departure,
-					arrival: item.arrival,
-					durationMs: Math.max(0, Date.parse(item.arrival) - Date.parse(item.departure)),
-					price,
-					changes: 0,
-					departureStation: route.from.name,
-					arrivalStation: route.to.name,
-					departureStopId: route.from.id,
-					arrivalStopId: route.to.id,
-					className: `${travelClass.label} bei Westbahn`,
-				})
-			}
-		}
-		return trips
+		return isRoute(route) ? dayTrips(transport, route, isoDay, options) : []
 	},
-
-	bookingLink (route, isoDay) {
-		if (!isRoute(route)) return { href: '', precision: 'route-day' }
-		const params = [
-			'tv=a',
-			`sf=${encodeURIComponent(route.from.symbol)}`,
-			`st=${encodeURIComponent(route.to.symbol)}`,
-			`do=${encodeURIComponent(isoDay)}`,
-		].join('&')
-		return {
-			href: `https://westbahn.at/ticketshop/ticket-buchen/?${params}`,
-			precision: 'route-day',
-		}
-	},
+	bookingLink,
 })

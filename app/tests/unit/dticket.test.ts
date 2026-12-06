@@ -12,6 +12,7 @@ import {
 } from '../../src/lib/dticket.js'
 import { defaultFareOptions, type Connection } from '../../src/lib/types.js'
 import type { DbApi } from '../../src/lib/db-api.js'
+import { makeDbApi } from '../support/factories.js'
 
 const selected = (over: Partial<Connection> = {}): Connection => ({
 	departure: '2026-08-25T05:27:00Z',
@@ -44,12 +45,7 @@ const regionalAlias = (over: Partial<Connection> = {}): Connection => selected({
 	...over,
 })
 
-const api = (journeysAt: DbApi['journeysAt']): DbApi => ({
-	locations: vi.fn(),
-	bestPriceForDay: vi.fn(),
-	journeysAt,
-	fareLadder: vi.fn(),
-})
+const api = (journeysAt: DbApi['journeysAt']): DbApi => ({ ...makeDbApi(), journeysAt })
 
 describe('the exact Deutschlandticket price', () => {
 	it('recognises the same physical train under its IC and RE labels', () => {
@@ -62,9 +58,13 @@ describe('the exact Deutschlandticket price', () => {
 			...defaultFareOptions(),
 			travellers: [{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: true }],
 		}
-		const offer = await deutschlandTicketOfferForConnection(
-			api(journeysAt), 'Herrenberg', 'Stuttgart', selected(), options,
-		)
+		const offer = await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'Herrenberg',
+			to: 'Stuttgart',
+			selected: selected(),
+			options,
+		})
 		expect(offer?.price).toBe(0)
 		expect(offer?.covered).toBe(true)
 		expect(journeysAt).toHaveBeenCalledWith(
@@ -78,15 +78,19 @@ describe('the exact Deutschlandticket price', () => {
 			price: 89.99,
 			legs: [{ ...selected().legs[0], line: 'ICE 1501', product: 'ICE' }],
 		})
-		const journeysAt = vi.fn(async () => [ice])
+		const journeysAt = vi.fn<DbApi['journeysAt']>(async () => [ice])
 		const options = {
 			...defaultFareOptions(),
 			travellers: [{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: true }],
 		}
 
-		const offer = await deutschlandTicketOfferForConnection(
-			api(journeysAt), 'Berlin', 'Muenchen', ice, options,
-		)
+		const offer = await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'Berlin',
+			to: 'Muenchen',
+			selected: ice,
+			options,
+		})
 
 		expect(offer?.price).toBe(89.99)
 		expect(offer?.covered).toBe(false)
@@ -134,9 +138,13 @@ describe('the exact Deutschlandticket price', () => {
 			travellers: [{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: true }],
 		}
 
-		const offer = await deutschlandTicketOfferForConnection(
-			api(journeysAt), 'Nürnberg Hbf', 'Dortmund Hbf', mixed, options,
-		)
+		const offer = await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'Nürnberg Hbf',
+			to: 'Dortmund Hbf',
+			selected: mixed,
+			options,
+		})
 
 		expect(offer).toMatchObject({ price: 40.99, reference: 73.99, saving: 33, partial: false })
 		expect(journeysAt).toHaveBeenCalledTimes(1)
@@ -157,9 +165,13 @@ describe('the exact Deutschlandticket price', () => {
 			travellers: [{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: true }],
 		}
 
-		const offer = await deutschlandTicketOfferForConnection(
-			api(journeysAt), 'Herrenberg', 'Stuttgart', firstClass, options,
-		)
+		const offer = await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'Herrenberg',
+			to: 'Stuttgart',
+			selected: firstClass,
+			options,
+		})
 
 		expect(offer?.price).toBe(34.99)
 		expect(journeysAt.mock.calls[0]?.[3]).toEqual(expect.objectContaining({
@@ -184,9 +196,13 @@ describe('the exact Deutschlandticket price', () => {
 			travellers: [{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: true }],
 		}
 
-		const offer = await deutschlandTicketOfferForConnection(
-			api(journeysAt), 'Herrenberg', 'Stuttgart', firstClass, options,
-		)
+		const offer = await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'Herrenberg',
+			to: 'Stuttgart',
+			selected: firstClass,
+			options,
+		})
 
 		expect(offer?.price).toBe(12.9)
 		expect(offer?.covered).toBe(false)
@@ -205,10 +221,13 @@ describe('the exact Deutschlandticket price', () => {
 				{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: false },
 			],
 		}
-		const offer = await deutschlandTicketOfferForConnection(
-			api(journeysAt), 'Herrenberg', 'Stuttgart', selected({ price: 25 }), options,
-			undefined, { includePurchase: true },
-		)
+		const offer = await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'Herrenberg',
+			to: 'Stuttgart',
+			selected: selected({ price: 25 }),
+			options,
+		}, { includePurchase: true })
 		expect(offer?.price).toBe(25)
 		expect(offer?.purchase).toEqual({
 			ticketsNeeded: 1,
@@ -229,9 +248,13 @@ describe('the exact Deutschlandticket price', () => {
 			options.deutschlandTicketOnly ? [regionalAlias()] : [])
 
 		it('names the trip count that pays the ticket off', async () => {
-			const purchase = await deutschlandTicketPurchaseForConnection(
-				api(coveredRegional()), 'Trier', 'Koblenz', selected({ price: 29.9 }), defaultFareOptions(),
-			)
+			const purchase = await deutschlandTicketPurchaseForConnection({
+				api: api(coveredRegional()),
+				from: 'Trier',
+				to: 'Koblenz',
+				selected: selected({ price: 29.9 }),
+				options: defaultFareOptions(),
+			})
 			expect(purchase).toEqual({
 				ticketsNeeded: 1,
 				purchaseCost: 63,
@@ -243,9 +266,13 @@ describe('the exact Deutschlandticket price', () => {
 		})
 
 		it('says one trip when this fare alone costs more than the ticket', async () => {
-			const purchase = await deutschlandTicketPurchaseForConnection(
-				api(coveredRegional()), 'Aachen', 'Hannover', selected({ price: 71.4 }), defaultFareOptions(),
-			)
+			const purchase = await deutschlandTicketPurchaseForConnection({
+				api: api(coveredRegional()),
+				from: 'Aachen',
+				to: 'Hannover',
+				selected: selected({ price: 71.4 }),
+				options: defaultFareOptions(),
+			})
 			expect(purchase?.saving).toBe(8.4)
 			expect(purchase?.tripsToPayOff).toBe(1)
 		})
@@ -262,9 +289,13 @@ describe('the exact Deutschlandticket price', () => {
 			// The dog still needs its own ticket; DB prices it separately.
 			const journeysAt = vi.fn(async (_from, _to, _when, options) =>
 				options.deutschlandTicketOnly ? [regionalAlias()] : [selected({ price: 6 })])
-			const purchase = await deutschlandTicketPurchaseForConnection(
-				api(journeysAt), 'Trier', 'Koblenz', selected({ price: 59.8 }), options,
-			)
+			const purchase = await deutschlandTicketPurchaseForConnection({
+				api: api(journeysAt),
+				from: 'Trier',
+				to: 'Koblenz',
+				selected: selected({ price: 59.8 }),
+				options,
+			})
 			expect(purchase?.ticketsNeeded).toBe(2)
 			expect(purchase?.purchaseCost).toBe(126)
 			expect(purchase?.fareAfterPurchase).toBe(6)
@@ -274,18 +305,26 @@ describe('the exact Deutschlandticket price', () => {
 		it('has no pay-off count when the ticket covers nothing of the trip', async () => {
 			const journeysAt = vi.fn(async (_from, _to, _when, options) =>
 				options.deutschlandTicketOnly ? [] : [selected({ price: 49.9 })])
-			const purchase = await deutschlandTicketPurchaseForConnection(
-				api(journeysAt), 'Berlin', 'Hamburg', selected({ price: 49.9 }), defaultFareOptions(),
-			)
+			const purchase = await deutschlandTicketPurchaseForConnection({
+				api: api(journeysAt),
+				from: 'Berlin',
+				to: 'Hamburg',
+				selected: selected({ price: 49.9 }),
+				options: defaultFareOptions(),
+			})
 			expect(purchase?.fareAfterPurchase).toBe(49.9)
 			expect(purchase?.tripsToPayOff).toBeNull()
 		})
 
 		it('asks nothing for an incomplete fare', async () => {
 			const journeysAt = coveredRegional()
-			const purchase = await deutschlandTicketPurchaseForConnection(
-				api(journeysAt), 'Trier', 'Koblenz', selected({ price: 12, hasPartialPrice: true }), defaultFareOptions(),
-			)
+			const purchase = await deutschlandTicketPurchaseForConnection({
+				api: api(journeysAt),
+				from: 'Trier',
+				to: 'Koblenz',
+				selected: selected({ price: 12, hasPartialPrice: true }),
+				options: defaultFareOptions(),
+			})
 			expect(purchase).toBeNull()
 			expect(journeysAt).not.toHaveBeenCalled()
 		})
@@ -301,11 +340,13 @@ describe('the exact Deutschlandticket price', () => {
 	it('prices no D-Ticket purchase for a party in which nobody holds one', async () => {
 		const journeysAt = vi.fn(async (_from, _to, _when, options) =>
 			options.deutschlandTicketOnly ? [regionalAlias()] : [])
-		const offer = await deutschlandTicketOfferForConnection(
-			api(journeysAt), 'Herrenberg', 'Stuttgart', selected({ price: 80 }),
-			defaultFareOptions(),
-			undefined, { includePurchase: true },
-		)
+		const offer = await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'Herrenberg',
+			to: 'Stuttgart',
+			selected: selected({ price: 80 }),
+			options: defaultFareOptions(),
+		}, { includePurchase: true })
 		expect(offer?.price).toBe(80)
 		expect(offer?.purchase).toBeNull()
 		expect(journeysAt).not.toHaveBeenCalled()
@@ -323,10 +364,13 @@ describe('the exact Deutschlandticket price', () => {
 				{ type: 'HUND' as const, bahncard: null, deutschlandTicket: false },
 			],
 		}
-		const offer = await deutschlandTicketOfferForConnection(
-			api(journeysAt), 'Herrenberg', 'Stuttgart', selected({ price: 26 }), options,
-			undefined, { includePurchase: true },
-		)
+		const offer = await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'Herrenberg',
+			to: 'Stuttgart',
+			selected: selected({ price: 26 }),
+			options,
+		}, { includePurchase: true })
 		expect(offer?.price).toBe(6)
 		expect(offer?.purchase).toBeNull()
 	})
@@ -337,13 +381,17 @@ describe('the exact Deutschlandticket price', () => {
 			...defaultFareOptions(),
 			travellers: [{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: true }],
 		}
-		const offer = await deutschlandTicketOfferForConnection(
-			api(journeysAt), 'Herrenberg', 'Stuttgart', selected({
+		const offer = await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'Herrenberg',
+			to: 'Stuttgart',
+			selected: selected({
 				price: 0,
 				deutschlandTicketCovered: true,
 				deutschlandTicketReferencePrice: 20.99,
-			}), options,
-		)
+			}),
+			options,
+		})
 		expect(offer?.reference).toBe(20.99)
 		expect(offer?.saving).toBe(20.99)
 	})
@@ -358,9 +406,13 @@ describe('the exact Deutschlandticket price', () => {
 				{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: false },
 			],
 		}
-		expect(await deutschlandTicketOfferForConnection(
-			api(journeysAt), 'Herrenberg', 'Stuttgart', selected(), options,
-		)).toBeNull()
+		expect(await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'Herrenberg',
+			to: 'Stuttgart',
+			selected: selected(),
+			options,
+		})).toBeNull()
 	})
 })
 
@@ -451,9 +503,13 @@ describe('Deutschlandticket coverage evidence', () => {
 			travellers: [{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: true }],
 		}
 
-		const offer = await deutschlandTicketOfferForConnection(
-			api(journeysAt), 'Dresden Hbf', 'Praha hl.n.', chosen, options,
-		)
+		const offer = await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'Dresden Hbf',
+			to: 'Praha hl.n.',
+			selected: chosen,
+			options,
+		})
 
 		expect(offer?.price).toBe(12.4)
 		expect(journeysAt).toHaveBeenCalledTimes(1)
@@ -560,17 +616,21 @@ describe('a Deutschlandticket-restricted response DB did not restrict', () => {
 	})
 
 	it('spends no request on a restricted query whose every answer it would reject', async () => {
-		const journeysAt = vi.fn(async () => [])
+		const journeysAt = vi.fn<DbApi['journeysAt']>(async () => [])
 		const options = {
 			...defaultFareOptions(),
 			products: ['ICE' as const],
 			travellers: [{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: true }],
 		}
-		await deutschlandTicketOfferForConnection(
-			api(journeysAt), 'Muenchen Hbf', 'Duesseldorf Hbf', selected(), options,
-		)
+		await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'Muenchen Hbf',
+			to: 'Duesseldorf Hbf',
+			selected: selected(),
+			options,
+		})
 		for (const call of journeysAt.mock.calls) {
-			expect((call[3] as { deutschlandTicketOnly: boolean }).deutschlandTicketOnly).toBe(false)
+			expect(call[3].deutschlandTicketOnly).toBe(false)
 		}
 	})
 })
@@ -631,9 +691,13 @@ describe('the verified Rostock-Stralsund Nahverkehrsfreigabe', () => {
 			{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: true },
 			{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: true },
 		] }
-		const offer = await deutschlandTicketOfferForConnection(
-			api(journeysAt), 'A=1@L=8010304@', 'A=1@L=8010338@', coastal(), options,
-		)
+		const offer = await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'A=1@L=8010304@',
+			to: 'A=1@L=8010338@',
+			selected: coastal(),
+			options,
+		})
 		expect(offer).toMatchObject({ price: 0, covered: true })
 		expect(journeysAt).toHaveBeenCalledTimes(1)
 	})
@@ -642,12 +706,24 @@ describe('the verified Rostock-Stralsund Nahverkehrsfreigabe', () => {
 		const journeysAt = vi.fn(async (_from, _to, _when, options) => options.deutschlandTicketOnly
 			? [coastal()] : [coastal({ price: 17.99 })])
 		const travellers = [{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: true }]
-		const mixed = await deutschlandTicketOfferForConnection(api(journeysAt), 'Rostock', 'Stralsund', coastal(), {
-			...defaultFareOptions(), travellers: [...travellers, { ...travellers[0], deutschlandTicket: false }],
+		const mixed = await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'Rostock',
+			to: 'Stralsund',
+			selected: coastal(),
+			options: {
+				...defaultFareOptions(), travellers: [...travellers, { ...travellers[0], deutschlandTicket: false }],
+			},
 		})
 		expect(mixed).toMatchObject({ price: 17.99, covered: true })
-		const first = await deutschlandTicketOfferForConnection(api(journeysAt), 'Rostock', 'Stralsund', coastal({ firstClass: true }), {
-			...defaultFareOptions(), firstClass: true, travellers,
+		const first = await deutschlandTicketOfferForConnection({
+			api: api(journeysAt),
+			from: 'Rostock',
+			to: 'Stralsund',
+			selected: coastal({ firstClass: true }),
+			options: {
+				...defaultFareOptions(), firstClass: true, travellers,
+			},
 		})
 		expect(first).toMatchObject({ price: 17.99, covered: false })
 	})

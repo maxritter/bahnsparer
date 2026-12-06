@@ -4,6 +4,7 @@ import {
 	type CloudRecord, type SyncMetadata, type SyncSnapshot,
 } from './cloud-sync.js'
 import { readRaw, writeRaw } from './storage.js'
+import { deleteAllICloudRecords, pendingDeletionEntries } from './icloud-sync-service-delete.js'
 
 export const ICLOUD_SYNC_STATE_KEY = 'bahnsparer.icloud.sync'
 export const ICLOUD_SYNC_STATE_VERSION = 1
@@ -65,20 +66,32 @@ export const emptyICloudSyncState = (id = deviceId()): ICloudSyncState => ({
 	deletePending: false,
 })
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null
+
+const isNullOr = (value: unknown, type: 'string' | 'number'): boolean =>
+	value === null || typeof value === type
+
+const hasDeviceIdentity = (state: Record<string, unknown>): boolean =>
+	state.version === ICLOUD_SYNC_STATE_VERSION && typeof state.enabled === 'boolean'
+	&& typeof state.deviceId === 'string' && state.deviceId.length > 0
+
+const hasSyncProgress = (state: Record<string, unknown>): boolean =>
+	isNullOr(state.accountId, 'string') && isNullOr(state.lastSyncedAt, 'number')
+	&& isObject(state.metadata) && isObject(state.metadata.entries)
+
 const readableState = (value: unknown): ICloudSyncState | null => {
-	const state = value as Partial<ICloudSyncState> | null
-	if (!state || state.version !== ICLOUD_SYNC_STATE_VERSION || typeof state.enabled !== 'boolean'
-		|| typeof state.deviceId !== 'string' || state.deviceId.length === 0
-		|| (state.accountId !== null && typeof state.accountId !== 'string')
-		|| !state.metadata || typeof state.metadata !== 'object'
-		|| typeof state.metadata.entries !== 'object' || state.metadata.entries === null
-		|| (state.lastSyncedAt !== null && typeof state.lastSyncedAt !== 'number')) return null
-	return { ...state, deletePending: state.deletePending === true } as ICloudSyncState
+	if (!isObject(value) || !hasDeviceIdentity(value) || !hasSyncProgress(value)) {
+		return null
+	}
+	return { ...value, deletePending: value.deletePending === true } as ICloudSyncState
 }
 
 export const loadICloudSyncState = async (): Promise<ICloudSyncState> => {
 	const raw = await readRaw(ICLOUD_SYNC_STATE_KEY)
-	if (raw === null) return emptyICloudSyncState()
+	if (raw === null) {
+		return emptyICloudSyncState()
+	}
 	try {
 		return readableState(JSON.parse(raw) as unknown) ?? emptyICloudSyncState()
 	} catch {
@@ -113,84 +126,127 @@ const pendingLocalState = (
 	}
 }
 
+const readAccount = async (bridge: ICloudBridge): Promise<ICloudStatusResult | null> => {
+	try {
+		return await bridge.status()
+	} catch {
+		return null
+	}
+}
+
+/** The account id when iCloud is usable, otherwise null. */
+const availableAccountId = (account: ICloudStatusResult): string | null =>
+	account.status === 'available' && account.accountId ? account.accountId : null
+
+const isOtherAccount = (state: ICloudSyncState, accountId: string): boolean =>
+	state.accountId !== null && state.accountId !== accountId
+
+const unavailableSyncResult = (
+	local: SyncSnapshot, state: ICloudSyncState, accountStatus: ICloudStatusResult['status'], now: number,
+): ICloudSyncResult => ({
+	status: 'unavailable',
+	...pendingLocalState(local, state, now),
+	received: 0,
+	accountStatus,
+})
+
+const accountChangedSyncResult = (
+	local: SyncSnapshot, state: ICloudSyncState, accountId: string, accountStatus: ICloudStatusResult['status'],
+): ICloudSyncResult => ({
+	status: 'accountChanged',
+	snapshot: local,
+	state: {
+		...emptyICloudSyncState(state.deviceId),
+		accountId,
+	},
+	received: 0,
+	accountStatus,
+})
+
+const mergeWithICloud = async (
+	local: SyncSnapshot, state: ICloudSyncState, bridge: ICloudBridge, accountId: string, now: number,
+): Promise<Pick<ICloudSyncResult, 'snapshot' | 'state' | 'received'>> => {
+	const pulled = await bridge.pull()
+	const first = reconcileCloudRecords({
+		local,
+		metadata: state.metadata,
+		remote: pulled.records,
+		deviceId: state.deviceId,
+		now,
+	})
+	const pushed = await bridge.push(first.records)
+	const final = reconcileCloudRecords({
+		local: first.snapshot,
+		metadata: first.metadata,
+		remote: pushed.records,
+		deviceId: state.deviceId,
+		now: now + 1,
+	})
+	return {
+		snapshot: final.snapshot,
+		state: {
+			...state,
+			metadata: { ...final.metadata, accountId },
+			lastSyncedAt: now,
+		},
+		received: first.received + final.received,
+	}
+}
+
+type SyncRequest = {
+	local: SyncSnapshot
+	state: ICloudSyncState
+	bridge: ICloudBridge
+	now: number
+}
+
+const syncAvailableAccount = async (
+	{ local, state, bridge, now }: SyncRequest, accountId: string, accountStatus: ICloudStatusResult['status'],
+): Promise<ICloudSyncResult> => {
+	const accountState: ICloudSyncState = {
+		...state,
+		accountId,
+		metadata: { ...state.metadata, accountId },
+	}
+	try {
+		const merged = await mergeWithICloud(local, accountState, bridge, accountId, now)
+		return { status: 'ready', ...merged, accountStatus }
+	} catch {
+		const pending = pendingLocalState(local, accountState, now)
+		return { status: 'error', ...pending, received: 0, accountStatus }
+	}
+}
+
 export const syncICloudSnapshot = async ({ local, state, bridge, now = Date.now() }: {
 	local: SyncSnapshot
 	state: ICloudSyncState
 	bridge: ICloudBridge
 	now?: number
 }): Promise<ICloudSyncResult> => {
-	if (!state.enabled) return { status: 'disabled', snapshot: local, state, received: 0 }
-
-	let account: ICloudStatusResult
-	try {
-		account = await bridge.status()
-	} catch {
-		const pending = pendingLocalState(local, state, now)
-		return { status: 'error', ...pending, received: 0 }
+	if (!state.enabled) {
+		return { status: 'disabled', snapshot: local, state, received: 0 }
 	}
-	if (account.status !== 'available' || !account.accountId) {
-		const pending = pendingLocalState(local, state, now)
-		return {
-			status: 'unavailable',
-			...pending,
-			received: 0,
-			accountStatus: account.status,
-		}
+	const account = await readAccount(bridge)
+	if (!account) {
+		return { status: 'error', ...pendingLocalState(local, state, now), received: 0 }
 	}
-	if (state.accountId !== null && state.accountId !== account.accountId) {
-		return {
-			status: 'accountChanged',
-			snapshot: local,
-			state: {
-				...emptyICloudSyncState(state.deviceId),
-				accountId: account.accountId,
-			},
-			received: 0,
-			accountStatus: account.status,
-		}
+	const accountId = availableAccountId(account)
+	if (!accountId) {
+		return unavailableSyncResult(local, state, account.status, now)
 	}
-
-	const accountState: ICloudSyncState = {
-		...state,
-		accountId: account.accountId,
-		metadata: { ...state.metadata, accountId: account.accountId },
+	if (isOtherAccount(state, accountId)) {
+		return accountChangedSyncResult(local, state, accountId, account.status)
 	}
-	try {
-		const pulled = await bridge.pull()
-		const first = reconcileCloudRecords({
-			local,
-			metadata: accountState.metadata,
-			remote: pulled.records,
-			deviceId: state.deviceId,
-			now,
-		})
-		const pushed = await bridge.push(first.records)
-		const final = reconcileCloudRecords({
-			local: first.snapshot,
-			metadata: first.metadata,
-			remote: pushed.records,
-			deviceId: state.deviceId,
-			now: now + 1,
-		})
-		return {
-			status: 'ready',
-			snapshot: final.snapshot,
-			state: {
-				...accountState,
-				metadata: { ...final.metadata, accountId: account.accountId },
-				lastSyncedAt: now,
-			},
-			received: first.received + final.received,
-			accountStatus: account.status,
-		}
-	} catch {
-		const pending = pendingLocalState(local, accountState, now)
-		return { status: 'error', ...pending, received: 0, accountStatus: account.status }
-	}
+	return syncAvailableAccount({ local, state, bridge, now }, accountId, account.status)
 }
 
-const cloudKind = (value: string): CloudRecord['kind'] | null =>
-	value === 'watch' || value === 'journey' || value === 'route' || value === 'settings' ? value : null
+const accountChangedDeletion = (
+	state: ICloudSyncState, accountId: string, accountStatus: ICloudStatusResult['status'],
+): ICloudDeletionResult => ({
+	status: 'accountChanged',
+	state: state.deletePending ? state : { ...emptyICloudSyncState(state.deviceId), accountId },
+	accountStatus,
+})
 
 /** Delete every private CloudKit record without first merging it back into an empty device. */
 export const deleteICloudData = async ({ state, bridge, now = Date.now() }: {
@@ -198,109 +254,37 @@ export const deleteICloudData = async ({ state, bridge, now = Date.now() }: {
 	bridge: ICloudBridge
 	now?: number
 }): Promise<ICloudDeletionResult> => {
-	let account: ICloudStatusResult
-	try {
-		account = await bridge.status()
-	} catch {
+	const account = await readAccount(bridge)
+	if (!account) {
 		return { status: 'error', state }
 	}
-	if (account.status !== 'available' || !account.accountId) {
+	const accountId = availableAccountId(account)
+	if (!accountId) {
 		return { status: 'unavailable', state, accountStatus: account.status }
 	}
-	if (state.accountId !== null && state.accountId !== account.accountId) {
-		if (state.deletePending) {
-			return {
-				status: 'accountChanged',
-				state,
-				accountStatus: account.status,
-			}
-		}
-		return {
-			status: 'accountChanged',
-			state: { ...emptyICloudSyncState(state.deviceId), accountId: account.accountId },
-			accountStatus: account.status,
-		}
+	if (isOtherAccount(state, accountId)) {
+		return accountChangedDeletion(state, accountId, account.status)
 	}
 
 	try {
-		const pulled = await bridge.pull()
-		const byKey = new Map<string, CloudRecord>()
-		for (const record of pulled.records) {
-			if (!cloudKind(record.kind) || !record.id) continue
-			byKey.set(`${record.kind}:${record.id}`, record)
-		}
-		for (const key of Object.keys(state.metadata.entries)) {
-			const separator = key.indexOf(':')
-			const kind = cloudKind(key.slice(0, separator))
-			const id = key.slice(separator + 1)
-			if (!kind || !id || byKey.has(key)) continue
-			const metadata = state.metadata.entries[key]
-			byKey.set(key, {
-				kind,
-				id,
-				payload: null,
-				modifiedAt: metadata.modifiedAt,
-				deviceId: metadata.deviceId,
-				deleted: metadata.deleted,
-			})
-		}
-		const tombstones = [...byKey.entries()].map(([key, record]) => ({
-			...record,
-			payload: null,
-			modifiedAt: Math.max(now, record.modifiedAt + 1, (state.metadata.entries[key]?.modifiedAt ?? 0) + 1),
-			deviceId: state.deviceId,
-			deleted: true,
-		}))
-		let saved = await bridge.push(tombstones)
-		let conflicts = saved.records.filter(record => !record.deleted)
-		if (conflicts.length > 0) {
-			const conflictByKey = new Map(conflicts.map(record => [`${record.kind}:${record.id}`, record]))
-			const retry = tombstones.map(record => {
-				const conflict = conflictByKey.get(`${record.kind}:${record.id}`)
-				return conflict
-					? { ...record, modifiedAt: Math.max(record.modifiedAt + 1, conflict.modifiedAt + 1) }
-					: record
-			})
-			saved = await bridge.push(retry)
-			conflicts = saved.records.filter(record => !record.deleted)
-			if (conflicts.length > 0) throw new Error('CloudKit delete conflict')
-			for (let index = 0; index < tombstones.length; index++) tombstones[index] = retry[index]
-		}
-		const entries: SyncMetadata['entries'] = {}
-		for (const record of tombstones) {
-			entries[`${record.kind}:${record.id}`] = {
-				fingerprint: null,
-				modifiedAt: record.modifiedAt,
-				deviceId: record.deviceId,
-				deleted: true,
-			}
-		}
+		const entries = await deleteAllICloudRecords(state, bridge, now)
 		return {
 			status: 'ready',
 			state: {
 				...state,
-				accountId: account.accountId,
-				metadata: { version: ICLOUD_SYNC_STATE_VERSION, accountId: account.accountId, entries },
+				accountId,
+				metadata: { version: ICLOUD_SYNC_STATE_VERSION, accountId, entries },
 				lastSyncedAt: now,
 				deletePending: false,
 			},
 			accountStatus: account.status,
 		}
 	} catch {
-		const entries: SyncMetadata['entries'] = {}
-		for (const [key, entry] of Object.entries(state.metadata.entries)) {
-			entries[key] = {
-				fingerprint: null,
-				modifiedAt: Math.max(now, entry.modifiedAt + 1),
-				deviceId: state.deviceId,
-				deleted: true,
-			}
-		}
 		return {
 			status: 'error',
 			state: {
 				...state,
-				metadata: { ...state.metadata, entries },
+				metadata: { ...state.metadata, entries: pendingDeletionEntries(state, now) },
 				deletePending: true,
 			},
 			accountStatus: account.status,

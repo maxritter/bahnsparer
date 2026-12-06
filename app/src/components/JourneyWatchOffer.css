@@ -1,0 +1,57 @@
+/* "Preisalarm aus der gefahrenen Fahrt" (2026-12-06 design): the action inside
+	an opened journey, its confirmation sheet and the origin line on the alert. */
+
+.journey-watch-offer {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	padding-top: var(--space-3);
+	border-top: 1px solid var(--line);
+}
+.journey-watch-offer > .book {
+	gap: var(--space-2);
+	width: 100%;
+	white-space: normal;
+	text-align: center;
+}
+.journey-watch-offer > .book svg {
+	flex: none;
+	width: 18px;
+	height: 18px;
+}
+.journey-watch-offer > .caption {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+/* One fact group per setting the sheet takes from the journey. */
+.watch-derive-route {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.watch-derive-route > strong {
+	font-size: 1.0625rem;
+	line-height: 1.3;
+	letter-spacing: -0.02em;
+	overflow-wrap: anywhere;
+}
+.watch-derive-group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	min-width: 0;
+	padding-top: var(--space-3);
+	border-top: 1px solid var(--line);
+}
+.watch-derive-group > p,
+.journey-watch-sheet .sheet-body > p {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.watch-origin {
+	margin: 0;
+	overflow-wrap: anywhere;
+}

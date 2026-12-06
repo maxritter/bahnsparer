@@ -8,7 +8,11 @@
 
 import { createRoot } from "react-dom/client";
 import { JourneyCompanionView } from "../../src/components/JourneyCompanionView.js";
-import { defaultFareOptions, type Leg } from "../../src/lib/types.js";
+import {
+	defaultFareOptions,
+	type Connection,
+	type Leg,
+} from "../../src/lib/types.js";
 import type { BoardRow, TrainRun, VendoApi } from "../../src/lib/db-vendo.js";
 import type {
 	CoachSequence,
@@ -28,6 +32,12 @@ const DELAYED = params.get("delayed") === "true";
 // F10: the traveller adopted ICE 605 after the missed change; the booked
 // route stays as the Fahrgastrechte baseline.
 const ADOPTED = params.get("adopted") === "true";
+// Commuter design 1 (2026-12-06): the late first train is an RE the
+// traveller rides on the Deutschlandticket, before a separately bought ICE.
+const FEEDER = params.get("feeder") === "re"
+	? { line: "RE 4", product: "REGIONAL", category: "RE", number: "4" }
+	: { line: "ICE 703", product: "ICE", category: "ICE", number: "703" };
+const DEUTSCHLANDTICKET = params.get("dticket") === "true";
 const FIRST_DELAY = MISSED_TRANSFER ? 25 : DELAYED ? 7 : 6;
 document.documentElement.dataset.theme =
 	params.get("theme") === "dark" ? "dark" : "light";
@@ -48,27 +58,46 @@ const NOW = Date.parse(
 	ADOPTED ? "2026-08-20T12:00:00+02:00" : "2026-08-20T11:30:00+02:00",
 );
 const RealDate = Date;
-const FrozenDate = function (
-	this: Date,
-	...args: ConstructorParameters<typeof Date>
-) {
-	return args.length ? new RealDate(...args) : new RealDate(NOW);
-} as unknown as DateConstructor;
-FrozenDate.prototype = RealDate.prototype;
-FrozenDate.now = () => NOW;
-FrozenDate.parse = RealDate.parse;
-FrozenDate.UTC = RealDate.UTC;
-globalThis.Date = FrozenDate;
+// A subclass keeps `instanceof Date`, Date.parse and Date.UTC intact; only the
+// argless constructor and Date.now read the frozen clock.
+class FrozenDate extends RealDate {
+	constructor(
+		...args:
+			| []
+			| [value: number | string | Date]
+			| [year: number, monthIndex: number, ...rest: number[]]
+	) {
+		const [first, monthIndex, ...rest] = args;
+		if (first === undefined) {
+			super(NOW);
+		} else if (monthIndex === undefined) {
+			super(first);
+		} else {
+			super(Number(first), monthIndex, ...rest);
+		}
+	}
+
+	static override now(): number {
+		return NOW;
+	}
+}
+Object.defineProperty(globalThis, "Date", {
+	value: FrozenDate,
+	writable: true,
+	configurable: true,
+});
 
 const leg = (over: Partial<Leg>): Leg => ({
-	line: "ICE 703",
-	product: "ICE",
-	category: "ICE",
-	number: "703",
+	line: FEEDER.line,
+	product: FEEDER.product,
+	category: FEEDER.category,
+	number: FEEDER.number,
 	from: "Berlin Hbf",
 	to: "Nürnberg Hbf",
 	fromExtId: "8011160",
 	toExtId: "8000284",
+	fromUic: null,
+	toUic: null,
 	departure: "2026-08-20T09:32:00+02:00",
 	arrival: "2026-08-20T12:35:00+02:00",
 	fromPlatform: "7",
@@ -89,6 +118,8 @@ const legs: Leg[] = [
 	leg({}),
 	leg({
 		line: "ICE 1601",
+		product: "ICE",
+		category: "ICE",
 		number: "1601",
 		from: "Nürnberg Hbf",
 		to: "München Hbf",
@@ -123,9 +154,9 @@ const stop = (
 
 const RUNS: Record<string, TrainRun> = {
 	"run-703": {
-		line: "ICE 703",
-		number: "703",
-		category: "ICE",
+		line: FEEDER.line,
+		number: FEEDER.number,
+		category: FEEDER.category,
 		destination: "Nürnberg Hbf",
 		stops: [
 			stop({
@@ -268,13 +299,21 @@ const row = (over: Partial<BoardRow>): BoardRow => ({
 	...over,
 });
 
-const vendoApi = {
+// Methods the companion never calls reject loudly, so a new call shows up as a
+// fixture gap instead of an invented answer.
+const notUsed = (name: string) => async (): Promise<never> => {
+	throw new Error(`${name} is not stubbed in the journey companion fixture`);
+};
+
+const vendoApi: VendoApi = {
+	searchStations: notUsed("VendoApi.searchStations"),
+	nearbyStations: notUsed("VendoApi.nearbyStations"),
 	async departures(evaNr: string) {
 		return evaNr === "8011160"
 			? [
 					row({
 						zuglaufId: "run-703",
-						line: "ICE 703",
+						line: FEEDER.line,
 						time: "2026-08-20T09:32:00+02:00",
 					}),
 				]
@@ -301,7 +340,7 @@ const vendoApi = {
 	async trainRun(zuglaufId: string) {
 		return RUNS[zuglaufId];
 	},
-} as unknown as VendoApi;
+};
 
 const SEQUENCE: CoachSequence = {
 	platform: "9",
@@ -396,18 +435,20 @@ const wagenreihungApi: WagenreihungApi = {
 
 const reachable = (over: Partial<Leg>): Leg =>
 	leg({
+		product: "ICE",
+		category: "ICE",
 		from: "Nürnberg Hbf",
 		to: "München Hbf",
 		fromExtId: "8000284",
 		toExtId: "8000261",
-		fromPlatform: null as unknown as string,
+		fromPlatform: null,
 		toPlatform: "22",
 		...over,
 	});
 
 // Two trains the traveller can still catch after arriving 13:00 - one direct,
 // one with a change, so the reliability line shows both shapes.
-const ALTERNATIVES = [
+const ALTERNATIVES: Connection[] = [
 	{
 		departure: "2026-08-20T13:15:00+02:00",
 		arrival: "2026-08-20T14:26:00+02:00",
@@ -472,7 +513,7 @@ const ALTERNATIVES = [
 	},
 ];
 
-const api = {
+const api: DbApi = {
 	locations: async (name: string) => [
 		{
 			id: `A=1@O=${name}@`,
@@ -482,13 +523,21 @@ const api = {
 	],
 	journeysAt: async () =>
 		MISSED_TRANSFER || ADOPTED ? ALTERNATIVES : [],
-} as unknown as DbApi;
+	bestPriceForDay: notUsed("DbApi.bestPriceForDay"),
+	fareLadder: notUsed("DbApi.fareLadder"),
+	journeyFromShare: notUsed("DbApi.journeyFromShare"),
+};
 
 // After adopting ICE 605 the ridden route is the booked first train plus the
 // reachable one; `bookedLegs` keeps the original for the baseline row.
 const adoptedLegs: Leg[] = [legs[0], ALTERNATIVES[0].legs[0]];
 
-createRoot(document.getElementById("root")!).render(
+const root = document.getElementById("root");
+if (!root) {
+	throw new Error("The journey companion fixture needs a #root element");
+}
+
+createRoot(root).render(
 	<div className="journey-card journey-live">
 		<JourneyCompanionView
 			legs={ADOPTED ? adoptedLegs : legs}
@@ -497,6 +546,7 @@ createRoot(document.getElementById("root")!).render(
 			wagenreihungApi={wagenreihungApi}
 			api={api}
 			options={defaultFareOptions()}
+			deutschlandTicketForAll={DEUTSCHLANDTICKET}
 			title="Live-Begleitung"
 			native
 			onClose={() => undefined}

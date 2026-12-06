@@ -121,6 +121,7 @@ const AUSTRIA_RESERVATION: ReservationRequest = {
 	train: {
 		line: 'RJX 765', product: 'EC_IC', category: 'RJX', number: '765',
 		from: 'Wien Hbf', to: 'Salzburg Hbf', fromExtId: '8103000', toExtId: '8100002',
+		fromUic: null, toUic: null,
 		departure: '2026-10-13T13:28:00+02:00', arrival: '2026-10-13T15:53:00+02:00',
 		fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
 		departureRealtime: null, arrivalRealtime: null, samePlatformAfter: false,

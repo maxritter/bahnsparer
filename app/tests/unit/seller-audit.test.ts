@@ -16,7 +16,7 @@ const connection = (over: Partial<Connection> = {}): Connection => ({
 	refreshToken: 'recon',
 	legs: [{
 		line: 'EC 43', product: 'EC_IC', category: 'EC', number: '43',
-		from: 'A', to: 'B', fromExtId: 'a', toExtId: 'b',
+		from: 'A', to: 'B', fromExtId: 'a', toExtId: 'b', fromUic: null, toUic: null,
 		departure: '2026-10-13T08:00:00+02:00', arrival: '2026-10-13T10:00:00+02:00',
 		fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
 		departureRealtime: null, arrivalRealtime: null, samePlatformAfter: false,
@@ -30,6 +30,7 @@ const connection = (over: Partial<Connection> = {}): Connection => ({
 	notices: [],
 	hasPartialPrice: false,
 	cancelled: false,
+	runsOn: null,
 	...over,
 })
 

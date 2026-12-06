@@ -1,282 +1,282 @@
 {
- "verbindungen": [
-  {
-   "verbindung": {
-    "reiseDauer": 4920,
-    "alternative": false,
-    "checksum": "4cbfea50_3",
-    "umstiegeAnzahl": 0,
-    "schemaVersion": "1.24.12",
-    "schemaName": "trip",
-    "serviceDays": [
-     {
-      "irregular": "nicht 24. bis 29. Okt 2026",
-      "letztesDatumInZeitraum": "2026-12-12",
-      "planungsZeitraumAnfang": "2025-12-14",
-      "planungsZeitraumEnde": "2026-12-12",
-      "regular": "täglich",
-      "wochentage": [
-       "MO",
-       "DI",
-       "MI",
-       "DO",
-       "FR",
-       "SA",
-       "SO"
-      ]
-     }
-    ],
-    "verbindungsAbschnitte": [
-     {
-      "administrationId": "80____",
-      "risZuglaufId": "ICE_1518",
-      "risAbfahrtId": "8000105_2026-09-29T12:11:00+02:00",
-      "kurztext": "ICE",
-      "mitteltext": "ICE 1518",
-      "langtext": "ICE 1518",
-      "zuglaufId": "2|#VN#1#ST#1790185785#PI#0#ZI#232021#TA#0#DA#290926#1S#8000105#1T#1211#LS#8000207#LT#1333#PU#80#RT#1#CA#ICE#ZE#1518#ZB#ICE          1518#PC#0#FR#8000105#FT#1211#TO#8000207#TT#1333#",
-      "reservierungsMeldungen": [],
-      "nummer": 0,
-      "abschnittsDauer": 4920,
-      "typ": "FAHRZEUG",
-      "abgangsOrt": {
-       "name": "Frankfurt(Main)Hbf",
-       "locationId": "A=1@O=Frankfurt(Main)Hbf@X=8662833@Y=50106682@U=80@L=8000105@i=U×008011068@",
-       "evaNr": "8000105",
-       "position": {
-        "latitude": 50.106815,
-        "longitude": 8.663003
-       },
-       "stationId": "1866"
-      },
-      "abgangsDatum": "2026-09-29T12:11:00+02:00",
-      "ezAbgangsDatum": "2026-09-29T12:11:00+02:00",
-      "ankunftsOrt": {
-       "name": "Köln Hbf",
-       "locationId": "A=1@O=Köln Hbf@X=6958730@Y=50943029@U=80@L=8000207@i=U×008015458@",
-       "evaNr": "8000207",
-       "position": {
-        "latitude": 50.94282,
-        "longitude": 6.959197
-       },
-       "stationId": "3320"
-      },
-      "ankunftsDatum": "2026-09-29T13:33:00+02:00",
-      "ezAnkunftsDatum": "2026-09-29T13:33:00+02:00",
-      "verkehrsmittelNummer": "1518",
-      "zugNummer": "1518",
-      "richtung": "Köln Hbf",
-      "produktGattung": "ICE",
-      "produktGattungen": "ICE",
-      "wagenreihung": true,
-      "parallelZuege": [],
-      "weiterfahrtAmGleichenBahnsteig": false,
-      "weitereAbfahrten": false
-     }
-    ],
-    "zusaetzlicherZubringer": false
-   },
-   "angebote": {
-    "angebotsMeldungen": [],
-    "angebotsHinweise": [],
-    "angebotsHinweisDetails": [],
-    "angebotsInformationen": [],
-    "reservierungsMeldungen": [],
-    "alterseingabeErforderlich": false,
-    "angebotseinholungNachgelagert": false,
-    "angebotsCluster": [],
-    "preise": {
-     "istTeilpreis": false,
-     "hinRueckPauschalpreis": false,
-     "gesamt": {
-      "klasse": "KLASSE_2",
-      "ab": {
-       "waehrung": "EUR",
-       "betrag": 91
-      }
-     }
-    },
-    "fahrradmitnahmeMoeglich": "KEINE_ANZEIGE",
-    "rollstuhlmitnahmeMoeglich": "KEINE_ANZEIGE"
-   }
-  },
-  {
-   "verbindung": {
-    "reiseDauer": 4560,
-    "alternative": false,
-    "checksum": "eee9dc81_3",
-    "umstiegeAnzahl": 1,
-    "schemaVersion": "1.24.12",
-    "schemaName": "trip",
-    "serviceDays": [
-     {
-      "irregular": "nicht 24. bis 29. Okt 2026",
-      "letztesDatumInZeitraum": "2026-12-12",
-      "planungsZeitraumAnfang": "2025-12-14",
-      "planungsZeitraumEnde": "2026-12-12",
-      "regular": "täglich",
-      "wochentage": [
-       "MO",
-       "DI",
-       "MI",
-       "DO",
-       "FR",
-       "SA",
-       "SO"
-      ]
-     }
-    ],
-    "verbindungsAbschnitte": [
-     {
-      "administrationId": "80____",
-      "risZuglaufId": "ICE_724",
-      "risAbfahrtId": "8000105_2026-09-29T12:07:00+02:00",
-      "kurztext": "ICE",
-      "mitteltext": "ICE 724",
-      "langtext": "ICE 724",
-      "zuglaufId": "2|#VN#1#ST#1790185785#PI#0#ZI#244466#TA#0#DA#290926#1S#8000261#1T#845#LS#8000085#LT#1337#PU#80#RT#1#CA#ICE#ZE#724#ZB#ICE           724#PC#0#FR#8000261#FT#845#TO#8000085#TT#1337#",
-      "reservierungsMeldungen": [],
-      "nummer": 0,
-      "abschnittsDauer": 4020,
-      "typ": "FAHRZEUG",
-      "abgangsOrt": {
-       "name": "Frankfurt(Main)Hbf",
-       "locationId": "A=1@O=Frankfurt(Main)Hbf@X=8662833@Y=50106682@U=80@L=8000105@i=U×008011068@",
-       "evaNr": "8000105",
-       "position": {
-        "latitude": 50.106815,
-        "longitude": 8.663003
-       },
-       "stationId": "1866"
-      },
-      "abgangsDatum": "2026-09-29T12:07:00+02:00",
-      "ezAbgangsDatum": "2026-09-29T12:21:00+02:00",
-      "ankunftsOrt": {
-       "name": "Köln Messe/Deutz Gl.11-12",
-       "locationId": "A=1@O=Köln Messe/Deutz Gl.11-12@X=6974065@Y=50941717@U=80@L=8073368@i=U×008015032@",
-       "evaNr": "8073368",
-       "mainMastEvaNr": "8003368",
-       "position": {
-        "latitude": 50.9406,
-        "longitude": 6.975162
-       },
-       "stationId": "3329"
-      },
-      "ankunftsDatum": "2026-09-29T13:14:00+02:00",
-      "ezAnkunftsDatum": "2026-09-29T13:20:00+02:00",
-      "verkehrsmittelNummer": "724",
-      "zugNummer": "724",
-      "richtung": "Düsseldorf Hbf",
-      "produktGattung": "ICE",
-      "produktGattungen": "ICE",
-      "wagenreihung": true,
-      "parallelZuege": [],
-      "weiterfahrtAmGleichenBahnsteig": false,
-      "weitereAbfahrten": false
-     },
-     {
-      "reservierungsMeldungen": [],
-      "nummer": 1,
-      "abschnittsDauer": 420,
-      "typ": "FUSSWEG",
-      "distanz": 59,
-      "abgangsOrt": {
-       "name": "Köln Messe/Deutz Gl.11-12",
-       "locationId": "A=1@O=Köln Messe/Deutz Gl.11-12@X=6974065@Y=50941717@U=80@L=8073368@i=U×008015032@",
-       "evaNr": "8073368",
-       "mainMastEvaNr": "8003368",
-       "position": {
-        "latitude": 50.9406,
-        "longitude": 6.975162
-       },
-       "stationId": "3329"
-      },
-      "abgangsDatum": "2026-09-29T13:14:00+02:00",
-      "ezAbgangsDatum": "2026-09-29T13:20:00+02:00",
-      "ankunftsOrt": {
-       "name": "Köln Messe/Deutz",
-       "locationId": "A=1@O=Köln Messe/Deutz@X=6975000@Y=50940872@U=80@L=8003368@i=U×008015561@",
-       "evaNr": "8003368",
-       "position": {
-        "latitude": 50.94099,
-        "longitude": 6.974578
-       },
-       "stationId": "3329"
-      },
-      "ankunftsDatum": "2026-09-29T13:21:00+02:00",
-      "ezAnkunftsDatum": "2026-09-29T13:27:00+02:00",
-      "produktGattung": "SONSTIGE",
-      "produktGattungen": "SONSTIGE",
-      "wagenreihung": false,
-      "parallelZuege": [],
-      "weiterfahrtAmGleichenBahnsteig": false,
-      "weitereAbfahrten": false,
-      "verfuegbareZeit": 60
-     },
-     {
-      "administrationId": "8003S_",
-      "risZuglaufId": "S_56078",
-      "risAbfahrtId": "8003368_2026-09-29T13:21:00+02:00",
-      "kurztext": "S",
-      "mitteltext": "S6",
-      "langtext": "S6",
-      "zuglaufId": "2|#VN#1#ST#1790185785#PI#0#ZI#260362#TA#2#DA#290926#1S#8003367#1T#1308#LS#8003373#LT#1346#PU#80#RT#1#CA#DBS#ZE#S6#ZB#               S6#PC#4#FR#8003367#FT#1308#TO#8003373#TT#1346#",
-      "reservierungsMeldungen": [],
-      "nummer": 2,
-      "abschnittsDauer": 120,
-      "typ": "FAHRZEUG",
-      "abgangsOrt": {
-       "name": "Köln Messe/Deutz",
-       "locationId": "A=1@O=Köln Messe/Deutz@X=6975000@Y=50940872@U=80@L=8003368@i=U×008015561@",
-       "evaNr": "8003368",
-       "position": {
-        "latitude": 50.94099,
-        "longitude": 6.974578
-       },
-       "stationId": "3329"
-      },
-      "abgangsDatum": "2026-09-29T13:21:00+02:00",
-      "ankunftsOrt": {
-       "name": "Köln Hbf",
-       "locationId": "A=1@O=Köln Hbf@X=6958730@Y=50943029@U=80@L=8000207@i=U×008015458@",
-       "evaNr": "8000207",
-       "position": {
-        "latitude": 50.94282,
-        "longitude": 6.959197
-       },
-       "stationId": "3320"
-      },
-      "ankunftsDatum": "2026-09-29T13:23:00+02:00",
-      "verkehrsmittelNummer": "S6",
-      "zugNummer": "56078",
-      "richtung": "Köln-Worringen",
-      "produktGattung": "SBAHN",
-      "produktGattungen": "SBAHN",
-      "wagenreihung": true,
-      "parallelZuege": [],
-      "weiterfahrtAmGleichenBahnsteig": false,
-      "weitereAbfahrten": true,
-      "weitereFahrtoptionen": "NACHLAUF"
-     }
-    ],
-    "zusaetzlicherZubringer": false
-   },
-   "angebote": {
-    "angebotsMeldungen": [
-     "Zug ausgebucht"
-    ],
-    "angebotsHinweise": [],
-    "angebotsHinweisDetails": [],
-    "angebotsInformationen": [],
-    "reservierungsMeldungen": [],
-    "alterseingabeErforderlich": false,
-    "angebotseinholungNachgelagert": false,
-    "angebotsCluster": [],
-    "fahrradmitnahmeMoeglich": "KEINE_ANZEIGE",
-    "rollstuhlmitnahmeMoeglich": "KEINE_ANZEIGE"
-   }
-  }
- ],
- "frueherContext": "3|OB|MTµ14µ419767µ419767µ419843µ419843µ0µ0µ325µ419757µ1µ0µ18µ0µ0µ-2147483648µ1µ2|PDHµ48055537f5c1ab8a837b828051329060|RDµ29092026|RTµ120000|USµ0|RSµINIT",
- "spaeterContext": "3|OF|MTµ14µ419803µ419803µ419885µ419885µ0µ0µ325µ419795µ5µ0µ18µ0µ0µ-2147483648µ1µ2|PDHµ48055537f5c1ab8a837b828051329060|RDµ29092026|RTµ120000|USµ0|RSµINIT"
+	"verbindungen": [
+		{
+			"verbindung": {
+				"reiseDauer": 4920,
+				"alternative": false,
+				"checksum": "4cbfea50_3",
+				"umstiegeAnzahl": 0,
+				"schemaVersion": "1.24.12",
+				"schemaName": "trip",
+				"serviceDays": [
+					{
+						"irregular": "nicht 24. bis 29. Okt 2026",
+						"letztesDatumInZeitraum": "2026-12-12",
+						"planungsZeitraumAnfang": "2025-12-14",
+						"planungsZeitraumEnde": "2026-12-12",
+						"regular": "täglich",
+						"wochentage": [
+							"MO",
+							"DI",
+							"MI",
+							"DO",
+							"FR",
+							"SA",
+							"SO"
+						]
+					}
+				],
+				"verbindungsAbschnitte": [
+					{
+						"administrationId": "80____",
+						"risZuglaufId": "ICE_1518",
+						"risAbfahrtId": "8000105_2026-09-29T12:11:00+02:00",
+						"kurztext": "ICE",
+						"mitteltext": "ICE 1518",
+						"langtext": "ICE 1518",
+						"zuglaufId": "2|#VN#1#ST#1790185785#PI#0#ZI#232021#TA#0#DA#290926#1S#8000105#1T#1211#LS#8000207#LT#1333#PU#80#RT#1#CA#ICE#ZE#1518#ZB#ICE          1518#PC#0#FR#8000105#FT#1211#TO#8000207#TT#1333#",
+						"reservierungsMeldungen": [],
+						"nummer": 0,
+						"abschnittsDauer": 4920,
+						"typ": "FAHRZEUG",
+						"abgangsOrt": {
+							"name": "Frankfurt(Main)Hbf",
+							"locationId": "A=1@O=Frankfurt(Main)Hbf@X=8662833@Y=50106682@U=80@L=8000105@i=U×008011068@",
+							"evaNr": "8000105",
+							"position": {
+								"latitude": 50.106815,
+								"longitude": 8.663003
+							},
+							"stationId": "1866"
+						},
+						"abgangsDatum": "2026-09-29T12:11:00+02:00",
+						"ezAbgangsDatum": "2026-09-29T12:11:00+02:00",
+						"ankunftsOrt": {
+							"name": "Köln Hbf",
+							"locationId": "A=1@O=Köln Hbf@X=6958730@Y=50943029@U=80@L=8000207@i=U×008015458@",
+							"evaNr": "8000207",
+							"position": {
+								"latitude": 50.94282,
+								"longitude": 6.959197
+							},
+							"stationId": "3320"
+						},
+						"ankunftsDatum": "2026-09-29T13:33:00+02:00",
+						"ezAnkunftsDatum": "2026-09-29T13:33:00+02:00",
+						"verkehrsmittelNummer": "1518",
+						"zugNummer": "1518",
+						"richtung": "Köln Hbf",
+						"produktGattung": "ICE",
+						"produktGattungen": "ICE",
+						"wagenreihung": true,
+						"parallelZuege": [],
+						"weiterfahrtAmGleichenBahnsteig": false,
+						"weitereAbfahrten": false
+					}
+				],
+				"zusaetzlicherZubringer": false
+			},
+			"angebote": {
+				"angebotsMeldungen": [],
+				"angebotsHinweise": [],
+				"angebotsHinweisDetails": [],
+				"angebotsInformationen": [],
+				"reservierungsMeldungen": [],
+				"alterseingabeErforderlich": false,
+				"angebotseinholungNachgelagert": false,
+				"angebotsCluster": [],
+				"preise": {
+					"istTeilpreis": false,
+					"hinRueckPauschalpreis": false,
+					"gesamt": {
+						"klasse": "KLASSE_2",
+						"ab": {
+							"waehrung": "EUR",
+							"betrag": 91
+						}
+					}
+				},
+				"fahrradmitnahmeMoeglich": "KEINE_ANZEIGE",
+				"rollstuhlmitnahmeMoeglich": "KEINE_ANZEIGE"
+			}
+		},
+		{
+			"verbindung": {
+				"reiseDauer": 4560,
+				"alternative": false,
+				"checksum": "eee9dc81_3",
+				"umstiegeAnzahl": 1,
+				"schemaVersion": "1.24.12",
+				"schemaName": "trip",
+				"serviceDays": [
+					{
+						"irregular": "nicht 24. bis 29. Okt 2026",
+						"letztesDatumInZeitraum": "2026-12-12",
+						"planungsZeitraumAnfang": "2025-12-14",
+						"planungsZeitraumEnde": "2026-12-12",
+						"regular": "täglich",
+						"wochentage": [
+							"MO",
+							"DI",
+							"MI",
+							"DO",
+							"FR",
+							"SA",
+							"SO"
+						]
+					}
+				],
+				"verbindungsAbschnitte": [
+					{
+						"administrationId": "80____",
+						"risZuglaufId": "ICE_724",
+						"risAbfahrtId": "8000105_2026-09-29T12:07:00+02:00",
+						"kurztext": "ICE",
+						"mitteltext": "ICE 724",
+						"langtext": "ICE 724",
+						"zuglaufId": "2|#VN#1#ST#1790185785#PI#0#ZI#244466#TA#0#DA#290926#1S#8000261#1T#845#LS#8000085#LT#1337#PU#80#RT#1#CA#ICE#ZE#724#ZB#ICE           724#PC#0#FR#8000261#FT#845#TO#8000085#TT#1337#",
+						"reservierungsMeldungen": [],
+						"nummer": 0,
+						"abschnittsDauer": 4020,
+						"typ": "FAHRZEUG",
+						"abgangsOrt": {
+							"name": "Frankfurt(Main)Hbf",
+							"locationId": "A=1@O=Frankfurt(Main)Hbf@X=8662833@Y=50106682@U=80@L=8000105@i=U×008011068@",
+							"evaNr": "8000105",
+							"position": {
+								"latitude": 50.106815,
+								"longitude": 8.663003
+							},
+							"stationId": "1866"
+						},
+						"abgangsDatum": "2026-09-29T12:07:00+02:00",
+						"ezAbgangsDatum": "2026-09-29T12:21:00+02:00",
+						"ankunftsOrt": {
+							"name": "Köln Messe/Deutz Gl.11-12",
+							"locationId": "A=1@O=Köln Messe/Deutz Gl.11-12@X=6974065@Y=50941717@U=80@L=8073368@i=U×008015032@",
+							"evaNr": "8073368",
+							"mainMastEvaNr": "8003368",
+							"position": {
+								"latitude": 50.9406,
+								"longitude": 6.975162
+							},
+							"stationId": "3329"
+						},
+						"ankunftsDatum": "2026-09-29T13:14:00+02:00",
+						"ezAnkunftsDatum": "2026-09-29T13:20:00+02:00",
+						"verkehrsmittelNummer": "724",
+						"zugNummer": "724",
+						"richtung": "Düsseldorf Hbf",
+						"produktGattung": "ICE",
+						"produktGattungen": "ICE",
+						"wagenreihung": true,
+						"parallelZuege": [],
+						"weiterfahrtAmGleichenBahnsteig": false,
+						"weitereAbfahrten": false
+					},
+					{
+						"reservierungsMeldungen": [],
+						"nummer": 1,
+						"abschnittsDauer": 420,
+						"typ": "FUSSWEG",
+						"distanz": 59,
+						"abgangsOrt": {
+							"name": "Köln Messe/Deutz Gl.11-12",
+							"locationId": "A=1@O=Köln Messe/Deutz Gl.11-12@X=6974065@Y=50941717@U=80@L=8073368@i=U×008015032@",
+							"evaNr": "8073368",
+							"mainMastEvaNr": "8003368",
+							"position": {
+								"latitude": 50.9406,
+								"longitude": 6.975162
+							},
+							"stationId": "3329"
+						},
+						"abgangsDatum": "2026-09-29T13:14:00+02:00",
+						"ezAbgangsDatum": "2026-09-29T13:20:00+02:00",
+						"ankunftsOrt": {
+							"name": "Köln Messe/Deutz",
+							"locationId": "A=1@O=Köln Messe/Deutz@X=6975000@Y=50940872@U=80@L=8003368@i=U×008015561@",
+							"evaNr": "8003368",
+							"position": {
+								"latitude": 50.94099,
+								"longitude": 6.974578
+							},
+							"stationId": "3329"
+						},
+						"ankunftsDatum": "2026-09-29T13:21:00+02:00",
+						"ezAnkunftsDatum": "2026-09-29T13:27:00+02:00",
+						"produktGattung": "SONSTIGE",
+						"produktGattungen": "SONSTIGE",
+						"wagenreihung": false,
+						"parallelZuege": [],
+						"weiterfahrtAmGleichenBahnsteig": false,
+						"weitereAbfahrten": false,
+						"verfuegbareZeit": 60
+					},
+					{
+						"administrationId": "8003S_",
+						"risZuglaufId": "S_56078",
+						"risAbfahrtId": "8003368_2026-09-29T13:21:00+02:00",
+						"kurztext": "S",
+						"mitteltext": "S6",
+						"langtext": "S6",
+						"zuglaufId": "2|#VN#1#ST#1790185785#PI#0#ZI#260362#TA#2#DA#290926#1S#8003367#1T#1308#LS#8003373#LT#1346#PU#80#RT#1#CA#DBS#ZE#S6#ZB#               S6#PC#4#FR#8003367#FT#1308#TO#8003373#TT#1346#",
+						"reservierungsMeldungen": [],
+						"nummer": 2,
+						"abschnittsDauer": 120,
+						"typ": "FAHRZEUG",
+						"abgangsOrt": {
+							"name": "Köln Messe/Deutz",
+							"locationId": "A=1@O=Köln Messe/Deutz@X=6975000@Y=50940872@U=80@L=8003368@i=U×008015561@",
+							"evaNr": "8003368",
+							"position": {
+								"latitude": 50.94099,
+								"longitude": 6.974578
+							},
+							"stationId": "3329"
+						},
+						"abgangsDatum": "2026-09-29T13:21:00+02:00",
+						"ankunftsOrt": {
+							"name": "Köln Hbf",
+							"locationId": "A=1@O=Köln Hbf@X=6958730@Y=50943029@U=80@L=8000207@i=U×008015458@",
+							"evaNr": "8000207",
+							"position": {
+								"latitude": 50.94282,
+								"longitude": 6.959197
+							},
+							"stationId": "3320"
+						},
+						"ankunftsDatum": "2026-09-29T13:23:00+02:00",
+						"verkehrsmittelNummer": "S6",
+						"zugNummer": "56078",
+						"richtung": "Köln-Worringen",
+						"produktGattung": "SBAHN",
+						"produktGattungen": "SBAHN",
+						"wagenreihung": true,
+						"parallelZuege": [],
+						"weiterfahrtAmGleichenBahnsteig": false,
+						"weitereAbfahrten": true,
+						"weitereFahrtoptionen": "NACHLAUF"
+					}
+				],
+				"zusaetzlicherZubringer": false
+			},
+			"angebote": {
+				"angebotsMeldungen": [
+					"Zug ausgebucht"
+				],
+				"angebotsHinweise": [],
+				"angebotsHinweisDetails": [],
+				"angebotsInformationen": [],
+				"reservierungsMeldungen": [],
+				"alterseingabeErforderlich": false,
+				"angebotseinholungNachgelagert": false,
+				"angebotsCluster": [],
+				"fahrradmitnahmeMoeglich": "KEINE_ANZEIGE",
+				"rollstuhlmitnahmeMoeglich": "KEINE_ANZEIGE"
+			}
+		}
+	],
+	"frueherContext": "3|OB|MTµ14µ419767µ419767µ419843µ419843µ0µ0µ325µ419757µ1µ0µ18µ0µ0µ-2147483648µ1µ2|PDHµ48055537f5c1ab8a837b828051329060|RDµ29092026|RTµ120000|USµ0|RSµINIT",
+	"spaeterContext": "3|OF|MTµ14µ419803µ419803µ419885µ419885µ0µ0µ325µ419795µ5µ0µ18µ0µ0µ-2147483648µ1µ2|PDHµ48055537f5c1ab8a837b828051329060|RDµ29092026|RTµ120000|USµ0|RSµINIT"
 }

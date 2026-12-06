@@ -21,10 +21,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     // without it the manifest entry in Info.plist resolves to nothing and the
     // app launches with no window.
     func application(_ application: UIApplication,
-                     configurationForConnecting connectingSceneSession: UISceneSession,
-                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+                        configurationForConnecting connectingSceneSession: UISceneSession,
+                        options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let config = UISceneConfiguration(name: "Default Configuration",
-                                          sessionRole: connectingSceneSession.role)
+                                            sessionRole: connectingSceneSession.role)
         config.delegateClass = SceneDelegate.self
         return config
     }

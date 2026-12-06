@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultSettings } from '../../src/lib/settings.js'
+import { defaultSettings, optionsFromSettings } from '../../src/lib/settings.js'
 import {
 	deleteICloudData, emptyICloudSyncState, syncICloudSnapshot, type ICloudBridge,
 } from '../../src/lib/icloud-sync-service.js'
@@ -8,9 +8,9 @@ import type { WatchConfig } from '../../src/lib/types.js'
 
 const watch = (id: string, createdAt = 100): WatchConfig => ({
 	id,
-	origin: { id: '8011160', name: 'Berlin Hbf' },
-	destination: { id: '8000261', name: 'M\u00fcnchen Hbf' },
-	options: defaultSettings().defaults.options,
+	origin: { id: '8011160', extId: '8011160', name: 'Berlin Hbf' },
+	destination: { id: '8000261', extId: '8000261', name: 'M\u00fcnchen Hbf' },
+	options: optionsFromSettings(defaultSettings()),
 	filters: defaultSettings().defaults.filters,
 	threshold: null,
 	days: 14,

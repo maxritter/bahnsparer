@@ -43,7 +43,9 @@ export const clearDbCookies = async (): Promise<boolean> => {
 		await desktop.clearCookies()
 		return true
 	}
-	if (!Capacitor.isNativePlatform()) return false
+	if (!Capacitor.isNativePlatform()) {
+		return false
+	}
 	await CapacitorCookies.clearAllCookies()
 	return true
 }
@@ -65,10 +67,14 @@ export const createBlockRecovery = (
 	let running: Promise<boolean> | null = null
 	let spent = false
 	return async (): Promise<boolean> => {
-		if (spent) return false
+		if (spent) {
+			return false
+		}
 		// A jar that cannot be cleared is not an error the caller should see: it
 		// means no retry, so the original BlockedError stays the one that surfaces.
-		if (!running) running = clear().catch(() => false)
+		if (!running) {
+			running = clear().catch(() => false)
+		}
 		const cleared = await running
 		spent = true
 		return cleared

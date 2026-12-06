@@ -6,104 +6,17 @@
 // near-term legs gain live data - which is correct, a train's delay is unknown
 // hours before it runs.
 
-import type { TrainRun, VendoApi } from './db-vendo.js'
+import type { BoardRow, TrainRun, VendoApi } from './db-vendo.js'
 import type { DbApi } from './db-api.js'
-import { berlinWallClock } from './shop-link.js'
-import type { FareOptions, Leg, Station } from './types.js'
+import type { FareOptions, Leg } from './types.js'
 import { indexOfStopByName } from './live-trip.js'
 import type { LegDelays } from './journey-track.js'
 import { journeyRunReference, rememberJourneyRunReference } from './journey-run-reference.js'
+import { MATCH_WINDOW_MS, closestWithinWindow, linesMatch } from './journey-resolve-match.js'
+import { resolveLegViaSearch } from './journey-resolve-search.js'
 
-/** How far from the leg's planned departure a board row may be to still match. */
-const MATCH_WINDOW_MS = 30 * 60_000
 /** A leg departing further than this ahead is not on the board yet - skip it. */
 const BOARD_HORIZON_MS = 90 * 60_000
-
-/** "ICE 148" and "ICE148" are the same train; compare without spacing. */
-const normLine = (line: string): string => line.toLowerCase().replace(/\s+/g, '')
-/** The trailing run of digits - a train's number - or '' when there is none. */
-const numberPart = (line: string): string => line.match(/\d+$/)?.[0] ?? ''
-/** Everything before that number, e.g. 'ice' in 'ice148'. */
-const brandPart = (line: string): string => line.replace(/\d+$/, '')
-const linesMatch = (a: string, b: string): boolean => {
-	const x = normLine(a)
-	const y = normLine(b)
-	if (x === y) return true
-	// A bare 'endsWith' was too loose: 'rs1'.endsWith('s1') is true, so an RS
-	// matched an S-Bahn and the leg took another train's delays. The number has
-	// to be the SAME number, and the brand either absent on one side (the board
-	// row is just '148') or identical.
-	const number = numberPart(x)
-	if (!number || number !== numberPart(y)) return false
-	const brandX = brandPart(x)
-	const brandY = brandPart(y)
-	return brandX === '' || brandY === '' || brandX === brandY
-}
-
-/**
- * Realtime for a leg the departure board cannot reach.
- *
- * ⛔ Measured 2026-09-01 against the live API: `bahnhofstafel/abfahrt` IGNORES
- * the requested time and always answers with roughly one hour from NOW - asking
- * for 12:21 and for 10:05 returns the identical 09:55-11:02 window, and asking
- * for tomorrow 14:00 returns tomorrow 10:02-11:02. Four alternative field names
- * (`zeit`, `anfrageZeitpunkt`, `abgangsDatum`, `uhrzeit`) change nothing, so it
- * is the endpoint and not our request shape. A train departing later today is
- * therefore never on the board.
- *
- * The connection search does carry realtime that far out (verified the same
- * day: a train four hours out came back with `arrivalRealtime`), so it answers
- * the one question that matters before boarding - when do I arrive, and is that
- * still true. It returns no stop list, so the next stop, platforms along the
- * run and the carriage order stay absent until the board can reach the train.
- */
-const stationCache = new Map<string, Station>()
-
-const stationFor = async (api: DbApi, name: string, extId: string | null): Promise<Station | null> => {
-	const key = `${name}|${extId ?? ''}`
-	const cached = stationCache.get(key)
-	if (cached) return cached
-	const found = await api.locations(name, { limit: extId ? 10 : 1 })
-	const station = (extId ? found.find(one => one.extId === extId) : undefined) ?? found[0]
-	if (!station) return null
-	stationCache.set(key, station)
-	return station
-}
-
-const resolveLegViaSearch = async (
-	api: DbApi,
-	options: FareOptions,
-	leg: Leg,
-): Promise<LegDelays | null> => {
-	if (!leg.fromExtId) return null
-	try {
-		const [from, to] = await Promise.all([
-			stationFor(api, leg.from, leg.fromExtId),
-			stationFor(api, leg.to, leg.toExtId),
-		])
-		if (!from || !to) return null
-		// ⛔ Wall clock, not the stored zoned time: `journeysAt` reads the string
-		// as Berlin local, so a trailing "+02:00" shifts the search by two hours
-		// and the train is never in the answer.
-		const found = await api.journeysAt(from.id, to.id, berlinWallClock(leg.departure), options)
-		const legDep = new Date(leg.departure).getTime()
-		const match = found
-			.filter(one => one.legs.length > 0 && linesMatch(one.legs[0].line, leg.line))
-			.map(one => ({ one, gap: Math.abs(new Date(one.departure).getTime() - legDep) }))
-			.filter(({ gap }) => gap <= MATCH_WINDOW_MS)
-			.sort((a, b) => a.gap - b.gap)[0]?.one
-		if (!match) return null
-		const departureDelay = match.departureRealtime?.delayMinutes
-		const arrivalDelay = match.arrivalRealtime?.delayMinutes
-		return {
-			...(departureDelay !== undefined ? { departureDelayMin: departureDelay } : {}),
-			...(arrivalDelay !== undefined ? { arrivalDelayMin: arrivalDelay } : {}),
-		}
-	} catch {
-		// One unreachable search must not break the whole companion.
-		return null
-	}
-}
 
 /**
  * The live delays for one train leg, or null when it cannot be resolved (no eva
@@ -119,82 +32,129 @@ interface ResolvedLegLive {
 	hasCoachSequence: boolean
 }
 
+type LocatedRun = Pick<ResolvedLegLive, 'hasCoachSequence'> & { run: TrainRun }
+
+/** Out of the board's reach; the search still knows the arrival. */
+const resolveBeyondBoard = async (leg: Leg, search: JourneyLiveSearch | undefined): Promise<ResolvedLegLive | null> => {
+	if (!search) {
+		return null
+	}
+	const delays = await resolveLegViaSearch(search.api, search.options, leg)
+	return delays === null ? null : { run: null, delays, hasCoachSequence: false }
+}
+
+const fetchRun = async (vendoApi: VendoApi, zuglaufId: string): Promise<TrainRun | null> => {
+	try {
+		return await vendoApi.trainRun(zuglaufId)
+	} catch {
+		return null
+	}
+}
+
+const runMatchesLeg = (run: TrainRun, leg: Leg): boolean =>
+	run.stops.length > 0 && (!run.line || linesMatch(run.line, leg.line))
+
+/**
+ * A traveller opening the companion mid-ride needs the destination board,
+ * not a departure that has already fallen out of the origin's window.
+ */
+const arrivalBoardStation = (leg: Leg, nowMs: number): string | null =>
+	Date.parse(leg.departure) < nowMs - MATCH_WINDOW_MS ? leg.toExtId : null
+
+const readBoard = async (
+	vendoApi: VendoApi, leg: Leg, fromExtId: string, nowMs: number,
+): Promise<{ rows: BoardRow[], at: number } | null> => {
+	const arrivalExtId = arrivalBoardStation(leg, nowMs)
+	try {
+		// Asked for the LEG's departure, not for now: the board returns a window
+		// around the time it is given, so a leg an hour out was regularly absent
+		// from a board fetched for the current minute and stayed undelayed.
+		if (arrivalExtId !== null) {
+			return { rows: await vendoApi.arrivals(arrivalExtId, new Date(leg.arrival)), at: Date.parse(leg.arrival) }
+		}
+		return { rows: await vendoApi.departures(fromExtId, new Date(leg.departure)), at: Date.parse(leg.departure) }
+	} catch {
+		return null
+	}
+}
+
+const runFromBoard = async (
+	vendoApi: VendoApi, leg: Leg, fromExtId: string, nowMs: number,
+): Promise<LocatedRun | null> => {
+	const board = await readBoard(vendoApi, leg, fromExtId, nowMs)
+	if (!board) {
+		return null
+	}
+	const sameTrain = board.rows.filter(row => row.zuglaufId && linesMatch(row.line, leg.line))
+	const match = closestWithinWindow(sameTrain, row => row.time, board.at)
+	const zuglaufId = match?.zuglaufId
+	if (!match || !zuglaufId) {
+		return null
+	}
+	const run = await fetchRun(vendoApi, zuglaufId)
+	if (!run || !runMatchesLeg(run, leg)) {
+		return null
+	}
+	const hasCoachSequence = match.hasCoachSequence === true
+	rememberJourneyRunReference(leg, zuglaufId, hasCoachSequence, nowMs)
+	return { run, hasCoachSequence }
+}
+
+/** The run this leg rides on: a remembered reference first, otherwise the board. */
+const locateRun = async (
+	vendoApi: VendoApi, leg: Leg, fromExtId: string, nowMs: number,
+): Promise<LocatedRun | null> => {
+	const cached = journeyRunReference(leg, nowMs)
+	if (!cached) {
+		return runFromBoard(vendoApi, leg, fromExtId, nowMs)
+	}
+	const run = await fetchRun(vendoApi, cached.id)
+	return run ? { run, hasCoachSequence: cached.hasCoachSequence ?? false } : null
+}
+
+/** The stop-specific delay when DB names one, otherwise the stop's general delay. */
+const stopDelay = (specific: number | null | undefined, general: number | null | undefined): number | null => {
+	if (specific !== undefined) {
+		return specific
+	}
+	return general ?? null
+}
+
+const runDelays = (run: TrainRun, leg: Leg): LegDelays => {
+	const fromIndex = indexOfStopByName(run.stops, leg.from)
+	const toIndex = indexOfStopByName(run.stops, leg.to)
+	const departureStop = fromIndex >= 0 ? run.stops[fromIndex] : null
+	const arrivalStop = toIndex >= 0 ? run.stops[toIndex] : null
+	const departureDelay = stopDelay(departureStop?.departureDelayMinutes, departureStop?.delayMinutes)
+	const arrivalDelay = stopDelay(arrivalStop?.arrivalDelayMinutes, arrivalStop?.delayMinutes)
+	const delays: LegDelays = {}
+	if (departureDelay !== null) {
+		delays.departureDelayMin = departureDelay
+	}
+	if (arrivalDelay !== null) {
+		delays.arrivalDelayMin = arrivalDelay
+	}
+	return delays
+}
+
 const resolveLegLive = async (
 	vendoApi: VendoApi,
 	leg: Leg,
 	nowMs = Date.now(),
 	force = false,
-	search?: JourneyLiveSearch | undefined,
+	search?: JourneyLiveSearch,
 ): Promise<ResolvedLegLive | null> => {
-	if (!leg.fromExtId) return null
+	if (!leg.fromExtId) {
+		return null
+	}
 	if (!force && new Date(leg.departure).getTime() - nowMs > BOARD_HORIZON_MS) {
-		// Out of the board's reach; the search still knows the arrival.
-		if (!search) return null
-		const delays = await resolveLegViaSearch(search.api, search.options, leg)
-		return delays === null ? null : { run: null, delays, hasCoachSequence: false }
+		return resolveBeyondBoard(leg, search)
 	}
-	const cached = journeyRunReference(leg, nowMs)
-	let run: TrainRun | null = null
-	let hasCoachSequence = cached?.hasCoachSequence ?? false
-	if (cached) {
-		try { run = await vendoApi.trainRun(cached.id) } catch { return null }
-		if (!run) return null
+	const located = await locateRun(vendoApi, leg, leg.fromExtId, nowMs)
+	if (!located || !runMatchesLeg(located.run, leg)) {
+		return null
 	}
-	if (!run) {
-		let board
-		// A traveller opening the companion mid-ride needs the destination board,
-		// not a departure that has already fallen out of the origin's window.
-		const arrivalBoard = leg.toExtId !== null && Date.parse(leg.departure) < nowMs - MATCH_WINDOW_MS
-		try {
-			// Asked for the LEG's departure, not for now: the board returns a window
-			// around the time it is given, so a leg an hour out was regularly absent
-			// from a board fetched for the current minute and stayed undelayed.
-			board = arrivalBoard
-				? await vendoApi.arrivals(leg.toExtId!, new Date(leg.arrival))
-				: await vendoApi.departures(leg.fromExtId, new Date(leg.departure))
-		} catch {
-			return null
-		}
-		const legDep = Date.parse(arrivalBoard ? leg.arrival : leg.departure)
-		const match = board
-			.filter(row => row.zuglaufId && linesMatch(row.line, leg.line))
-			.map(row => ({ row, gap: Math.abs(new Date(row.time).getTime() - legDep) }))
-			.filter(({ gap }) => gap <= MATCH_WINDOW_MS)
-			.sort((a, b) => a.gap - b.gap)[0]?.row
-		if (!match?.zuglaufId) return null
-
-		try {
-			run = await vendoApi.trainRun(match.zuglaufId)
-		} catch {
-			return null
-		}
-		if (!run) return null
-		if (!run.stops.length || run.line && !linesMatch(run.line, leg.line)) return null
-		rememberJourneyRunReference(leg, match.zuglaufId!, match.hasCoachSequence === true, nowMs)
-		hasCoachSequence = match.hasCoachSequence === true
-	}
-
-	if (!run.stops.length || run.line && !linesMatch(run.line, leg.line)) return null
-	const fromIndex = indexOfStopByName(run.stops, leg.from)
-	const toIndex = indexOfStopByName(run.stops, leg.to)
-	const departureStop = fromIndex >= 0 ? run.stops[fromIndex] : null
-	const arrivalStop = toIndex >= 0 ? run.stops[toIndex] : null
-	const departureDelay = departureStop?.departureDelayMinutes !== undefined
-		? departureStop.departureDelayMinutes : departureStop?.delayMinutes ?? null
-	const arrivalDelay = arrivalStop?.arrivalDelayMinutes !== undefined
-		? arrivalStop.arrivalDelayMinutes : arrivalStop?.delayMinutes ?? null
-	return {
-		run,
-		delays: {
-			...(departureDelay !== null && departureDelay !== undefined
-				? { departureDelayMin: departureDelay }
-				: {}),
-			...(arrivalDelay !== null && arrivalDelay !== undefined
-				? { arrivalDelayMin: arrivalDelay }
-				: {}),
-		},
-		hasCoachSequence,
-	}
+	return { run: located.run, delays: runDelays(located.run, leg), hasCoachSequence: located.hasCoachSequence }
 }
 
 export const resolveLegDelays = async (vendoApi: VendoApi, leg: Leg, nowMs = Date.now()): Promise<LegDelays | null> =>
@@ -224,7 +184,7 @@ export interface JourneyLiveOptions {
 	force?: boolean
 	nowMs?: number
 	/** Realtime source for legs the departure board cannot reach yet. */
-	search?: JourneyLiveSearch | undefined
+	search?: JourneyLiveSearch
 }
 
 /** Resolves the live run and delays once, so the companion can reuse both. */

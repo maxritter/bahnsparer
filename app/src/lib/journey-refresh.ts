@@ -4,6 +4,7 @@ import { resolveJourneyLive } from './journey-resolve.js'
 import {
 	trackedJourneyLegs,
 	type JourneyConnectionChange,
+	type JourneyConnectionChangeKind,
 	type TrackedJourney,
 	type TrackedLeg,
 } from './journeys.js'
@@ -17,45 +18,80 @@ const currentTime = (stop: RunStop, event: 'departure' | 'arrival'): string | nu
 const currentPlatform = (stop: RunStop): string | null => stop.platformActual ?? stop.platform
 
 const occupancyBetween = (run: TrainRun, fromIndex: number, toIndex: number): Occupancy | null => {
-	if (fromIndex < 0 || toIndex < fromIndex) return null
+	if (fromIndex < 0 || toIndex < fromIndex) {
+		return null
+	}
 	const known = run.stops
 		.slice(fromIndex, toIndex + 1)
 		.map(stop => stop.occupancy)
 		.filter((value): value is Occupancy => value !== null)
-	if (known.length === 0) return null
+	if (known.length === 0) {
+		return null
+	}
 	return {
 		first: Math.max(...known.map(value => value.first)),
 		second: Math.max(...known.map(value => value.second)),
 	}
 }
 
-const stopChange = (
-	changes: JourneyConnectionChange[],
-	legIndex: number,
-	station: string,
-	stop: RunStop | null,
-): boolean => {
+type StopEvent = 'departure' | 'arrival'
+
+/** One end of a leg: the booked values and the stop DB currently reports there. */
+interface LegEnd {
+	event: StopEvent
+	station: string
+	stop: RunStop | null
+	bookedTime: string
+	bookedPlatform: string | null | undefined
+}
+
+const CHANGE_KINDS = {
+	departure: { time: 'departure-time', platform: 'departure-platform' },
+	arrival: { time: 'arrival-time', platform: 'arrival-platform' },
+} as const satisfies Record<StopEvent, Record<'time' | 'platform', JourneyConnectionChangeKind>>
+
+const stopAt = (run: TrainRun, index: number): RunStop | null => (index >= 0 ? run.stops[index] : null)
+
+/** A missing or cancelled stop, which replaces every value change at that end. */
+const unavailableChange = ({ station, stop }: LegEnd, legIndex: number): JourneyConnectionChange | null => {
 	if (!stop) {
-		changes.push({ kind: 'stop-missing', legIndex, station })
-		return true
+		return { kind: 'stop-missing', legIndex, station }
 	}
 	if (stop.cancelled) {
-		changes.push({ kind: 'stop-cancelled', legIndex, station })
-		return true
+		return { kind: 'stop-cancelled', legIndex, station }
 	}
-	return false
+	return null
 }
 
 const valueChange = (
-	changes: JourneyConnectionChange[],
-	kind: JourneyConnectionChange['kind'],
-	legIndex: number,
-	station: string,
+	at: Pick<JourneyConnectionChange, 'kind' | 'legIndex' | 'station'>,
 	previous: string | null | undefined,
 	current: string | null,
-): void => {
-	if (current === null || current === previous) return
-	changes.push({ kind, legIndex, station, previous: previous ?? null, current })
+): JourneyConnectionChange | null => {
+	if (current === null || current === previous) {
+		return null
+	}
+	return { ...at, previous: previous ?? null, current }
+}
+
+const valueChanges = (end: LegEnd, legIndex: number): Array<JourneyConnectionChange | null> => {
+	const { stop, station, event } = end
+	if (!stop || stop.cancelled) {
+		return []
+	}
+	const kinds = CHANGE_KINDS[event]
+	return [
+		valueChange({ kind: kinds.time, legIndex, station }, end.bookedTime, currentTime(stop, event)),
+		valueChange({ kind: kinds.platform, legIndex, station }, end.bookedPlatform, currentPlatform(stop)),
+	]
+}
+
+const isChange = (change: JourneyConnectionChange | null): change is JourneyConnectionChange => change !== null
+
+/** The platform DB reports now, when it differs from the booked one. */
+const changedPlatform = ({ stop, bookedPlatform }: LegEnd): string | null => {
+	const current = stop ? currentPlatform(stop) : null
+	return current && current !== bookedPlatform ? current : null
 }
 
 const refreshLeg = (
@@ -64,45 +100,29 @@ const refreshLeg = (
 	legIndex: number,
 	changes: JourneyConnectionChange[],
 ): TrackedLeg => {
-	if (!run) return leg
+	if (!run) {
+		return leg
+	}
 	const fromIndex = indexOfStopByName(run.stops, leg.from)
 	const toIndex = indexOfStopByName(run.stops, leg.to)
-	const fromStop = fromIndex >= 0 ? run.stops[fromIndex] : null
-	const toStop = toIndex >= 0 ? run.stops[toIndex] : null
-	const fromUnavailable = stopChange(changes, legIndex, leg.from, fromStop)
-	const toUnavailable = stopChange(changes, legIndex, leg.to, toStop)
-
-	if (fromStop && !fromUnavailable) {
-		valueChange(
-			changes, 'departure-time', legIndex, leg.from, leg.departure,
-			currentTime(fromStop, 'departure'),
-		)
-		valueChange(
-			changes, 'departure-platform', legIndex, leg.from, leg.fromPlatform,
-			currentPlatform(fromStop),
-		)
+	const from: LegEnd = {
+		event: 'departure', station: leg.from, stop: stopAt(run, fromIndex),
+		bookedTime: leg.departure, bookedPlatform: leg.fromPlatform,
 	}
-	if (toStop && !toUnavailable) {
-		valueChange(
-			changes, 'arrival-time', legIndex, leg.to, leg.arrival,
-			currentTime(toStop, 'arrival'),
-		)
-		valueChange(
-			changes, 'arrival-platform', legIndex, leg.to, leg.toPlatform,
-			currentPlatform(toStop),
-		)
+	const to: LegEnd = {
+		event: 'arrival', station: leg.to, stop: stopAt(run, toIndex),
+		bookedTime: leg.arrival, bookedPlatform: leg.toPlatform,
 	}
-
-	const fromCurrentPlatform = fromStop ? currentPlatform(fromStop) : null
-	const toCurrentPlatform = toStop ? currentPlatform(toStop) : null
+	changes.push(...[
+		unavailableChange(from, legIndex),
+		unavailableChange(to, legIndex),
+		...valueChanges(from, legIndex),
+		...valueChanges(to, legIndex),
+	].filter(isChange))
 	return {
 		...leg,
-		fromPlatformActual: fromCurrentPlatform && fromCurrentPlatform !== leg.fromPlatform
-			? fromCurrentPlatform
-			: null,
-		toPlatformActual: toCurrentPlatform && toCurrentPlatform !== leg.toPlatform
-			? toCurrentPlatform
-			: null,
+		fromPlatformActual: changedPlatform(from),
+		toPlatformActual: changedPlatform(to),
 		occupancy: occupancyBetween(run, fromIndex, toIndex) ?? leg.occupancy ?? null,
 	}
 }

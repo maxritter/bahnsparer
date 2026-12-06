@@ -20,11 +20,8 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Locale;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -39,11 +36,6 @@ import java.util.function.Consumer;
 @CapacitorPlugin(name = "AndroidDbTransport")
 public final class AndroidDbTransportPlugin extends Plugin {
 
-    private static final Set<String> ALLOWED_HOSTS = new HashSet<>(Arrays.asList(
-        "app.services-bahn.de",
-        "int.bahn.de",
-        "www.bahn.de"
-    ));
     private static final int BUFFER_BYTES = 32 * 1024;
     private static final int MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 

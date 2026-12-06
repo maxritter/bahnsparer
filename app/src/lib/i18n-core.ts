@@ -16,8 +16,10 @@ const ENTITIES: ReadonlyArray<readonly [string, string]> = [
 
 export const normalizeAppMessage = (value: string): string => {
 	let normalized = value
-	for (const [entity, character] of ENTITIES) normalized = normalized.replaceAll(entity, character)
-	return normalized.replace(/\s+/g, ' ').trim()
+	for (const [entity, character] of ENTITIES) {
+		normalized = normalized.replaceAll(entity, character)
+	}
+	return normalized.replaceAll(/\s+/g, ' ').trim()
 }
 
 export const englishAppCopy = new Map<string, string>()
@@ -58,19 +60,19 @@ const localizeGermanDates = (value: string): string => {
 	const shortWeekdays = Object.keys(ENGLISH_WEEKDAYS_SHORT).join('|')
 	const longWeekdays = Object.keys(ENGLISH_WEEKDAYS_LONG).join('|')
 	return value
-		.replace(new RegExp(`\\b(\\d{1,2})\\. (${shortMonths})\\.\\u2013(\\d{1,2})\\. (${shortMonths})\\.`, 'g'),
+		.replace(new RegExp(String.raw`\b(\d{1,2})\. (${shortMonths})\.\u2013(\d{1,2})\. (${shortMonths})\.`, 'g'),
 			(_, fromDay: string, fromMonth: string, toDay: string, toMonth: string) =>
 				`${fromDay} ${ENGLISH_MONTHS_SHORT[fromMonth]}\u2013${toDay} ${ENGLISH_MONTHS_SHORT[toMonth]}`)
-		.replace(new RegExp(`\\b(\\d{1,2})\\.\\u2013(\\d{1,2})\\. (${shortMonths})\\.`, 'g'),
+		.replace(new RegExp(String.raw`\b(\d{1,2})\.\u2013(\d{1,2})\. (${shortMonths})\.`, 'g'),
 			(_, fromDay: string, toDay: string, month: string) =>
 				`${fromDay}\u2013${toDay} ${ENGLISH_MONTHS_SHORT[month]}`)
-		.replace(new RegExp(`\\b(${shortWeekdays}), (\\d{1,2})\\. (${shortMonths})\\.`, 'g'),
+		.replace(new RegExp(String.raw`\b(${shortWeekdays}), (\d{1,2})\. (${shortMonths})\.`, 'g'),
 			(_, weekday: string, day: string, month: string) =>
 				`${ENGLISH_WEEKDAYS_SHORT[weekday]}, ${day} ${ENGLISH_MONTHS_SHORT[month]}`)
-		.replace(new RegExp(`\\b(${longWeekdays}), (\\d{1,2})\\. (${longMonths})\\b`, 'g'),
+		.replace(new RegExp(String.raw`\b(${longWeekdays}), (\d{1,2})\. (${longMonths})\b`, 'g'),
 			(_, weekday: string, day: string, month: string) =>
 				`${ENGLISH_WEEKDAYS_LONG[weekday]}, ${day} ${ENGLISH_MONTHS_LONG[month]}`)
-		.replace(/\b(\d{2})\.(\d{2})\.(\d{4}), (\d{2}:\d{2})\b/g,
+		.replaceAll(/\b(\d{2})\.(\d{2})\.(\d{4}), (\d{2}:\d{2})\b/g,
 			(_, day: string, month: string, year: string, time: string) => {
 				const monthName = [
 					'January', 'February', 'March', 'April', 'May', 'June',
@@ -81,52 +83,114 @@ const localizeGermanDates = (value: string): string => {
 }
 
 const localizeGermanRelativeTimes = (value: string): string => value
-	.replace(/\bgerade eben\b/g, 'just now')
-	.replace(/\bvor (\d+) min\b/g, '$1 min ago')
-	.replace(/\bvor (\d+) h\b/g, '$1 h ago')
-	.replace(/\bvor 1 Tag\b/g, '1 day ago')
-	.replace(/\bvor (\d+) Tagen\b/g, '$1 days ago')
+	.replaceAll(/\bgerade eben\b/g, 'just now')
+	.replaceAll(/\bvor (\d+) min\b/g, '$1 min ago')
+	.replaceAll(/\bvor (\d+) h\b/g, '$1 h ago')
+	.replaceAll(/\bvor 1 Tag\b/g, '1 day ago')
+	.replaceAll(/\bvor (\d+) Tagen\b/g, '$1 days ago')
 	.replace(/^an(?=\s|$)/, 'on')
 	.replace(/^aus(?=\s|$)/, 'off')
 
+/**
+ * German decimal numbers to English ones. Exported only for the equivalence
+ * test. No lookbehind: WebKit before 16.4 rejects it at parse time, so the
+ * preceding character is captured and re-emitted instead.
+ */
+export const englishNumbers = (text: string): string => text.replaceAll(
+	/(^|[^\d.])(\d{1,3}(?:\.\d{3})*|\d+),(\d+)\b/g,
+	(_, before: string, whole: string, fraction: string) =>
+		`${before}${whole.replaceAll('.', ',')}.${fraction}`,
+)
+
+type Spacing = { leading: string, trailing: string }
+
+const spacingOf = (value: string): Spacing => ({
+	leading: value.slice(0, value.length - value.trimStart().length),
+	trailing: value.slice(value.trimEnd().length),
+})
+
+/** Re-applies the source's layout whitespace; the text's numbers are already English. */
+const withSpacing = (text: string, { leading, trailing }: Spacing): string => {
+	const localizedLeading = /^[,.;:!?]/.test(text) ? '' : leading
+	return `${localizedLeading}${text}${trailing}`
+}
+
+const localizeDatesAndCounts = (source: string): string => {
+	const connectionsDay = /^Verbindungen am (.+) zeigen$/.exec(source)
+	if (connectionsDay) {
+		return `Show connections on ${localizeGermanDates(connectionsDay[1])}`
+	}
+	return localizeGermanRelativeTimes(localizeGermanDates(source))
+		.replaceAll(/\b(\d+) von (\d+)\b/g, '$1 of $2')
+		.replace(/^ab (?=\d)/, 'from ')
+}
+
+const bookingSentence = (match: RegExpExecArray): string => {
+	const [, provider, ticket, from, to] = match
+	const ticketPart = ticket ? `: Ticket ${ticket}, ${from} to ${to}` : ''
+	return `Book with ${provider}${ticketPart}`
+}
+
+/** "; continued on ICE 605 instead of ICE 1601", when the trip went on with another train. */
+const continuedClause = (taken: string | undefined, booked: string | undefined): string =>
+	(taken ? `; continued on ${taken} instead of ${booked}` : '')
+
+/** Whole-sentence patterns that a fragment replacement cannot reorder, tried in order. */
+const SENTENCES: ReadonlyArray<readonly [RegExp, (match: RegExpExecArray) => string]> = [
+	[/^Bei (.+) buchen(?:: Ticket (\d+), (.+) nach (.+))?$/, bookingSentence],
+	[/^(.+) kam (\d+) min sp\u00e4ter in (.+?) an(?:; weiter mit (.+) statt (.+))?\.$/,
+		([, feeder, minutes, station, taken, booked]) =>
+			`${feeder} arrived ${minutes} min late at ${station}${continuedClause(taken, booked)}.`],
+	[/^Ankunft des (.+) in (.+?) nicht erfasst(?:; weiter mit (.+) statt (.+))?\.$/,
+		([, feeder, station, taken, booked]) =>
+			`Arrival of ${feeder} at ${station} not recorded${continuedClause(taken, booked)}.`],
+	[/^(.+) nach (.+) nicht mehr anheften$/, ([, from, to]) => `Unpin ${from} to ${to}`],
+	[/^(.+) nach (.+) anheften$/, ([, from, to]) => `Pin ${from} to ${to}`],
+]
+
+const translateSentence = (composed: string): string => {
+	const connectionsMatch = /^Verbindungen am (.+) zeigen$/.exec(composed)
+	const text = connectionsMatch ? `Show connections on ${connectionsMatch[1]}` : composed
+	for (const [pattern, english] of SENTENCES) {
+		const match = pattern.exec(text)
+		if (match) {
+			return english(match)
+		}
+	}
+	return text
+}
+
+const replaceFragments = (text: string): string => {
+	let composed = text
+	for (const [fragment, replacement] of fragments()) {
+		if (composed.includes(fragment)) {
+			composed = composed.replaceAll(fragment, replacement)
+		}
+	}
+	return composed
+}
+
+const GROUPED_GERMAN_NUMBER = /^[+-]?\d{1,3}(?:\.\d{3})+(?:,\d+)?$/
+
+const englishGroupedNumber = (source: string): string =>
+	source.replaceAll('.', '#').replace(',', '.').replaceAll('#', ',')
+
 /** Translate one complete app message while preserving layout whitespace. */
 const translateEnglishAppText = (value: string): string => {
-	const leading = value.match(/^\s*/)?.[0] ?? ''
-	const trailing = value.match(/\s*$/)?.[0] ?? ''
+	const spacing = spacingOf(value)
 	const source = normalizeAppMessage(value)
 	const translation = englishAppCopy.get(source)
-	const englishNumbers = (text: string): string => text.replace(
-		/(?<![\d.])(\d{1,3}(?:\.\d{3})*|\d+),(\d+)\b/g,
-		(_, whole: string, fraction: string) => `${whole.replaceAll('.', ',')}.${fraction}`,
-	)
-	const preserveSpacing = (text: string): string => {
-		const localizedLeading = /^[,.;:!?]/.test(text) ? '' : leading
-		return `${localizedLeading}${englishNumbers(text)}${trailing}`
+	if (translation !== undefined) {
+		return withSpacing(englishNumbers(translation), spacing)
 	}
-	if (translation !== undefined) return preserveSpacing(translation)
-	const connectionsDay = source.match(/^Verbindungen am (.+) zeigen$/)
-	let composed = connectionsDay
-		? `Show connections on ${localizeGermanDates(connectionsDay[1])}`
-		: localizeGermanRelativeTimes(localizeGermanDates(source))
-		.replace(/\b(\d+) von (\d+)\b/g, '$1 of $2')
-		.replace(/^ab (?=\d)/, 'from ')
-	const connectionsMatch = composed.match(/^Verbindungen am (.+) zeigen$/)
-	if (connectionsMatch) composed = `Show connections on ${connectionsMatch[1]}`
-	const unpinMatch = composed.match(/^(.+) nach (.+) nicht mehr anheften$/)
-	const pinMatch = composed.match(/^(.+) nach (.+) anheften$/)
-	const bookingMatch = composed.match(/^Bei (.+) buchen(?:: Ticket (\d+), (.+) nach (.+))?$/)
-	if (bookingMatch) composed = `Book with ${bookingMatch[1]}${bookingMatch[2] ? `: Ticket ${bookingMatch[2]}, ${bookingMatch[3]} to ${bookingMatch[4]}` : ''}`
-	else if (unpinMatch) composed = `Unpin ${unpinMatch[1]} to ${unpinMatch[2]}`
-	else if (pinMatch) composed = `Pin ${pinMatch[1]} to ${pinMatch[2]}`
-	for (const [fragment, replacement] of fragments()) {
-		if (composed.includes(fragment)) composed = composed.replaceAll(fragment, replacement)
-	}
-	composed = composed.replace(/^(\d+(?: of \d+)?) compared$/, '$1 providers compared')
+	const composed = replaceFragments(translateSentence(localizeDatesAndCounts(source)))
+		.replace(/^(\d+(?: of \d+)?) compared$/, '$1 providers compared')
 	const numbered = englishNumbers(composed)
-	if (numbered !== source) return preserveSpacing(numbered)
-	if (/^[+-]?\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(source)) {
-		const formatted = source.replaceAll('.', '#').replace(',', '.').replaceAll('#', ',')
-		return preserveSpacing(formatted)
+	if (numbered !== source) {
+		return withSpacing(numbered, spacing)
+	}
+	if (GROUPED_GERMAN_NUMBER.test(source)) {
+		return withSpacing(englishGroupedNumber(source), spacing)
 	}
 	return value
 }
@@ -136,13 +200,20 @@ const MAX_TRANSLATED_MESSAGES = 512
 
 /** Repeated rendered labels keep their exact whitespace, dates and amounts. */
 export const translateAppText = (locale: AppLocale, value: string): string => {
-	if (locale === 'de' || !value.trim()) return value
+	if (locale === 'de' || !value.trim()) {
+		return value
+	}
 	const cached = translatedMessages.get(value)
-	if (cached !== undefined) return cached
+	if (cached !== undefined) {
+		return cached
+	}
 	const translated = translateEnglishAppText(value)
 	translatedMessages.set(value, translated)
 	if (translatedMessages.size > MAX_TRANSLATED_MESSAGES) {
-		translatedMessages.delete(translatedMessages.keys().next().value!)
+		const oldest = translatedMessages.keys().next()
+		if (!oldest.done) {
+			translatedMessages.delete(oldest.value)
+		}
 	}
 	return translated
 }

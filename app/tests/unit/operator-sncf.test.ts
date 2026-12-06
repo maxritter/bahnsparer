@@ -1,11 +1,12 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, type Mock } from 'vitest'
 import { createSncfOperator, type SncfOperatorOptions } from '../../src/lib/operator-sncf.js'
 import { createAutomatedSellerBookingLink } from '../../src/lib/seller-checkout-link.js'
 import type {
-	SncfNormalizedFare, SncfNormalizedProposal, SncfOfferSource,
+	SncfConnectItineraryRequest, SncfExactBookingResolver, SncfNormalizedFare, SncfNormalizedProposal, SncfOfferSource,
 } from '../../src/lib/seller-sncf.js'
 import { defaultFareOptions } from '../../src/lib/types.js'
 import type { Leg, Station } from '../../src/lib/types.js'
+import { makeLeg } from '../support/factories.js'
 
 const FRANKFURT: Station = {
 	id: '8000105', extId: '8000105', name: 'Frankfurt (Main) Hbf',
@@ -64,20 +65,50 @@ const proposal = ({
 	},
 })
 
+const searchRequest: SncfConnectItineraryRequest = {
+	schedule: { outward: { date: '2026-10-13T08:01:00.000Z', arrivalAt: false } },
+	mainJourney: {
+		origin: {
+			label: 'Frankfurt (Main) Hbf', id: 'RESARAIL_STA_8011068',
+			codes: [], geolocation: false,
+		},
+		destination: {
+			label: 'Paris Est', id: 'RESARAIL_STA_8711300',
+			codes: [], geolocation: false,
+		},
+	},
+	passengers: [{
+		id: '00000000-0000-4000-8000-000000000001',
+		typology: 'ADULT', age: 30, withoutSeatAssignment: false,
+		hasDisability: false, hasWheelchair: false, discountCards: [],
+	}],
+	pets: [],
+	itineraryId: '00000000-0000-4000-8000-000000000002',
+	forceDisplayResults: false,
+	trainExpected: true,
+	wishBike: false,
+	strictMode: false,
+	directJourney: false,
+	transporterLabels: [],
+	metadataY: {},
+	userNavigation: ['IS_NOT_BUSINESS'],
+	branch: 'SHOP',
+}
+
 const operatorOf = (
 	proposals: readonly SncfNormalizedProposal[] = [proposal()],
 ): {
 	operator: ReturnType<typeof createSncfOperator>
-	search: ReturnType<typeof vi.fn>
+	search: Mock<SncfOfferSource['search']>
 	resolveExactBooking: SncfOperatorOptions['resolveExactBooking']
 } => {
-	const search = vi.fn(async () => ({
-		kind: 'success' as const,
+	const search = vi.fn<SncfOfferSource['search']>(async () => ({
+		kind: 'success',
 		proposals,
-		evidence: { kind: 'connect-bff' as const, request: {} as never },
+		evidence: { kind: 'connect-bff', request: searchRequest },
 	}))
 	const source: SncfOfferSource = { kind: 'connect-bff', search }
-	const resolveExactBooking: SncfOperatorOptions['resolveExactBooking'] = vi.fn(async context => {
+	const resolveExactBooking: SncfOperatorOptions['resolveExactBooking'] = vi.fn<SncfExactBookingResolver>(async context => {
 		const link = createAutomatedSellerBookingLink(
 			'sncf', context.request, context.fareId, context.linkFareName, '03'.repeat(32),
 		)
@@ -90,7 +121,9 @@ const operatorOf = (
 	}
 }
 
-const leg = (category: string, operator: string | null): Leg => ({
+const leg = (category: string, operator: string | null): Leg => makeLeg({
+	line: `${category} 9590`,
+	product: category,
 	category,
 	number: '9590',
 	from: 'Frankfurt (Main) Hbf',
@@ -99,18 +132,7 @@ const leg = (category: string, operator: string | null): Leg => ({
 	toExtId: '8700011',
 	departure: '2026-10-13T11:01:00+02:00',
 	arrival: '2026-10-13T14:51:00+02:00',
-	fromPlatform: null,
-	toPlatform: null,
-	fromPlatformActual: null,
-	toPlatformActual: null,
-	departureRealtime: null,
-	arrivalRealtime: null,
-	samePlatformAfter: false,
-	direction: null,
-	amenities: [],
 	operator,
-	occupancy: null,
-	cancelled: false,
 })
 
 describe('SNCF Connect independent operator', () => {

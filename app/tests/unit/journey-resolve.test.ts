@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
-import type { Leg } from '../../src/lib/types.js'
+import type { DbApi } from '../../src/lib/db-api.js'
+import type { Connection, Leg } from '../../src/lib/types.js'
 import type { VendoApi, BoardRow, RunStop, TrainRun } from '../../src/lib/db-vendo.js'
 import { resolveJourneyLive, resolveLegDelays, resolveJourneyDelays } from '../../src/lib/journey-resolve.js'
 import { clearJourneyRunReferences } from '../../src/lib/journey-run-reference.js'
 import { createVendoApi } from '../../src/lib/db-vendo.js'
+import {
+	makeBoardRow, makeConnection, makeDbApi, makeFareOptions, makeLeg, makeStation, mockCall, type DbApiStub,
+} from '../support/factories.js'
 
 beforeEach(() => {
 	clearJourneyRunReferences()
@@ -11,18 +15,16 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
-const leg = (over: Partial<Leg>): Leg => ({
+const leg = (over: Partial<Leg>): Leg => makeLeg({
 	line: 'ICE 148', product: 'ICE', category: null, number: null,
 	from: 'Berlin Hbf', to: 'Hannover Hbf', fromExtId: '8011160', toExtId: '8000152',
 	departure: '2026-08-12T10:00:00+02:00', arrival: '2026-08-12T11:30:00+02:00',
-	fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
-	departureRealtime: null, arrivalRealtime: null, samePlatformAfter: false,
-	direction: null, amenities: [], occupancy: null, cancelled: false, ...over,
+	...over,
 })
 
-const boardRow = (over: Partial<BoardRow>): BoardRow => ({
-	zuglaufId: 'Z1', line: 'ICE 148', towards: 'Muenchen', platform: '7', platformActual: null,
-	time: '2026-08-12T10:00:00+02:00', timeActual: null, delayMinutes: 0, cancelled: false, notes: [], ...over,
+const boardRow = (over: Partial<BoardRow>): BoardRow => makeBoardRow({
+	zuglaufId: 'Z1', line: 'ICE 148', towards: 'Muenchen', platform: '7',
+	time: '2026-08-12T10:00:00+02:00', delayMinutes: 0, hasCoachSequence: undefined, ...over,
 })
 
 const runStop = (name: string, delayMinutes: number | null): RunStop => ({
@@ -31,10 +33,15 @@ const runStop = (name: string, delayMinutes: number | null): RunStop => ({
 	delayMinutes, lat: null, lon: null,
 })
 
+// Unstubbed methods answer undefined, as the plain vi.fn() they always were.
 const fakeApi = (over: Partial<VendoApi>): VendoApi => ({
-	searchStations: vi.fn(), nearbyStations: vi.fn(), departures: vi.fn(), arrivals: vi.fn(), trainRun: vi.fn(),
+	searchStations: vi.fn<VendoApi['searchStations']>(),
+	nearbyStations: vi.fn<VendoApi['nearbyStations']>(),
+	departures: vi.fn<VendoApi['departures']>(),
+	arrivals: vi.fn<VendoApi['arrivals']>(),
+	trainRun: vi.fn<VendoApi['trainRun']>(),
 	...over,
-} as unknown as VendoApi)
+})
 
 describe('resolveLegDelays', () => {
 	it('can reopen a delayed ride after its scheduled arrival without a cached run', async () => {
@@ -186,24 +193,29 @@ describe('beyond the departure board\'s reach', () => {
 	})
 	const nowMs = Date.parse('2026-08-12T10:00:00+02:00')
 
-	const searchApi = (over: Record<string, unknown> = {}) => ({
-		locations: vi.fn(async (name: string) => [
-			{ id: `A=1@O=${name}@L=${name === 'Berlin Hbf' ? '8011160' : '8000152'}@`, extId: name === 'Berlin Hbf' ? '8011160' : '8000152', name },
-		]),
-		journeysAt: vi.fn(async () => [{
-			departure: '2026-08-12T18:00:00+02:00',
-			arrival: '2026-08-12T19:30:00+02:00',
+	const options = makeFareOptions()
+	const searched = (over: Partial<Connection>): Connection => makeConnection({
+		departure: '2026-08-12T18:00:00+02:00',
+		arrival: '2026-08-12T19:30:00+02:00',
+		legs: [leg({ departure: '2026-08-12T18:00:00+02:00', arrival: '2026-08-12T19:30:00+02:00' })],
+		...over,
+	})
+	const searchApi = (over: Partial<DbApiStub> = {}): DbApiStub => makeDbApi({
+		locations: vi.fn<DbApi['locations']>(async (name: string) => {
+			const extId = name === 'Berlin Hbf' ? '8011160' : '8000152'
+			return [makeStation({ id: `A=1@O=${name}@L=${extId}@`, extId, name })]
+		}),
+		journeysAt: vi.fn<DbApi['journeysAt']>(async () => [searched({
 			departureRealtime: { actual: '2026-08-12T18:09:00+02:00', delayMinutes: 9 },
 			arrivalRealtime: { actual: '2026-08-12T19:47:00+02:00', delayMinutes: 17 },
-			legs: [{ line: 'ICE 148' }],
-		}]),
+		})]),
 		...over,
-	}) as never
+	})
 
 	it('reads the delay from a connection search instead of the board', async () => {
 		const vendo = fakeApi({ departures: vi.fn() })
 		const api = searchApi()
-		const live = await resolveJourneyLive(vendo, [farLeg()], { nowMs, search: { api, options: {} as never } })
+		const live = await resolveJourneyLive(vendo, [farLeg()], { nowMs, search: { api, options } })
 
 		expect(live.delays[0]).toEqual({ departureDelayMin: 9, arrivalDelayMin: 17 })
 		// The board is never asked: it cannot answer this far out.
@@ -211,11 +223,10 @@ describe('beyond the departure board\'s reach', () => {
 	})
 
 	it('keeps the leg unresolved when no searched train matches', async () => {
-		const api = searchApi({ journeysAt: vi.fn(async () => [{
-			departure: '2026-08-12T18:00:00+02:00', arrival: '2026-08-12T19:30:00+02:00',
-			departureRealtime: null, arrivalRealtime: null, legs: [{ line: 'RE 5' }],
-		}]) })
-		const live = await resolveJourneyLive(fakeApi({}), [farLeg()], { nowMs, search: { api, options: {} as never } })
+		const api = searchApi({ journeysAt: vi.fn<DbApi['journeysAt']>(async () => [searched({
+			legs: [leg({ line: 'RE 5', departure: '2026-08-12T18:00:00+02:00', arrival: '2026-08-12T19:30:00+02:00' })],
+		})]) })
+		const live = await resolveJourneyLive(fakeApi({}), [farLeg()], { nowMs, search: { api, options } })
 		expect(live.delays[0]).toEqual({})
 	})
 
@@ -223,14 +234,14 @@ describe('beyond the departure board\'s reach', () => {
 		// A trailing "+02:00" made journeysAt read the time as two hours later,
 		// so the train was never in the answer and the leg stayed unresolved.
 		const api = searchApi()
-		await resolveJourneyLive(fakeApi({}), [farLeg()], { nowMs, search: { api, options: {} as never } })
-		const askedFor = (api as unknown as { journeysAt: { mock: { calls: unknown[][] } } }).journeysAt.mock.calls[0][2]
+		await resolveJourneyLive(fakeApi({}), [farLeg()], { nowMs, search: { api, options } })
+		const askedFor = mockCall(api.journeysAt)[2]
 		expect(askedFor).toBe('2026-08-12T18:00:00')
 	})
 
 	it('never throws when the search fails', async () => {
-		const api = searchApi({ journeysAt: vi.fn(async () => { throw new Error('offline') }) })
-		const live = await resolveJourneyLive(fakeApi({}), [farLeg()], { nowMs, search: { api, options: {} as never } })
+		const api = searchApi({ journeysAt: vi.fn<DbApi['journeysAt']>(async () => { throw new Error('offline') }) })
+		const live = await resolveJourneyLive(fakeApi({}), [farLeg()], { nowMs, search: { api, options } })
 		expect(live.delays[0]).toEqual({})
 	})
 
@@ -247,7 +258,7 @@ describe('beyond the departure board\'s reach', () => {
 		const api = searchApi()
 		const live = await resolveJourneyLive(vendo, [leg({})], {
 			nowMs: Date.parse('2026-08-12T09:30:00+02:00'),
-			search: { api, options: {} as never },
+			search: { api, options },
 		})
 		expect(live.delays[0]).toEqual({ departureDelayMin: 3, arrivalDelayMin: 4 })
 		expect(api.journeysAt).not.toHaveBeenCalled()

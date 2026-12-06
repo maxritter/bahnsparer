@@ -6,8 +6,9 @@ import { createAutomatedSellerBookingLink } from '../../src/lib/seller-checkout-
 import {
 	createMavOperator, type MavOperatorOptions,
 } from '../../src/lib/operator-mav.js'
-import { MAV_OFFER_ENDPOINT } from '../../src/lib/seller-mav.js'
+import { MAV_OFFER_ENDPOINT, type MavExactBookingResolver } from '../../src/lib/seller-mav.js'
 import { defaultFareOptions } from '../../src/lib/types.js'
+import { required } from '../support/factories.js'
 import type { Station, Transport, TransportRequest, TransportResponse } from '../../src/lib/types.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -160,7 +161,7 @@ const operatorOfBody = (body: string): Harness => {
 		requests.push(request)
 		return { status: 200, body }
 	})
-	const resolveExactBooking: MavOperatorOptions['resolveExactBooking'] = vi.fn(async context => ({
+	const resolveExactBooking = vi.fn<MavExactBookingResolver>(async context => ({
 		href: createAutomatedSellerBookingLink(
 			'mav', context.request, context.fareId, 'START Europa AT', '03'.repeat(32),
 		)?.href ?? '',
@@ -180,7 +181,7 @@ const operatorOf = (routes = [directRoute()]): Harness => {
 		requests.push(request)
 		return response(routes)
 	})
-	const resolveExactBooking: MavOperatorOptions['resolveExactBooking'] = vi.fn(async context => ({
+	const resolveExactBooking = vi.fn<MavExactBookingResolver>(async context => ({
 		href: createAutomatedSellerBookingLink(
 			'mav', context.request, context.fareId, 'START Europa DE', '03'.repeat(32),
 		)?.href ?? '',
@@ -369,6 +370,14 @@ describe('M\u00c1V independent operator', () => {
 		await expect(operator.day(route!, '2026-09-18', defaultFareOptions()))
 			.rejects.toThrow('incomplete-response')
 		expect(resolveExactBooking).not.toHaveBeenCalled()
+	})
+
+	it('keeps the exact fare beside an offer M\u00c1V lists but cannot hand over as an exact fare', async () => {
+		const { operator } = operatorOf([directRoute(), unpriceableRoute()])
+		const route = operator.serves(MUNICH, BUDAPEST)
+
+		const trips = await operator.day(required(route, 'route'), '2026-09-18', defaultFareOptions())
+		expect(trips.map(trip => trip.departure)).toEqual(['2026-09-18T07:09:00+02:00'])
 	})
 
 	it('keeps unknown and malformed routes out of the journey list', async () => {

@@ -21,8 +21,8 @@ const readArtifact = async (directory, file) => {
 }
 
 const releaseTagFor = (version, releaseTag) => {
-	const escapedVersion = version.replaceAll('.', '\\.')
-	const pattern = new RegExp(`^v${escapedVersion}(?:-build(?:[2-9]|[1-9]\\d+))?$`)
+	const escapedVersion = version.replaceAll('.', String.raw`\.`)
+	const pattern = new RegExp(String.raw`^v${escapedVersion}(?:-build(?:[2-9]|[1-9]\d+))?$`)
 	if (!pattern.test(releaseTag)) {
 		throw new Error(`Release tag ${releaseTag} does not belong to version ${version}`)
 	}
@@ -36,7 +36,9 @@ const releaseNote = async (notePath, version) => {
 		throw new Error(`${notePath} does not start with # ${version}`)
 	}
 	const changelog = lines.slice(1).join('\n').trim()
-	if (!changelog) throw new Error(`${notePath} has no release text`)
+	if (!changelog) {
+		throw new Error(`${notePath} has no release text`)
+	}
 	if (changelog.length > 500) {
 		throw new Error(`${notePath} has ${changelog.length} characters; Play allows 500`)
 	}
@@ -56,7 +58,9 @@ export const assembleReleaseAssets = async ({
 	notePath,
 	publishedAt = new Date().toISOString(),
 }) => {
-	if (!SEMVER.test(version)) throw new Error(`Invalid release version: ${version}`)
+	if (!SEMVER.test(version)) {
+		throw new Error(`Invalid release version: ${version}`)
+	}
 	if (!Number.isSafeInteger(versionCode) || versionCode <= 0) {
 		throw new Error(`Invalid release build number: ${versionCode}`)
 	}
@@ -185,10 +189,11 @@ export const assembleReleaseAssets = async ({
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-	const [version, rawVersionCode, sourceCommit, releaseTag, artifactsDirectory, notePath] =
-		process.argv.slice(2)
+	const cliArguments = process.argv.slice(2)
+	const [version, rawVersionCode, sourceCommit, releaseTag, artifactsDirectory, notePath] = cliArguments
 	const versionCode = Number(rawVersionCode)
-	if (!version || !sourceCommit || !releaseTag || !artifactsDirectory || !notePath) {
+	const requiredArguments = [version, sourceCommit, releaseTag, artifactsDirectory, notePath]
+	if (requiredArguments.some(value => !value)) {
 		console.error('usage: assemble-release-assets.mjs <version> <versionCode> <sourceCommit> <releaseTag> <artifactsDir> <notePath>')
 		process.exit(2)
 	}

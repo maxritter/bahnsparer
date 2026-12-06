@@ -94,6 +94,9 @@ const STATIONS: readonly EuropeanSleeperNetworkStation[] = [
 		name: 'Milano Porta Garibaldi', dbNames: ['Milano Porta Garibaldi'], countryCode: 'IT' },
 ]
 
+// First day of the December 2026 timetable change.
+const TIMETABLE_2027_START = '2026-12-13'
+
 const ROUTES: readonly EuropeanSleeperNetworkRoute[] = [
 	{
 		id: '77ab1c5a-ea0b-4634-7cdd-08db0daabe3f', fromDay: '0001-01-01', untilDay: null,
@@ -109,9 +112,9 @@ const ROUTES: readonly EuropeanSleeperNetworkRoute[] = [
 		id: 'c4c37ac1-a9dc-4ffa-a9ec-1acd0a8c9c16', fromDay: '2026-09-09', untilDay: null,
 		stops: [
 			{ providerId: '8800104' }, { providerId: '8800410' },
-			{ providerId: '8800210', fromDay: '2026-12-13' },
-			{ providerId: '8400131', fromDay: '2026-12-13' },
-			{ providerId: '8400206', fromDay: '2026-12-13' },
+			{ providerId: '8800210', fromDay: TIMETABLE_2027_START },
+			{ providerId: '8400131', fromDay: TIMETABLE_2027_START },
+			{ providerId: '8400206', fromDay: TIMETABLE_2027_START },
 			{ providerId: '8052101' }, { providerId: '8050500' }, { providerId: '8500689' },
 			{ providerId: '8505004' }, { providerId: '8500521' }, { providerId: '8500011' },
 			{ providerId: '8500360' }, { providerId: '8300133' }, { providerId: '8300112' },
@@ -129,13 +132,13 @@ const ROUTES: readonly EuropeanSleeperNetworkRoute[] = [
 
 const normalized = (value: string): string => value
 	.toLowerCase()
-	.replace(/\u00e4/g, 'ae')
-	.replace(/\u00f6/g, 'oe')
-	.replace(/\u00fc/g, 'ue')
-	.replace(/\u00df/g, 'ss')
+	.replaceAll('\u00e4', 'ae')
+	.replaceAll('\u00f6', 'oe')
+	.replaceAll('\u00fc', 'ue')
+	.replaceAll('\u00df', 'ss')
 	.normalize('NFKD')
-	.replace(/[\u0300-\u036f]/g, '')
-	.replace(/[^a-z0-9]+/g, ' ')
+	.replaceAll(/[\u0300-\u036f]/g, '')
+	.replaceAll(/[^a-z0-9]+/g, ' ')
 	.trim()
 
 const stableExtId = (station: Station): string =>
@@ -145,7 +148,9 @@ const stationByProviderId = (providerId: string): EuropeanSleeperNetworkStation 
 	STATIONS.find(station => station.providerId === providerId) ?? null
 
 const validIsoDay = (value: string): boolean => {
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+		return false
+	}
 	const parsed = Date.parse(`${value}T00:00:00Z`)
 	return Number.isFinite(parsed) && new Date(parsed).toISOString().slice(0, 10) === value
 }
@@ -163,7 +168,9 @@ const routeContains = (
 	toId: string,
 	isoDay: string | null,
 ): boolean => {
-	if (isoDay && (route.fromDay > isoDay || route.untilDay !== null && route.untilDay < isoDay)) return false
+	if (isoDay && (route.fromDay > isoDay || route.untilDay !== null && route.untilDay < isoDay)) {
+		return false
+	}
 	const available = route.stops.filter(stop => !isoDay || !stop.fromDay || stop.fromDay <= isoDay)
 	return available.some(stop => stop.providerId === fromId) &&
 		available.some(stop => stop.providerId === toId)
@@ -177,7 +184,9 @@ export const resolveEuropeanSleeperOperatorStation = (
 	station: Station,
 ): ResolvedEuropeanSleeperOperatorStation | null => {
 	const found = exactStation(station)
-	if (!found) return null
+	if (!found) {
+		return null
+	}
 	return {
 		providerId: found.providerId,
 		searchId: found.searchId,
@@ -198,7 +207,9 @@ export const resolveEuropeanSleeperOperatorRequestStation = (
 	const ids = identity.identifiers
 		.filter(identifier => identifier.startsWith(prefix))
 		.map(identifier => identifier.slice(prefix.length))
-	if (ids.length !== 1) return null
+	if (ids.length !== 1) {
+		return null
+	}
 	const found = stationByProviderId(ids[0] ?? '')
 	return found ? { searchId: found.searchId, actualIds: [...found.actualIds], name: found.name } : null
 }

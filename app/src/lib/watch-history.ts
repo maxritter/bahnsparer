@@ -46,7 +46,9 @@ const MAX_LINES = 3
 export const pruneStaleDays = <T>(byDay: Record<string, T>, validDays: Set<string>): Record<string, T> => {
 	const kept: Record<string, T> = {}
 	for (const [isoDay, value] of Object.entries(byDay)) {
-		if (validDays.has(isoDay)) kept[isoDay] = value
+		if (validDays.has(isoDay)) {
+			kept[isoDay] = value
+		}
 	}
 	return kept
 }
@@ -89,9 +91,7 @@ export const watchConnection = (best: DayBest): WatchConnection | null => {
 
 /** Total points across every day of one watch. */
 const countPoints = (observations: Record<string, DayObservation[]>): number => {
-	let total = 0
-	for (const isoDay of Object.keys(observations)) total += observations[isoDay].length
-	return total
+	return Object.values(observations).reduce((total, points) => total + points.length, 0)
 }
 
 /**
@@ -104,18 +104,18 @@ const countPoints = (observations: Record<string, DayObservation[]>): number => 
  */
 const capTotal = (observations: Record<string, DayObservation[]>): Record<string, DayObservation[]> => {
 	const over = countPoints(observations) - MAX_OBSERVATION_POINTS
-	if (over <= 0) return observations
+	if (over <= 0) {
+		return observations
+	}
 
-	const droppable: DayObservation[] = []
-	for (const isoDay of Object.keys(observations)) droppable.push(...observations[isoDay].slice(0, -1))
-	droppable.sort((a, b) => a.at - b.at)
+	const droppable = Object.values(observations)
+		.flatMap(points => points.slice(0, -1))
+		.sort((a, b) => a.at - b.at)
 	const doomed = new Set(droppable.slice(0, over))
 
-	const kept: Record<string, DayObservation[]> = {}
-	for (const isoDay of Object.keys(observations)) {
-		kept[isoDay] = observations[isoDay].filter(point => !doomed.has(point))
-	}
-	return kept
+	return Object.fromEntries(
+		Object.entries(observations).map(([isoDay, points]) => [isoDay, points.filter(point => !doomed.has(point))]),
+	)
 }
 
 /**
@@ -134,9 +134,9 @@ export const appendObservation = (
 	point: DayObservation,
 ): Record<string, DayObservation[]> => {
 	const existing = observations[isoDay] ?? []
-	const last = existing[existing.length - 1]
+	const last = existing.at(-1)
 
-	if (last && last.price === point.price) {
+	if (last?.price === point.price) {
 		// Same price, so no new point - but the LATEST point of a day is what the
 		// results table renders and books from, so it adopts the connection just
 		// found. `at` stays where the price first appeared, which is where the
@@ -167,14 +167,16 @@ export const latestObservation = (
 	isoDay: string,
 ): DayObservation | null => {
 	const points = observations?.[isoDay]
-	return points && points.length > 0 ? points[points.length - 1] : null
+	return points && points.length > 0 ? points.at(-1) ?? null : null
 }
 
 /** The most recent observation of a day at or before `at`, or null. */
 const observationAt = (points: DayObservation[], at: number): DayObservation | null => {
 	let found: DayObservation | null = null
 	for (const point of points) {
-		if (point.at > at) break
+		if (point.at > at) {
+			break
+		}
 		found = point
 	}
 	return found
@@ -192,6 +194,23 @@ export interface WindowLowPoint extends PricePoint {
 	connection: WatchConnection | null
 }
 
+interface DayLow {
+	isoDay: string
+	point: DayObservation
+}
+
+/** The cheapest latest-known fare over the watched days at one instant. */
+const lowAt = (observations: Record<string, DayObservation[]>, watched: string[], at: number): DayLow | null => {
+	let low: DayLow | null = null
+	for (const isoDay of watched) {
+		const point = observationAt(observations[isoDay] ?? [], at)
+		if (point && (low === null || point.price < low.point.price)) {
+			low = { isoDay, point }
+		}
+	}
+	return low
+}
+
 /**
  * The cheapest fare across the whole watched window, as it moved over time.
  *
@@ -207,25 +226,23 @@ export const windowLowSeries = (
 	observations: Record<string, DayObservation[]> | undefined,
 	days: string[],
 ): WindowLowPoint[] => {
-	if (!observations) return []
+	if (!observations) {
+		return []
+	}
 	// Only days the watch still covers: a day it has dropped is not part of
 	// today's answer, however cheap it once was.
 	const watched = days.filter(isoDay => (observations[isoDay]?.length ?? 0) > 0).sort((a, b) => a.localeCompare(b))
-	if (watched.length === 0) return []
-
-	const instants: number[] = []
-	for (const isoDay of watched) for (const point of observations[isoDay]) instants.push(point.at)
-	instants.sort((a, b) => a - b)
+	const instants = watched
+		.flatMap(isoDay => (observations[isoDay] ?? []).map(point => point.at))
+		.sort((a, b) => a - b)
 
 	const series: WindowLowPoint[] = []
 	let previous: number | null = null
 	for (const at of instants) {
-		let low: { isoDay: string, point: DayObservation } | null = null
-		for (const isoDay of watched) {
-			const point = observationAt(observations[isoDay], at)
-			if (point && (low === null || point.price < low.point.price)) low = { isoDay, point }
+		const low = lowAt(observations, watched, at)
+		if (!low || low.point.price === previous) {
+			continue
 		}
-		if (!low || low.point.price === previous) continue
 		previous = low.point.price
 		series.push({ at, price: low.point.price, isoDay: low.isoDay, connection: low.point.connection })
 	}

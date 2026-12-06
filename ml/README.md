@@ -18,15 +18,15 @@ Final model artifacts live in `app/src/data/` and summary metrics in [`docs/mode
 Run model commands from the repository root. Heavy local stages run through `scripts/ml-safe-run.py`, which enforces conservative CPU, RAM and disk-headroom budgets so training does not starve a workstation.
 
 1. Run the read-only preflight first (loads no ML libraries and starts no training):
-   ```bash
-   python3 scripts/ml-safe-run.py check score
-   ```
+    ```bash
+    python3 scripts/ml-safe-run.py check score
+    ```
 2. Launch an approved stage (supported stages: `score`, `arrival`, `live`, `benchmark`, `import`, `table`, `table-check`):
-   ```bash
-   python3 scripts/ml-safe-run.py run score --approved-by-max -- --cache ml/cache/window.duckdb
-   ```
+    ```bash
+    python3 scripts/ml-safe-run.py run score --approved-by-max -- --cache ml/cache/window.duckdb
+    ```
 
-Conservative defaults cap execution at 2 compute threads, a 1 GB DuckDB working set, 4 GiB process-group RSS, 8 GiB system memory headroom (12 GiB required before start), 20 GiB free disk before start (8 GiB floor), and 8 GB DuckDB spill. A machine-wide lock permits one supervised stage at a time, and any candidate output stays separate from shipped weights until all quality gates pass.
+Conservative defaults cap execution at 2 compute threads, an 8 GB DuckDB working set, 12 GiB process-group RSS, 8 GiB system memory headroom (12 GiB required before start), 20 GiB free disk before start (8 GiB floor), and 32 GB DuckDB spill. Max raised the working set, RSS and spill limits on 2026-12-05 after the 11-month refit overran the former 1 GB DuckDB limit. A machine-wide lock permits one supervised stage at a time, and any candidate output stays separate from shipped weights until all quality gates pass.
 
 ## Testing and cleanup
 

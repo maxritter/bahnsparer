@@ -43,13 +43,16 @@ export const activeBahnCardCampaign = (
 ): ActiveBahnCardCampaign | null => {
 	const today = todayInBerlin(now)
 	const candidates = campaigns.flatMap(campaign => {
-		if (campaign.bookingFrom > today || campaign.bookingThrough < today) return []
+		if (campaign.bookingFrom > today || campaign.bookingThrough < today) {
+			return []
+		}
 		const offer = campaign.offers.find(candidate => candidate.firstClass === firstClass)
 		return offer ? [{ ...campaign, ...offer }] : []
 	})
 
-	return candidates.sort((left, right) =>
-		(left.priceEur - right.priceEur) || left.id.localeCompare(right.id))[0] ?? null
+	candidates.sort((left, right) =>
+		(left.priceEur - right.priceEur) || left.id.localeCompare(right.id))
+	return candidates[0] ?? null
 }
 
 export interface BahnCardCampaignRecommendation extends ActiveBahnCardCampaign {
@@ -71,10 +74,16 @@ export const bahnCardCampaignRecommendation = ({
 	firstClass: boolean
 	now?: Date
 }): BahnCardCampaignRecommendation | null => {
-	if (farePriceEur <= 0 || savingPerTripEur <= 0) return null
+	if (farePriceEur <= 0 || savingPerTripEur <= 0) {
+		return null
+	}
 	const campaign = activeBahnCardCampaign(firstClass, now)
-	if (!campaign || !campaign.eligibleFareNames.some(name => fareName.includes(name))) return null
-	if (savingPerTripEur > farePriceEur * (campaign.discountPercent / 100 + 0.01)) return null
+	if (!campaign?.eligibleFareNames.some(name => fareName.includes(name))) {
+		return null
+	}
+	if (savingPerTripEur > farePriceEur * (campaign.discountPercent / 100 + 0.01)) {
+		return null
+	}
 
 	return {
 		...campaign,

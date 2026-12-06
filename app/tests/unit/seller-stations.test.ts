@@ -6,7 +6,7 @@ import {
 	resolveOebbRequestStation,
 	resolveTrenitaliaRequestStation, resolveTrenitaliaReturnedStation,
 } from '../../src/lib/seller-stations.js'
-import type { SellerQuoteRequest } from '../../src/lib/seller-quotes.js'
+import { makeSellerQuoteRequest } from '../support/factories.js'
 
 describe('measured seller station aliases', () => {
 	it('adds only name-confirmed provider ids', () => {
@@ -91,10 +91,10 @@ describe('measured seller station aliases', () => {
 	})
 
 	it('retains measured CD endpoints and rejects an unidentified station', () => {
-		const request = {
+		const request = makeSellerQuoteRequest({
 			origin: { identifiers: ['cd:8098160'] },
 			destination: { identifiers: ['cd:5457076'] },
-		} as SellerQuoteRequest
+		})
 		const route = resolveMeasuredCdRoute(request)
 		expect(route?.origin.searchName).toBe('Berlin Hbf')
 		expect(route?.origin.stationNames).toContain('Berlin Hbf (tief)')
@@ -109,11 +109,11 @@ describe('measured seller station aliases', () => {
 		const breclav = { identifiers: ['eva:5400202', 'db:5400202'], displayName: 'Breclav' }
 		const vienna = { identifiers: ['eva:8103000', 'db:8103000'], displayName: 'Wien Hbf' }
 		for (const [origin, destination] of [[berlin, breclav], [breclav, vienna], [vienna, breclav]]) {
-			const route = resolveMeasuredCdRoute({ origin, destination } as SellerQuoteRequest)
+			const route = resolveMeasuredCdRoute(makeSellerQuoteRequest({ origin, destination }))
 			expect(route).not.toBeNull()
 			expect(route?.trustReturnedStations).not.toBe(true)
 		}
 		expect(measuredSellerStationAliases('5400202', 'Breclav')).toEqual([])
-		expect(resolveMeasuredCdRoute({ origin: berlin, destination: vienna } as SellerQuoteRequest)).toBeNull()
+		expect(resolveMeasuredCdRoute(makeSellerQuoteRequest({ origin: berlin, destination: vienna }))).toBeNull()
 	})
 })

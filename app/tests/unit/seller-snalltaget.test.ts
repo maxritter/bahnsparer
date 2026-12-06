@@ -127,7 +127,7 @@ const response = (status: number, body: object | string): TransportResponse => (
 	body: typeof body === 'string' ? body : JSON.stringify(body),
 })
 
-const booking = (): SnalltagetExactBookingResolver => vi.fn(async context => ({
+const booking = (): SnalltagetExactBookingResolver => vi.fn<SnalltagetExactBookingResolver>(async context => ({
 	href: createAutomatedSellerBookingLink(
 		'snalltaget', context.request, context.productFamilyId, context.fareName, '02'.repeat(32),
 	)?.href ?? '',

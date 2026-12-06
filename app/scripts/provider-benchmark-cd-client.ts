@@ -1,21 +1,27 @@
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { PluginListenerHandle } from '@capacitor/core'
 import type { SellerCheckoutBrowserClient } from '../src/lib/seller-checkout-runtime.js'
+import {
+	JsonLineReader, endChildProcess, parseJsonObjectLine, writeJsonRequest,
+} from './provider-benchmark-electron-client-lines.js'
 
 type CdBrowserEventName = 'urlChangeEvent' | 'browserPageLoaded' | 'closeEvent' | 'messageFromWebview'
 type CdBrowserEvent = { id?: string, url?: string, detail?: Record<string, unknown> }
 
 const safeUrl = (value: string | undefined): string => {
-	if (!value) return ''
+	if (!value) {
+		return ''
+	}
 	try {
 		const url = new URL(value)
-		const path = url.pathname.replace(
+		const path = url.pathname.replaceAll(
 			/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/ig,
 			'{guid}',
 		)
-		return `${url.origin}${path}${url.search ? `?${[...url.searchParams.keys()].join('&')}` : ''}`
+		const query = url.search ? `?${[...url.searchParams.keys()].join('&')}` : ''
+		return `${url.origin}${path}${query}`
 	} catch {
 		return 'invalid-url'
 	}
@@ -40,7 +46,9 @@ class ElectronCdBrowserClient implements SellerCheckoutBrowserClient {
 	}
 
 	emit (eventName: CdBrowserEventName, event: CdBrowserEvent): void {
-		for (const listener of this.#listeners.get(eventName) ?? []) listener(event)
+		for (const listener of this.#listeners.get(eventName) ?? []) {
+			listener(event)
+		}
 	}
 
 	async openWebView (options: {
@@ -89,8 +97,165 @@ class ElectronCdBrowserClient implements SellerCheckoutBrowserClient {
 		listeners.add(listener as (event: CdBrowserEvent) => void)
 		this.#listeners.set(eventName, listeners)
 		return Promise.resolve({
-			remove: async () => { listeners.delete(listener as (event: CdBrowserEvent) => void) },
+			remove: async () => {
+				listeners.delete(listener as (event: CdBrowserEvent) => void)
+			},
 		})
+	}
+}
+
+const INVALID_RESPONSE = 'Invalid CD benchmark browser response'
+const STDERR_TAIL_LENGTH = 4000
+const CLOSE_TIMEOUT_MS = 5000
+const EVENT_NAMES: ReadonlySet<string> = new Set<CdBrowserEventName>([
+	'urlChangeEvent', 'browserPageLoaded', 'closeEvent', 'messageFromWebview',
+])
+
+const objectRecord = (value: unknown): value is Record<string, unknown> =>
+	Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+
+const browserEvent = (
+	message: Record<string, unknown>,
+): { eventName: CdBrowserEventName, event: CdBrowserEvent } | null => {
+	const { eventName, event } = message
+	if (message.kind !== 'event' || typeof eventName !== 'string' || !objectRecord(event)) {
+		return null
+	}
+	return EVENT_NAMES.has(eventName)
+		? { eventName: eventName as CdBrowserEventName, event: event as CdBrowserEvent }
+		: null
+}
+
+const traceSuffix = (value: unknown): string => typeof value === 'string' ? ` ${value}` : ''
+
+const traceEvent = (eventName: CdBrowserEventName, event: CdBrowserEvent): void => {
+	const kind = traceSuffix(event.detail?.kind)
+	const error = traceSuffix(event.detail?.message)
+	const url = event.url ? ` ${safeUrl(event.url)}` : ''
+	process.stdout.write(`[cd-browser] ${eventName}${url}${kind}${error}\n`)
+}
+
+/** One Electron child process speaking the CD browser JSON-lines protocol. */
+class CdBridgeConnection {
+	private readonly pending = new Map<string, PendingCommand>()
+	private readonly reader = new JsonLineReader(line => this.handleLine(line))
+	private stderr = ''
+	private closed = false
+	private closing = false
+	private readySettled = false
+	private resolveReady: () => void = () => undefined
+	private rejectReady: (error: Error) => void = () => undefined
+	private readonly ready: Promise<void>
+	readonly client: ElectronCdBrowserClient
+
+	constructor (
+		private readonly child: ChildProcessWithoutNullStreams,
+		private readonly trace: boolean,
+	) {
+		this.ready = new Promise<void>((resolveBridge, rejectBridge) => {
+			this.resolveReady = resolveBridge
+			this.rejectReady = rejectBridge
+		})
+		this.client = new ElectronCdBrowserClient((kind, detail) => this.command(kind, detail))
+		child.stderr.setEncoding('utf8')
+		child.stderr.on('data', chunk => {
+			this.stderr = `${this.stderr}${chunk}`.slice(-STDERR_TAIL_LENGTH)
+		})
+		child.stdout.setEncoding('utf8')
+		child.stdout.on('data', chunk => this.reader.push(String(chunk)))
+		child.on('error', error => this.fail(error.message))
+		child.on('exit', code => {
+			if (!this.closed && !this.closing) {
+				this.fail(`CD benchmark browser exited ${code}: ${this.stderr}`)
+				return
+			}
+			this.closed = true
+		})
+	}
+
+	private fail (message: string): void {
+		if (this.closed) {
+			return
+		}
+		this.closed = true
+		const error = new Error(message)
+		for (const request of this.pending.values()) {
+			request.reject(error)
+		}
+		this.pending.clear()
+		if (!this.readySettled) {
+			this.rejectReady(error)
+		}
+	}
+
+	private handleLine (line: string): void {
+		const message = parseJsonObjectLine(line)
+		if (!message) {
+			this.fail(INVALID_RESPONSE)
+			return
+		}
+		if (message.kind === 'ready') {
+			this.markReady()
+			return
+		}
+		if (message.kind === 'diagnostic' && this.trace) {
+			process.stdout.write(`[cd-browser-diagnostic] ${JSON.stringify(message.diagnostic)}\n`)
+			return
+		}
+		const event = browserEvent(message)
+		if (event) {
+			if (this.trace) {
+				traceEvent(event.eventName, event.event)
+			}
+			this.client.emit(event.eventName, event.event)
+			return
+		}
+		if (message.kind === 'response' && typeof message.id === 'string') {
+			this.settle(message.id, message)
+		}
+	}
+
+	private markReady (): void {
+		if (!this.readySettled) {
+			this.readySettled = true
+			this.resolveReady()
+		}
+	}
+
+	private settle (id: string, message: Record<string, unknown>): void {
+		const request = this.pending.get(id)
+		if (!request) {
+			return
+		}
+		this.pending.delete(id)
+		if (typeof message.error === 'string') {
+			request.reject(new Error(message.error))
+		} else {
+			request.resolve(message.result)
+		}
+	}
+
+	async command (kind: string, detail: Record<string, unknown> = {}): Promise<unknown> {
+		await this.ready
+		if (this.closed || !this.child.stdin.writable) {
+			throw new Error('CD benchmark browser is closed')
+		}
+		return new Promise((resolveCommand, reject) => {
+			const id = randomBytes(16).toString('hex')
+			writeJsonRequest(this.child, this.pending, id, { resolve: resolveCommand, reject }, { id, kind, ...detail })
+		})
+	}
+
+	async close (): Promise<void> {
+		if (this.closed) {
+			return
+		}
+		this.closing = true
+		await this.command('shutdown').catch(() => undefined)
+		if (this.closed) {
+			return
+		}
+		await endChildProcess(this.child, CLOSE_TIMEOUT_MS)
 	}
 }
 
@@ -107,117 +272,9 @@ export const createElectronCdBrowserBridge = (
 		stdio: ['pipe', 'pipe', 'pipe'],
 		env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined },
 	})
-	const pending = new Map<string, PendingCommand>()
-	let output = ''
-	let stderr = ''
-	let closed = false
-	let closing = false
-	let readySettled = false
-	let resolveReady!: () => void
-	let rejectReady!: (error: Error) => void
-	const ready = new Promise<void>((resolveBridge, rejectBridge) => {
-		resolveReady = resolveBridge
-		rejectReady = rejectBridge
-	})
-	let client: ElectronCdBrowserClient
-	const fail = (message: string): void => {
-		if (closed) return
-		closed = true
-		const error = new Error(message)
-		for (const request of pending.values()) request.reject(error)
-		pending.clear()
-		if (!readySettled) rejectReady(error)
-	}
-	child.stderr.setEncoding('utf8')
-	child.stderr.on('data', chunk => { stderr = `${stderr}${chunk}`.slice(-4_000) })
-	child.stdout.setEncoding('utf8')
-	child.stdout.on('data', chunk => {
-		output += chunk
-		for (;;) {
-			const newline = output.indexOf('\n')
-			if (newline < 0) break
-			const line = output.slice(0, newline)
-			output = output.slice(newline + 1)
-			let value: unknown
-			try { value = JSON.parse(line) } catch { fail('Invalid CD benchmark browser response'); continue }
-			if (!value || typeof value !== 'object' || Array.isArray(value)) {
-				fail('Invalid CD benchmark browser response')
-				continue
-			}
-			const message = value as Record<string, unknown>
-			if (message.kind === 'ready') {
-				if (!readySettled) {
-					readySettled = true
-					resolveReady()
-				}
-				continue
-			}
-			if (message.kind === 'diagnostic' && options.trace) {
-				process.stdout.write(`[cd-browser-diagnostic] ${JSON.stringify(message.diagnostic)}\n`)
-				continue
-			}
-			if (message.kind === 'event' && typeof message.eventName === 'string' &&
-				message.event && typeof message.event === 'object' && !Array.isArray(message.event) &&
-				['urlChangeEvent', 'browserPageLoaded', 'closeEvent', 'messageFromWebview']
-					.includes(message.eventName)) {
-				if (options.trace) {
-					const event = message.event as CdBrowserEvent
-					const kind = typeof event.detail?.kind === 'string' ? ` ${event.detail.kind}` : ''
-					const error = typeof event.detail?.message === 'string' ? ` ${event.detail.message}` : ''
-					const url = event.url ? ` ${safeUrl(event.url)}` : ''
-					process.stdout.write(`[cd-browser] ${message.eventName}${url}${kind}${error}\n`)
-				}
-				client.emit(message.eventName as CdBrowserEventName, message.event as CdBrowserEvent)
-				continue
-			}
-			if (message.kind !== 'response' || typeof message.id !== 'string') continue
-			const request = pending.get(message.id)
-			if (!request) continue
-			pending.delete(message.id)
-			if (typeof message.error === 'string') request.reject(new Error(message.error))
-			else request.resolve(message.result)
-		}
-	})
-	child.on('error', error => fail(error.message))
-	child.on('exit', code => {
-		if (!closed && !closing) {
-			fail(`CD benchmark browser exited ${code}: ${stderr}`)
-			return
-		}
-		closed = true
-	})
-	const command = async (kind: string, detail: Record<string, unknown> = {}): Promise<unknown> => {
-		await ready
-		if (closed || !child.stdin.writable) throw new Error('CD benchmark browser is closed')
-		return new Promise((resolveCommand, reject) => {
-			const id = randomBytes(16).toString('hex')
-			pending.set(id, { resolve: resolveCommand, reject })
-			child.stdin.write(`${JSON.stringify({ id, kind, ...detail })}\n`, error => {
-				if (!error) return
-				pending.delete(id)
-				reject(error)
-			})
-		})
-	}
-	client = new ElectronCdBrowserClient(command)
+	const connection = new CdBridgeConnection(child, Boolean(options.trace))
 	return {
-		client,
-		close: async () => {
-			if (closed) return
-			closing = true
-			await command('shutdown').catch(() => undefined)
-			if (closed) return
-			await new Promise<void>(resolveClose => {
-				const timer = setTimeout(() => {
-					child.kill('SIGTERM')
-					resolveClose()
-				}, 5_000)
-				child.once('exit', () => {
-					clearTimeout(timer)
-					resolveClose()
-				})
-				child.stdin.end()
-			})
-		},
+		client: connection.client,
+		close: () => connection.close(),
 	}
 }

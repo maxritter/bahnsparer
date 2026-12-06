@@ -9,11 +9,12 @@ import {
 } from '../../src/lib/reservation-providers.js'
 import type { RequestPool } from '../../src/lib/throttle.js'
 import type { Transport } from '../../src/lib/types.js'
+import { makeLeg } from '../support/factories.js'
 
 const immediatePool: RequestPool = { run: task => task(), spacing: () => 0 }
 
 const request: ReservationRequest = {
-	train: {
+	train: makeLeg({
 		line: 'ICE 1131',
 		category: 'ICE',
 		number: '1131',
@@ -21,9 +22,9 @@ const request: ReservationRequest = {
 		to: 'Frankfurt(Main)Hbf',
 		fromExtId: '8098160',
 		toExtId: '8000105',
-	departure: '2026-09-02T08:00:00+02:00',
-	arrival: '2026-09-02T11:56:00+02:00',
-	},
+		departure: '2026-09-02T08:00:00+02:00',
+		arrival: '2026-09-02T11:56:00+02:00',
+	}),
 	firstClass: false,
 	seats: 1,
 }
@@ -295,7 +296,7 @@ describe('reservation comparison and currency conversion', () => {
 	})
 
 	it('converts HUF through the same provider-neutral ECB boundary', async () => {
-		const transport: Transport = vi.fn(async request => ({
+		const transport: Transport = vi.fn(async () => ({
 			status: 200,
 			body: [
 				'KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE',

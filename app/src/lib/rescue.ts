@@ -9,7 +9,7 @@
 
 import type { DbApi } from './db-api.js'
 import { berlinWallClock } from './shop-link.js'
-import type { Connection, FareOptions, Station } from './types.js'
+import type { Connection, FareOptions, Leg, Station } from './types.js'
 
 export interface RescueOption {
 	/** The first train of the alternative. */
@@ -35,14 +35,14 @@ export interface RescueResult {
 
 const ms = (iso: string): number => new Date(iso).getTime()
 const sameMinute = (a: string, b: string): boolean => Math.abs(ms(a) - ms(b)) < 60_000
-const normLine = (line: string): string => line.toLowerCase().replace(/\s+/g, '')
+const normLine = (line: string): string => line.toLowerCase().replaceAll(/\s+/g, '')
 const sameLine = (a: string, b: string): boolean => normLine(a) === normLine(b)
 
 /** DB expects the search time as Berlin wall clock, without a UTC suffix. */
 export const rescueSearchTime = (arrivalISO: string, delayMinutes: number): string =>
 	berlinWallClock(new Date(ms(arrivalISO) + delayMinutes * 60_000).toISOString())
 
-interface RescueStationIds {
+export interface RescueStationIds {
 	transfer: string | null
 	destination: string | null
 	/**
@@ -55,8 +55,32 @@ interface RescueStationIds {
 	resolvedDestination?: Station
 }
 
+export interface PlannedTrain {
+	line: string
+	departure: string
+}
+
+/** One onward search: from the transfer station to the destination, after the delayed arrival. */
+export interface RescueRequest {
+	transferName: string
+	destName: string
+	/** The delayed arrival at the transfer; alternatives leave after it. */
+	afterISO: string
+	/** When the planned onward train reaches the destination, for the minutes-saved figure. */
+	baselineArrivalISO: string | null
+	/** The planned onward train, dropped from the alternatives. */
+	exclude: PlannedTrain
+	options: FareOptions
+	stationIds?: RescueStationIds
+}
+
+const NO_STATION_IDS: RescueStationIds = { transfer: null, destination: null }
+
 const stationByExtId = (stations: Station[], extId: string | null): Station | undefined =>
 	extId ? stations.find(station => station.extId === extId) : stations[0]
+
+const isPlannedTrain = (first: Leg, exclude: PlannedTrain): boolean =>
+	sameLine(first.line, exclude.line) && sameMinute(first.departure, exclude.departure)
 
 /**
  * Ranks the alternatives against the planned onward train. `exclude` identifies
@@ -66,27 +90,24 @@ const stationByExtId = (stations: Station[], extId: string | null): Station | un
 export const rescueOptions = (
 	alternatives: Connection[],
 	baselineArrivalISO: string | null,
-	exclude: { line: string, departure: string },
+	exclude: PlannedTrain,
 ): RescueOption[] => {
 	const baseMs = baselineArrivalISO ? ms(baselineArrivalISO) : null
 	return alternatives
-		.filter(connection => {
-			const first = connection.legs.find(leg => leg.product !== 'WALK')
-			const isPlanned = first ? sameLine(first.line, exclude.line) && sameMinute(first.departure, exclude.departure) : false
-			return !isPlanned
-		})
-		.filter(connection => connection.legs.some(leg => leg.product !== 'WALK'))
-		.map((connection): RescueOption => {
-			const firstTrain = connection.legs.find(leg => leg.product !== 'WALK')!
-			return {
+		.flatMap((connection): RescueOption[] => {
+			const firstTrain = connection.legs.find(leg => leg.product !== 'WALK')
+			if (!firstTrain || isPlannedTrain(firstTrain, exclude)) {
+				return []
+			}
+			return [{
 				line: firstTrain.line,
 				departure: firstTrain.departure,
 				arrival: connection.arrival,
 				changes: connection.changes,
 				price: connection.price,
 				connection,
-				gainMinutes: baseMs !== null ? Math.round((baseMs - ms(connection.arrival)) / 60_000) : 0,
-			}
+				gainMinutes: baseMs === null ? 0 : Math.round((baseMs - ms(connection.arrival)) / 60_000),
+			}]
 		})
 		.sort((a, b) => ms(a.arrival) - ms(b.arrival))
 }
@@ -98,16 +119,11 @@ export const rescueOptions = (
  * lookup or the search fails, so the UI can say "couldn't check" rather than
  * "nothing better exists".
  */
-export const findRescue = async (
-	api: DbApi,
-	transferName: string,
-	destName: string,
-	afterISO: string,
-	baselineArrivalISO: string | null,
-	exclude: { line: string, departure: string },
-	options: FareOptions,
-	stationIds: RescueStationIds = { transfer: null, destination: null },
-): Promise<RescueResult> => {
+export const findRescue = async (api: DbApi, request: RescueRequest): Promise<RescueResult> => {
+	const {
+		transferName, destName, afterISO, baselineArrivalISO, exclude, options,
+		stationIds = NO_STATION_IDS,
+	} = request
 	try {
 		const [fromStations, toStations] = await Promise.all([
 			stationIds.resolvedTransfer
@@ -119,7 +135,9 @@ export const findRescue = async (
 		])
 		const from = stationIds.resolvedTransfer ?? stationByExtId(fromStations, stationIds.transfer)
 		const to = stationIds.resolvedDestination ?? stationByExtId(toStations, stationIds.destination)
-		if (!from || !to) return { baselineArrival: baselineArrivalISO, options: [], complete: false }
+		if (!from || !to) {
+			return { baselineArrival: baselineArrivalISO, options: [], complete: false }
+		}
 		const alternatives = await api.journeysAt(from.id, to.id, afterISO, options)
 		return { baselineArrival: baselineArrivalISO, options: rescueOptions(alternatives, baselineArrivalISO, exclude), complete: true }
 	} catch {

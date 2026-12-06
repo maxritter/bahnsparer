@@ -11,7 +11,7 @@
 //
 // Runner-safe: timers and Math only, no DOM, Intl, URL or AbortController.
 
-import type { Transport, TransportResponse } from './types.js'
+import type { Transport, TransportRequest, TransportResponse } from './types.js'
 
 export interface RequestPolicy {
 	/** Deadline for one attempt, from sending until the body is read. */
@@ -26,7 +26,7 @@ export interface RequestPolicy {
 export const FOREGROUND_REQUEST_POLICY: RequestPolicy = { timeoutMs: 20_000, retries: 2, backoffMs: 600 }
 
 /** Background Runner: iOS ends a refresh after about 30 s, so one shorter attempt and one retry. */
-export const BACKGROUND_REQUEST_POLICY: RequestPolicy = { timeoutMs: 15_000, retries: 1, backoffMs: 1_000 }
+export const BACKGROUND_REQUEST_POLICY: RequestPolicy = { timeoutMs: 15_000, retries: 1, backoffMs: 1000 }
 
 /** No answer within one attempt's deadline. */
 export class RequestTimeoutError extends Error {
@@ -62,6 +62,33 @@ const backoffMs = (policy: RequestPolicy, attempt: number, random: () => number)
 
 const pause = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
 
+interface RequestPolicyHooks {
+	sleep?: (ms: number) => Promise<void>
+	random?: () => number
+}
+
+type AttemptOutcome =
+	| { ok: true, response: TransportResponse }
+	| { ok: false, error: unknown }
+
+const attemptOnce = async (
+	transport: Transport,
+	request: TransportRequest,
+	timeoutMs: number,
+	url: string,
+): Promise<AttemptOutcome> => {
+	try {
+		const response = await withDeadline(
+			transport(request),
+			timeoutMs,
+			() => new RequestTimeoutError(url, timeoutMs),
+		)
+		return { ok: true, response }
+	} catch (error) {
+		return { ok: false, error }
+	}
+}
+
 /**
  * Bound every attempt of `transport` and retry what is transient: no answer in
  * time, a rejected request, or 502/503/504. A request marked
@@ -71,24 +98,19 @@ const pause = (ms: number): Promise<void> => new Promise(resolve => setTimeout(r
 export const withRequestPolicy = (
 	transport: Transport,
 	policy: RequestPolicy,
-	{ sleep = pause, random = Math.random }: { sleep?: (ms: number) => Promise<void>, random?: () => number } = {},
+	{ sleep = pause, random = Math.random }: RequestPolicyHooks = {},
 ): Transport => async request => {
 	const { retryable = true, ...wire } = request
 	const attempts = retryable ? policy.retries + 1 : 1
 	for (let attempt = 1; ; attempt++) {
-		let response: TransportResponse
-		try {
-			response = await withDeadline(
-				transport(wire),
-				policy.timeoutMs,
-				() => new RequestTimeoutError(request.url, policy.timeoutMs),
-			)
-		} catch (error) {
-			if (attempt >= attempts) throw error
-			await sleep(backoffMs(policy, attempt, random))
-			continue
+		const outcome = await attemptOnce(transport, wire, policy.timeoutMs, request.url)
+		const isLastAttempt = attempt >= attempts
+		if (!outcome.ok && isLastAttempt) {
+			throw outcome.error
 		}
-		if (!isTransientStatus(response.status) || attempt >= attempts) return response
+		if (outcome.ok && (isLastAttempt || !isTransientStatus(outcome.response.status))) {
+			return outcome.response
+		}
 		await sleep(backoffMs(policy, attempt, random))
 	}
 }

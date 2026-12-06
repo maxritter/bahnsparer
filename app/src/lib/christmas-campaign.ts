@@ -24,8 +24,12 @@ export const isChristmasCampaignActive = (now: number): boolean =>
 	now >= CHRISTMAS_CAMPAIGN.visibleFrom && now < CHRISTMAS_CAMPAIGN.endsAt
 
 export const christmasCampaignPhase = (now: number): 'active' | 'thanks' | 'normal' => {
-	if (isChristmasCampaignActive(now)) return 'active'
-	if (now >= CHRISTMAS_CAMPAIGN.endsAt && now < CHRISTMAS_CAMPAIGN.thanksEndsAt) return 'thanks'
+	if (isChristmasCampaignActive(now)) {
+		return 'active'
+	}
+	if (now >= CHRISTMAS_CAMPAIGN.endsAt && now < CHRISTMAS_CAMPAIGN.thanksEndsAt) {
+		return 'thanks'
+	}
 	return 'normal'
 }
 

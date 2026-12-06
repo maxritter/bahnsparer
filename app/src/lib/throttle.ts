@@ -6,6 +6,10 @@
 // day ran 28 requests at 138/min with none. So a fixed delay cannot be tuned
 // correctly in advance - the pool has to react to what it is told.
 
+import {
+	createSlots, createStartGate, createTokenBucket, penalise, reward, sleep, type Pacing,
+} from './throttle-pacing.js'
+
 export class RateLimitError extends Error {
 	readonly status: number
 
@@ -63,7 +67,7 @@ export const createMeter = (): Meter => {
 	return meter
 }
 
-export const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
+export { sleep } from './throttle-pacing.js'
 
 export interface RequestPoolOptions {
 	concurrency?: number
@@ -102,6 +106,9 @@ export interface PoolOptions extends RequestPoolOptions {
 
 export type PoolResult<T> = { ok: true, value: T } | { ok: false, error: unknown }
 
+const isRateLimitError = (error: unknown): boolean =>
+	error instanceof Error && error.name === 'RateLimitError'
+
 /**
  * One request budget shared by any number of scans.
  *
@@ -113,147 +120,45 @@ export const createRequestPool = ({
 	concurrency = 2, spacingMs = 400, maxSpacingMs = 8000, retries = 5,
 	burst = Infinity, refillPerMinute = 60,
 }: RequestPoolOptions = {}): RequestPool => {
-	const limit = Math.max(1, Math.floor(concurrency))
-	let active = 0
-	const waiters: Array<() => void> = []
-	let spacing = spacingMs
-	let cleanStreak = 0
-	let nextStartAt = 0
-	let pacingTail = Promise.resolve()
+	const slots = createSlots(concurrency)
+	const bucket = createTokenBucket(burst, refillPerMinute)
+	const pacing: Pacing = { spacing: spacingMs, cleanStreak: 0, nextStartAt: 0 }
+	const waitForStart = createStartGate(pacing, bucket, maxSpacingMs)
 
-	/*
-	 * The client-side half of the budget.
-	 *
-	 * Consumed in start order, because the only caller is inside the serialized
-	 * section of `waitForStart` below. A retry after a 429 takes a token too -
-	 * it is a request like any other, and the whole point is to stop spending
-	 * what DB has already said it will not accept.
-	 */
-	let tokens = burst
-	let refilledAt = Date.now()
-
-	const takeToken = async (): Promise<void> => {
-		if (burst === Infinity) return
-		for (;;) {
-			const now = Date.now()
-			// Never negative: the same backward clock jump `waitForStart` guards
-			// against would otherwise DRAIN the bucket instead of refilling it.
-			const elapsed = Math.max(0, now - refilledAt)
-			tokens = Math.min(burst, tokens + (elapsed / 60_000) * refillPerMinute)
-			refilledAt = now
-			if (tokens >= 1) {
-				tokens -= 1
-				return
+	const attempt = async <T>(task: () => Promise<T>): Promise<T> => {
+		for (let tries = 0; ; tries++) {
+			await waitForStart()
+			try {
+				const value = await task()
+				reward(pacing, spacingMs)
+				return value
+			} catch (error) {
+				if (!isRateLimitError(error)) {
+					throw error
+				}
+				penalise(pacing, bucket, maxSpacingMs)
+				if (tries >= retries) {
+					throw error
+				}
+				// `spacing` already doubles on every 429. Multiplying it by the
+				// attempt again made the gaps grow 4x and overshot DB's measured
+				// 15-30 s recovery window after only a few responses.
+				await sleep(pacing.spacing)
 			}
-			// Capped, so a long wait still re-checks the clock rather than
-			// sleeping through a device suspend in one go.
-			const untilNext = Math.ceil(((1 - tokens) / refillPerMinute) * 60_000)
-			await sleep(Math.max(50, Math.min(untilNext, 2_000)))
-		}
-	}
-
-	const acquire = async (): Promise<void> => {
-		if (active < limit) {
-			active++
-			return
-		}
-		await new Promise<void>(resolve => waiters.push(resolve))
-	}
-
-	const release = (): void => {
-		const next = waiters.shift()
-		if (next) next()
-		else active--
-	}
-
-	const waitForStart = async (): Promise<void> => {
-		let releaseTurn = (): void => {}
-		const previous = pacingTail
-		pacingTail = new Promise<void>(resolve => { releaseTurn = resolve })
-		await previous
-		try {
-			await takeToken()
-			/*
-			 * A gap wider than the pool's own ceiling is not a wait, it is a clock.
-			 *
-			 * `nextStartAt` is only ever set to `Date.now() + spacing`, and `spacing`
-			 * never exceeds `maxSpacingMs` - so a larger remaining gap can only mean
-			 * the device clock moved BACKWARD underneath us, which phones do after a
-			 * cold boot when NTP corrects them. Sleeping it out would park every
-			 * request for the size of the jump behind a spinner with no error and no
-			 * way back, so the pacing re-anchors on the clock it can actually see.
-			 */
-			if (nextStartAt - Date.now() > maxSpacingMs) nextStartAt = Date.now()
-			// A 429 can move `nextStartAt` while this turn is asleep. Re-check it so
-			// an already queued worker observes the shared backoff as well.
-			while (nextStartAt > Date.now()) await sleep(nextStartAt - Date.now())
-			nextStartAt = Date.now() + spacing
-		} finally {
-			releaseTurn()
-		}
-	}
-
-	const penalise = () => {
-		cleanStreak = 0
-		spacing = Math.min(maxSpacingMs, Math.max(spacing * 2, 500))
-		nextStartAt = Math.max(nextStartAt, Date.now() + spacing)
-		/*
-		 * A 429 is DB stating that its bucket is empty, so empty ours.
-		 *
-		 * This is the one piece of information about DB's budget that arrives
-		 * for free, and it beats any constant fitted from outside. Without it
-		 * the client kept whatever allowance it thought it had and threw request
-		 * after request at a closed door - measured on a Pixel 7a on 2026-08-19,
-		 * a third search inside a minute spent EIGHT of them that way, each one
-		 * a refusal that pushed recovery further out. Zeroing the tokens turns
-		 * those into a wait, which is what DB is asking for.
-		 */
-		tokens = 0
-	}
-	/**
-	 * Recovery is proportional to the pool's own base spacing, not a fixed step.
-	 *
-	 * It used to subtract a flat 250 ms every 5 clean responses, which was
-	 * written when the foreground pool paced starts 450 ms apart. At the 120 ms
-	 * the foreground pool now uses, one 429 raises spacing to 500 ms and a flat
-	 * step needs ten more clean responses to undo it - longer than the whole
-	 * 14-day scan that provoked it, so the backoff outlived the burst that
-	 * earned it. Thirty percent every three responses gets back to base in nine.
-	 */
-	const reward = () => {
-		if (++cleanStreak >= 3) {
-			cleanStreak = 0
-			spacing = Math.max(spacingMs, Math.round(spacing * 0.7))
 		}
 	}
 
 	return {
-		spacing: () => spacing,
+		spacing: () => pacing.spacing,
 		pace: waitForStart,
 		async run<T> (task: () => Promise<T>): Promise<T> {
-			await acquire()
+			await slots.acquire()
 			try {
-				for (let attempt = 0; ; attempt++) {
-					await waitForStart()
-					try {
-						const value = await task()
-						reward()
-						return value
-					} catch (error) {
-						const isRateLimit = error instanceof Error && error.name === 'RateLimitError'
-						if (!isRateLimit) throw error
-						penalise()
-						if (attempt >= retries) throw error
-						// `spacing` already doubles on every 429. Multiplying it by the
-						// attempt again made the gaps grow 4x and overshot DB's measured
-						// 15-30 s recovery window after only a few responses.
-						await sleep(spacing)
-					}
-				}
+				return await attempt(task)
 			} finally {
-				release()
+				slots.release()
 			}
-		}
+		},
 	}
 }
 
@@ -315,37 +220,33 @@ let foreground: RequestPool | null = null
 let reservations: Record<string, RequestPool> = {}
 
 export const foregroundPool = (): RequestPool => {
-	if (!foreground) {
-		/*
-		 * Measured settings; the reasoning is in bahnsparer-db-api.md.
-		 *
-		 * `burst` and `refillPerMinute` are the client-side half of DB's own
-		 * bucket, fitted to what the phone saw on 2026-08-19 rather than to the
-		 * shape of the API docs. Two 28-request searches back to back ran clean;
-		 * a third inside the same minute did not, and 50/24 was still generous
-		 * enough to let twelve of its requests through into a bucket DB had
-		 * already closed - seven 429s.
-		 *
-		 * 56 is therefore the burst (two full searches at the 14-day cap, which
-		 * is what measured clean) and the refill is deliberately slow, because
-		 * DB's own recovery measured far slower than the 15-30 s its 429s
-		 * suggest: the fourth search only ran clean about ninety seconds later.
-		 */
-		foreground = createRequestPool({
-			concurrency: 8, spacingMs: 120, retries: 6, burst: 56, refillPerMinute: 12,
-		})
-	}
+	/*
+	 * Measured settings; the reasoning is in bahnsparer-db-api.md.
+	 *
+	 * `burst` and `refillPerMinute` are the client-side half of DB's own
+	 * bucket, fitted to what the phone saw on 2026-08-19 rather than to the
+	 * shape of the API docs. Two 28-request searches back to back ran clean;
+	 * a third inside the same minute did not, and 50/24 was still generous
+	 * enough to let twelve of its requests through into a bucket DB had
+	 * already closed - seven 429s.
+	 *
+	 * 56 is therefore the burst (two full searches at the 14-day cap, which
+	 * is what measured clean) and the refill is deliberately slow, because
+	 * DB's own recovery measured far slower than the 15-30 s its 429s
+	 * suggest: the fourth search only ran clean about ninety seconds later.
+	 */
+	foreground ??= createRequestPool({
+		concurrency: 8, spacingMs: 120, retries: 6, burst: 56, refillPerMinute: 12,
+	})
 	return foreground
 }
 
 /** A conservative budget isolated per reservation or currency provider. */
 export const reservationProviderPool = (providerId = 'cd'): RequestPool => {
-	if (!reservations[providerId]) {
-		reservations[providerId] = createRequestPool({
-			concurrency: 1, spacingMs: 450, maxSpacingMs: 8000, retries: 2,
-			burst: 12, refillPerMinute: 10,
-		})
-	}
+	reservations[providerId] ??= createRequestPool({
+		concurrency: 1, spacingMs: 450, maxSpacingMs: 8000, retries: 2,
+		burst: 12, refillPerMinute: 10,
+	})
 	return reservations[providerId]
 }
 

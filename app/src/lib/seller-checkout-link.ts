@@ -49,37 +49,125 @@ const record = (value: unknown): Record<string, unknown> | null =>
 const hasOnlyKeys = (value: Record<string, unknown>, allowed: readonly string[]): boolean =>
 	Object.keys(value).every(key => allowed.includes(key))
 
+const matches = (pattern: RegExp, value: unknown): boolean =>
+	typeof value === 'string' && pattern.test(value)
+
+const LEG_KEYS = [
+	'originId', 'destinationId', 'departure', 'arrival', 'trainCategory', 'trainNumber',
+] as const
+const LEG_TOKEN_KEYS = ['originId', 'destinationId', 'trainCategory', 'trainNumber'] as const
+const LEG_INSTANT_KEYS = ['departure', 'arrival'] as const
+const STATE_KEYS = [
+	'version', 'providerId', 'originId', 'destinationId', 'isoDay', 'travelClass',
+	'fareId', 'fareName', 'legs', 'handoffToken',
+] as const
+const STATE_TOKEN_KEYS = ['providerId', 'originId', 'destinationId', 'fareId', 'fareName'] as const
+const MAX_LEGS = 12
+
 const legIsValid = (value: unknown): value is AutomatedSellerCheckoutLeg => {
 	const leg = record(value)
-	return Boolean(leg && hasOnlyKeys(leg, [
-		'originId', 'destinationId', 'departure', 'arrival', 'trainCategory', 'trainNumber',
-	]) &&
-		typeof leg.originId === 'string' && TOKEN.test(leg.originId) &&
-		typeof leg.destinationId === 'string' && TOKEN.test(leg.destinationId) &&
-		typeof leg.departure === 'string' && ISO_INSTANT.test(leg.departure) &&
-		typeof leg.arrival === 'string' && ISO_INSTANT.test(leg.arrival) &&
-		typeof leg.trainCategory === 'string' && TOKEN.test(leg.trainCategory) &&
-		typeof leg.trainNumber === 'string' && TOKEN.test(leg.trainNumber))
+	if (!leg || !hasOnlyKeys(leg, LEG_KEYS)) {
+		return false
+	}
+	return LEG_TOKEN_KEYS.every(key => matches(TOKEN, leg[key])) &&
+		LEG_INSTANT_KEYS.every(key => matches(ISO_INSTANT, leg[key]))
 }
+
+const travelClassIsValid = (value: unknown): boolean =>
+	value === 'first' || value === 'second'
+
+const legsAreValid = (value: unknown): boolean => {
+	if (!Array.isArray(value) || value.length === 0 || value.length > MAX_LEGS) {
+		return false
+	}
+	return value.every(legIsValid)
+}
+
+const handoffTokenIsValid = (value: unknown): boolean =>
+	value === undefined || matches(HANDOFF_TOKEN, value)
 
 const stateIsValid = (value: unknown): value is AutomatedSellerCheckoutState => {
 	const state = record(value)
-	if (!state || !hasOnlyKeys(state, [
-		'version', 'providerId', 'originId', 'destinationId', 'isoDay', 'travelClass',
-		'fareId', 'fareName', 'legs', 'handoffToken',
-	])) return false
-	return state.version === 1 &&
-		typeof state.providerId === 'string' && TOKEN.test(state.providerId) &&
-		typeof state.originId === 'string' && TOKEN.test(state.originId) &&
-		typeof state.destinationId === 'string' && TOKEN.test(state.destinationId) &&
-		typeof state.isoDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(state.isoDay) &&
-		(state.travelClass === 'first' || state.travelClass === 'second') &&
-		typeof state.fareId === 'string' && TOKEN.test(state.fareId) &&
-		typeof state.fareName === 'string' && TOKEN.test(state.fareName) &&
-		Array.isArray(state.legs) && state.legs.length > 0 && state.legs.length <= 12 &&
-		state.legs.every(legIsValid) &&
-		(state.handoffToken === undefined ||
-			(typeof state.handoffToken === 'string' && HANDOFF_TOKEN.test(state.handoffToken)))
+	if (!state || !hasOnlyKeys(state, STATE_KEYS)) {
+		return false
+	}
+	if (state.version !== 1 || !STATE_TOKEN_KEYS.every(key => matches(TOKEN, state[key]))) {
+		return false
+	}
+	return matches(/^\d{4}-\d{2}-\d{2}$/, state.isoDay) &&
+		travelClassIsValid(state.travelClass) &&
+		legsAreValid(state.legs) &&
+		handoffTokenIsValid(state.handoffToken)
+}
+
+type SellerItineraryLeg = SellerQuoteRequest['itinerary']['legs'][number]
+
+const stationId = (station: SellerItineraryLeg['origin'], provider: string): string | null =>
+	providerId(station?.identifiers ?? [], provider)
+
+const checkoutLeg = (leg: SellerItineraryLeg, provider: string): AutomatedSellerCheckoutLeg | null => {
+	const originId = stationId(leg.origin, provider)
+	const destinationId = stationId(leg.destination, provider)
+	if (!originId || !destinationId || !leg.departure || !leg.arrival) {
+		return null
+	}
+	const trainCategory = token(leg.trainCategory ?? '')
+	const trainNumber = token(leg.trainNumber ?? '')
+	if (!trainCategory || !trainNumber) {
+		return null
+	}
+	return {
+		originId,
+		destinationId,
+		departure: leg.departure,
+		arrival: leg.arrival,
+		trainCategory,
+		trainNumber,
+	}
+}
+
+const isCheckoutLeg = (leg: AutomatedSellerCheckoutLeg | null): leg is AutomatedSellerCheckoutLeg =>
+	leg !== null
+
+const checkoutLegs = (request: SellerQuoteRequest, provider: string): AutomatedSellerCheckoutLeg[] | null => {
+	const legs = request.itinerary.legs
+		.filter(leg => leg.mode !== 'walking')
+		.map(leg => checkoutLeg(leg, provider))
+	return legs.every(isCheckoutLeg) ? legs : null
+}
+
+interface CheckoutIdentity {
+	providerId: string
+	originId: string
+	destinationId: string
+	fareId: string
+	fareName: string
+}
+
+const checkoutIdentity = (
+	provider: string,
+	request: SellerQuoteRequest,
+	fareId: string,
+	fareName: string,
+): CheckoutIdentity | null => {
+	const originId = providerId(request.origin.identifiers, provider)
+	const destinationId = providerId(request.destination.identifiers, provider)
+	if (!originId || !destinationId) {
+		return null
+	}
+	const cleanProvider = token(provider)
+	const cleanFareId = token(fareId)
+	const cleanFareName = token(fareName)
+	if (!cleanProvider || !cleanFareId || !cleanFareName) {
+		return null
+	}
+	return {
+		providerId: cleanProvider,
+		originId,
+		destinationId,
+		fareId: cleanFareId,
+		fareName: cleanFareName,
+	}
 }
 
 /** Construct the exact internal handoff consumed by the installed provider WebView. */
@@ -90,49 +178,35 @@ export const createAutomatedSellerBookingLink = (
 	fareName: string,
 	handoffToken?: string,
 ): SellerBookingLink | null => {
-	const originId = providerId(request.origin.identifiers, provider)
-	const destinationId = providerId(request.destination.identifiers, provider)
-	const cleanProvider = token(provider)
-	const cleanFareId = token(fareId)
-	const cleanFareName = token(fareName)
-	if (!originId || !destinationId || !cleanProvider || !cleanFareId || !cleanFareName) return null
-	const legs: AutomatedSellerCheckoutLeg[] = []
-	for (const leg of request.itinerary.legs) {
-		if (leg.mode === 'walking') continue
-		const origin = leg.origin && providerId(leg.origin.identifiers, provider)
-		const destination = leg.destination && providerId(leg.destination.identifiers, provider)
-		const category = leg.trainCategory && token(leg.trainCategory)
-		const number = leg.trainNumber && token(leg.trainNumber)
-		if (!origin || !destination || !leg.departure || !leg.arrival || !category || !number) return null
-		legs.push({
-			originId: origin,
-			destinationId: destination,
-			departure: leg.departure,
-			arrival: leg.arrival,
-			trainCategory: category,
-			trainNumber: number,
-		})
+	const identity = checkoutIdentity(provider, request, fareId, fareName)
+	const legs = checkoutLegs(request, provider)
+	if (!identity || !legs) {
+		return null
 	}
 	const state: AutomatedSellerCheckoutState = {
 		version: 1,
-		providerId: cleanProvider,
-		originId,
-		destinationId,
+		providerId: identity.providerId,
+		originId: identity.originId,
+		destinationId: identity.destinationId,
 		isoDay: request.isoDay,
 		travelClass: request.travelClass,
-		fareId: cleanFareId,
-		fareName: cleanFareName,
+		fareId: identity.fareId,
+		fareName: identity.fareName,
 		legs,
 		...(handoffToken === undefined ? {} : { handoffToken }),
 	}
-	if (!stateIsValid(state)) return null
+	if (!stateIsValid(state)) {
+		return null
+	}
 	const href = `${CHECKOUT_SCHEME}//open?state=${encodeURIComponent(JSON.stringify(state))}`
 	return href.length <= MAX_LINK_LENGTH ? { href, precision: 'fare' } : null
 }
 
 /** Parse only trusted, bounded state; remote pages never supply automation code. */
 export const parseAutomatedSellerCheckoutLink = (href: string): AutomatedSellerCheckoutState | null => {
-	if (href.length > MAX_LINK_LENGTH || !href.startsWith(`${CHECKOUT_SCHEME}//open?state=`)) return null
+	if (href.length > MAX_LINK_LENGTH || !href.startsWith(`${CHECKOUT_SCHEME}//open?state=`)) {
+		return null
+	}
 	const encoded = href.slice(`${CHECKOUT_SCHEME}//open?state=`.length)
 	let parsed: unknown
 	try {

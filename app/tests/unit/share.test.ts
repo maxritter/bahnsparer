@@ -14,14 +14,12 @@ import {
 import { sharedSearchFromUrl } from '../../src/lib/share-link.js'
 import type { Connection, Leg, Station } from '../../src/lib/types.js'
 import type { TrackedJourney } from '../../src/lib/journeys.js'
+import { makeLeg } from '../support/factories.js'
 
-const leg = (over: Partial<Leg> = {}): Leg => ({
+const leg = (over: Partial<Leg> = {}): Leg => makeLeg({
 	line: 'ICE 1003', product: 'ICE', category: 'ICE', number: '1003',
 	from: 'Berlin Hbf', to: 'München Hbf', fromExtId: null, toExtId: null,
 	departure: '2026-08-09T04:36:00Z', arrival: '2026-08-09T10:23:00Z',
-	fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
-	departureRealtime: null, arrivalRealtime: null, samePlatformAfter: false,
-	direction: null, amenities: [], occupancy: null, cancelled: false,
 	...over,
 })
 

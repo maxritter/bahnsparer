@@ -1,9 +1,6 @@
-import { type ElementType, type Key, type ReactElement } from 'react'
-import type { JSX as ReactJSX } from 'react'
+import type { ElementType, JSX as ReactJSX, Key, ReactElement } from 'react'
 import { Fragment, jsx as reactJsx, jsxs as reactJsxs } from 'react/jsx-runtime'
 import { LocalizedFragment, LocalizedIntrinsic, needsIntrinsicLocalization } from '../lib/i18n.js'
-
-export { Fragment }
 
 type RuntimeProps = Record<string, unknown> | null
 
@@ -48,3 +45,5 @@ export namespace JSX {
 	export interface IntrinsicClassAttributes<Type> extends ReactJSX.IntrinsicClassAttributes<Type> {}
 	export interface IntrinsicElements extends ReactJSX.IntrinsicElements {}
 }
+
+export { Fragment } from 'react/jsx-runtime'

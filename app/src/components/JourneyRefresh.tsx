@@ -8,7 +8,9 @@ import type {
 import { DeleteDialog } from './DeleteDialog.js'
 
 const connectionChangeCopy = (change: JourneyConnectionChange): string => {
-	if (change.kind === 'stop-cancelled') return `Halt ${change.station} entf\u00e4llt`
+	if (change.kind === 'stop-cancelled') {
+		return `Halt ${change.station} entf\u00e4llt`
+	}
 	if (change.kind === 'stop-missing') {
 		return `${change.station} ist in der aktuellen Zugfolge nicht enthalten`
 	}
@@ -19,6 +21,14 @@ const connectionChangeCopy = (change: JourneyConnectionChange): string => {
 	const current = change.current || 'noch offen'
 	const previous = change.previous || 'keine Angabe'
 	return `Gleis in ${change.station}: ${current} statt ${previous}`
+}
+
+const connectionCheckHeadline = (count: number, partial: boolean): string => {
+	if (count > 0) {
+		const noun = count === 1 ? '\u00c4nderung' : '\u00c4nderungen'
+		return `${count} ${noun} gefunden`
+	}
+	return partial ? 'Teilweise neu eingelesen' : 'Keine \u00c4nderungen gefunden'
 }
 
 const ConnectionCheckResult = ({ check }: { check: JourneyConnectionCheck }) => {
@@ -34,9 +44,7 @@ const ConnectionCheckResult = ({ check }: { check: JourneyConnectionCheck }) => 
 	const partial = check.resolvedLegs < check.totalLegs
 	return (
 		<div className={`journey-refresh-result${count > 0 ? ' has-changes' : ''}`} role="status">
-			<strong>{count === 0
-				? partial ? 'Teilweise neu eingelesen' : 'Keine &Auml;nderungen gefunden'
-				: `${count} ${count === 1 ? '\u00c4nderung' : '\u00c4nderungen'} gefunden`}</strong>
+			<strong>{connectionCheckHeadline(count, partial)}</strong>
 			{count > 0 && (
 				<ul>
 					{check.changes.map((change, index) => (
@@ -60,13 +68,15 @@ const ConnectionCheckResult = ({ check }: { check: JourneyConnectionCheck }) => 
 export const JourneyActions = ({ journey, route, onRefresh, onRemove }: {
 	journey: TrackedJourney
 	route: string
-	onRefresh?: (() => Promise<void>) | undefined
+	onRefresh?: () => Promise<void>
 	onRemove: () => void
 }) => {
 	const [refreshing, setRefreshing] = useState(false)
 	const [refreshError, setRefreshError] = useState<string | null>(null)
 	const refresh = async (): Promise<void> => {
-		if (!onRefresh || refreshing) return
+		if (!onRefresh || refreshing) {
+			return
+		}
 		setRefreshing(true)
 		setRefreshError(null)
 		try {

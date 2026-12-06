@@ -160,7 +160,7 @@ const EXACT_BOOKING_HREF = createAutomatedSellerBookingLink(
 	'mav', REQUEST, 'START_EUROPA_DE_RJX_2KO_IK', 'START Europa DE', '01'.repeat(32),
 )?.href ?? ''
 
-const exactBooking = (): MavExactBookingResolver => vi.fn(async context => {
+const exactBooking = (): MavExactBookingResolver => vi.fn<MavExactBookingResolver>(async context => {
 	const details = context.rawRoute.details as { tickets?: Array<{ offerId?: string, name?: string }> }
 	const fareName = details.tickets?.find(ticket => ticket.offerId === context.fareId)?.name ?? 'Fare'
 	return {

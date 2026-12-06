@@ -9,18 +9,89 @@ import { DelayChip } from './JourneyCompanionParts.js'
 import { trainRoutePoints } from '../lib/train-map-data.js'
 
 let canvasModule: Promise<typeof import('./TrainMapCanvas.js')> | null = null
-const loadCanvas = () => canvasModule ??= import('./TrainMapCanvas.js').catch(error => { canvasModule = null; throw error })
+const loadCanvas = () => {
+	canvasModule ??= import('./TrainMapCanvas.js').catch(error => {
+		canvasModule = null
+		throw error
+	})
+	return canvasModule
+}
 const TrainMapCanvas = lazy(() => loadCanvas().then(module => ({ default: module.TrainMapCanvas })))
-export const preloadJourneyTrainMap = async (): Promise<void> => { await (await loadCanvas()).preloadTrainMapResources() }
+export const preloadJourneyTrainMap = async (): Promise<void> => {
+	const canvas = await loadCanvas()
+	await canvas.preloadTrainMapResources()
+}
 
-export const trainPositionDescription = (run: TrainRun, position: TrainPosition, locale: 'de' | 'en'): string => {
-	const previous = position.previousIndex === null ? null : run.stops[position.previousIndex]?.name
-	const next = position.nextIndex === null ? null : run.stops[position.nextIndex]?.name
-	if (position.state === 'between' && previous && next) return locale === 'en'
-		? `Between ${previous} and ${next}` : `Zwischen ${previous} und ${next}`
-	if (position.state === 'before' && next) return locale === 'en' ? `Before departure in ${next}` : `Vor Abfahrt in ${next}`
-	if (next) return locale === 'en' ? `At ${next}` : `Am Halt ${next}`
-	return locale === 'en' ? 'Route' : 'Streckenverlauf'
+type Locale = 'de' | 'en'
+
+const localized = (locale: Locale, en: string, de: string): string => (locale === 'en' ? en : de)
+
+const routeLabel = (locale: Locale): string => localized(locale, 'Route', 'Streckenverlauf')
+
+const stopName = (run: TrainRun, index: number | null): string | null | undefined =>
+	(index === null ? null : run.stops[index]?.name)
+
+export const trainPositionDescription = (run: TrainRun, position: TrainPosition, locale: Locale): string => {
+	const previous = stopName(run, position.previousIndex)
+	const next = stopName(run, position.nextIndex)
+	if (!next) {
+		return routeLabel(locale)
+	}
+	if (position.state === 'between' && previous) {
+		return localized(locale, `Between ${previous} and ${next}`, `Zwischen ${previous} und ${next}`)
+	}
+	if (position.state === 'before') {
+		return localized(locale, `Before departure in ${next}`, `Vor Abfahrt in ${next}`)
+	}
+	return localized(locale, `At ${next}`, `Am Halt ${next}`)
+}
+
+type RunStop = TrainRun['stops'][number]
+
+const upcomingStop = (run: TrainRun, position: TrainPosition): RunStop | null | undefined =>
+	(position.nextIndex === null || position.state === 'arrived' ? null : run.stops[position.nextIndex])
+
+const upcomingStopTime = (stop: RunStop, position: TrainPosition): string | null | undefined =>
+	(position.state === 'before' ? stop.departureActual ?? stop.departure : stop.arrivalActual ?? stop.arrival)
+
+const upcomingStopLabel = (position: TrainPosition): string => {
+	if (position.state === 'before') {
+		return 'Abfahrt'
+	}
+	return position.state === 'at-stop' ? 'Aktueller Halt' : 'N\u00e4chster Halt'
+}
+
+const nextStopDelay = (run: TrainRun, position: TrainPosition): number =>
+	(position.nextIndex === null ? 0 : run.stops[position.nextIndex]?.delayMinutes ?? 0)
+
+const RouteEnds = ({ stops }: { stops: TrainRun['stops'] }) => {
+	const first = stops[0]
+	const last = stops.at(-1)
+	if (!first || !last) {
+		return null
+	}
+	return <p className="caption">{first.name} {'\u2192'} {last.name}</p>
+}
+
+const UpcomingStopFact = ({ stop, position }: { stop: RunStop, position: TrainPosition }) => {
+	const time = upcomingStopTime(stop, position)
+	const platform = stop.platformActual ?? stop.platform
+	return (
+		<div className="train-map-fact"><span>{upcomingStopLabel(position)}</span><strong>{stop.name}</strong>
+			<span className="caption">{time ? formatClock(time) : ''}</span>
+			{platform && <strong>Gleis {platform}</strong>}
+		</div>
+	)
+}
+
+const PositionNotice = ({ run, position }: { run: TrainRun, position: TrainPosition }) => {
+	if (position.stale) {
+		return <p className="notice" role="status">Keine neuen Live-Daten. Die letzte Position bleibt stehen.</p>
+	}
+	if (!position.point && trainRoutePoints(run).length >= 2) {
+		return <p className="notice" role="status">Zugposition derzeit nicht verf&uuml;gbar.</p>
+	}
+	return null
 }
 
 export const JourneyTrainMapView = ({ run, receivedAt, destination, arrival, reminder, onShare, shareLabel, onBack }: {
@@ -41,26 +112,22 @@ export const JourneyTrainMapView = ({ run, receivedAt, destination, arrival, rem
 		return () => clearInterval(timer)
 	}, [receivedAt])
 	const position = estimateTrainPosition(run, now, receivedAt)
-	const stop = position.nextIndex !== null && position.state !== 'arrived' ? run.stops[position.nextIndex] : null
-	const stopTime = stop ? (position.state === 'before' ? stop.departureActual ?? stop.departure : stop.arrivalActual ?? stop.arrival) : null
+	const stop = upcomingStop(run, position)
+	const heading = position.point ? trainPositionDescription(run, position, locale) : routeLabel(locale)
 	return (
 		<section className="jc train-map-view" aria-label={`Karte ${run.line}`}>
 			<header className="train-map-head">
 				<button className="train-map-back" type="button" onClick={onBack}><InboundIcon /> Zur Fahrt</button>
-				<div className="train-map-title"><h2>{run.line}</h2><DelayChip min={position.nextIndex !== null ? run.stops[position.nextIndex]?.delayMinutes ?? 0 : 0} /></div>
-				{run.stops.length > 0 && <p className="caption">{run.stops[0].name} {'\u2192'} {run.stops[run.stops.length - 1].name}</p>}
+				<div className="train-map-title"><h2>{run.line}</h2><DelayChip min={nextStopDelay(run, position)} /></div>
+				<RouteEnds stops={run.stops} />
 			</header>
 			<Suspense fallback={<div className="train-map-canvas train-map-local-preview"><RouteMap run={run} /><p className="train-map-state" role="status">Karte wird geladen.</p></div>}>
 				<TrainMapCanvas run={run} position={position} />
 			</Suspense>
 			<div className="train-map-facts">
-				<h3>{position.point ? trainPositionDescription(run, position, locale) : (locale === 'en' ? 'Route' : 'Streckenverlauf')}</h3>
-				{position.stale && <p className="notice" role="status">Keine neuen Live-Daten. Die letzte Position bleibt stehen.</p>}
-				{!position.stale && !position.point && trainRoutePoints(run).length >= 2 && <p className="notice" role="status">Zugposition derzeit nicht verf&uuml;gbar.</p>}
-				{stop && <div className="train-map-fact"><span>{position.state === 'before' ? 'Abfahrt' : position.state === 'at-stop' ? 'Aktueller Halt' : 'N\u00e4chster Halt'}</span><strong>{stop.name}</strong>
-					<span className="caption">{stopTime ? formatClock(stopTime) : ''}</span>
-					{(stop.platformActual ?? stop.platform) && <strong>Gleis {stop.platformActual ?? stop.platform}</strong>}
-				</div>}
+				<h3>{heading}</h3>
+				<PositionNotice run={run} position={position} />
+				{stop && <UpcomingStopFact stop={stop} position={position} />}
 				{arrival && <div className="train-map-fact"><span>Dein Ziel</span><strong>{destination}</strong><span className="num">{formatClock(arrival)}</span></div>}
 				{reminder}
 				{arrival && <button className="jc-tool-button" type="button" onClick={onShare}><ShareIcon />{shareLabel}</button>}

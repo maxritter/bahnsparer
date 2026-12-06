@@ -13,14 +13,21 @@ export interface GeoQuery {
 	label: string
 }
 
-const inRange = (lat: number, lon: number): boolean =>
-	Number.isFinite(lat) && Number.isFinite(lon)
-	&& Math.abs(lat) <= 90 && Math.abs(lon) <= 180
-	// 0,0 is the null island - a share link that failed to fill in a real point,
-	// never a place a traveller means.
-	&& !(lat === 0 && lon === 0)
+const DEFAULT_LABEL = 'dieser Koordinate'
 
-const at = (lat: number, lon: number, label = 'dieser Koordinate'): GeoQuery | null =>
+const within = (value: number, min: number, max: number): boolean => value >= min && value <= max
+
+const isFiniteAbsAtMost = (value: number, limit: number): boolean =>
+	Number.isFinite(value) && Math.abs(value) <= limit
+
+// 0,0 is the null island - a share link that failed to fill in a real point,
+// never a place a traveller means.
+const isNullIsland = (lat: number, lon: number): boolean => lat === 0 && lon === 0
+
+const inRange = (lat: number, lon: number): boolean =>
+	isFiniteAbsAtMost(lat, 90) && isFiniteAbsAtMost(lon, 180) && !isNullIsland(lat, lon)
+
+const at = (lat: number, lon: number, label = DEFAULT_LABEL): GeoQuery | null =>
 	(inRange(lat, lon) ? { lat, lon, label } : null)
 
 /**
@@ -33,37 +40,72 @@ const at = (lat: number, lon: number, label = 'dieser Koordinate'): GeoQuery | n
 const looksLikeDateTime = (a: string, b: string): boolean => {
 	const af = a.split('.')[1] ?? ''
 	const bf = b.split('.')[1] ?? ''
-	if (af.length !== 2 || bf.length !== 2) return false
+	if (af.length !== 2 || bf.length !== 2) {
+		return false
+	}
 	const day = Math.trunc(Math.abs(Number(a)))
 	const hour = Math.trunc(Math.abs(Number(b)))
-	return day >= 1 && day <= 31 && Number(af) >= 1 && Number(af) <= 12
-		&& hour >= 0 && hour <= 23 && Number(bf) >= 0 && Number(bf) <= 59
+	const isDate = within(day, 1, 31) && within(Number(af), 1, 12)
+	const isTime = within(hour, 0, 23) && within(Number(bf), 0, 59)
+	return isDate && isTime
 }
 
+/** Expects trimmed text, as `parseGeoQuery` passes it. */
 const parseBare = (text: string): GeoQuery | null => {
-	const match = text.match(/^\s*(-?\d+\.\d+)\s*[,;\s]\s*(-?\d+\.\d+)\s*$/)
-	if (!match) return null
+	const match = /^(-?\d+\.\d+)(?:\s*[,;]\s*|\s+)(-?\d+\.\d+)$/.exec(text)
+	if (!match) {
+		return null
+	}
 	// The same shape as a German date+time; reject that reading. Real coordinates
 	// anywhere near Germany have a latitude above 31, so this never rejects one.
-	if (looksLikeDateTime(match[1], match[2])) return null
+	if (looksLikeDateTime(match[1], match[2])) {
+		return null
+	}
 	return at(Number(match[1]), Number(match[2]))
+}
+
+// `.` in the original `.*$` tail never crossed a line terminator.
+const LINE_BREAK = /[\n\r\u2028\u2029]/
+
+/**
+ * The text of a final `(...)` group, as `/\(([^)]+)\)$/` would capture it:
+ * from the first `(` after any earlier `)` up to the closing one.
+ */
+const trailingParenthesis = (text: string): string | undefined => {
+	if (!text.endsWith(')')) {
+		return undefined
+	}
+	const body = text.slice(0, -1)
+	const open = body.indexOf('(', body.lastIndexOf(')') + 1)
+	const inner = open < 0 ? '' : body.slice(open + 1)
+	return inner || undefined
 }
 
 /** `geo:53.4,14.5` and the `geo:0,0?q=53.4,14.5(Label)` form Android's share sheet emits. */
 const parseGeoUri = (text: string): GeoQuery | null => {
-	const uri = text.match(/^geo:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?).*$/i)
-	if (!uri) return null
+	const uri = /^geo:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/i.exec(text)
+	if (!uri || LINE_BREAK.test(text)) {
+		return null
+	}
 	// A q= override wins over a 0,0 placeholder.
-	const q = text.match(/[?&]q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/i)
-	const label = decodeLabel(text.match(/\(([^)]+)\)\s*$/)?.[1] ?? text.match(/[?&]q=[^(]*\(([^)]+)\)/)?.[1])
-	if (q) return at(Number(q[1]), Number(q[2]), label)
+	const q = /[?&]q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/i.exec(text)
+	const label = decodeLabel(trailingParenthesis(text) ?? (/[?&]q=[^(]*\(([^)]+)\)/.exec(text))?.[1])
+	if (q) {
+		return at(Number(q[1]), Number(q[2]), label)
+	}
 	return at(Number(uri[1]), Number(uri[2]), label)
 }
 
 const decodeLabel = (raw: string | undefined): string => {
-	if (!raw) return 'dieser Koordinate'
-	try { return decodeURIComponent(raw.replace(/\+/g, ' ')).trim() || 'dieser Koordinate' }
-	catch { return raw.trim() || 'dieser Koordinate' }
+	if (!raw) {
+		return DEFAULT_LABEL
+	}
+	try {
+		return decodeURIComponent(raw.replaceAll('+', ' ')).trim() || DEFAULT_LABEL
+	}
+	catch {
+		return raw.trim() || DEFAULT_LABEL
+	}
 }
 
 /**
@@ -71,30 +113,44 @@ const decodeLabel = (raw: string | undefined): string => {
  * `q=`/`query=`/`daddr=` parameter, and the `!3dlat!4dlon` place-page form.
  */
 const parseGoogle = (text: string): GeoQuery | null => {
-	if (!/google\.[^/]+\/maps|maps\.google\.|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(text)) return null
-	const param = text.match(/[?&](?:q|query|daddr|destination)=(-?\d+\.\d+),(-?\d+\.\d+)/i)
-	if (param) return at(Number(param[1]), Number(param[2]), placeFromGoogle(text))
+	if (!/google\.[^/]+\/maps|maps\.google\.|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(text)) {
+		return null
+	}
+	const param = /[?&](?:q|query|daddr|destination)=(-?\d+\.\d+),(-?\d+\.\d+)/i.exec(text)
+	if (param) {
+		return at(Number(param[1]), Number(param[2]), placeFromGoogle(text))
+	}
 	// The place's own coordinates before the map centre: `@` is the viewport,
 	// `!3d!4d` is where the pin actually is.
-	const place = text.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)
-	if (place) return at(Number(place[1]), Number(place[2]), placeFromGoogle(text))
-	const centre = text.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)
-	if (centre) return at(Number(centre[1]), Number(centre[2]), placeFromGoogle(text))
+	const place = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(text)
+	if (place) {
+		return at(Number(place[1]), Number(place[2]), placeFromGoogle(text))
+	}
+	const centre = /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(text)
+	if (centre) {
+		return at(Number(centre[1]), Number(centre[2]), placeFromGoogle(text))
+	}
 	return null
 }
 
 const placeFromGoogle = (text: string): string => {
-	const named = text.match(/\/maps\/place\/([^/@]+)/)
-	return named ? decodeLabel(named[1]) : 'dieser Koordinate'
+	const named = /\/maps\/place\/([^/@]+)/.exec(text)
+	return named ? decodeLabel(named[1]) : DEFAULT_LABEL
 }
 
 /** OpenStreetMap: `?mlat=&mlon=` and the `#map=z/lat/lon` fragment. */
 const parseOsm = (text: string): GeoQuery | null => {
-	if (!/openstreetmap\.org|osm\.org/i.test(text)) return null
-	const marker = text.match(/[?&]mlat=(-?\d+\.\d+)&mlon=(-?\d+\.\d+)/i)
-	if (marker) return at(Number(marker[1]), Number(marker[2]))
-	const fragment = text.match(/#map=\d+\/(-?\d+\.\d+)\/(-?\d+\.\d+)/)
-	if (fragment) return at(Number(fragment[1]), Number(fragment[2]))
+	if (!/openstreetmap\.org|osm\.org/i.test(text)) {
+		return null
+	}
+	const marker = /[?&]mlat=(-?\d+\.\d+)&mlon=(-?\d+\.\d+)/i.exec(text)
+	if (marker) {
+		return at(Number(marker[1]), Number(marker[2]))
+	}
+	const fragment = /#map=\d+\/(-?\d+\.\d+)\/(-?\d+\.\d+)/.exec(text)
+	if (fragment) {
+		return at(Number(fragment[1]), Number(fragment[2]))
+	}
 	return null
 }
 
@@ -102,8 +158,10 @@ const parseOsm = (text: string): GeoQuery | null => {
 const parseLl = (text: string): GeoQuery | null => {
 	// Host-gated like the others: without this, any pasted URL carrying an
 	// `ll=`/`ccp=` decimal pair (not just a map link) would be read as a place.
-	if (!/omaps\.app|organicmaps|magicearth\.com|murena|maps\.me/i.test(text)) return null
-	const match = text.match(/[?&#](?:ll|ccp)=(-?\d+\.\d+)[,%2C]+(-?\d+\.\d+)/i)
+	if (!/omaps\.app|organicmaps|magicearth\.com|murena|maps\.me/i.test(text)) {
+		return null
+	}
+	const match = /[?&#](?:ll|ccp)=(-?\d+\.\d+)(?:,|%2C)+(-?\d+\.\d+)/i.exec(text)
 	return match ? at(Number(match[1]), Number(match[2])) : null
 }
 
@@ -116,7 +174,9 @@ const parseLl = (text: string): GeoQuery | null => {
  */
 export const parseGeoQuery = (text: string): GeoQuery | null => {
 	const trimmed = text.trim()
-	if (trimmed.length === 0) return null
+	if (trimmed.length === 0) {
+		return null
+	}
 	return parseGeoUri(trimmed)
 		?? parseGoogle(trimmed)
 		?? parseOsm(trimmed)

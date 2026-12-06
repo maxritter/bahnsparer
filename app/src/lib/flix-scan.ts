@@ -59,9 +59,13 @@ export const summariseFlixDay = (trips: FlixTrip[]): FlixDaySummary => {
 	for (const trip of trips) {
 		if (best === null) { best = trip; continue }
 		if (trip.price < best.price) { best = trip; continue }
-		if (trip.price === best.price && trip.durationMs < best.durationMs) best = trip
+		if (trip.price === best.price && trip.durationMs < best.durationMs) {
+			best = trip
+		}
 	}
-	if (best === null) return emptyFlixDay()
+	if (best === null) {
+		return emptyFlixDay()
+	}
 	return {
 		price: best.price,
 		departure: best.departure,
@@ -120,23 +124,26 @@ export const scanFlixDays = async (
 	}
 
 	let done = 0
-	const outcomes = await runPool<null>(
+	const outcomes = await runPool<void>(
 		pending.map(isoDay => async () => {
-			if (signal?.aborted) return null
+			if (signal?.aborted) {
+				return
+			}
 			const day = await api.trainDay(corridor.from.id, corridor.to.id, isoDay, party)
 			const summary = summariseFlixDay(day.trips)
 			result[isoDay] = summary
 			onDay?.(isoDay, summary)
 			done++
 			onProgress?.(done, pending.length)
-			return null
 		}),
 		{ concurrency, spacingMs },
 	)
 
 	const errors: unknown[] = []
 	for (const outcome of outcomes) {
-		if (!outcome.ok) errors.push(outcome.error)
+		if (!outcome.ok) {
+			errors.push(outcome.error)
+		}
 	}
 	return { days: result, requested: pending.length - errors.length, errors }
 }

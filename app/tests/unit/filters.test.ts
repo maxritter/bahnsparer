@@ -5,6 +5,7 @@ import {
 	windowLabel, type ConnectionSort,
 } from '../../src/lib/filters.js'
 import { hasActiveFilters, noFilters, type Connection, type FareFilters, type FareInterval } from '../../src/lib/types.js'
+import { makeFareInterval, makeLeg } from '../support/factories.js'
 
 const connection = (over: Partial<Connection> = {}): Connection => ({
 	// Summer, so Berlin is UTC+2: 06:00Z is 08:00 local.
@@ -13,12 +14,16 @@ const connection = (over: Partial<Connection> = {}): Connection => ({
 	durationMs: 4 * 3600_000,
 	changes: 0,
 	price: 40,
-	legs: [{ line: 'ICE 1', product: 'ICE', from: 'A', to: 'B', departure: '', arrival: '', fromPlatform: null, toPlatform: null, direction: null, amenities: [], occupancy: null, cancelled: false }],
+	legs: [makeLeg({ line: 'ICE 1', product: 'ICE', from: 'A', to: 'B', departure: '', arrival: '' })],
 	stopovers: [],
 	occupancy: null,
+	departureRealtime: null,
+	arrivalRealtime: null,
+	disruption: null,
 	notices: [],
 	hasPartialPrice: false,
 	cancelled: false,
+	runsOn: null,
 	...over,
 })
 
@@ -118,16 +123,49 @@ describe('matchesFilters', () => {
 
 	it('excludes bus connections only when asked', () => {
 		const byBus = connection({
-			legs: [{ line: 'FlixBus', product: 'BUS', from: 'A', to: 'B', departure: '', arrival: '', fromPlatform: null, toPlatform: null, direction: null, amenities: [], occupancy: null, cancelled: false }],
+			legs: [makeLeg({ line: 'FlixBus', product: 'BUS', category: null, number: null, from: 'A', to: 'B', departure: '', arrival: '' })],
 		})
 		expect(matchesFilters(byBus, noFilters())).toBe(true)
 		expect(matchesFilters(byBus, { ...noFilters(), excludeBus: true })).toBe(false)
+	})
+
+	it('keeps a connection whose duration or times are unreadable under every limit', () => {
+		// A limit rejects only a value known to break it. NaN breaks none, so an
+		// unparseable timestamp or duration stays listed rather than vanishing.
+		const unreadable = connection({ durationMs: Number.NaN, departure: 'unknown', arrival: 'unknown' })
+		expect(matchesFilters(unreadable, {
+			...noFilters(),
+			maxDurationHours: 3,
+			departureBeforeMinutes: 7 * 60,
+			arrivalAfterMinutes: 13 * 60,
+			arrivalBeforeMinutes: 11 * 60,
+		})).toBe(true)
+		expect(matchesFilters(connection({ durationMs: Number.NaN }), { ...noFilters(), maxDurationHours: 3 })).toBe(true)
+		expect(matchesFilters(connection(), { ...noFilters(), minScore: 50 }, false, undefined, () => Number.NaN)).toBe(true)
+	})
+
+	it('treats an unreadable limit as no limit', () => {
+		expect(matchesFilters(connection(), {
+			...noFilters(),
+			maxDurationHours: Number.NaN,
+			departureBeforeMinutes: Number.NaN,
+			arrivalAfterMinutes: Number.NaN,
+			maxOccupancy: Number.NaN,
+			maxTransferWaitMinutes: Number.NaN,
+		})).toBe(true)
+	})
+
+	it('rejects a value exactly one step over each limit and keeps the boundary', () => {
+		const base = connection()
+		const hours = base.durationMs / 3_600_000
+		expect(matchesFilters(base, { ...noFilters(), maxDurationHours: hours })).toBe(true)
+		expect(matchesFilters(base, { ...noFilters(), maxDurationHours: hours - 0.01 })).toBe(false)
 	})
 })
 
 describe('cheapestUnderFilters', () => {
 	const intervals = (connections: Connection[], headline: number | null = null): FareInterval[] => ([
-		{ from: '', to: '', price: headline, isBest: false, connections },
+		makeFareInterval({ from: '', to: '', price: headline, connections }),
 	])
 
 	it('returns the cheapest matching connection', () => {
@@ -163,8 +201,8 @@ describe('cheapestUnderFilters', () => {
 describe('filterConnections', () => {
 	it('flattens every interval before filtering', () => {
 		const result = filterConnections([
-			{ from: '', to: '', price: null, isBest: false, connections: [connection({ price: 10 })] },
-			{ from: '', to: '', price: null, isBest: false, connections: [connection({ price: 20 })] },
+			makeFareInterval({ from: '', to: '', connections: [connection({ price: 10 })] }),
+			makeFareInterval({ from: '', to: '', connections: [connection({ price: 20 })] }),
 		], noFilters())
 		expect(result.map(c => c.price)).toEqual([10, 20])
 	})
@@ -273,9 +311,14 @@ describe('every connection sort, field by field', () => {
 		transferOf: found => new Map<Connection, number | null>([
 			[a, 0.3], [b, 1], [c, null],
 		]).get(found) ?? null,
+		// C's Flexpreis is not in yet, so it sorts last despite its fare.
+		flexOf: found => new Map<Connection, number | null>([
+			[a, 90], [b, 60], [c, null],
+		]).get(found) ?? null,
 	}
 	const expected: Record<ConnectionSort, Connection[]> = {
 		price: [a, c, b],
+		flexpreis: [b, a, c],
 		departure: [b, c, a],
 		late: [a, c, b],
 		duration: [b, a, c],

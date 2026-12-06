@@ -7,6 +7,7 @@ import {
 import type { DbApi } from '../../src/lib/db-api.js'
 import { operatorTripEndpointMatch, type OperatorStopIdentity, type OperatorTrip } from '../../src/lib/operators.js'
 import { defaultFareOptions, type Connection, type Leg, type Station } from '../../src/lib/types.js'
+import { makeLeg } from '../support/factories.js'
 
 const station = (
 	name: string,
@@ -35,7 +36,7 @@ const trip = (over: Partial<OperatorTrip> = {}): OperatorTrip => ({
 	...over,
 })
 
-const leg = (from: string, to: string, departure: string, arrival: string, product = 'REGIONAL'): Leg => ({
+const leg = (from: string, to: string, departure: string, arrival: string, product = 'REGIONAL'): Leg => makeLeg({
 	line: 'RE 1',
 	product,
 	category: 'RE',
@@ -46,17 +47,6 @@ const leg = (from: string, to: string, departure: string, arrival: string, produ
 	toExtId: null,
 	departure,
 	arrival,
-	fromPlatform: null,
-	toPlatform: null,
-	fromPlatformActual: null,
-	toPlatformActual: null,
-	departureRealtime: null,
-	arrivalRealtime: null,
-	samePlatformAfter: false,
-	direction: null,
-	amenities: [],
-	occupancy: null,
-	cancelled: false,
 })
 
 const connection = (over: Partial<Connection> = {}): Connection => {
@@ -218,7 +208,7 @@ describe('completeOperatorJourney', () => {
 			arrival: '2026-08-20T13:00:00.000Z',
 			price: 7,
 		})
-		const journeysAt = vi.fn(async (from: string) =>
+		const journeysAt = vi.fn<DbApi['journeysAt']>(async from =>
 			from === ORIGIN.id ? [accessCheap, accessFast] : [egress])
 		const db = api({ journeysAt })
 		const completed = await completeOperatorJourney({
@@ -296,7 +286,7 @@ describe('completeOperatorJourney', () => {
 
 	it('uses zero only for a connector returned by DBs D-ticket-only query', async () => {
 		const covered = connection({ price: 11 })
-		const journeysAt = vi.fn(async () => [covered])
+		const journeysAt = vi.fn<DbApi['journeysAt']>(async () => [covered])
 		const [completed] = await completeOperatorJourney({
 			api: api({ journeysAt }),
 			trip: trip({ arrivalStation: DESTINATION.name }),

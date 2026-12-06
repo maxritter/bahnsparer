@@ -2,8 +2,10 @@ import { resolveProviderStation } from './operator-route.js'
 import {
 	REGIOJET_CONNECTIONS, REGIOJET_STATIONS, type RegioJetStationRecord,
 } from './operator-regiojet-stations.generated.js'
-import type { OperatorBlocker, OperatorProvider, OperatorRoute, OperatorTrip } from './operators.js'
-import type { FareOptions, Leg, Station, Transport, Traveller } from './types.js'
+import type {
+	OperatorBlocker, OperatorBookingLink, OperatorProvider, OperatorRoute, OperatorTrip,
+} from './operators.js'
+import type { FareOptions, Leg, Station, Transport, Traveller, TravellerType } from './types.js'
 
 export const REGIOJET_ID = 'regiojet'
 
@@ -28,22 +30,46 @@ interface RawRoute {
 	transfersCount?: number
 }
 
+const ROUTE_DAY = 'route-day'
+const ATTENDED_CHILD = 'ATTENDED_CHILD'
+
 const isRoute = (route: OperatorRoute): route is RegioJetRoute => route.providerId === REGIOJET_ID
 
+const FIXED_TARIFFS: Partial<Record<TravellerType, string>> = {
+	ERWACHSENER: 'REGULAR',
+	SENIOR: 'ISIC',
+	KLEINKIND: ATTENDED_CHILD,
+}
+
+const youthAge = (age: number): boolean => age >= 15 && age <= 26
+
+const missingYouthAge = (traveller: Traveller): boolean =>
+	traveller.type === 'JUGENDLICHER' && (traveller.age === undefined || !youthAge(traveller.age))
+
 const tariff = (traveller: Traveller): string | null => {
-	if (traveller.type === 'ERWACHSENER') return 'REGULAR'
-	if (traveller.type === 'SENIOR') return 'ISIC'
-	if (traveller.type === 'KLEINKIND') return 'ATTENDED_CHILD'
-	if (traveller.type !== 'JUGENDLICHER' || traveller.age === undefined ||
-		traveller.age < 15 || traveller.age > 26) return null
+	const fixed = FIXED_TARIFFS[traveller.type]
+	if (fixed) {
+		return fixed
+	}
+	if (traveller.type !== 'JUGENDLICHER' || traveller.age === undefined || !youthAge(traveller.age)) {
+		return null
+	}
 	return traveller.age <= 17 ? 'CZECH_STUDENT_PASS_15' : 'REGULAR'
 }
 
+const pricedConfiguration = (options: FareOptions): boolean =>
+	!options.firstClass && !options.bikeCarriage && options.travellers.length > 0
+
 const tariffs = (options: FareOptions): string[] | null => {
-	if (options.firstClass || options.bikeCarriage || options.travellers.length === 0) return null
+	if (!pricedConfiguration(options)) {
+		return null
+	}
 	const values = options.travellers.map(tariff)
-	if (values.some(value => value === null) || values.every(value => value === 'ATTENDED_CHILD')) return null
-	return values as string[]
+	const known = values.filter((value): value is string => value !== null)
+	if (known.length !== values.length || known.every(value => value === ATTENDED_CHILD)) {
+		return null
+	}
+	return known
 }
 
 const query = (values: ReadonlyArray<readonly [string, string]>): string => values
@@ -52,7 +78,9 @@ const query = (values: ReadonlyArray<readonly [string, string]>): string => valu
 
 const requestQuery = (route: RegioJetRoute, isoDay: string, fareOptions: FareOptions): string | null => {
 	const party = tariffs(fareOptions)
-	if (!party) return null
+	if (!party) {
+		return null
+	}
 	return query([
 		...party.map(value => ['tariffs', value] as const),
 		['fromLocationId', route.from.id],
@@ -78,24 +106,55 @@ const bookingHref = (route: RegioJetRoute, isoDay: string, options: FareOptions)
 const validInstant = (value: unknown): value is string =>
 	typeof value === 'string' && Number.isFinite(Date.parse(value))
 
+interface CheckedRoute extends RawRoute {
+	departureTime: string
+	arrivalTime: string
+	priceFrom: number
+}
+
+const rawId = (item: RawRoute): string =>
+	typeof item.id === 'string' || typeof item.id === 'number' ? String(item.id) : ''
+
+const singleTrain = (vehicleTypes: unknown): boolean =>
+	Array.isArray(vehicleTypes) && vehicleTypes.length === 1 && vehicleTypes[0] === 'TRAIN'
+
+const servesStations = (item: RawRoute, route: RegioJetRoute): boolean =>
+	item.departureStationId === Number(route.from.id) && item.arrivalStationId === Number(route.to.id)
+
+const directTrain = (item: RawRoute): boolean =>
+	item.transfersCount === 0 && singleTrain(item.vehicleTypes)
+
+const hasFreeSeats = (item: RawRoute): boolean =>
+	typeof item.freeSeatsCount === 'number' && item.freeSeatsCount > 0
+
+const positivePrice = (value: unknown): boolean =>
+	typeof value === 'number' && Number.isFinite(value) && value > 0
+
+const departsOnDay = (item: RawRoute, isoDay: string): boolean =>
+	validInstant(item.departureTime) && validInstant(item.arrivalTime) &&
+	item.departureTime.slice(0, 10) === isoDay
+
+const matchesRoute = (item: RawRoute, route: RegioJetRoute): boolean =>
+	servesStations(item, route) && directTrain(item)
+
+const bookableOnDay = (item: RawRoute, isoDay: string): item is CheckedRoute =>
+	hasFreeSeats(item) && positivePrice(item.priceFrom) && departsOnDay(item, isoDay)
+
 const tripFrom = (
 	item: RawRoute,
 	route: RegioJetRoute,
 	isoDay: string,
 ): OperatorTrip | null => {
-	const id = typeof item.id === 'string' || typeof item.id === 'number' ? String(item.id) : ''
-	if (!id || item.departureStationId !== Number(route.from.id) ||
-		item.arrivalStationId !== Number(route.to.id) || item.transfersCount !== 0 ||
-		!Array.isArray(item.vehicleTypes) || item.vehicleTypes.length !== 1 ||
-		item.vehicleTypes[0] !== 'TRAIN' || typeof item.freeSeatsCount !== 'number' ||
-		item.freeSeatsCount <= 0 || typeof item.priceFrom !== 'number' ||
-		!Number.isFinite(item.priceFrom) || item.priceFrom <= 0 ||
-		!validInstant(item.departureTime) || !validInstant(item.arrivalTime) ||
-		item.departureTime.slice(0, 10) !== isoDay) return null
+	const id = rawId(item)
+	if (!id || !matchesRoute(item, route) || !bookableOnDay(item, isoDay)) {
+		return null
+	}
 	const departure = item.departureTime
 	const arrival = item.arrivalTime
 	const durationMs = Date.parse(arrival) - Date.parse(departure)
-	if (durationMs <= 0) return null
+	if (durationMs <= 0) {
+		return null
+	}
 	return {
 		id,
 		providerId: REGIOJET_ID,
@@ -114,48 +173,94 @@ const tripFrom = (
 
 const matchesLeg = (leg: Leg): boolean => /regio\s*jet/i.test(leg.operator ?? '')
 
+const regioJetRoute = (origin: Station, destination: Station): OperatorRoute | null => {
+	const from = resolveProviderStation(origin, REGIOJET_STATIONS) as RegioJetStationRecord | null
+	const to = resolveProviderStation(destination, REGIOJET_STATIONS) as RegioJetStationRecord | null
+	if (!from || !to || from.id === to.id || !REGIOJET_CONNECTIONS[from.cityId]?.includes(to.cityId)) {
+		return null
+	}
+	const route: RegioJetRoute = { providerId: REGIOJET_ID, from, to }
+	return route
+}
+
+const hasTraveller = (options: FareOptions, type: TravellerType): boolean =>
+	options.travellers.some(traveller => traveller.type === type)
+
+// Checked in order; the first matching rule names why the party is blocked.
+const BLOCK_REASONS: ReadonlyArray<{ applies: (options: FareOptions) => boolean, reason: string }> = [
+	{
+		applies: options => options.firstClass,
+		reason: 'RegioJet kann hier derzeit nur die 2. Klasse vollst\u00e4ndig bepreisen.',
+	},
+	{
+		applies: options => options.bikeCarriage,
+		reason: 'RegioJet liefert in dieser Abfrage keinen vollst\u00e4ndigen Fahrradpreis.',
+	},
+	{
+		applies: options => hasTraveller(options, 'KIND'),
+		reason: 'RegioJet trennt Kinder von 6 bis 14 Jahren in zwei Altersgruppen, die hier nicht eindeutig bepreist werden k\u00f6nnen.',
+	},
+	{
+		applies: options => hasTraveller(options, 'HUND'),
+		reason: 'RegioJet liefert in dieser Abfrage keinen vollst\u00e4ndigen Hundepreis.',
+	},
+	{
+		applies: options => options.travellers.some(missingYouthAge),
+		reason: 'F\u00fcr Reisende von 15 bis 26 Jahren fehlt eine g\u00fcltige Altersangabe.',
+	},
+]
+
+const blockReason = (options: FareOptions): string =>
+	BLOCK_REASONS.find(rule => rule.applies(options))?.reason ??
+	'Diese Reisegruppe kann bei RegioJet nicht vollst\u00e4ndig bepreist werden.'
+
+const routesFrom = (body: string): RawRoute[] => {
+	let parsed: { routes?: RawRoute[] }
+	try {
+		parsed = JSON.parse(body) as { routes?: RawRoute[] }
+	} catch {
+		throw new Error('RegioJet -> invalid JSON')
+	}
+	if (!Array.isArray(parsed.routes)) {
+		throw new TypeError('RegioJet -> invalid response')
+	}
+	return parsed.routes
+}
+
+const bookingLink = (rawRoute: OperatorRoute, isoDay: string, options: FareOptions): OperatorBookingLink => {
+	if (!isRoute(rawRoute) || !tariffs(options)) {
+		return { href: '', precision: ROUTE_DAY }
+	}
+	return { href: bookingHref(rawRoute, isoDay, options), precision: ROUTE_DAY }
+}
+
 /** RegioJet's anonymous official-web search, limited to exact direct train trips. */
 export const createRegioJetProvider = (transport: Transport): OperatorProvider => ({
 	id: REGIOJET_ID,
 	name: 'RegioJet',
 	role: 'operator',
 	surfaces: { dayList: true, calendar: true, background: true },
-	scanPolicy: { concurrency: 1, spacingMs: 1_000 },
+	scanPolicy: { concurrency: 1, spacingMs: 1000 },
 	matchesLeg,
-
-	serves (origin: Station, destination: Station): OperatorRoute | null {
-		const from = resolveProviderStation(origin, REGIOJET_STATIONS) as RegioJetStationRecord | null
-		const to = resolveProviderStation(destination, REGIOJET_STATIONS) as RegioJetStationRecord | null
-		if (!from || !to || from.id === to.id || !REGIOJET_CONNECTIONS[from.cityId]?.includes(to.cityId)) return null
-		const route: RegioJetRoute = { providerId: REGIOJET_ID, from, to }
-		return route
-	},
+	serves: regioJetRoute,
 
 	blocks (options: FareOptions): OperatorBlocker | null {
-		if (options.firstClass) return 'first-class'
+		if (options.firstClass) {
+			return 'first-class'
+		}
 		return tariffs(options) ? null : 'party'
 	},
 
-	blockReason (options) {
-		if (options.firstClass) return 'RegioJet kann hier derzeit nur die 2. Klasse vollst\u00e4ndig bepreisen.'
-		if (options.bikeCarriage) return 'RegioJet liefert in dieser Abfrage keinen vollst\u00e4ndigen Fahrradpreis.'
-		if (options.travellers.some(traveller => traveller.type === 'KIND')) {
-			return 'RegioJet trennt Kinder von 6 bis 14 Jahren in zwei Altersgruppen, die hier nicht eindeutig bepreist werden k\u00f6nnen.'
-		}
-		if (options.travellers.some(traveller => traveller.type === 'HUND')) {
-			return 'RegioJet liefert in dieser Abfrage keinen vollst\u00e4ndigen Hundepreis.'
-		}
-		if (options.travellers.some(traveller => traveller.type === 'JUGENDLICHER' &&
-			(traveller.age === undefined || traveller.age < 15 || traveller.age > 26))) {
-			return 'F\u00fcr Reisende von 15 bis 26 Jahren fehlt eine g\u00fcltige Altersangabe.'
-		}
-		return 'Diese Reisegruppe kann bei RegioJet nicht vollst\u00e4ndig bepreist werden.'
-	},
+	blockReason,
 
 	async day (rawRoute, isoDay, options): Promise<OperatorTrip[]> {
-		if (!isRoute(rawRoute)) return []
+		if (!isRoute(rawRoute)) {
+			return []
+		}
 		const params = requestQuery(rawRoute, isoDay, options)
-		if (!params) return []
+		if (!params) {
+			return []
+		}
 		const response = await transport({
 			url: `${SEARCH_ENDPOINT}?${params}`,
 			method: 'GET',
@@ -167,21 +272,13 @@ export const createRegioJetProvider = (transport: Transport): OperatorProvider =
 			},
 			body: null,
 		})
-		if (response.status !== 200) throw new Error(`RegioJet -> HTTP ${response.status}`)
-		let parsed: { routes?: RawRoute[] }
-		try {
-			parsed = JSON.parse(response.body) as { routes?: RawRoute[] }
-		} catch {
-			throw new Error('RegioJet -> invalid JSON')
+		if (response.status !== 200) {
+			throw new Error(`RegioJet -> HTTP ${response.status}`)
 		}
-		if (!Array.isArray(parsed.routes)) throw new Error('RegioJet -> invalid response')
-		return parsed.routes
+		return routesFrom(response.body)
 			.map(item => tripFrom(item, rawRoute, isoDay))
 			.filter((trip): trip is OperatorTrip => trip !== null)
 	},
 
-	bookingLink (rawRoute, isoDay, options) {
-		if (!isRoute(rawRoute) || !tariffs(options)) return { href: '', precision: 'route-day' }
-		return { href: bookingHref(rawRoute, isoDay, options), precision: 'route-day' }
-	},
+	bookingLink,
 })

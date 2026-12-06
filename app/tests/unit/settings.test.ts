@@ -8,10 +8,24 @@ import {
 	type FareOptions, type Traveller, type WatchConfig,
 } from '../../src/lib/types.js'
 
+/** The object's own fields by name, so a test can look for keys its type no longer declares. */
+const fieldsOf = (value: object): Record<string, unknown> => ({ ...value })
+
+/**
+ * A watch record as storage hands it to `migrateWatchConfig`: written by an
+ * older build, or junk from a backup file. The migration is typed
+ * `(raw: WatchConfig)`, but its whole job is to repair records that do not
+ * match that type (`decodeWatchConfigs` in storage.ts casts the parsed JSON
+ * the same way), so these tests deliberately pass shapes the type rules out.
+ * This is the one place that assertion is made; every legacy input below goes
+ * through it instead of being cast where it is used.
+ */
+const storedWatch = (stored: object): WatchConfig => stored as WatchConfig
+
 // A watch saved by the shipped build, verbatim in the old shape. If migration
 // loses any of it the user's saved route silently changes price, which is the
 // worst failure this app can have short of not notifying at all.
-const legacyWatch = {
+const legacyWatch = storedWatch({
 	id: 'w1',
 	origin: { id: 'A=1@O=Muenchen Hbf@', extId: '8000261', name: 'Muenchen Hbf' },
 	destination: { id: 'A=1@O=Berlin Hbf@', extId: '8011160', name: 'Berlin Hbf' },
@@ -26,7 +40,7 @@ const legacyWatch = {
 	threshold: 40,
 	days: 28,
 	createdAt: 1_700_000_000_000,
-} as unknown as WatchConfig
+})
 
 describe('migrating an older watch', () => {
 	it('turns the single BahnCard and age group into a traveller', () => {
@@ -66,7 +80,7 @@ describe('migrating an older watch', () => {
 		// fareRequestBody reads options.via.length unconditionally, so a missing
 		// key would throw on the very first background check after an update.
 		const { via: _via, ...withoutVia } = defaultFareOptions()
-		const migrated = migrateWatchConfig({ ...legacyWatch, options: withoutVia as never })
+		const migrated = migrateWatchConfig(storedWatch({ ...legacyWatch, options: withoutVia }))
 		expect(migrated.options.via).toEqual([])
 	})
 
@@ -79,15 +93,15 @@ describe('migrating an older watch', () => {
 	// that is not an array throws inside the handler and kills the whole run
 	// with no visible error. A backup file is untrusted input.
 	it('keeps well-formed watched dates', () => {
-		const migrated = migrateWatchConfig({ ...legacyWatch, dates: ['2026-09-04', '2026-09-11'] } as never)
+		const migrated = migrateWatchConfig(storedWatch({ ...legacyWatch, dates: ['2026-09-04', '2026-09-11'] }))
 		expect(migrated.dates).toEqual(['2026-09-04', '2026-09-11'])
 	})
 
 	it('drops dates that are not ISO days, and anything that is not a list', () => {
-		expect(migrateWatchConfig({ ...legacyWatch, dates: ['2026-09-04', 'morgen', 42, null] } as never).dates)
+		expect(migrateWatchConfig(storedWatch({ ...legacyWatch, dates: ['2026-09-04', 'morgen', 42, null] })).dates)
 			.toEqual(['2026-09-04'])
-		expect(migrateWatchConfig({ ...legacyWatch, dates: '2026-09-04' } as never).dates).toBeUndefined()
-		expect(migrateWatchConfig({ ...legacyWatch, dates: [] } as never).dates).toBeUndefined()
+		expect(migrateWatchConfig(storedWatch({ ...legacyWatch, dates: '2026-09-04' })).dates).toBeUndefined()
+		expect(migrateWatchConfig(storedWatch({ ...legacyWatch, dates: [] })).dates).toBeUndefined()
 		expect(migrateWatchConfig(legacyWatch).dates).toBeUndefined()
 	})
 
@@ -98,9 +112,9 @@ describe('migrating an older watch', () => {
 	 * removed settings.
 	 */
 	it('drops the alert switches a previous build stored', () => {
-		const migrated = migrateWatchConfig(
-			{ ...legacyWatch, alertOnDrop: true, alertOnRise: true } as never,
-		) as Record<string, unknown>
+		const migrated = fieldsOf(migrateWatchConfig(
+			storedWatch({ ...legacyWatch, alertOnDrop: true, alertOnRise: true }),
+		))
 		expect(migrated.alertOnDrop).toBeUndefined()
 		expect(migrated.alertOnRise).toBeUndefined()
 		// And everything the traveller did author survives the same pass.
@@ -119,13 +133,13 @@ describe('migrating an older watch', () => {
 	// Background Runner where nothing catches the throw.
 	it('reads an unusable price limit as no limit', () => {
 		for (const bad of [undefined, null, 0, -5, NaN, Infinity, '30']) {
-			expect(migrateWatchConfig({ ...legacyWatch, threshold: bad } as never).threshold).toBeNull()
+			expect(migrateWatchConfig(storedWatch({ ...legacyWatch, threshold: bad })).threshold).toBeNull()
 		}
 	})
 
 	it('keeps a well-formed recurring rule', () => {
 		const rule = { weekdays: [0, 3], weeks: 8 }
-		expect(migrateWatchConfig({ ...legacyWatch, repeat: rule } as never).repeat).toEqual(rule)
+		expect(migrateWatchConfig(storedWatch({ ...legacyWatch, repeat: rule })).repeat).toEqual(rule)
 	})
 
 	// Same reason the dates are hardened: this value reaches the Background
@@ -133,13 +147,13 @@ describe('migrating an older watch', () => {
 	// the event handler and takes the whole run down with no visible error.
 	it('drops a rule whose weekdays are not a usable list', () => {
 		for (const bad of [{ weekdays: 'Mo', weeks: 8 }, { weekdays: [], weeks: 8 }, { weeks: 8 }, 'Mo', null, 7]) {
-			expect(migrateWatchConfig({ ...legacyWatch, repeat: bad } as never).repeat).toBeUndefined()
+			expect(migrateWatchConfig(storedWatch({ ...legacyWatch, repeat: bad })).repeat).toBeUndefined()
 		}
 		expect(migrateWatchConfig(legacyWatch).repeat).toBeUndefined()
 	})
 
 	it('drops weekday numbers outside the week', () => {
-		expect(migrateWatchConfig({ ...legacyWatch, repeat: { weekdays: [0, 7, -1, 2.5, '3'], weeks: 4 } } as never).repeat)
+		expect(migrateWatchConfig(storedWatch({ ...legacyWatch, repeat: { weekdays: [0, 7, -1, 2.5, '3'], weeks: 4 } })).repeat)
 			.toEqual({ weekdays: [0], weeks: 4 })
 	})
 
@@ -147,7 +161,7 @@ describe('migrating an older watch', () => {
 	// would spend a request per run on days nobody can book.
 	it('clamps the horizon to what DB actually sells', () => {
 		const weeksOf = (weeks: unknown) =>
-			migrateWatchConfig({ ...legacyWatch, repeat: { weekdays: [0], weeks } } as never).repeat?.weeks
+			migrateWatchConfig(storedWatch({ ...legacyWatch, repeat: { weekdays: [0], weeks } })).repeat?.weeks
 		expect(weeksOf(52)).toBe(12)
 		expect(weeksOf(0)).toBe(1)
 		expect(weeksOf(-3)).toBe(1)
@@ -174,7 +188,7 @@ describe('splitting a watch back into its UI-owned half', () => {
 	}
 
 	it('keeps nothing the runner owns', () => {
-		const config = toWatchConfig(scanned) as Record<string, unknown>
+		const config = fieldsOf(toWatchConfig(scanned))
 		for (const key of Object.keys(emptyWatchState())) {
 			expect(config[key], `${key} must not survive into the stored config`).toBeUndefined()
 		}

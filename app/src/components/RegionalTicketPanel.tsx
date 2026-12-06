@@ -1,21 +1,15 @@
-import { useEffect, useId, useLayoutEffect, useState } from 'react'
-import { SparcheckOffer } from './SparcheckOffer.js'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import type { Connection, FareOffer, FareOptions, Station } from '../lib/types.js'
 import { fareQuoteItinerary } from '../lib/types.js'
 import type { DbApi } from '../lib/db-api.js'
 import {
-	REGIONAL_TICKET_PRODUCTS, REGIONAL_TICKET_STATES, type RegionalTicketState,
-} from '../lib/regional-ticket-catalog.js'
-import {
-	canCheckRegionalTickets, regionalTicketOptions, regionalTicketValidityLabel,
-	type RegionalTicketResult, type RegionalTicketOption,
+	canCheckRegionalTickets, regionalTicketOptions, type RegionalTicketOption,
 } from '../lib/regional-ticket-recommendations.js'
 import { connectionShopLink } from '../lib/shop-link.js'
-import { formatEuro } from '../lib/filters.js'
-import { travellerSummary } from '../lib/labels.js'
-import { ChevronIcon, ExternalIcon } from './Icons.js'
-import { Sheet } from './Sheet.js'
-import { ExternalBookingAction } from './ExternalBookingAction.js'
+import { ChevronIcon } from './Icons.js'
+import {
+	CatalogSheet, offerKey, PanelNotes, panelCaption, type PanelState, RegionalOffer,
+} from './RegionalTicketPanelParts.js'
 import './RegionalTicketPanel.css'
 
 export interface RegionalTicketLeg {
@@ -39,9 +33,13 @@ export const createSummaryFareApi = (api: DbApi): { api: DbApi, refresh: () => v
 		api: { ...api, fareLadder: (token, departure, options) => {
 			const key = JSON.stringify([token, departure, options])
 			const existing = cache.get(key)
-			if (existing !== undefined) return existing
+			if (existing !== undefined) {
+				return existing
+			}
 			const request = Promise.resolve().then(() => api.fareLadder(token, departure, options)).catch(error => {
-				if (cache.get(key) === request) cache.delete(key)
+				if (cache.get(key) === request) {
+					cache.delete(key)
+				}
 				throw error
 			})
 			cache.set(key, request)
@@ -60,66 +58,95 @@ const optionsFor = (connection: Connection, options: FareOptions): FareOptions =
 })
 const purchaseHref = (offer: RegionalTicketOption, legs: RegionalTicketLeg[], options: FareOptions): string => {
 	const catalog = offer.firstClass ? offer.product.firstClassPurchaseUrl : offer.product.purchaseUrl
-	if (catalog) return catalog
+	if (catalog) {
+		return catalog
+	}
 	const leg = legs.find(l => offer.directions.includes(l.direction) && l.connection !== null)
-	if (!leg?.connection) return offer.product.infoUrl
+	if (!leg?.connection) {
+		return offer.product.infoUrl
+	}
 	return connectionShopLink(leg.origin, leg.destination, leg.connection.departure,
 		optionsFor(leg.connection, options), { direct: leg.connection.changes === 0, ownsDeutschlandTicket: false })
 }
 
-type PanelState = { key: string } & (
-	| { kind: 'loading' }
-	| { kind: 'error' }
-	| { kind: 'ready', value: RegionalTicketResult, failedDirections?: Array<'outbound' | 'inbound'> }
-)
+type EligibleLeg = RegionalTicketLeg & { connection: Connection }
 
-export const RegionalTicketPanel = ({ legs, options, loadFares, refreshFares, onProgress }: RegionalTicketPanelProps) => {
-	const id = useId()
-	const [catalogOpen, setCatalogOpen] = useState(false)
-	const [stateFilter, setStateFilter] = useState<RegionalTicketState | ''>('')
-	const [revision, setRevision] = useState(0)
-	const key = `${regionalSelectionKey(legs, options)}|${revision}`
+const eligibleLegs = (legs: RegionalTicketLeg[]): EligibleLeg[] =>
+	legs.flatMap(leg => (leg.connection && canCheckRegionalTickets(leg.connection)
+		? [{ ...leg, connection: leg.connection }]
+		: []))
+
+/** The answer for a settled check: an error only when no direction could be priced. */
+const settledState = (
+	key: string,
+	eligible: EligibleLeg[],
+	results: PromiseSettledResult<RegionalTicketRequest>[],
+): PanelState => {
+	const requests = results.flatMap(result => (result.status === 'fulfilled' ? [result.value] : []))
+	if (requests.length === 0) {
+		return { key, kind: 'error' }
+	}
+	const failedDirections = results.flatMap((result, i) => (result.status === 'rejected' ? [eligible[i].direction] : []))
+	return { key, kind: 'ready', value: regionalTicketOptions(requests), failedDirections }
+}
+
+type RegionalTicketRequest = Parameters<typeof regionalTicketOptions>[0][number]
+
+const useRegionalAnswer = (
+	key: string,
+	eligible: EligibleLeg[],
+	options: FareOptions,
+	loadFares: RegionalTicketPanelProps['loadFares'],
+): PanelState => {
 	const [answer, setAnswer] = useState<PanelState>({ key: '', kind: 'loading' })
-	const eligible = legs.flatMap(leg => leg.connection && canCheckRegionalTickets(leg.connection)
-		? [{ ...leg, connection: leg.connection }] : [])
-	const current: PanelState = answer.key === key ? answer : { key, kind: 'loading' }
-	const total = eligible.length
-	const done = current.kind === 'loading' ? 0 : total
-	useLayoutEffect(() => { onProgress?.(done, total) }, [onProgress, done, total])
-
 	useEffect(() => {
 		let active = true
 		setAnswer({ key, kind: 'loading' })
 		if (eligible.length === 0) {
 			setAnswer({ key, kind: 'ready', value: { kind: 'none', offers: [] } })
-			return () => { active = false }
+			return () => {
+				active = false
+			}
 		}
-		void Promise.allSettled(eligible.map(async leg => {
+		void Promise.allSettled(eligible.map(async (leg): Promise<RegionalTicketRequest> => {
 			const effective = optionsFor(leg.connection, options)
 			const offers = await loadFares(leg.connection, effective)
 			return { direction: leg.direction, connection: leg.connection, options: effective, offers }
 		})).then(results => {
-			if (!active) return
-			const requests = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
-			const failedDirections = results.flatMap((result, i) => result.status === 'rejected' ? [eligible[i].direction] : [])
-			setAnswer(requests.length === 0 ? { key, kind: 'error' }
-				: { key, kind: 'ready', value: regionalTicketOptions(requests), failedDirections })
-		}).catch(() => { if (active) setAnswer({ key, kind: 'error' }) })
-		return () => { active = false }
+			if (active) {
+				setAnswer(settledState(key, eligible, results))
+			}
+		}).catch(() => {
+			if (active) {
+				setAnswer({ key, kind: 'error' })
+			}
+		})
+		return () => {
+			active = false
+		}
 		// The serialized selection is the dependency; caller-created arrays are not revisions.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [key, loadFares])
+	return answer.key === key ? answer : { key, kind: 'loading' }
+}
+
+export const RegionalTicketPanel = ({ legs, options, loadFares, refreshFares, onProgress }: RegionalTicketPanelProps) => {
+	const [catalogOpen, setCatalogOpen] = useState(false)
+	const [revision, setRevision] = useState(0)
+	const key = `${regionalSelectionKey(legs, options)}|${revision}`
+	const eligible = eligibleLegs(legs)
+	const current = useRegionalAnswer(key, eligible, options, loadFares)
+	const total = eligible.length
+	const done = current.kind === 'loading' ? 0 : total
+	useLayoutEffect(() => {
+		onProgress?.(done, total)
+	}, [onProgress, done, total])
 
 	const offers = current.kind === 'ready' ? current.value.offers : []
-	const failedDirections = current.kind === 'ready' ? current.failedDirections ?? [] : []
-	const caption = current.kind === 'loading' && total > 0 ? 'Wird gepr\u00fcft \u2026'
-		: current.kind === 'error' ? 'Konnte nicht gepr\u00fcft werden'
-		: current.kind === 'ready' && current.value.kind === 'unknown' ? 'G\u00fcltigkeit nicht best\u00e4tigt'
-		: offers.length === 1 ? '1 Option'
-		: offers.length > 1 ? `${offers.length} Optionen`
-		: 'Kein best\u00e4tigtes Angebot'
-	const retry = (): void => { refreshFares?.(); setRevision(value => value + 1) }
-	const products = REGIONAL_TICKET_PRODUCTS.filter(p => stateFilter === '' || p.states.includes(stateFilter))
+	const retry = (): void => {
+		refreshFares?.()
+		setRevision(value => value + 1)
+	}
 
 	return (
 		<div className="check-line regional-ticket-check" aria-busy={current.kind === 'loading' && total > 0}>
@@ -128,69 +155,19 @@ export const RegionalTicketPanel = ({ legs, options, loadFares, refreshFares, on
 					<span className="check-copy">
 						<strong className="check-label">L&auml;nder-Tickets</strong>
 					</span>
-					<span className="check-verdict"><span className="caption check-result" aria-live="polite">{caption}</span><ChevronIcon /></span>
+					<span className="check-verdict"><span className="caption check-result" aria-live="polite">{panelCaption(current, total, offers)}</span><ChevronIcon /></span>
 				</summary>
 				<div className="check-panel regional-ticket-offers">
 					{offers.map(offer => (
-						<section className="regional-ticket-offer" key={`${offer.product.id}|${offer.firstClass}|${offer.validFrom}|${offer.validUntil}|${offer.directions.join(',')}`}>
-							<SparcheckOffer title={offer.product.name} price={<span className="regional-ticket-price">{formatEuro(offer.price)} {'\u20ac'}</span>}>
-							<p className="caption regional-ticket-facts">
-								{travellerSummary(options.travellers.map(t => t.type))} {'\u00b7'} {offer.firstClass ? '1. Klasse' : '2. Klasse'}
-								{' \u00b7 '}{regionalTicketValidityLabel(offer)}
-							</p>
-							<p className="caption">
-								{offer.directions.length === 2 ? 'Ein Ticket f\u00fcr Hin- und R\u00fcckfahrt.'
-									: offer.directions[0] === 'inbound' ? 'R\u00fcckfahrt und weitere Fahrten im Geltungsbereich.'
-										: 'Hinfahrt und weitere Fahrten im Geltungsbereich.'}
-							</p>
-							<ExternalBookingAction className="book is-quiet regional-ticket-book" href={purchaseHref(offer, legs, options)}>
-								{offer.product.name} bei DB ausw&auml;hlen <ExternalIcon />
-							</ExternalBookingAction>
-							<p className="caption">Preis unverbindlich {'\u00b7'} Datum und Reisende bei DB ausw&auml;hlen</p>
-							<ExternalBookingAction className="regional-ticket-info caption" href={offer.product.infoUrl}>
-								Geltungsbereich &amp; Bedingungen
-							</ExternalBookingAction>
-							</SparcheckOffer>
-						</section>
+						<RegionalOffer key={offerKey(offer)} offer={offer} href={purchaseHref(offer, legs, options)} options={options} />
 					))}
-					{current.kind === 'error' && <>
-						<p className="caption">Die Ticketabfrage ist fehlgeschlagen.</p>
-						<button type="button" className="link-button caption" onClick={retry}>Erneut pr&uuml;fen</button>
-					</>}
-					{failedDirections.map(direction => <p className="caption" role="alert" key={direction}>
-						{direction === 'inbound' ? 'R\u00fcckfahrt konnte nicht gepr\u00fcft werden.' : 'Hinfahrt konnte nicht gepr\u00fcft werden.'}
-					</p>)}
-					{failedDirections.length > 0 && <button type="button" className="link-button caption" onClick={retry}>Erneut pr&uuml;fen</button>}
-					{current.kind === 'ready' && offers.length === 0 && (
-						<p className="caption">{current.value.kind === 'unknown'
-							? 'Die G\u00fcltigkeit f\u00fcr deine Verbindung ist nicht best\u00e4tigt.'
-							: 'F\u00fcr diese Verbindung liegt kein best\u00e4tigtes L\u00e4nder-Ticket vor.'}</p>
-					)}
+					<PanelNotes current={current} offers={offers} onRetry={retry} />
 				</div>
 			</details>
 			<button type="button" className="link-button caption regional-ticket-directory" onClick={() => setCatalogOpen(true)}>
 				Alle L&auml;nder-Tickets ansehen
 			</button>
-			<Sheet open={catalogOpen} title={'L\u00e4nder-Tickets'} onClose={() => setCatalogOpen(false)}>
-				<label className="regional-ticket-state" htmlFor={`${id}-state`}>
-					Bundesland
-					<select id={`${id}-state`} value={stateFilter} onChange={event => setStateFilter(event.target.value as RegionalTicketState | '')}>
-						<option value="">Alle Bundesl&auml;nder</option>
-						{REGIONAL_TICKET_STATES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-					</select>
-				</label>
-				<p className="caption">Geltungsbereich und Kauf beim offiziellen Anbieter.</p>
-				<ul className="regional-ticket-catalog">
-					{products.map(product => (
-						<li key={product.id}>
-							<strong>{product.name}</strong>
-							<ExternalBookingAction className="regional-ticket-info caption" href={product.infoUrl}>Geltungsbereich &amp; Bedingungen</ExternalBookingAction>
-							{product.purchaseUrl && <ExternalBookingAction className="book is-quiet regional-ticket-book" href={product.purchaseUrl}>Bei DB ausw&auml;hlen <ExternalIcon /></ExternalBookingAction>}
-							{!product.purchaseUrl && <ExternalBookingAction className="regional-ticket-info caption" href={product.infoUrl}>Kaufm&ouml;glichkeiten ansehen</ExternalBookingAction>}
-						</li>
-					))}
-				</ul>
-			</Sheet>
+			<CatalogSheet open={catalogOpen} onClose={() => setCatalogOpen(false)} />
 		</div>
 	)
 }

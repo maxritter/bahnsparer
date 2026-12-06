@@ -310,6 +310,25 @@ export const noFilters = (): FareFilters => ({
 	excludeDisrupted: false,
 })
 
+const LIMIT_FILTER_KEYS = [
+	'maxDurationHours',
+	'maxExtraDurationMinutes',
+	'departureAfterMinutes',
+	'departureBeforeMinutes',
+	'arrivalAfterMinutes',
+	'arrivalBeforeMinutes',
+	'maxOccupancy',
+	'minPunctualPercent',
+	'minScore',
+	'maxTransferWaitMinutes',
+] as const satisfies readonly (keyof FareFilters)[]
+
+const hasActiveLimit = (filters: FareFilters): boolean =>
+	LIMIT_FILTER_KEYS.some(key => filters[key] !== null)
+
+const hasActiveToggle = (filters: FareFilters): boolean =>
+	filters.overnight !== 'any' || filters.excludeDisrupted || filters.excludeBus
+
 /**
  * Whether a filter changes what DB's own data can answer.
  *
@@ -320,19 +339,7 @@ export const noFilters = (): FareFilters => ({
  * prove that its headline did not come from a hidden provider.
  */
 export const hasActiveFilters = (filters: FareFilters): boolean =>
-	filters.maxDurationHours !== null ||
-	filters.maxExtraDurationMinutes !== null ||
-	filters.departureAfterMinutes !== null ||
-	filters.departureBeforeMinutes !== null ||
-	filters.arrivalAfterMinutes !== null ||
-	filters.arrivalBeforeMinutes !== null ||
-	filters.maxOccupancy !== null ||
-	filters.minPunctualPercent !== null ||
-	filters.minScore !== null ||
-	filters.maxTransferWaitMinutes !== null ||
-	filters.overnight !== 'any' ||
-	filters.excludeDisrupted ||
-	filters.excludeBus
+	hasActiveLimit(filters) || hasActiveToggle(filters)
 
 /**
  * Expected occupancy per class, as DB's `auslastungsmeldungen` reports it:
@@ -727,6 +734,23 @@ export interface WatchConfig {
 	paused?: boolean
 	/** Optional user label, shown instead of the route when set. */
 	label?: string
+	/** The travelled journey this watch was derived from; display only, never part of the query. */
+	fromJourney?: JourneyWatchOrigin
+}
+
+/**
+ * Where a watch made from a travelled journey came from: "Aus deiner Fahrt
+ * Erkner -> Nuernberg Hbf. Dein Deutschlandticket deckt den RE 1 bis Berlin
+ * Hbf." It explains why the watch starts at the node and not at the door.
+ */
+export interface JourneyWatchOrigin {
+	/** The journey's own first stop and destination. */
+	origin: string
+	destination: string
+	/** The lines the Deutschlandticket covered before the node, in order. */
+	feeder: string[]
+	/** The station the watch starts at. */
+	node: string
 }
 
 /** One remembered low point, for the price history sparkline. */
@@ -897,7 +921,9 @@ export const emptyWatchState = (): WatchState => ({
  */
 export const toWatchConfig = (watch: Watch): WatchConfig => {
 	const config: Record<string, unknown> = { ...watch }
-	for (const key of Object.keys(emptyWatchState())) delete config[key]
+	for (const key of Object.keys(emptyWatchState())) {
+		delete config[key]
+	}
 	return config as unknown as WatchConfig
 }
 

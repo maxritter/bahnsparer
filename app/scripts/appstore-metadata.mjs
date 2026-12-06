@@ -15,12 +15,12 @@ import { readStoreListingField } from './store-listing-source.mjs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fetchWithPolicy } from './lib/fetch-policy.mjs'
+import { ASC_API, ASC_APP_ID, ascRequest, ascToken } from './appstore-asc-client.mjs'
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const REPO = resolve(APP, '..')
 const DOC = join(REPO, 'docs', 'app-store-listing.md')
-const APP_ID = process.env.ASC_APP_ID ?? '6798348029'
+const APP_ID = process.env.ASC_APP_ID ?? ASC_APP_ID
 const CHECK_ONLY = process.argv.includes('--check')
 
 const EDITABLE_VERSION_STATES = new Set([
@@ -29,65 +29,96 @@ const EDITABLE_VERSION_STATES = new Set([
 const LOCALES = { 'de-DE': '## de-DE', 'en-US': '## en-US' }
 const APP_INFO_FIELDS = { name: 30, subtitle: 30 }
 const VERSION_FIELDS = { promotionalText: 170, description: 4000, keywords: 100 }
+// promotionalText is the one field Apple lets you edit without a new
+// version, so a review lock does not hold it back.
+const UNLOCKED_VERSION_FIELD = 'promotionalText'
+
+const readPrivateKey = async () => {
+	const fromEnv = process.env.ASC_PRIVATE_KEY?.trim()
+	if (fromEnv !== undefined || !process.env.ASC_KEY_PATH) {
+		return fromEnv
+	}
+	return (await readFile(process.env.ASC_KEY_PATH, 'utf8')).trim()
+}
 
 const keyId = process.env.ASC_KEY_ID?.trim()
 const issuerId = process.env.ASC_ISSUER_ID?.trim()
-const privateKey = process.env.ASC_PRIVATE_KEY?.trim() ??
-	(process.env.ASC_KEY_PATH ? (await readFile(process.env.ASC_KEY_PATH, 'utf8')).trim() : undefined)
+const privateKey = await readPrivateKey()
 if (!keyId || !issuerId || !privateKey) {
 	throw new Error('Set ASC_KEY_ID, ASC_ISSUER_ID and ASC_PRIVATE_KEY or ASC_KEY_PATH.')
 }
 
-const { createPrivateKey, createSign } = await import('node:crypto')
-const b64url = value => Buffer.from(value).toString('base64url')
-const token = () => {
-	const now = Math.floor(Date.now() / 1000)
-	const input = `${b64url(JSON.stringify({ alg: 'ES256', kid: keyId, typ: 'JWT' }))}.` +
-		b64url(JSON.stringify({ iss: issuerId, iat: now, exp: now + 900, aud: 'appstoreconnect-v1' }))
-	const signature = createSign('SHA256')
-		.update(input)
-		.sign({ key: createPrivateKey(privateKey), dsaEncoding: 'ieee-p1363' })
-	return `${input}.${b64url(signature)}`
-}
-
 // Only GETs and PATCHes to fixed field values: 30 s per attempt, both retried.
 const call = async (method, path, body) => {
-	const response = await fetchWithPolicy(`https://api.appstoreconnect.apple.com/v1${path}`, {
+	const { response, text } = await ascRequest(`${ASC_API}${path}`, {
 		method,
 		headers: {
-			authorization: `Bearer ${token()}`,
-			...(body ? { 'content-type': 'application/json' } : {}),
+			authorization: `Bearer ${ascToken(keyId, issuerId, privateKey)}`,
+			...(body && { 'content-type': 'application/json' }),
 		},
-		...(body ? { body: JSON.stringify(body) } : {}),
+		...(body && { body: JSON.stringify(body) }),
 	})
-	const text = await response.text()
-	if (!response.ok) throw new Error(`${method} ${path} -> ${response.status} ${text.slice(0, 400)}`)
+	if (!response.ok) {
+		throw new Error(`${method} ${path} -> ${response.status} ${text.slice(0, 400)}`)
+	}
 	return text ? JSON.parse(text) : {}
 }
 
-/** The first fenced block after the field's `###` heading inside the locale section. */
-const fieldFromDoc = readStoreListingField
-
-const doc = await readFile(DOC, 'utf8')
-const wanted = {}
-for (const [locale, heading] of Object.entries(LOCALES)) {
-	wanted[locale] = {}
-	for (const [field, limit] of Object.entries({ ...APP_INFO_FIELDS, ...VERSION_FIELDS })) {
-		const value = fieldFromDoc(doc, heading, field)
-		if (value === null) throw new Error(`No fenced ${field} value in ${locale}`)
-		if (value.length > limit) throw new Error(`${locale} ${field} is ${value.length} chars; limit ${limit}`)
-		wanted[locale][field] = value
+/** The first fenced block after the field's `###` heading inside each locale section. */
+const wantedFromDoc = doc => {
+	const wanted = {}
+	for (const [locale, heading] of Object.entries(LOCALES)) {
+		wanted[locale] = {}
+		for (const [field, limit] of Object.entries({ ...APP_INFO_FIELDS, ...VERSION_FIELDS })) {
+			const value = readStoreListingField(doc, heading, field)
+			if (value === null) {
+				throw new Error(`No fenced ${field} value in ${locale}`)
+			}
+			if (value.length > limit) {
+				throw new Error(`${locale} ${field} is ${value.length} chars; limit ${limit}`)
+			}
+			wanted[locale][field] = value
+		}
 	}
+	return wanted
 }
+
+const wanted = wantedFromDoc(await readFile(DOC, 'utf8'))
 
 let dirty = false
 let locked = false
-const report = (scope, locale, field, live, target, writable) => {
-	if ((live ?? '') === target) return false
+const report = ({ scope, locale, field, live, target, writable }) => {
+	if ((live ?? '') === target) {
+		return false
+	}
 	dirty = true
 	console.log(`${writable ? 'update' : 'LOCKED drift'} ${scope} ${locale} ${field}` +
 		` (${(live ?? '').length} -> ${target.length} chars)`)
 	return true
+}
+
+/**
+ * Reports each drifted field of the given localizations and PATCHes it when
+ * the record is editable; drift behind a lock marks the run as locked.
+ */
+const syncLocalizations = async ({ scope, localizations, fields, editable, type, unlockedField }) => {
+	for (const localization of localizations) {
+		const locale = localization.attributes.locale
+		const fieldsFor = wanted[locale] ? fields : []
+		for (const field of fieldsFor) {
+			const target = wanted[locale][field]
+			const writable = (editable || field === unlockedField) && !CHECK_ONLY
+			const drifted = target !== undefined &&
+				report({ scope, locale, field, live: localization.attributes[field], target, writable })
+			if (drifted && writable) {
+				await call('PATCH', `/${type}/${localization.id}`, {
+					data: { type, id: localization.id, attributes: { [field]: target } },
+				})
+			} else if (drifted) {
+				locked = locked || !editable
+			}
+		}
+	}
 }
 
 // --- app info: name and subtitle -------------------------------------------
@@ -95,20 +126,14 @@ const appInfos = await call('GET', `/apps/${APP_ID}/appInfos?fields[appInfos]=st
 const editableInfo = appInfos.data.find(info => info.attributes.state === 'PREPARE_FOR_SUBMISSION')
 const anyInfo = editableInfo ?? appInfos.data[0]
 const infoLocales = await call('GET', `/appInfos/${anyInfo.id}/appInfoLocalizations`)
-for (const localization of infoLocales.data) {
-	const locale = localization.attributes.locale
-	if (!wanted[locale]) continue
-	for (const field of Object.keys(APP_INFO_FIELDS)) {
-		const target = wanted[locale][field]
-		if (target === undefined) continue
-		const writable = Boolean(editableInfo) && !CHECK_ONLY
-		if (!report('appInfo', locale, field, localization.attributes[field], target, writable)) continue
-		if (!writable) { locked = locked || !editableInfo; continue }
-		await call('PATCH', `/appInfoLocalizations/${localization.id}`, {
-			data: { type: 'appInfoLocalizations', id: localization.id, attributes: { [field]: target } },
-		})
-	}
-}
+await syncLocalizations({
+	scope: 'appInfo',
+	localizations: infoLocales.data,
+	fields: Object.keys(APP_INFO_FIELDS),
+	editable: Boolean(editableInfo),
+	type: 'appInfoLocalizations',
+	unlockedField: null,
+})
 
 // --- version: promotionalText, description, keywords ------------------------
 const versions = await call('GET',
@@ -118,21 +143,30 @@ const editableVersion = versions.data.find(v => EDITABLE_VERSION_STATES.has(v.at
 const target = editableVersion ?? newest
 console.log(`version ${target.attributes.versionString} (${target.attributes.appStoreState})`)
 const versionLocales = await call('GET', `/appStoreVersions/${target.id}/appStoreVersionLocalizations`)
-for (const localization of versionLocales.data) {
-	const locale = localization.attributes.locale
-	if (!wanted[locale]) continue
-	for (const field of Object.keys(VERSION_FIELDS)) {
-		const value = wanted[locale][field]
-		if (value === undefined) continue
-		// promotionalText is the one field Apple lets you edit without a new
-		// version, so a review lock does not hold it back.
-		const writable = (Boolean(editableVersion) || field === 'promotionalText') && !CHECK_ONLY
-		if (!report('version', locale, field, localization.attributes[field], value, writable)) continue
-		if (!writable) { locked = locked || !editableVersion; continue }
-		await call('PATCH', `/appStoreVersionLocalizations/${localization.id}`, {
-			data: { type: 'appStoreVersionLocalizations', id: localization.id, attributes: { [field]: value } },
-		})
+await syncLocalizations({
+	scope: 'version',
+	localizations: versionLocales.data,
+	fields: Object.keys(VERSION_FIELDS),
+	editable: Boolean(editableVersion),
+	type: 'appStoreVersionLocalizations',
+	unlockedField: UNLOCKED_VERSION_FIELD,
+})
+
+// Read back: a 2xx PATCH is not proof the fields hold the doc's text.
+const readBack = async () => {
+	const checkLocales = await call('GET', `/appStoreVersions/${target.id}/appStoreVersionLocalizations`)
+	for (const localization of checkLocales.data) {
+		const locale = localization.attributes.locale
+		const fields = wanted[locale] ? Object.keys(VERSION_FIELDS) : []
+		for (const field of fields) {
+			const value = wanted[locale][field]
+			const wasWritable = Boolean(editableVersion) || field === UNLOCKED_VERSION_FIELD
+			if (wasWritable && value !== undefined && (localization.attributes[field] ?? '') !== value) {
+				throw new Error(`read-back mismatch: ${locale} ${field}`)
+			}
+		}
 	}
+	console.log('App Store metadata synced and read back')
 }
 
 if (!dirty) {
@@ -144,18 +178,5 @@ if (!dirty) {
 	console.log('Drift listed; --check wrote nothing.')
 	process.exitCode = 2
 } else {
-	// Read back: a 2xx PATCH is not proof the fields hold the doc's text.
-	const checkLocales = await call('GET', `/appStoreVersions/${target.id}/appStoreVersionLocalizations`)
-	for (const localization of checkLocales.data) {
-		const locale = localization.attributes.locale
-		if (!wanted[locale]) continue
-		for (const field of Object.keys(VERSION_FIELDS)) {
-			const value = wanted[locale][field]
-			const wasWritable = Boolean(editableVersion) || field === 'promotionalText'
-			if (wasWritable && value !== undefined && (localization.attributes[field] ?? '') !== value) {
-				throw new Error(`read-back mismatch: ${locale} ${field}`)
-			}
-		}
-	}
-	console.log('App Store metadata synced and read back')
+	await readBack()
 }

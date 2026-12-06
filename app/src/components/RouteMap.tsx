@@ -22,7 +22,9 @@ export const RouteMap = ({ run, currentIndex }: {
 		return projectRoute(run.polyline, stops, { width: 320, height: 210 })
 	}, [run])
 
-	if (!geo) return null
+	if (!geo) {
+		return null
+	}
 	const last = run.stops.length - 1
 	const current = geo.stops.find(s => s.index === currentIndex)
 

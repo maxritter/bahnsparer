@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { windowLabel } from '../../src/components/SearchWhen.js'
 import { addDays, berlinOffsetMs, MAX_RANGE_DAYS, todayInBerlin } from '../../src/lib/calendar.js'
@@ -7,6 +7,7 @@ import { cacheKey, type CachedDay, type SavedRouteSearch } from '../../src/lib/h
 import { optionsFromSettings, SETTINGS_VERSION } from '../../src/lib/settings.js'
 import { emptyAppState } from '../../src/lib/storage.js'
 import { BAHNCARD_LABELS } from '../../src/lib/labels.js'
+import { makeConnection, makeLeg, required } from '../support/factories.js'
 import { noFilters, REGIONAL_PRODUCTS, type Connection, type DayFares, type FareInterval, type FareOptions } from '../../src/lib/types.js'
 
 // The app talks to native storage and to DB. Both are stood in for here so the
@@ -42,24 +43,14 @@ const HANNOVER = { id: 'A=1@O=Hannover Hbf@', extId: '8000152', name: 'Hannover 
 const connection = (isoDay: string, price: number, hours: number): Connection => {
 	const departure = `${isoDay}T06:00:00Z`
 	const arrival = `${isoDay}T${String(6 + hours).padStart(2, '0')}:00:00Z`
-	return {
+	return makeConnection({
 		departure,
 		arrival,
 		durationMs: hours * 3600_000,
-		changes: 0,
 		price,
 		refreshToken: `fare:${isoDay}:${price}`,
-		legs: [{
-			line: 'ICE 1', product: 'ICE', from: 'A', to: 'B', departure, arrival,
-			fromPlatform: null, toPlatform: null, direction: null,
-			amenities: [], occupancy: null, cancelled: false,
-		}],
-		stopovers: [],
-		occupancy: null,
-		notices: [],
-		hasPartialPrice: false,
-		cancelled: false,
-	} as Connection
+		legs: [makeLeg({ from: 'A', to: 'B', departure, arrival })],
+	})
 }
 
 const fixtureDepartureInBerlin = (isoDay: string): string => `${isoDay}T${new Intl.DateTimeFormat('en-GB', {
@@ -438,7 +429,7 @@ describe('the search flow', () => {
 		expect(within(head).getByRole('button', { name: /^Ansicht und Reisetage:/ })).toBeTruthy()
 		await user.click(screen.getByRole('button', { name: 'Suche' }))
 		expect(screen.getByLabelText('Startbahnhof')).toBeTruthy()
-	}, 20_000)
+	})
 
 	it('names the return phase before its first day resolves', { timeout: 20_000 }, async () => {
 		const user = userEvent.setup()
@@ -702,7 +693,7 @@ describe('the flexible range', () => {
 		await user.click(cards[0])
 		const start = document.querySelector<HTMLButtonElement>(`.range-calendar-day[data-day="${from}"]`)
 		if (!start) await user.click(screen.getByRole('button', { name: 'N\u00e4chster Monat' }))
-		await user.click(document.querySelector<HTMLButtonElement>(`.range-calendar-day[data-day="${from}"]`)!)
+		await user.click(required(document.querySelector<HTMLButtonElement>(`.range-calendar-day[data-day="${from}"]`), 'range start day'))
 		// The day past the limit may sit in the next month, which the calendar
 		// legitimately still opens: turn the page, then the day itself is barred.
 		let outside = document.querySelector<HTMLButtonElement>(`.range-calendar-day[data-day="${beyond}"]`)
@@ -711,7 +702,7 @@ describe('the flexible range', () => {
 			outside = document.querySelector<HTMLButtonElement>(`.range-calendar-day[data-day="${beyond}"]`)
 		}
 		expect(outside).not.toBeNull()
-		expect(outside!.disabled).toBe(true)
+		expect(required(outside, 'day past the range limit').disabled).toBe(true)
 	})
 
 	// User report 2026-09-08 (Samsung S24, 1.17.0): after a search neither the
@@ -737,7 +728,7 @@ describe('the flexible range', () => {
 			day = document.querySelector<HTMLButtonElement>(`.range-calendar-day[data-day="${nextWeek}"]`)
 		}
 		expect(day).not.toBeNull()
-		expect(day!.disabled).toBe(false)
+		expect(required(day, 'day next week').disabled).toBe(false)
 	})
 })
 

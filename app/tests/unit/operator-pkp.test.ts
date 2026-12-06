@@ -81,13 +81,13 @@ const prices = (trainNumber: number, expiresAt?: string): Record<string, unknown
 })
 
 const rates: EcbRateProvider = {
-	rates: vi.fn(async () => ({
+	rates: vi.fn<EcbRateProvider['rates']>(async () => ({
 		kind: 'success',
 		table: {
 			source: 'ECB', baseCurrency: 'EUR', observedOn: '2026-08-24', unitsPerEuro: { EUR: 1, PLN: 4 },
 		},
 	})),
-	toApproximateEur: vi.fn(async money => money.currency === 'PLN' ? {
+	toApproximateEur: vi.fn<EcbRateProvider['toApproximateEur']>(async money => money.currency === 'PLN' ? {
 		original: money,
 		approximateEur: Number((money.amount / 4).toFixed(2)),
 		rate: { source: 'ECB', observedOn: '2026-08-24', currency: 'PLN', unitsPerEuro: 4 },
@@ -130,7 +130,7 @@ const operatorOf = ({
 		}
 		return response(404, '')
 	})
-	const resolveExactBooking: PkpOperatorOptions['resolveExactBooking'] = vi.fn(async context => {
+	const resolveExactBooking = vi.fn<NonNullable<PkpOperatorOptions['resolveExactBooking']>>(async context => {
 		const link = createAutomatedSellerBookingLink(
 			'pkp', context.request, context.proposalId, context.fareName, 'a'.repeat(64),
 		)

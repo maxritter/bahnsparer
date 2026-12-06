@@ -27,7 +27,24 @@
 import { todayInBerlin } from './calendar.js'
 import { DELAY_25_MIN, singleTicketCompensation, type Compensation } from './fahrgastrechte.js'
 import { delayLabel, formatEuro } from './filters.js'
-import type { Connection, FareOptions, Leg, Occupancy } from './types.js'
+import type { JourneyPlanCheck } from './journey-plan-change.js'
+import { negativeNotificationId } from './journeys-notification-id.js'
+import { separateTicketDelay, separateTicketNotificationBody } from './journey-separate-claim.js'
+import { bookedJourneyLegs } from './journeys-route.js'
+import { arrivedBy, ms } from './journeys-time.js'
+import type { FareOptions, Occupancy } from './types.js'
+
+export {
+	bookedJourneyLegs,
+	parseFareDraft,
+	replaceExistingTicketConnection,
+	searchFareOf,
+	takeRescueConnection,
+	trackedJourneyLegs,
+	trackingKey,
+	trackJourney,
+} from './journeys-route.js'
+export { isTrackedJourney, mergeJourneyObservations, readableJourneys } from './journeys-merge.js'
 
 /**
  * How long after the scheduled arrival the app keeps trying to capture.
@@ -210,6 +227,8 @@ export interface TrackedJourney {
 	delayCheckedAt?: number | null
 	/** Runner-owned: last notified announced delay per leg (line:departure). */
 	notifiedDelays?: Record<string, number>
+	/** Runner-owned: DB's plan read once before the travel day (journey-plan-check.ts). */
+	planCheck?: JourneyPlanCheck
 	/** Search options used for this booking, needed for suitable rescue trains. */
 	options?: FareOptions
 	/** Product, class and reservation facts supplied by a paid DB order. */
@@ -218,264 +237,6 @@ export interface TrackedJourney {
 	source?: DbAccountJourneySource
 	/** Current DB comparison, kept separate so booked times remain the baseline. */
 	connectionCheck?: JourneyConnectionCheck
-}
-
-const ms = (iso: string): number => new Date(iso).getTime()
-
-/** The train legs of a connection - the ones a journey is actually made of. */
-const riddenLegs = (connection: Connection): Connection['legs'] =>
-	connection.legs.filter(one => one.product !== 'WALK')
-
-const trackedLeg = (one: Leg): TrackedLeg => ({
-	line: one.line,
-	category: one.category,
-	number: one.number,
-	from: one.from,
-	to: one.to,
-	fromExtId: one.fromExtId,
-	toExtId: one.toExtId,
-	departure: one.departure,
-	arrival: one.arrival,
-	fromPlatform: one.fromPlatform,
-	toPlatform: one.toPlatform,
-	fromPlatformActual: one.fromPlatformActual,
-	toPlatformActual: one.toPlatformActual,
-	samePlatformAfter: one.samePlatformAfter,
-	direction: one.direction,
-	occupancy: one.occupancy,
-	actualArrival: null,
-	cancelled: false,
-})
-
-/**
- * The identity of the journey a connection would be recorded as.
- *
- * ⛔ Read it from HERE on both sides. A recorded journey drops the walking
- * sections, so its first leg's departure is not `connection.departure` whenever
- * the connection opens with a Fussweg - and comparing the two made the "already
- * recording" check miss, which let one trip be recorded twice and offer two
- * claims for the same delay.
- *
- * Null when there is no train to record.
- */
-export const trackingKey = (connection: Connection): string | null =>
-	riddenLegs(connection)[0]?.departure ?? null
-
-/**
- * Turn the connection the traveller just booked into a journey to record.
- *
- * Walking sections are dropped: they have no train to observe and no arrival to
- * be late. Everything else is kept as SCHEDULED, with the observed fields empty
- * - filling them is the capture's job, and pre-filling them from the plan is
- * precisely the "0 min late" lie this module exists to prevent.
- */
-/**
- * The fare a tracked journey starts with: the search price, when it is real.
- *
- * Null - a covered, unpriced or partial fare - is what makes the summary ask
- * the traveller instead: the claim estimate needs a stated amount, and a
- * partial price is wrong by the unsold rest of the route.
- */
-export const searchFareOf = (connection: Connection): number | null =>
-	connection.price !== null && connection.price > 0 && !connection.hasPartialPrice
-		? connection.price
-		: null
-
-/**
- * Reads a typed fare ("89,90"): the number, null for an empty field, NaN for
- * anything unreadable. One parser for every surface that asks, so the comma
- * rule and the two-decimal cap cannot drift between them.
- */
-export const parseFareDraft = (draft: string): number | null => {
-	const normalized = draft.trim().replace(',', '.')
-	if (normalized === '') return null
-	return /^\d+(?:\.\d{1,2})?$/.test(normalized) ? Number.parseFloat(normalized) : Number.NaN
-}
-
-export const trackJourney = (
-	connection: Connection,
-	nowMs: number,
-	options?: FareOptions,
-	details?: TrackJourneyDetails,
-): TrackedJourney => {
-	const farePaidEur = details ? details.farePaidEur : searchFareOf(connection)
-	return {
-		id: globalThis.crypto?.randomUUID?.() ?? `j${nowMs}`,
-		createdAt: nowMs,
-		legs: riddenLegs(connection).map(trackedLeg),
-		farePaidEur,
-		...(farePaidEur !== null
-			? { fareSource: details ? 'manual' as const : 'search' as const, fareUpdatedAt: nowMs }
-			: {}),
-		...(details ? { existingTicket: details.existingTicket } : {}),
-		lastCheckedAt: null,
-		...(options ? { options } : {}),
-	}
-}
-
-/** The route that was booked, before any missed-connection replacement. */
-export const bookedJourneyLegs = (journey: TrackedJourney): TrackedLeg[] =>
-	journey.bookedLegs ?? journey.legs
-
-/**
- * Continue a tracked journey on the connection the traveller actually took.
- *
- * `transferIndex` is the last leg that is still ridden; everything after it is
- * replaced. -1 replaces the whole route - a single cancelled train has no
- * travelled prefix to keep.
- */
-export const takeRescueConnection = (
-	journey: TrackedJourney,
-	transferIndex: number,
-	connection: Connection,
-	nowMs: number,
-): TrackedJourney | null => {
-	const replacement = riddenLegs(connection).map(trackedLeg)
-	if (transferIndex < -1 || transferIndex >= journey.legs.length || replacement.length === 0) return null
-	return {
-		...journey,
-		bookedLegs: (journey.bookedLegs ?? journey.legs).map(one => ({ ...one })),
-		legs: [
-			...journey.legs.slice(0, transferIndex + 1).map(one => ({ ...one })),
-			...replacement,
-		],
-		routeUpdatedAt: nowMs,
-		routeChangeKind: 'disruption-rescue',
-		lastCheckedAt: null,
-	}
-}
-
-/**
- * Pick a different train for a ticket that is flexible by design.
- *
- * Unlike disruption rescue, this is not a deviation from a booked timetable:
- * the new selection becomes the only compensation baseline. Ticket provenance,
- * paid fare and account identity stay attached to the journey.
- */
-export const replaceExistingTicketConnection = (
-	journey: TrackedJourney,
-	connection: Connection,
-	nowMs: number,
-): TrackedJourney | null => {
-	if (!journey.existingTicket) return null
-	const replacement = riddenLegs(connection).map(trackedLeg)
-	if (replacement.length === 0) return null
-	const { bookedLegs: _bookedLegs, connectionCheck: _connectionCheck,
-		delayCheckedAt: _delayCheckedAt, notifiedDelays: _notifiedDelays, ...stable } = journey
-	return {
-		...stable,
-		legs: replacement,
-		routeUpdatedAt: nowMs,
-		routeChangeKind: 'ticket-choice',
-		lastCheckedAt: null,
-	}
-}
-
-/** Rebuilds the train legs the live companion needs from a stored journey. */
-export const trackedJourneyLegs = (journey: TrackedJourney): Leg[] => journey.legs.map(one => ({
-	line: one.line,
-	product: one.category ?? 'TRAIN',
-	category: one.category,
-	number: one.number,
-	from: one.from,
-	to: one.to,
-	fromExtId: one.fromExtId,
-	toExtId: one.toExtId,
-	fromUic: null,
-	toUic: null,
-	departure: one.departure,
-	arrival: one.arrival,
-	fromPlatform: one.fromPlatform ?? null,
-	toPlatform: one.toPlatform ?? null,
-	fromPlatformActual: one.fromPlatformActual ?? null,
-	toPlatformActual: one.toPlatformActual ?? null,
-	departureRealtime: null,
-	arrivalRealtime: one.actualArrival
-		? { actual: one.actualArrival, delayMinutes: Math.round((ms(one.actualArrival) - ms(one.arrival)) / 60_000) }
-		: null,
-	samePlatformAfter: one.samePlatformAfter ?? false,
-	direction: one.direction ?? null,
-	amenities: [],
-	occupancy: one.occupancy ?? null,
-	cancelled: one.cancelled,
-}))
-
-/**
- * Whether a value read back from storage is a journey the rest of this module
- * can answer questions about.
- *
- * ⛔ Every accessor below indexes `legs[0]` and `legs[legs.length - 1]`, so a
- * record with no legs throws - and the first thing a background run does is walk
- * this list, which would take the whole price check down with it. Both loaders
- * only checked `Array.isArray` on the outer list, so a record from an older
- * shape (or a connection that was all Fussweg) got that far. Filter here, once.
- */
-export const isTrackedJourney = (value: unknown): value is TrackedJourney => {
-	const journey = value as TrackedJourney | null
-	return !!journey && typeof journey.id === 'string'
-		&& Array.isArray(journey.legs) && journey.legs.length > 0
-}
-
-/** Discard invalid records and future arrivals persisted as final by older versions. */
-export const readableJourneys = (value: unknown, nowMs = Date.now()): TrackedJourney[] =>
-	(Array.isArray(value) ? value : []).filter(isTrackedJourney).map(journey => {
-		const pending = (leg: TrackedLeg): boolean =>
-			leg.actualArrival !== null && !(ms(leg.actualArrival) <= nowMs)
-		return journey.legs.some(pending)
-			? { ...journey, legs: journey.legs.map(leg => pending(leg) ? { ...leg, actualArrival: null } : leg) }
-			: journey
-	})
-
-/**
- * Merge observations from another copy without changing the incoming list.
- *
- * The WebView owns that list and the fare, while both the WebView and runner can
- * observe a journey. Once either side has seen an arrival or cancellation, a
- * stale copy from the other side must never turn it back into "nicht erfasst".
- */
-export const mergeJourneyObservations = (
-	incoming: TrackedJourney[], existing: TrackedJourney[],
-): TrackedJourney[] => {
-	const known = new Map(existing.map(one => [one.id, one]))
-	return incoming.map(one => {
-		const captured = known.get(one.id)
-		if (!captured) return one
-		const oneRouteAt = one.routeUpdatedAt ?? 0
-		const capturedRouteAt = captured.routeUpdatedAt ?? 0
-		const route = capturedRouteAt > oneRouteAt ? captured : one
-		const sameRoute = oneRouteAt === capturedRouteAt
-		const sameLeg = (left: TrackedLeg, right: TrackedLeg): boolean =>
-			left.departure === right.departure && left.arrival === right.arrival
-			&& left.from === right.from && left.to === right.to && left.line === right.line
-		const observed = (leg: TrackedLeg): TrackedLeg => {
-			const candidates = [one, captured]
-				.flatMap(candidate => candidate.legs)
-				.filter(candidate => sameLeg(candidate, leg))
-			return {
-				...leg,
-				actualArrival: candidates.find(candidate => candidate.actualArrival !== null)?.actualArrival ?? null,
-				cancelled: candidates.some(candidate => candidate.cancelled),
-			}
-		}
-		return {
-			...one,
-			legs: route.legs.map(observed),
-			...(route.bookedLegs ? { bookedLegs: route.bookedLegs.map(leg => ({ ...leg })) } : {}),
-			...(route.routeUpdatedAt !== undefined ? { routeUpdatedAt: route.routeUpdatedAt } : {}),
-			routeChangeKind: route.routeChangeKind,
-			lastCheckedAt: sameRoute
-				? Math.max(one.lastCheckedAt ?? 0, captured.lastCheckedAt ?? 0) || null
-				: route.lastCheckedAt,
-			// The delay-alert bookkeeping is runner-owned like the captures; a
-			// route change resets it, because it describes different trains.
-			...(sameRoute && captured.delayCheckedAt !== undefined
-				? { delayCheckedAt: captured.delayCheckedAt }
-				: {}),
-			...(sameRoute && captured.notifiedDelays
-				? { notifiedDelays: captured.notifiedDelays }
-				: {}),
-		}
-	})
 }
 
 /** The legs in order; the journey's own departure and arrival are its ends. */
@@ -494,10 +255,19 @@ export const scheduledArrival = (journey: TrackedJourney): number =>
  * still running would be wrong in the same way reporting zero delay is.
  */
 export const journeyStatus = (journey: TrackedJourney, nowMs: number): JourneyStatus => {
-	const last = journey.legs[journey.legs.length - 1]
-	if (nowMs < scheduledDeparture(journey)) return 'gebucht'
-	if (last.actualArrival !== null && ms(last.actualArrival) <= nowMs || last.cancelled) return 'gefahren'
-	if (nowMs < ms(last.arrival) + CAPTURE_GRACE_MS) return 'laeuft'
+	if (nowMs < scheduledDeparture(journey)) {
+		return 'gebucht'
+	}
+	const last = journey.legs.at(-1)
+	if (!last) {
+		return 'nicht-erfasst'
+	}
+	if (arrivedBy(last, nowMs) || last.cancelled) {
+		return 'gefahren'
+	}
+	if (nowMs < ms(last.arrival) + CAPTURE_GRACE_MS) {
+		return 'laeuft'
+	}
 	return 'nicht-erfasst'
 }
 
@@ -515,9 +285,13 @@ export const travelDayCompanionJourney = (
 	const today = todayInBerlin(new Date(nowMs))
 	const candidates = journeys
 		.filter(journey => {
-			if (isCancelledDbBooking(journey)) return false
+			if (isCancelledDbBooking(journey)) {
+				return false
+			}
 			const status = journeyStatus(journey, nowMs)
-			if (status === 'laeuft') return true
+			if (status === 'laeuft') {
+				return true
+			}
 			return status === 'gebucht' && journey.legs[0].departure.slice(0, 10) === today
 		})
 		.sort((left, right) => left.legs[0].departure.localeCompare(right.legs[0].departure))
@@ -536,9 +310,11 @@ export const travelDayCompanionJourney = (
  * is not a sentence.
  */
 export const arrivalDelayMinutes = (journey: TrackedJourney): number | null => {
-	const last = journey.legs[journey.legs.length - 1]
-	if (last.actualArrival === null) return null
-	const minutes = Math.round((ms(last.actualArrival) - scheduledArrival(journey)) / 60_000)
+	const actualArrival = journey.legs.at(-1)?.actualArrival ?? null
+	if (actualArrival === null) {
+		return null
+	}
+	const minutes = Math.round((ms(actualArrival) - scheduledArrival(journey)) / 60_000)
 	return Math.max(0, minutes)
 }
 
@@ -550,16 +326,24 @@ export const arrivalDelayMinutes = (journey: TrackedJourney): number | null => {
  * shown for either would read as "you are owed nothing".
  */
 export const journeyCompensation = (journey: TrackedJourney): Compensation | null => {
-	if (isCancelledDbBooking(journey)) return null
+	if (isCancelledDbBooking(journey)) {
+		return null
+	}
 	const delay = arrivalDelayMinutes(journey)
-	if (delay === null || journey.farePaidEur === null) return null
+	if (delay === null || journey.farePaidEur === null || separateTicketDelay(journey) !== null) {
+		return null
+	}
 	return singleTicketCompensation(journey.farePaidEur, delay)
 }
 
 /** The net ticket cost, only after the traveller records money received. */
 export const effectiveJourneyPrice = (journey: TrackedJourney): number | null => {
-	if (isCancelledDbBooking(journey)) return null
-	if (journey.farePaidEur === null || typeof journey.compensationReceivedEur !== 'number') return null
+	if (isCancelledDbBooking(journey)) {
+		return null
+	}
+	if (journey.farePaidEur === null || typeof journey.compensationReceivedEur !== 'number') {
+		return null
+	}
 	return Math.max(0, Math.round((journey.farePaidEur - journey.compensationReceivedEur) * 100) / 100)
 }
 
@@ -570,11 +354,8 @@ export interface ClaimNotification {
 }
 
 /** Stable local notification id for one completed journey claim. */
-export const claimNotificationId = (journeyId: string): number => {
-	let hash = 0
-	for (const char of `claim:${journeyId}`) hash = (hash * 31 + char.charCodeAt(0)) | 0
-	return -(Math.abs(hash) % 2147483646) - 1
-}
+export const claimNotificationId = (journeyId: string): number =>
+	negativeNotificationId(`claim:${journeyId}`)
 
 /** A captured delay below this is not worth a notification - the same floor as
  * the announced-delay alerts, so the two streams agree on what "late" means. */
@@ -590,9 +371,13 @@ export const claimNotificationFor = (
 	previous: TrackedJourney,
 	current: TrackedJourney,
 ): ClaimNotification | null => {
-	if (previous.legs[previous.legs.length - 1]?.actualArrival !== null) return null
+	if (previous.legs.at(-1)?.actualArrival !== null) {
+		return null
+	}
 	const delay = arrivalDelayMinutes(current)
-	if (delay === null || delay < CAPTURED_NOTIFY_MIN) return null
+	if (delay === null || delay < CAPTURED_NOTIFY_MIN) {
+		return null
+	}
 	const id = claimNotificationId(current.id)
 	if (delay < DELAY_25_MIN) {
 		return {
@@ -601,13 +386,17 @@ export const claimNotificationFor = (
 			body: `Unter ${DELAY_25_MIN} min \u2013 kein Anspruch nach Fahrgastrechten. Deine Bilanz ist aktualisiert.`,
 		}
 	}
+	const separate = separateTicketDelay(current)
+	if (separate !== null) {
+		return { id, title: `Ankunft erfasst: +${delayLabel(delay)}`, body: separateTicketNotificationBody(separate) }
+	}
 	const booked = bookedJourneyLegs(current)
 	const compensation = journeyCompensation(current)
 	return {
 		id,
-		title: compensation && !compensation.belowMinimum
+		title: compensation?.belowMinimum === false
 			? `M\u00f6gliche Entsch\u00e4digung: ${formatEuro(compensation.gross)} \u20ac`
-			: `Fahrgastrechte pr\u00fcfen: ${booked[0].from} \u2192 ${booked[booked.length - 1].to}`,
+			: `Fahrgastrechte pr\u00fcfen: ${booked[0].from} \u2192 ${booked.at(-1)?.to}`,
 		body: `${delayLabel(delay)} Versp\u00e4tung erfasst. Die Fakten f\u00fcr den DB-Antrag liegen bereit.`,
 	}
 }
@@ -625,9 +414,13 @@ export const resolveClaimNotification = (id: number, journeys: TrackedJourney[])
  * runner moves on to the price checks it exists for.
  */
 export const needsCapture = (journey: TrackedJourney, nowMs: number): boolean => {
-	if (isCancelledDbBooking(journey)) return false
+	if (isCancelledDbBooking(journey)) {
+		return false
+	}
 	const status = journeyStatus(journey, nowMs)
-	if (status !== 'laeuft') return false
+	if (status !== 'laeuft') {
+		return false
+	}
 	// One attempt per leg is not enough - a leg's arrival is only final once the
 	// train has got there - but re-asking within a few minutes buys nothing.
 	return journey.lastCheckedAt === null || nowMs - journey.lastCheckedAt >= 10 * 60_000

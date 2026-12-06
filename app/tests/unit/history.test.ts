@@ -13,7 +13,7 @@ const BER = station('Berlin Hbf')
 
 describe('recent-route deletion and undo', () => {
 	it('removes only unpinned routes and retains pinned route metadata', () => {
-		let routes = rememberRoute([], MUC, BER, 1, 29.9, { outbound: { kind: 'day', day: '2026-12-01' } })
+		let routes = rememberRoute([], MUC, BER, 1, { lastCheapest: 29.9, lastSearch: { outbound: { kind: 'day', day: '2026-12-01' }, inbound: null } })
 		routes = togglePinned(routes, routes[0].id)
 		routes = rememberRoute(routes, BER, MUC, 2)
 		const pinned = routes.find(route => route.pinned)!
@@ -24,8 +24,8 @@ describe('recent-route deletion and undo', () => {
 	})
 
 	it('undo preserves a route searched or pinned again after the deletion', () => {
-		const removed = rememberRoute([], MUC, BER, 1, 29.9)
-		const current = togglePinned(rememberRoute([], MUC, BER, 5, 19.9), removed[0].id)
+		const removed = rememberRoute([], MUC, BER, 1, { lastCheapest: 29.9 })
+		const current = togglePinned(rememberRoute([], MUC, BER, 5, { lastCheapest: 19.9 }), removed[0].id)
 		expect(restoreRecentRoutes(current, removed)).toEqual(current)
 	})
 
@@ -61,7 +61,7 @@ describe('rememberRoute', () => {
 	})
 
 	it('keeps the last known cheapest fare when a later search does not report one', () => {
-		let routes = rememberRoute([], MUC, BER, 1, 29.9)
+		let routes = rememberRoute([], MUC, BER, 1, { lastCheapest: 29.9 })
 		routes = rememberRoute(routes, MUC, BER, 2)
 		expect(routes[0].lastCheapest).toBe(29.9)
 	})
@@ -71,7 +71,7 @@ describe('rememberRoute', () => {
 			outbound: { kind: 'day' as const, day: '2026-09-10' },
 			inbound: { kind: 'day' as const, day: '2026-09-15' },
 		}
-		let routes = rememberRoute([], MUC, BER, 1, 29.9, lastSearch)
+		let routes = rememberRoute([], MUC, BER, 1, { lastCheapest: 29.9, lastSearch })
 		expect(routes[0].lastSearch).toEqual(lastSearch)
 
 		// A caller without date context must not erase a date a newer app saved.

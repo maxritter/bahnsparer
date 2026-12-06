@@ -3,15 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { FareLadder, OperatorPanel, SplitPanel } from '../../src/components/TripPanels.js'
 import { emptyOperatorDay } from '../../src/lib/operator-compare.js'
 import { defaultFareOptions, type FareOffer } from '../../src/lib/types.js'
+import { makeFareOffer } from '../support/factories.js'
 
-const fareOffer = (over: Partial<FareOffer>): FareOffer => ({
+const fareOffer = (over: Partial<FareOffer>): FareOffer => makeFareOffer({
 	name: 'Super Sparpreis',
-	firstClass: false,
 	price: 75.99,
-	conditions: [],
-	partial: false,
-	bahncardSaving: null,
-	isBahnCardOffer: false,
 	...over,
 })
 

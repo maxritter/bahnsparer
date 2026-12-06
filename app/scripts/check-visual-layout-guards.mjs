@@ -12,7 +12,9 @@ const specFiles = readdirSync(VISUAL_TESTS, { withFileTypes: true })
 const unguarded = specFiles.filter(file => /\.toHaveScreenshot\s*\(/.test(readFileSync(file, 'utf8')))
 if (unguarded.length > 0) {
 	console.error('Visual snapshots must use expectSafeScreenshot so geometry is checked first:')
-	for (const file of unguarded) console.error(`- ${relative(APP, file)}`)
+	for (const file of unguarded) {
+		console.error(`- ${relative(APP, file)}`)
+	}
 	process.exit(1)
 }
 
@@ -34,7 +36,9 @@ const visualSource = specFiles.map(file => readFileSync(file, 'utf8')).join('\n'
 const missingStates = requiredStates.filter(name => !visualSource.includes(`expectSafeScreenshot(page, '${name}')`))
 if (missingStates.length > 0) {
 	console.error('The visual matrix no longer captures these core populated/detail states:')
-	for (const state of missingStates) console.error(`- ${state}`)
+	for (const state of missingStates) {
+		console.error(`- ${state}`)
+	}
 	process.exit(1)
 }
 
@@ -50,7 +54,9 @@ const requiredProjects = [
 const missingProjects = requiredProjects.filter(fragment => !config.includes(fragment))
 if (missingProjects.length > 0) {
 	console.error('The required phone, 200% text, or tablet visual project is missing:')
-	for (const project of missingProjects) console.error(`- ${project}`)
+	for (const project of missingProjects) {
+		console.error(`- ${project}`)
+	}
 	process.exit(1)
 }
 

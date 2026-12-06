@@ -41,7 +41,7 @@ export const devRelayTransport: Transport = async ({ url, method, headers, body 
 	const response = await fetch(relayUrl, {
 		method,
 		headers: { 'Content-Type': 'application/json' },
-		body: method !== 'GET' && method !== 'HEAD' && body !== null ? body : undefined,
+		body: method === 'GET' || method === 'HEAD' || body === null ? undefined : body,
 	})
 	const upstream = response.headers.get('x-upstream-status')
 	return { status: upstream ? Number(upstream) : response.status, body: await response.text() }

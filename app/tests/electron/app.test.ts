@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Session } from 'electron'
+import type { Session, WebContents, WebPreferences } from 'electron'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
 	_electron as electron,
@@ -20,6 +20,12 @@ import { packagedLaunchArgs, stopPackagedProcess } from './packaged-launch'
 
 const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACKAGED_EXECUTABLE = process.env.BAHNSPARER_ELECTRON_EXECUTABLE
+
+/**
+ * `getLastWebPreferences` is a real but undocumented WebContents method that
+ * Electron's typings omit; the lockdown checks read the preferences through it.
+ */
+type InspectableWebContents = WebContents & { getLastWebPreferences: () => WebPreferences | null }
 
 describe('Electron app', () => {
 	let browser: Browser | undefined
@@ -176,7 +182,8 @@ describe('Electron app', () => {
 	it.skipIf(Boolean(PACKAGED_EXECUTABLE))('locks down the Electron main process and renderer', async () => {
 		if (!desktop) throw new Error('Electron main-process test requires the source launcher')
 		const preferences = await desktop.evaluate(({ BrowserWindow }) =>
-			BrowserWindow.getAllWindows()[0]?.webContents.getLastWebPreferences(),
+			(BrowserWindow.getAllWindows()[0]?.webContents as InspectableWebContents | undefined)
+				?.getLastWebPreferences(),
 		)
 		const devToolsOpened = await desktop.evaluate(async ({ BrowserWindow }) => {
 			const contents = BrowserWindow.getAllWindows()[0]?.webContents
@@ -278,7 +285,7 @@ describe('Electron app', () => {
 						candidate.webContents.getURL() === 'app://bahnsparer/'),
 					isolated: child.webContents.session !== session.defaultSession,
 					storagePath: child.webContents.session.storagePath,
-					preferences: child.webContents.getLastWebPreferences(),
+					preferences: (child.webContents as InspectableWebContents).getLastWebPreferences(),
 					globals: await child.webContents.executeJavaScript(`({
 						requireType:typeof globalThis.require,
 						mobileAppType:typeof globalThis.mobileApp,
@@ -335,7 +342,11 @@ describe('Electron app', () => {
 					child.webContents.isLoadingMainFrame()),
 			)).toBe(true)
 			await page.evaluate(async id => {
-				const bridge = window.bahnsparerDesktop!.sellerCheckout
+				const checkoutGlobal = window as typeof window & {
+					bahnsparerDesktop?: { sellerCheckout?: CheckoutBridge }
+				}
+				const bridge = checkoutGlobal.bahnsparerDesktop?.sellerCheckout
+				if (!bridge) throw new Error('seller checkout bridge missing')
 				await bridge.executeScript({ id, code: 'globalThis.__prematureCheckoutExecuted = true' })
 			}, opened.id)
 			await expect.poll(() => desktop!.evaluate(({ BrowserWindow }) =>

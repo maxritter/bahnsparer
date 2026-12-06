@@ -8,6 +8,7 @@ import type { DbApi } from '../../src/lib/db-api.js'
 import type { OperatorProvider } from '../../src/lib/operators.js'
 import { resolveCorridor } from '../../src/lib/flix-route.js'
 import { flixParty } from '../../src/lib/operator-flix.js'
+import { makeConnection, makeDbApi, makeFareAlert, makeLeg } from '../support/factories.js'
 
 const station = (name: string) => ({ id: `id-${name}`, extId: name, name })
 
@@ -24,29 +25,23 @@ const watch = (over: Partial<Watch> = {}): Watch => ({
 	...over,
 })
 
-const connection = (price: number): Connection => ({
+// A bare leg: no category, train number or station ids for a check to key on.
+const connection = (price: number): Connection => makeConnection({
 	departure: '2026-08-19T06:00:00Z',
 	arrival: '2026-08-19T10:00:00Z',
 	durationMs: 4 * 3600_000,
 	changes: 0,
 	price,
-	legs: [{
-		line: 'ICE 1', product: 'ICE', from: 'A', to: 'B', departure: '', arrival: '',
-		fromPlatform: null, toPlatform: null, direction: null, amenities: [], occupancy: null, cancelled: false,
-	}],
-	stopovers: [],
-	occupancy: null,
-	notices: [],
-	hasPartialPrice: false,
-	cancelled: false,
+	refreshToken: undefined,
+	legs: [makeLeg({
+		line: 'ICE 1', product: 'ICE', category: null, number: null, from: 'A', to: 'B',
+		fromExtId: null, toExtId: null, departure: '', arrival: '',
+	})],
 })
 
 /** Returns the given price for every day asked about. */
-const apiReturning = (priceByDay: Record<string, number | null>, fallback: number | null = null): DbApi => ({
-	locations: vi.fn(),
-	journeysAt: vi.fn(),
-	fareLadder: vi.fn(),
-	bestPriceForDay: vi.fn(async (_from, _to, isoDay): Promise<DayFares> => {
+const apiReturning = (priceByDay: Record<string, number | null>, fallback: number | null = null): DbApi => makeDbApi({
+	bestPriceForDay: vi.fn<DbApi['bestPriceForDay']>(async (_from, _to, isoDay): Promise<DayFares> => {
 		const price = isoDay in priceByDay ? priceByDay[isoDay] : fallback
 		return {
 			isoDay,
@@ -250,19 +245,17 @@ describe('checkWatches', () => {
 
 	it('respects the watch filters when deciding what counts as a hit', async () => {
 		// The only connection has one change, but the watch demands a direct train.
-		const api: DbApi = {
-			locations: vi.fn(),
-			journeysAt: vi.fn(),
-			bestPriceForDay: vi.fn(async (_f, _t, isoDay): Promise<DayFares> => ({
+		const api: DbApi = makeDbApi({
+			bestPriceForDay: vi.fn<DbApi['bestPriceForDay']>(async (_f, _t, isoDay): Promise<DayFares> => ({
 				isoDay,
 				messages: [],
 				lastBookableDay: null,
 				intervals: [{
-					from: '', to: '', price: 20, isBest: false,
+					from: '', to: '', price: 20, isBest: false, partial: false,
 					connections: [{ ...connection(20), durationMs: 9 * 3600_000 }],
 				}],
 			})),
-		}
+		})
 		const { alerts } = await checkWatches(
 			api,
 			[watch({ filters: { ...noFilters(), maxDurationHours: 4 } })],
@@ -420,10 +413,10 @@ describe('alerting on any drop', () => {
 })
 
 describe('alert text', () => {
-	const alert: FareAlert = {
+	const alert: FareAlert = makeFareAlert({
 		watchId: 'w', route: 'A \u2192 B', isoDay: '2026-08-09',
 		price: 27.99, previousPrice: null, departure: null, threshold: 28, reason: 'threshold',
-	}
+	})
 
 	// The title is the news (PN1, 2026-08 design); the route moves into the
 	// body, where a collapsed notification still shows it after the price.
@@ -507,17 +500,14 @@ describe('which train the price belongs to', () => {
 		// Berlin is UTC+2 in August: the first arrives 08:45, the second 13:15.
 		const morning = { ...connection(19), departure: '2026-08-20T04:30:00Z', arrival: '2026-08-20T06:45:00Z' }
 		const midday = { ...connection(9), departure: '2026-08-20T09:00:00Z', arrival: '2026-08-20T11:15:00Z' }
-		const api: DbApi = {
-			locations: vi.fn(),
-			journeysAt: vi.fn(),
-			fareLadder: vi.fn(),
-			bestPriceForDay: vi.fn(async (_f, _t, isoDay): Promise<DayFares> => ({
+		const api: DbApi = makeDbApi({
+			bestPriceForDay: vi.fn<DbApi['bestPriceForDay']>(async (_f, _t, isoDay): Promise<DayFares> => ({
 				isoDay,
 				messages: [],
 				lastBookableDay: null,
 				intervals: [{ from: '', to: '', price: 9, isBest: true, partial: false, connections: [morning, midday] }],
 			})),
-		}
+		})
 		// "I have to be there by 09:00": only the morning train qualifies, so the
 		// cheaper 9 EUR midday fare must not be the one reported.
 		const { alerts } = await checkWatches(
@@ -731,11 +721,8 @@ describe('observations', () => {
 	})
 
 	it('never stores a partial fare, which is not this route\'s price', async () => {
-		const api: DbApi = {
-			locations: vi.fn(),
-			journeysAt: vi.fn(),
-			fareLadder: vi.fn(),
-			bestPriceForDay: vi.fn(async (_f, _t, isoDay): Promise<DayFares> => ({
+		const api: DbApi = makeDbApi({
+			bestPriceForDay: vi.fn<DbApi['bestPriceForDay']>(async (_f, _t, isoDay): Promise<DayFares> => ({
 				isoDay,
 				messages: [],
 				lastBookableDay: null,
@@ -744,7 +731,7 @@ describe('observations', () => {
 					connections: [{ ...connection(5), hasPartialPrice: true }],
 				}],
 			})),
-		}
+		})
 		const { watches } = await checkWatches(api, [watch({})], { daysPerRun: 1, spacingMs: 0, now: NOW })
 		expect(watches[0].observations).toEqual({})
 	})
@@ -776,11 +763,8 @@ describe('paused watches', () => {
 
 describe('partial fares', () => {
 	it('never alerts on a price that covers only part of the route', async () => {
-		const api: DbApi = {
-			locations: vi.fn(),
-			journeysAt: vi.fn(),
-			fareLadder: vi.fn(),
-			bestPriceForDay: vi.fn(async (_f, _t, isoDay): Promise<DayFares> => ({
+		const api: DbApi = makeDbApi({
+			bestPriceForDay: vi.fn<DbApi['bestPriceForDay']>(async (_f, _t, isoDay): Promise<DayFares> => ({
 				isoDay,
 				messages: [],
 				lastBookableDay: null,
@@ -789,7 +773,7 @@ describe('partial fares', () => {
 					connections: [{ ...connection(5), hasPartialPrice: true }],
 				}],
 			})),
-		}
+		})
 		const { alerts } = await checkWatches(api, [watch({ threshold: 100 })], { daysPerRun: 1, spacingMs: 0, now: NOW })
 		expect(alerts).toHaveLength(0)
 	})
@@ -815,6 +799,13 @@ describe('resolving a tapped notification back to its day', () => {
 		// The rating invitation reads this to stay quiet after bad news (11a).
 		expect(resolveAlertNotification(rise, [dated], TODAY)?.reason).toBe('rise')
 		expect(resolveAlertNotification(drop, [dated], TODAY)?.reason).toBe('drop')
+	})
+
+	it('keeps the released ids for a key with an astral character', () => {
+		// Values from v1.28.5's charCodeAt hash: an emoji contributes only its
+		// high surrogate, and scheduled notifications still carry these ids.
+		expect(alertNotificationId('w\u{1F686}1', '2026-08-14', 'drop')).toBe(622850036)
+		expect(alertNotificationId('w\u{1F686}1', '2026-08-14', 'rise')).toBe(1451939191)
 	})
 
 	it('tells two watches on the same day apart', () => {
@@ -894,11 +885,8 @@ describe('filters a watch is allowed to keep', () => {
  * the traveller's call and not the app's.
  */
 describe('context in an alert', () => {
-	const withConnection = (over: Partial<Connection>): DbApi => ({
-		locations: vi.fn(),
-		journeysAt: vi.fn(),
-		fareLadder: vi.fn(),
-		bestPriceForDay: vi.fn(async (_from, _to, isoDay): Promise<DayFares> => ({
+	const withConnection = (over: Partial<Connection>): DbApi => makeDbApi({
+		bestPriceForDay: vi.fn<DbApi['bestPriceForDay']>(async (_from, _to, isoDay): Promise<DayFares> => ({
 			isoDay,
 			messages: [],
 			lastBookableDay: null,
@@ -942,10 +930,21 @@ describe('context in an alert', () => {
 	it('says nothing for an alert stored before the field existed', () => {
 		// `undefined` used to print "DB erwartete undefined Auslastung" - a missing
 		// value must stay missing rather than becoming one.
-		const legacy = {
+		// Exactly the keys an alert of that build carried; everything added since
+		// is absent from the stored object, as it is after JSON.parse.
+		const storedKeys = new Set<string>([
+			'watchId', 'route', 'isoDay', 'price', 'previousPrice', 'threshold', 'departure', 'reason',
+		])
+		const legacy: FareAlert = makeFareAlert({
 			watchId: 'w1', route: 'A -> B', isoDay: '2026-08-20', price: 25,
-			previousPrice: null, threshold: 30, departure: null, reason: 'threshold' as const,
-		} as unknown as FareAlert
+			previousPrice: null, threshold: 30, departure: null, reason: 'threshold',
+		})
+		for (const key of Object.keys(legacy)) {
+			if (!storedKeys.has(key)) {
+				Reflect.deleteProperty(legacy, key)
+			}
+		}
+		expect(new Set(Object.keys(legacy))).toEqual(storedKeys)
 		expect(formatAlertBody(legacy)).not.toMatch(/undefined|Auslastung/)
 	})
 

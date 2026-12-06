@@ -17,6 +17,7 @@ import { API, UPLOAD, accessToken, call, credentials } from './play-api.mjs'
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const REPO = resolve(APP, '..')
+const REPO_PREFIX = `${REPO}/`
 const LANGUAGES = ['de-DE', 'en-US']
 
 // Each locale supplies its own real app UI. Shared identity art stays shared.
@@ -46,7 +47,7 @@ const uploadImage = async (token, editId, language, imageType, path) => {
 	if (image.sha256?.toLowerCase() !== expected) {
 		throw new Error(`${path} uploaded with SHA-256 ${image.sha256}, expected ${expected}`)
 	}
-	console.log(`uploaded ${language} ${imageType}: ${path.replace(`${REPO}/`, '')}`)
+	console.log(`uploaded ${language} ${imageType}: ${path.replace(REPO_PREFIX, '')}`)
 	return expected
 }
 
@@ -66,8 +67,10 @@ const discard = async (token, editId) => {
 	console.log(`edit ${editId} discarded`)
 }
 
-const main = async () => {
-	const token = await accessToken(await credentials())
+const imageSets = () => LANGUAGES.flatMap(language =>
+	Object.keys(setsFor(language)).map(imageType => ({ language, imageType })))
+
+const expectedHashes = async () => {
 	const expected = {}
 	for (const language of LANGUAGES) {
 		expected[language] = {}
@@ -75,60 +78,79 @@ const main = async () => {
 			expected[language][imageType] = await Promise.all(paths.map(async path => sha256(await readFile(path))))
 		}
 	}
+	return expected
+}
+
+const findDriftedSets = async (token, editId, expected) => {
+	const driftedSets = []
+	for (const { language, imageType } of imageSets()) {
+		const current = await listHashes(token, editId, language, imageType)
+		if (JSON.stringify(current) !== JSON.stringify(expected[language][imageType])) {
+			driftedSets.push({ language, imageType })
+		}
+	}
+	return driftedSets
+}
+
+const replaceSet = async (token, editId, expected, { language, imageType }) => {
+	await call(token, imageUrl(editId, language, imageType), { method: 'DELETE' })
+	for (const [index, path] of setsFor(language)[imageType].entries()) {
+		const uploaded = await uploadImage(token, editId, language, imageType, path)
+		if (uploaded !== expected[language][imageType][index]) {
+			throw new Error(`${path} changed while uploading`)
+		}
+	}
+	assertHashes(
+		await listHashes(token, editId, language, imageType),
+		expected[language][imageType],
+		`${language} ${imageType}`,
+	)
+}
+
+const verifyCommitted = async (token, expected) => {
+	const { id: readbackId } = await call(token, `${API}/edits`, { method: 'POST' })
+	try {
+		for (const { language, imageType } of imageSets()) {
+			assertHashes(
+				await listHashes(token, readbackId, language, imageType),
+				expected[language][imageType],
+				`committed ${language} ${imageType}`,
+			)
+		}
+		console.log('Play Store image read-back passed')
+	} finally {
+		await discard(token, readbackId)
+	}
+}
+
+const main = async () => {
+	const token = await accessToken(await credentials())
+	const expected = await expectedHashes()
 	const { id: editId } = await call(token, `${API}/edits`, { method: 'POST' })
 	console.log(`edit ${editId} open`)
 
 	let committed = false
 	try {
-		const driftedSets = []
-		for (const language of LANGUAGES) {
-			for (const imageType of Object.keys(setsFor(language))) {
-				const current = await listHashes(token, editId, language, imageType)
-				if (JSON.stringify(current) !== JSON.stringify(expected[language][imageType])) {
-					driftedSets.push({ language, imageType })
-				}
-			}
-		}
+		const driftedSets = await findDriftedSets(token, editId, expected)
 		if (driftedSets.length === 0) {
 			console.log('Play Store images already match the repository - no upload needed')
 			await discard(token, editId)
 			return
 		}
 
-		for (const { language, imageType } of driftedSets) {
-			await call(token, imageUrl(editId, language, imageType), { method: 'DELETE' })
-			for (const [index, path] of setsFor(language)[imageType].entries()) {
-				const uploaded = await uploadImage(token, editId, language, imageType, path)
-				if (uploaded !== expected[language][imageType][index]) throw new Error(`${path} changed while uploading`)
-			}
-			assertHashes(
-				await listHashes(token, editId, language, imageType),
-				expected[language][imageType],
-				`${language} ${imageType}`,
-			)
+		for (const set of driftedSets) {
+			await replaceSet(token, editId, expected, set)
 		}
 		await call(token, `${API}/edits/${editId}:validate`, { method: 'POST' })
 		await call(token, `${API}/edits/${editId}:commit`, { method: 'POST' })
 		committed = true
 		console.log('Play Store images committed')
 
-		const { id: readbackId } = await call(token, `${API}/edits`, { method: 'POST' })
-		try {
-			for (const language of LANGUAGES) {
-				for (const imageType of Object.keys(setsFor(language))) {
-					assertHashes(
-						await listHashes(token, readbackId, language, imageType),
-						expected[language][imageType],
-						`committed ${language} ${imageType}`,
-					)
-				}
-			}
-			console.log('Play Store image read-back passed')
-		} finally {
-			await discard(token, readbackId)
-		}
+		await verifyCommitted(token, expected)
 	} catch (error) {
-		if (!committed) await discard(token, editId).catch(() => {})
+		if (!committed) {
+			await discard(token, editId).catch(() => {})
+		}
 		throw error
 	}
 }

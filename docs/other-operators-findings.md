@@ -43,6 +43,50 @@ separate seats. Each host keeps its own pacing lane and its own Profil switch.
 SNCF Connect is removed instead of remaining a research canary because its
 CAPTCHA and trusted-touch checkout are not a dependable automatic path.
 
+## Live checkout smoke on 6 December 2026
+
+Run from Max's Mac with `npx tsx scripts/operator-checkout-smoke.ts
+--only-provider <id> --day <YYYY-MM-DD>`, each result repeated against the
+v1.28.5 source to separate provider changes from code changes.
+
+- DB answers curl to `int.bahn.de/web/api/reiseloesung/orte` with
+  `403 OPS_BLOCKED` from this network, while the desktop app's own Electron
+  transport gets 200 with the `@i=U×…` station codes. The smoke now hydrates its
+  stations through that Electron bridge; before, the DB client silently fell
+  back to Vendo ids without the codes, so the MÁV and ČD gates refused every
+  sample.
+- MÁV München Hbf -> Budapest-Keleti (15 Dec), Snälltåget Berlin Hbf ->
+  Stockholm C (15 Dec) and European Sleeper Hamburg-Harburg -> Bruxelles Midi
+  (18 Dec) reached the provider checkout ("ready").
+- Snälltåget sold only private compartments on the direct train of 29 Dec, and
+  its search returned no products for mid-January yet. The adapter prices seats
+  only, so pin `--day` around holidays.
+- ČD Berlin Hbf -> Praha hl.n.: CD names the departure "Berlin Hbf (tief)" with
+  its own key 8098160, so the opened-day fare check found no key for DB's
+  Berlin Hbf (8011160) and rejected every candidate (`station-key`), on v1.28.5
+  as well: an opened day showed no ČD trip for this route. Max approved treating
+  Berlin Hbf (tief) as Berlin Hbf; on a route that trusts CD's station names, a
+  direct train now hands the fare check the two keys CD returned. The smoke then
+  reached ČD's checkout for 15 Dec.
+- PKP Intercity Berlin Gesundbrunnen -> Warszawa Centralna (10, 11 and 15 Dec):
+  `Pociagi` lists 8 EC trains from Berlin Hbf, and every `Sprzedaz` answers
+  error 254 "No offers fulfil the criteria". From Berlin Hbf the same search
+  prices Super Promo International (157.75 PLN on 10 Dec), so the smoke sample
+  now starts there.
+- PKP's checkout card writes "Berlin Hauptbahnhof" where DB writes "Berlin Hbf",
+  so the page check never found the origin and every Berlin Hbf checkout failed
+  (`connection`), on v1.28.5 as well. The check now also accepts "Hbf" spelled
+  out; train number and both times still have to match the exact card.
+- `npm run operators:smoke`: Leo Express answers error 1160 "Auf dieser Strecke
+  fahren wir nicht" for Frankfurt (Main) Süd -> Praha, and GoVolta's
+  `api/live_calendar` sits behind a Cloudflare 403 page, from curl and from
+  Electron alike. Flix, Westbahn and RegioJet passed.
+- `npm run reservations:checkout-smoke`: its DB side uses curl and got no DB
+  seat prices (the `OPS_BLOCKED` above). ČD's seat checkout reached its
+  confirmed reservation price in one of three runs on the current source and
+  in two of three on v1.28.5. Both versions inject byte-identical page
+  scripts, and the miss is the same 20-second wait for the price button.
+
 ## RegioJet measurement on 9 September 2026
 
 RegioJet's official booking frontend calls the anonymous public-web API at
@@ -312,28 +356,28 @@ renders empty), and `search_by=stations` still validates the ids as cities.
 ### Seven things measured, each of which changed the code
 
 1. **It sends CORS.** `access-control-allow-origin` reflects the caller's
-   Origin, so a browser tab reaches it directly. Flix needs no dev relay, and
-   `vite.config.ts`'s `int.bahn.de` allowlist stays as narrow as it is.
+    Origin, so a browser tab reaches it directly. Flix needs no dev relay, and
+    `vite.config.db-relay.ts`'s `int.bahn.de` allowlist stays as narrow as it is.
 2. **One search covers a whole day.** Berlin -> Koeln returned 57 itineraries in
-   one 7.6 KB response, so a 28-day calendar is 28 requests, not 28 x n.
+    one 7.6 KB response, so a 28-day calendar is 28 requests, not 28 x n.
 3. **Its rate limit is its own.** Ten rapid day-searches: ten 200s, no 429,
-   13 s wall at concurrency two. A Flix request does not bring a DB 429 closer,
-   which is why scanning both hosts is not "double the budget".
+    13 s wall at concurrency two. A Flix request does not bring a DB 429 closer,
+    which is why scanning both hosts is not "double the budget".
 4. **`price.total` is the PARTY total**, not per person - `adult=2` returned
-   exactly 2x the `adult=1` figure (17.98 vs 8.99).
+    exactly 2x the `adult=1` figure (17.98 vs 8.99).
 5. **An unrecognised `products` key returns ZERO results** rather than being
-   ignored. That is the opposite of DB's behaviour, and it is why an
-   unmappable party is refused instead of approximated. `children` IS accepted
-   and priced - at the full adult fare on the measured route - but its age band
-   is undocumented, so mapping DB's `KIND` onto it would price a different
-   person. Adults only until that band is measured.
+    ignored. That is the opposite of DB's behaviour, and it is why an
+    unmappable party is refused instead of approximated. `children` IS accepted
+    and priced - at the full adult fare on the measured route - but its age band
+    is undocumented, so mapping DB's `KIND` onto it would price a different
+    person. Adults only until that band is measured.
 6. **`platform_fee_in_price_required` was true**, and `total_with_platform_fee`
-   exceeded `total` by 0.99 EUR. That gap is wider than several measured
-   DB-vs-Flix differences, so quoting `total` would flip a comparison.
+    exceeded `total` by 0.99 EUR. That gap is wider than several measured
+    DB-vs-Flix differences, so quoting `total` would flip a comparison.
 7. **Half the "train" results are not FlixTrain.** On one Berlin -> Koeln day,
-   four of eight bookable train itineraries carried a `nationalexpress` leg -
-   a Flix PARTNER brand. The brand map distinguishes `core` from `partner`, and
-   the app names the operator from it rather than assuming.
+    four of eight bookable train itineraries carried a `nationalexpress` leg -
+    a Flix PARTNER brand. The brand map distinguishes `core` from `partner`, and
+    the app names the operator from it rather than assuming.
 
 ### The filter is load-bearing
 

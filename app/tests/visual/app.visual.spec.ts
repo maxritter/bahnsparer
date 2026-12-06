@@ -532,6 +532,42 @@ const JOURNEYS = [
 	},
 ] satisfies TrackedJourney[]
 
+// Commuter design 4 (2026-12-06): RE 4 on the Deutschlandticket, then a
+// separately bought ICE entered by hand. The RE arrived 25 min late, the
+// traveller went on with ICE 605: two tickets, no amount from the ICE fare.
+const separateTicketLeg = (over: Partial<TrackedJourney['legs'][number]>): TrackedJourney['legs'][number] => ({
+	line: 'RE 4', category: 'RE', number: '4',
+	from: 'Bamberg', to: 'N\u00fcrnberg Hbf', fromExtId: '8000025', toExtId: '8000284',
+	departure: '2026-08-13T11:58:00+02:00', arrival: '2026-08-13T12:36:00+02:00',
+	actualArrival: null, cancelled: false, ...over,
+})
+const SEPARATE_ICE_1601 = separateTicketLeg({
+	line: 'ICE 1601', category: 'ICE', number: '1601', from: 'N\u00fcrnberg Hbf', to: 'M\u00fcnchen Hbf',
+	fromExtId: '8000284', toExtId: '8000261',
+	departure: '2026-08-13T12:50:00+02:00', arrival: '2026-08-13T13:47:00+02:00',
+})
+const SEPARATE_ICE_605 = separateTicketLeg({
+	line: 'ICE 605', category: 'ICE', number: '605', from: 'N\u00fcrnberg Hbf', to: 'M\u00fcnchen Hbf',
+	fromExtId: '8000284', toExtId: '8000261',
+	departure: '2026-08-13T13:15:00+02:00', arrival: '2026-08-13T14:26:00+02:00',
+	actualArrival: '2026-08-13T14:57:00+02:00',
+})
+const SEPARATE_TICKET_JOURNEYS = [
+	{
+		id: 'visual-separate-feeder',
+		createdAt: Date.parse('2026-08-12T18:00:00+02:00'),
+		legs: [separateTicketLeg({ actualArrival: '2026-08-13T13:01:00+02:00' }), SEPARATE_ICE_605],
+		bookedLegs: [separateTicketLeg({}), SEPARATE_ICE_1601],
+		farePaidEur: 39.9, fareSource: 'manual',
+		fareUpdatedAt: Date.parse('2026-08-12T18:00:00+02:00'),
+		lastCheckedAt: Date.parse('2026-08-13T14:57:00+02:00'),
+		options: {
+			...defaultFareOptions(),
+			travellers: [{ type: 'ERWACHSENER', bahncard: null, deutschlandTicket: true }],
+		},
+	},
+] satisfies TrackedJourney[]
+
 const FLEX_TICKET_JOURNEYS = [
 	{
 		...JOURNEYS[0],
@@ -790,17 +826,17 @@ test.beforeEach(async ({ page }, testInfo) => {
 	// forever - the Zug step then shows "lädt die Verbindungen ..." until the
 	// test times out. An installed clock starts at the fixed instant and ticks.
 	await page.clock.install({ time: FIXED_NOW })
-	await page.addInitScript(({ now, dark, journeys, watches, onboarding, appState }) => {
+	await page.addInitScript(({ dark, journeys, watches, onboarding, appState }) => {
 		localStorage.clear()
 		if (!onboarding) localStorage.setItem('bahnsparer.state', JSON.stringify(appState))
 		localStorage.setItem('bahnsparer.watches', JSON.stringify(watches))
 		localStorage.setItem('bahnsparer.journeys', JSON.stringify(journeys))
 		localStorage.setItem('bahnsparer.theme', dark ? 'dark' : 'light')
 	}, {
-		now: FIXED_NOW,
 		dark: testInfo.project.name.includes('dark'),
 		journeys: testInfo.title.includes('Flex ticket surfaces')
 			? FLEX_TICKET_JOURNEYS
+			: testInfo.title.includes('separate tickets') ? SEPARATE_TICKET_JOURNEYS
 			: testInfo.title.includes('journey history')
 			? JOURNEYS
 			: testInfo.title.includes('live ride') ? RIDING_JOURNEYS
@@ -1117,19 +1153,16 @@ test.beforeEach(async ({ page }, testInfo) => {
 
 test('English primary screens fit every supported layout', async ({ page }) => {
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-	await expectNoHorizontalOverflow(page)
 	await expectSafeScreenshot(page, 'english-suche.png')
 
 	await page.getByRole('tab', { name: 'Prices' }).click()
 	await expect(page.getByRole('heading', { name: 'Price alerts' })).toBeVisible()
-	await expectNoHorizontalOverflow(page)
 	await expectSafeScreenshot(page, 'english-preise.png')
 
 	await page.getByRole('tab', { name: 'Journeys' }).click()
 	await expect(page.getByRole('heading', { name: 'Journeys' })).toBeVisible()
 	await expect(page.getByText('Search for and select a connection.', { exact: true })).toBeVisible()
 	await expect(page.getByText('After booking, tap “Track journey”.', { exact: true })).toBeVisible()
-	await expectNoHorizontalOverflow(page)
 	await expectSafeScreenshot(page, 'english-fahrten.png')
 
 	await page.getByRole('tab', { name: 'Profile' }).click()
@@ -1139,12 +1172,10 @@ test('English primary screens fit every supported layout', async ({ page }) => {
 	await expect(page.getByRole('button', { name: /^Guide/ })).toBeVisible()
 	await expect(page.getByRole('button', { name: /^Repeat tour/ })).toBeVisible()
 	await expect(page.locator('.settings')).not.toContainText(/nur in|Handbuch|Tour wiederholen/)
-	await expectNoHorizontalOverflow(page)
 	await expectSafeScreenshot(page, 'english-profil.png')
 
 	await page.getByRole('button', { name: /^Language/ }).click()
 	await expect(page.getByRole('dialog', { name: 'Language' })).toBeVisible()
-	await expectNoHorizontalOverflow(page)
 	await expectSafeScreenshot(page, 'english-language.png')
 })
 
@@ -2004,7 +2035,6 @@ test('verified BahnCard campaign changes the live break-even recommendation', as
 	await expect(hint.getByRole('link', { name: 'DB-Details' }))
 		.toHaveAttribute('href', 'https://www.bahn.de/angebot/bahncard/bahncard25/bahncard25aktion')
 	await hint.evaluate(element => element.scrollIntoView({ block: 'center' }))
-	await expectNoHorizontalOverflow(page)
 	await expectSafeScreenshot(page, 'zug-bahncard-aktion.png')
 	if (testInfo.project.name === 'phone-large-text') {
 		const terms = hint.getByRole('link', { name: 'DB-Details' })
@@ -2511,7 +2541,7 @@ test('first-class upgrade row shows the complete total', async ({ page }) => {
 	// only once the first row carries it, or the frame wobbles between runs.
 	await expect(page.locator('.connection').first().getByText(/% zuverl\u00e4ssig/)).toBeVisible()
 
-	// The NOTE, not the row: at 320 px with the native text size at 32 px the row
+	// The note, not the row: at 320 px with the native text size at 32 px the row
 	// is taller than the viewport, so framing the row leaves its longest label
 	// below the fixed footer - and the visual gate exists to keep that label
 	// inside the visible viewport, not merely inside the DOM.
@@ -2745,6 +2775,24 @@ test('journey history, details and archive', async ({ page }, testInfo) => {
 	await expectSafeScreenshot(page, 'fahrten-archiv.png')
 })
 
+test('separate tickets name no amount from the ICE fare after a late feeder', async ({ page }) => {
+	await page.getByRole('tab', { name: 'Fahrten' }).click()
+	const row = page.locator('.journey-row', { hasText: 'Bamberg' })
+	await expect(row.getByText('Zubringer versp\u00e4tet')).toBeVisible()
+	await expect(row.locator('.journey-claim-chip')).toHaveCount(0)
+	await row.locator('> summary').click()
+	const card = row.locator('.claim.is-separate')
+	await expect(card.getByRole('heading', { name: 'Zwei Tickets, einzeln gepr\u00fcft' })).toBeVisible()
+	await expect(card.getByText('RE 4 kam 25 min sp\u00e4ter in N\u00fcrnberg Hbf an; weiter mit ICE 605 statt ICE 1601.')).toBeVisible()
+	await expect(card.getByRole('link', { name: 'Zum DB-Antrag' })).toHaveCount(0)
+	await expect(card.locator('.claim-amount')).toHaveCount(0)
+	await card.getByText('Erfasste Fakten f\u00fcr den Antrag').click()
+	await expect(card.getByText('RE 4 an N\u00fcrnberg Hbf')).toBeVisible()
+	await expectNoHorizontalOverflow(page, 'getrennte Tickets')
+	await card.evaluate(element => element.scrollIntoView({ block: 'start' }))
+	await expectSafeScreenshot(page, 'fahrt-getrennte-tickets.png')
+})
+
 test('Flex ticket surfaces stay clear across ticket, train choice and balance', async ({ page }) => {
 	test.setTimeout(90_000)
 	await page.getByRole('tab', { name: 'Fahrten' }).click()
@@ -2752,7 +2800,7 @@ test('Flex ticket surfaces stay clear across ticket, train choice and balance', 
 	await expect(card.getByText('Flex-Ticket')).toBeVisible()
 	await expect(card.getByText(/BahnBonus.*nicht verrechnet/)).toBeVisible()
 	await expect(card.getByRole('button', { name: 'Passenden Zug wählen' })).toBeVisible()
-	await expectNoHorizontalOverflow(page)
+	await expectNoHorizontalOverflow(page, 'fahrten-flex-ticket card')
 	await page.evaluate(() => window.scrollTo(0, 0))
 	await expectSafeScreenshot(page, 'fahrten-flex-ticket.png')
 
@@ -2762,10 +2810,8 @@ test('Flex ticket surfaces stay clear across ticket, train choice and balance', 
 	await expect(picker.locator('.picker')).not.toHaveAttribute('aria-busy', 'true', { timeout: 45_000 })
 	await expect(picker.getByText('Empfohlen', { exact: true })).toBeVisible()
 	await expect(picker.getByRole('button', { name: /Sortiert nach/ })).toHaveCount(0)
-	await expectNoHorizontalOverflow(page)
 	await expectSafeScreenshot(page, 'fahrt-flex-ticket-zugwahl.png')
 	await picker.locator('.connection').first().evaluate(element => element.scrollIntoView({ block: 'center' }))
-	await expectNoHorizontalOverflow(page)
 	await expectSafeScreenshot(page, 'fahrt-flex-ticket-zugwahl-verbindung.png')
 	await picker.getByRole('button', { name: 'Schließen' }).click()
 
@@ -2777,7 +2823,6 @@ test('Flex ticket surfaces stay clear across ticket, train choice and balance', 
 	await expect(balance).toContainText('−44,95 €')
 	await expect(balance).toContainText('44,95 €')
 	await balance.evaluate(element => element.scrollIntoView({ block: 'center' }))
-	await expectNoHorizontalOverflow(page)
 	await expectSafeScreenshot(page, 'fahrt-reisebilanz.png')
 
 	await page.getByRole('button', { name: 'Fahrt hinzufügen' }).click()
@@ -2790,14 +2835,12 @@ test('Flex ticket surfaces stay clear across ticket, train choice and balance', 
 	await add.getByText('Vorhandenes Ticket', { exact: true })
 		.evaluate(element => element.scrollIntoView({ block: 'start' }))
 	await waitForStableLayout(page)
-	await expectNoHorizontalOverflow(page)
 	await expectSafeScreenshot(page, 'fahrt-flex-ticket-eingabe.png')
 	await add.getByRole('button', { name: 'Verbindungen für Ticket anzeigen' })
 		.evaluate(element => element.scrollIntoView({ block: 'center' }))
 	// The pointer still rests where "Vorhandenes Ticket" was clicked; after the
 	// scroll the button can land under it and be captured in its hover state.
 	await page.mouse.move(0, 0)
-	await expectNoHorizontalOverflow(page)
 	await expectSafeScreenshot(page, 'fahrt-flex-ticket-eingabe-felder.png')
 
 	await add.getByLabel('Startbahnhof').fill('Berlin Hbf')
@@ -2811,11 +2854,9 @@ test('Flex ticket surfaces stay clear across ticket, train choice and balance', 
 	await expect(manualPicker.getByText('Fahrschein manuell eingetragen')).toBeVisible()
 	await expect(manualPicker.locator('.picker')).not.toHaveAttribute('aria-busy', 'true', { timeout: 45_000 })
 	await expect(manualPicker.getByText('selbst prüfen').first()).toBeVisible()
-	await expectNoHorizontalOverflow(page)
 	await expectSafeScreenshot(page, 'fahrt-flex-ticket-zugwahl-manuell.png')
 	const confirmation = manualPicker.getByRole('checkbox', { name: /Mein Ticket gilt für/ })
 	await confirmation.evaluate(element => element.scrollIntoView({ block: 'center' }))
-	await expectNoHorizontalOverflow(page)
 	await expectSafeScreenshot(page, 'fahrt-flex-ticket-zugwahl-bestaetigung.png')
 })
 
@@ -3079,6 +3120,9 @@ test('the second station appears as one comparison row', async ({ page }) => {
 	await comparison.evaluate(node => {
 		node.scrollIntoView({ block: 'center' })
 	})
+	// The pointer still rests where "Verbindungen am Reisetag zeigen" was clicked, which is
+	// where the forward button sits; whenever the scroll moves content, Chromium re-hovers it.
+	await page.mouse.move(0, 0)
 	await expectSafeScreenshot(page, 'zug-schritt-zweiter-bahnhof.png')
 })
 

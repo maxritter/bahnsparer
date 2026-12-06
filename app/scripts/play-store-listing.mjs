@@ -23,7 +23,9 @@ const FIELDS = [...Object.keys(LIMITS), 'video']
 /** Read the first fenced field value inside one locale section. */
 const fieldFromDoc = (doc, localeHeading, field) => {
 	const value = readStoreListingField(doc, localeHeading, field)
-	if (value === null) throw new Error(`No fenced ${field} value in ${localeHeading}`)
+	if (value === null) {
+		throw new Error(`No fenced ${field} value in ${localeHeading}`)
+	}
 	return value
 }
 
@@ -62,7 +64,9 @@ try {
 	for (const [language, target] of wanted) {
 		const current = live.get(language) ?? {}
 		const fields = FIELDS.filter(field => (current[field] ?? '') !== target[field])
-		if (fields.length === 0) continue
+		if (fields.length === 0) {
+			continue
+		}
 		drift.push(`${language}: ${fields.join(', ')}`)
 		if (!CHECK_ONLY) {
 			await call(token, `${API}/edits/${editId}/listings/${language}`, {
@@ -97,7 +101,9 @@ if (!CHECK_ONLY) {
 		for (const [language, target] of wanted) {
 			const current = served.get(language) ?? {}
 			const mismatched = FIELDS.filter(field => (current[field] ?? '') !== target[field])
-			if (mismatched.length > 0) throw new Error(`${language} read-back mismatch: ${mismatched.join(', ')}`)
+			if (mismatched.length > 0) {
+				throw new Error(`${language} read-back mismatch: ${mismatched.join(', ')}`)
+			}
 		}
 		console.log('Play listing read-back passed for de-DE and en-US')
 	} finally {

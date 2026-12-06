@@ -39,46 +39,13 @@
 // distribution calls are VERIFIED afterwards by re-reading
 // `externalBuildState` rather than assumed from a 2xx.
 
-import { sign } from 'node:crypto'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fetchWithPolicy } from './lib/fetch-policy.mjs'
-
-const API = 'https://api.appstoreconnect.apple.com/v1'
-
-/** Apple rejects a token that outlives twenty minutes. */
-const TOKEN_LIFETIME_SECONDS = 15 * 60
+import { ASC_API, ascErrorDetail, ascRequest, ascToken } from './appstore-asc-client.mjs'
 
 /** Processing a 12 MB IPA has taken two to four minutes on this app. */
 const POLL_ATTEMPTS = 24
 const POLL_INTERVAL_MS = 10_000
-
-const base64url = value =>
-	Buffer.from(value).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
-
-/**
- * An ES256 JWT for App Store Connect.
- *
- * `dsaEncoding: 'ieee-p1363'` is the load-bearing option: Node's default is DER,
- * and JOSE wants the raw r||s pair. With DER the token is well-formed, Apple
- * rejects it as 401, and the error says nothing about the encoding.
- */
-const token = (keyId, issuerId, privateKey) => {
-	const now = Math.floor(Date.now() / 1000)
-	const header = base64url(JSON.stringify({ alg: 'ES256', kid: keyId, typ: 'JWT' }))
-	const claims = base64url(JSON.stringify({
-		iss: issuerId,
-		iat: now,
-		exp: now + TOKEN_LIFETIME_SECONDS,
-		aud: 'appstoreconnect-v1',
-	}))
-	const signingInput = `${header}.${claims}`
-	const signature = sign('sha256', Buffer.from(signingInput), {
-		key: privateKey,
-		dsaEncoding: 'ieee-p1363',
-	})
-	return `${signingInput}.${signature.toString('base64url')}`
-}
 
 /*
  * 30 s per attempt. GETs and the auto-notify PATCH (a fixed `true`) retry on
@@ -87,24 +54,24 @@ const token = (keyId, issuerId, privateKey) => {
  * externalBuildState first, so it can never submit the same build twice.
  */
 const call = async (jwt, path, init = {}) => {
-	const response = await fetchWithPolicy(`${API}${path}`, {
+	const { response, text, body } = await ascRequest(`${ASC_API}${path}`, {
 		...init,
 		headers: {
 			authorization: `Bearer ${jwt}`,
 			'content-type': 'application/json',
-			...(init.headers ?? {}),
+			...init.headers,
 		},
 	})
-	const text = await response.text()
-	const body = text ? JSON.parse(text) : null
 	if (!response.ok) {
-		const detail = body?.errors?.map(error => `${error.code}: ${error.detail}`).join('; ')
-		throw new Error(`${response.status} ${detail ?? text}`)
+		throw new Error(`${response.status} ${ascErrorDetail(body) ?? text}`)
 	}
 	return body
 }
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+/** Processing states after which Apple will never make the build VALID. */
+const REJECTED_PROCESSING_STATES = new Set(['FAILED', 'INVALID'])
 
 /**
  * The build Apple has finished processing, or null.
@@ -118,13 +85,17 @@ const findProcessedBuild = async (jwt, appId, buildNumber) => {
 		const query = `filter[app]=${appId}&filter[version]=${encodeURIComponent(buildNumber)}&limit=1`
 		const found = await call(jwt, `/builds?${query}`)
 		const build = found.data?.[0]
-		if (build && build.attributes?.processingState === 'VALID') return build
-		const state = build?.attributes?.processingState ?? 'not visible yet'
-		console.log(`[testflight] build ${buildNumber}: ${state} (${attempt}/${POLL_ATTEMPTS})`)
-		if (build?.attributes?.processingState === 'FAILED' || build?.attributes?.processingState === 'INVALID') {
-			throw new Error(`Apple reports the build as ${build.attributes.processingState}.`)
+		const processingState = build?.attributes?.processingState
+		if (processingState === 'VALID') {
+			return build
 		}
-		if (attempt < POLL_ATTEMPTS) await sleep(POLL_INTERVAL_MS)
+		console.log(`[testflight] build ${buildNumber}: ${processingState ?? 'not visible yet'} (${attempt}/${POLL_ATTEMPTS})`)
+		if (REJECTED_PROCESSING_STATES.has(processingState)) {
+			throw new Error(`Apple reports the build as ${processingState}.`)
+		}
+		if (attempt < POLL_ATTEMPTS) {
+			await sleep(POLL_INTERVAL_MS)
+		}
 	}
 	return null
 }
@@ -167,7 +138,9 @@ const hasBetaGroup = async (jwt, buildId, groupId) => {
 export const enableAutomaticNotifications = async (jwt, buildId, request = call) => {
 	const detail = await request(jwt, `/builds/${buildId}/buildBetaDetail`)
 	const detailId = detail?.data?.id
-	if (!detailId) throw new Error(`Build ${buildId} has no beta detail.`)
+	if (!detailId) {
+		throw new Error(`Build ${buildId} has no beta detail.`)
+	}
 
 	await request(jwt, `/buildBetaDetails/${detailId}`, {
 		method: 'PATCH',
@@ -181,19 +154,21 @@ export const enableAutomaticNotifications = async (jwt, buildId, request = call)
 	})
 }
 
-const main = async () => {
-	const keyId = process.env.ASC_KEY_ID?.trim()
-	const issuerId = process.env.ASC_ISSUER_ID?.trim()
-	const privateKey = process.env.ASC_PRIVATE_KEY?.trim()
-	const appId = process.env.ASC_APP_ID?.trim()
-	const groupId = process.env.ASC_BETA_GROUP_ID?.trim()
-	const buildNumber = process.env.BUILD_NUMBER?.trim()
+const REQUIRED_ENV = ['ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_PRIVATE_KEY', 'ASC_APP_ID', 'ASC_BETA_GROUP_ID', 'BUILD_NUMBER']
 
-	if (!keyId || !issuerId || !privateKey || !appId || !groupId || !buildNumber) {
+/** The trimmed required settings, or an error naming all of them when one is missing. */
+const readEnv = () => {
+	const values = REQUIRED_ENV.map(name => process.env[name]?.trim())
+	if (values.some(value => !value)) {
 		throw new Error('Missing ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY, ASC_APP_ID, ASC_BETA_GROUP_ID or BUILD_NUMBER.')
 	}
+	return values
+}
 
-	const jwt = token(keyId, issuerId, privateKey)
+const main = async () => {
+	const [keyId, issuerId, privateKey, appId, groupId, buildNumber] = readEnv()
+
+	const jwt = ascToken(keyId, issuerId, privateKey)
 
 	const build = await findProcessedBuild(jwt, appId, buildNumber)
 	if (!build) {
@@ -242,8 +217,10 @@ const main = async () => {
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 if (isMain) {
-	main().catch(error => {
+	try {
+		await main()
+	} catch (error) {
 		console.log(`::error::TestFlight external hand-off failed: ${error.message}. The build IS uploaded - enable Automatically notify testers, add it to the group and submit it in App Store Connect.`)
 		process.exitCode = 1
-	})
+	}
 }

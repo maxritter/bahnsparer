@@ -1,238 +1,238 @@
 {
-  "longDistance": {
-    "proposals": {
-      "proposals": [
-        {
-          "id": "02bfb80c-4c05-49bb-8a72-0f7cf5ee6c76",
-          "travelId": "2026-10-13T11:01_9590",
-          "departure": {
-            "originStationLabel": "Frankfurt Am Main Hbf",
-            "timeLabel": "11:01"
-          },
-          "arrival": {
-            "destinationStationLabel": "Paris Est",
-            "timeLabel": "14:51"
-          },
-          "passengersCount": 1,
-          "status": {
-            "isBookable": true
-          },
-          "quantities": {
-            "TRAVELER": 1
-          },
-          "globalTimeline": {
-            "steps": [
-              {
-                "onBoarding": {
-                  "onBoardingTimeLabel": "10:59"
-                }
-              },
-              {
-                "train": {
-                  "departure": {
-                    "stationLabel": "Frankfurt Am Main Hbf",
-                    "timeLabel": "11:01"
-                  },
-                  "arrival": {
-                    "stationLabel": "Paris Est",
-                    "timeLabel": "14:51"
-                  },
-                  "transporter": {
-                    "number": "n\u00b0 9590",
-                    "description": "ICE"
-                  }
-                }
-              }
-            ]
-          },
-          "firstComfortClassOffers": {
-            "offers": [
-              {
-                "id": "1|session|first-standard",
-                "header": {
-                  "title": "1re classe",
-                  "subtitle": "Standard Premi\u00e8re",
-                  "type": "FIRST"
-                },
-                "type": "NORMAL",
-                "comfortClass": {
-                  "code": "FIRST"
-                },
-                "priceLabel": "93\u00a0\u20ac",
-                "travelersFares": [
-                  {
-                    "subtitles": ["STANDARD PREMI\u00c8RE"],
-                    "priceLabel": "93\u00a0\u20ac",
-                    "segmentFares": [
-                      {
-                        "transporterName": "ICE",
-                        "transporterType": "TRAIN",
-                        "transporterDescription": "9590",
-                        "comfort": "1re",
-                        "fareName": "STANDARD PREMI\u00c8RE",
-                        "fareSemanticConditions": "Billet \u00e9changeable (avec ajustement au tarif en vigueur) et remboursable sans frais jusqu\u2019\u00e0 J-7. A partir de J-6 et jusqu\u2019au d\u00e9part: 19\u20ac de frais. D\u00e8s 30 min avant d\u00e9part, billet \u00e9changeable une seule fois et non remboursable ensuite.",
-                        "price": "93\u00a0\u20ac"
-                      }
-                    ]
-                  }
-                ],
-                "segmentPlacements": {
-                  "segments": [
-                    {
-                      "segmentInfo": {
-                        "segmentId": "02bfb80c-4c05-49bb-8a72-0f7cf5ee6c76",
-                        "originLabel": "Frankfurt Am Main Hbf",
-                        "destinationLabel": "Paris Est",
-                        "transporterDescription": "ICE 9590 - 1re classe",
-                        "comfort": "1re"
-                      }
-                    }
-                  ],
-                  "isOneOfComfortSpacesMandatory": false
-                }
-              },
-              {
-                "id": "1|session|first-flex",
-                "header": {
-                  "title": "Flex Premi\u00e8re",
-                  "type": "PRO"
-                },
-                "type": "NORMAL",
-                "comfortClass": {
-                  "code": "FIRST"
-                },
-                "priceLabel": "270\u00a0\u20ac",
-                "travelersFares": [
-                  {
-                    "subtitles": ["FLEX PREMI\u00c8RE"],
-                    "priceLabel": "270\u00a0\u20ac",
-                    "segmentFares": [
-                      {
-                        "transporterName": "ICE",
-                        "transporterType": "TRAIN",
-                        "transporterDescription": "9590",
-                        "comfort": "1re",
-                        "fareName": "FLEX PREMI\u00c8RE",
-                        "fareSemanticConditions": "Echange et remboursement sans frais jusqu'\u00e0 30 min apr\u00e8s d\u00e9part. D\u00e8s 30 min avant d\u00e9part, billet \u00e9changeable 1 fois max et non remboursable apr\u00e8s 1 \u00e9change. Si emprunt d\u2019un autre train, \u00e9change obligatoire.",
-                        "price": "270\u00a0\u20ac"
-                      }
-                    ]
-                  }
-                ],
-                "segmentPlacements": {
-                  "segments": [
-                    {
-                      "segmentInfo": {
-                        "segmentId": "02bfb80c-4c05-49bb-8a72-0f7cf5ee6c76",
-                        "originLabel": "Frankfurt Am Main Hbf",
-                        "destinationLabel": "Paris Est",
-                        "transporterDescription": "ICE 9590 - 1re classe",
-                        "comfort": "1re"
-                      }
-                    }
-                  ],
-                  "isOneOfComfortSpacesMandatory": false
-                }
-              }
-            ]
-          },
-          "secondComfortClassOffers": {
-            "offers": [
-              {
-                "id": "1|session|second-standard",
-                "header": {
-                  "title": "2de classe",
-                  "subtitle": "Standard Seconde",
-                  "type": "SECOND"
-                },
-                "type": "NORMAL",
-                "comfortClass": {
-                  "code": "SECOND"
-                },
-                "priceLabel": "74\u00a0\u20ac",
-                "travelersFares": [
-                  {
-                    "subtitles": ["STANDARD SECONDE"],
-                    "priceLabel": "74\u00a0\u20ac",
-                    "segmentFares": [
-                      {
-                        "transporterName": "ICE",
-                        "transporterType": "TRAIN",
-                        "transporterDescription": "9590",
-                        "comfort": "2de",
-                        "fareName": "STANDARD SECONDE",
-                        "fareSemanticConditions": "Billet \u00e9changeable (avec ajustement au tarif en vigueur) et remboursable sans frais jusqu\u2019\u00e0 J-7. A partir de J-6 et jusqu\u2019au d\u00e9part: 19\u20ac de frais. D\u00e8s 30 min avant d\u00e9part, billet \u00e9changeable une seule fois et non remboursable ensuite.",
-                        "price": "74\u00a0\u20ac"
-                      }
-                    ]
-                  }
-                ],
-                "segmentPlacements": {
-                  "segments": [
-                    {
-                      "segmentInfo": {
-                        "segmentId": "02bfb80c-4c05-49bb-8a72-0f7cf5ee6c76",
-                        "originLabel": "Frankfurt Am Main Hbf",
-                        "destinationLabel": "Paris Est",
-                        "transporterDescription": "ICE 9590 - 2de classe",
-                        "comfort": "2de"
-                      }
-                    }
-                  ],
-                  "isOneOfComfortSpacesMandatory": false
-                }
-              },
-              {
-                "id": "1|session|second-flex",
-                "header": {
-                  "title": "Flex Seconde",
-                  "type": "PRO"
-                },
-                "type": "NORMAL",
-                "comfortClass": {
-                  "code": "SECOND"
-                },
-                "priceLabel": "154\u00a0\u20ac",
-                "travelersFares": [
-                  {
-                    "subtitles": ["FLEX SECONDE"],
-                    "priceLabel": "154\u00a0\u20ac",
-                    "segmentFares": [
-                      {
-                        "transporterName": "ICE",
-                        "transporterType": "TRAIN",
-                        "transporterDescription": "9590",
-                        "comfort": "2de",
-                        "fareName": "FLEX SECONDE",
-                        "fareSemanticConditions": "Echange et remboursement sans frais jusqu'\u00e0 30 min apr\u00e8s d\u00e9part. D\u00e8s 30 min avant d\u00e9part, billet \u00e9changeable 1 fois max et non remboursable apr\u00e8s 1 \u00e9change. Si emprunt d\u2019un autre train, \u00e9change obligatoire.",
-                        "price": "154\u00a0\u20ac"
-                      }
-                    ]
-                  }
-                ],
-                "segmentPlacements": {
-                  "segments": [
-                    {
-                      "segmentInfo": {
-                        "segmentId": "02bfb80c-4c05-49bb-8a72-0f7cf5ee6c76",
-                        "originLabel": "Frankfurt Am Main Hbf",
-                        "destinationLabel": "Paris Est",
-                        "transporterDescription": "ICE 9590 - 2de classe",
-                        "comfort": "2de"
-                      }
-                    }
-                  ],
-                  "isOneOfComfortSpacesMandatory": false
-                }
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "status": {
-      "isSuccess": true
-    }
-  },
-  "metadata": {}
+	"longDistance": {
+		"proposals": {
+			"proposals": [
+				{
+					"id": "02bfb80c-4c05-49bb-8a72-0f7cf5ee6c76",
+					"travelId": "2026-10-13T11:01_9590",
+					"departure": {
+						"originStationLabel": "Frankfurt Am Main Hbf",
+						"timeLabel": "11:01"
+					},
+					"arrival": {
+						"destinationStationLabel": "Paris Est",
+						"timeLabel": "14:51"
+					},
+					"passengersCount": 1,
+					"status": {
+						"isBookable": true
+					},
+					"quantities": {
+						"TRAVELER": 1
+					},
+					"globalTimeline": {
+						"steps": [
+							{
+								"onBoarding": {
+									"onBoardingTimeLabel": "10:59"
+								}
+							},
+							{
+								"train": {
+									"departure": {
+										"stationLabel": "Frankfurt Am Main Hbf",
+										"timeLabel": "11:01"
+									},
+									"arrival": {
+										"stationLabel": "Paris Est",
+										"timeLabel": "14:51"
+									},
+									"transporter": {
+										"number": "n\u00b0 9590",
+										"description": "ICE"
+									}
+								}
+							}
+						]
+					},
+					"firstComfortClassOffers": {
+						"offers": [
+							{
+								"id": "1|session|first-standard",
+								"header": {
+									"title": "1re classe",
+									"subtitle": "Standard Premi\u00e8re",
+									"type": "FIRST"
+								},
+								"type": "NORMAL",
+								"comfortClass": {
+									"code": "FIRST"
+								},
+								"priceLabel": "93\u00a0\u20ac",
+								"travelersFares": [
+									{
+										"subtitles": ["STANDARD PREMI\u00c8RE"],
+										"priceLabel": "93\u00a0\u20ac",
+										"segmentFares": [
+											{
+												"transporterName": "ICE",
+												"transporterType": "TRAIN",
+												"transporterDescription": "9590",
+												"comfort": "1re",
+												"fareName": "STANDARD PREMI\u00c8RE",
+												"fareSemanticConditions": "Billet \u00e9changeable (avec ajustement au tarif en vigueur) et remboursable sans frais jusqu\u2019\u00e0 J-7. A partir de J-6 et jusqu\u2019au d\u00e9part: 19\u20ac de frais. D\u00e8s 30 min avant d\u00e9part, billet \u00e9changeable une seule fois et non remboursable ensuite.",
+												"price": "93\u00a0\u20ac"
+											}
+										]
+									}
+								],
+								"segmentPlacements": {
+									"segments": [
+										{
+											"segmentInfo": {
+												"segmentId": "02bfb80c-4c05-49bb-8a72-0f7cf5ee6c76",
+												"originLabel": "Frankfurt Am Main Hbf",
+												"destinationLabel": "Paris Est",
+												"transporterDescription": "ICE 9590 - 1re classe",
+												"comfort": "1re"
+											}
+										}
+									],
+									"isOneOfComfortSpacesMandatory": false
+								}
+							},
+							{
+								"id": "1|session|first-flex",
+								"header": {
+									"title": "Flex Premi\u00e8re",
+									"type": "PRO"
+								},
+								"type": "NORMAL",
+								"comfortClass": {
+									"code": "FIRST"
+								},
+								"priceLabel": "270\u00a0\u20ac",
+								"travelersFares": [
+									{
+										"subtitles": ["FLEX PREMI\u00c8RE"],
+										"priceLabel": "270\u00a0\u20ac",
+										"segmentFares": [
+											{
+												"transporterName": "ICE",
+												"transporterType": "TRAIN",
+												"transporterDescription": "9590",
+												"comfort": "1re",
+												"fareName": "FLEX PREMI\u00c8RE",
+												"fareSemanticConditions": "Echange et remboursement sans frais jusqu'\u00e0 30 min apr\u00e8s d\u00e9part. D\u00e8s 30 min avant d\u00e9part, billet \u00e9changeable 1 fois max et non remboursable apr\u00e8s 1 \u00e9change. Si emprunt d\u2019un autre train, \u00e9change obligatoire.",
+												"price": "270\u00a0\u20ac"
+											}
+										]
+									}
+								],
+								"segmentPlacements": {
+									"segments": [
+										{
+											"segmentInfo": {
+												"segmentId": "02bfb80c-4c05-49bb-8a72-0f7cf5ee6c76",
+												"originLabel": "Frankfurt Am Main Hbf",
+												"destinationLabel": "Paris Est",
+												"transporterDescription": "ICE 9590 - 1re classe",
+												"comfort": "1re"
+											}
+										}
+									],
+									"isOneOfComfortSpacesMandatory": false
+								}
+							}
+						]
+					},
+					"secondComfortClassOffers": {
+						"offers": [
+							{
+								"id": "1|session|second-standard",
+								"header": {
+									"title": "2de classe",
+									"subtitle": "Standard Seconde",
+									"type": "SECOND"
+								},
+								"type": "NORMAL",
+								"comfortClass": {
+									"code": "SECOND"
+								},
+								"priceLabel": "74\u00a0\u20ac",
+								"travelersFares": [
+									{
+										"subtitles": ["STANDARD SECONDE"],
+										"priceLabel": "74\u00a0\u20ac",
+										"segmentFares": [
+											{
+												"transporterName": "ICE",
+												"transporterType": "TRAIN",
+												"transporterDescription": "9590",
+												"comfort": "2de",
+												"fareName": "STANDARD SECONDE",
+												"fareSemanticConditions": "Billet \u00e9changeable (avec ajustement au tarif en vigueur) et remboursable sans frais jusqu\u2019\u00e0 J-7. A partir de J-6 et jusqu\u2019au d\u00e9part: 19\u20ac de frais. D\u00e8s 30 min avant d\u00e9part, billet \u00e9changeable une seule fois et non remboursable ensuite.",
+												"price": "74\u00a0\u20ac"
+											}
+										]
+									}
+								],
+								"segmentPlacements": {
+									"segments": [
+										{
+											"segmentInfo": {
+												"segmentId": "02bfb80c-4c05-49bb-8a72-0f7cf5ee6c76",
+												"originLabel": "Frankfurt Am Main Hbf",
+												"destinationLabel": "Paris Est",
+												"transporterDescription": "ICE 9590 - 2de classe",
+												"comfort": "2de"
+											}
+										}
+									],
+									"isOneOfComfortSpacesMandatory": false
+								}
+							},
+							{
+								"id": "1|session|second-flex",
+								"header": {
+									"title": "Flex Seconde",
+									"type": "PRO"
+								},
+								"type": "NORMAL",
+								"comfortClass": {
+									"code": "SECOND"
+								},
+								"priceLabel": "154\u00a0\u20ac",
+								"travelersFares": [
+									{
+										"subtitles": ["FLEX SECONDE"],
+										"priceLabel": "154\u00a0\u20ac",
+										"segmentFares": [
+											{
+												"transporterName": "ICE",
+												"transporterType": "TRAIN",
+												"transporterDescription": "9590",
+												"comfort": "2de",
+												"fareName": "FLEX SECONDE",
+												"fareSemanticConditions": "Echange et remboursement sans frais jusqu'\u00e0 30 min apr\u00e8s d\u00e9part. D\u00e8s 30 min avant d\u00e9part, billet \u00e9changeable 1 fois max et non remboursable apr\u00e8s 1 \u00e9change. Si emprunt d\u2019un autre train, \u00e9change obligatoire.",
+												"price": "154\u00a0\u20ac"
+											}
+										]
+									}
+								],
+								"segmentPlacements": {
+									"segments": [
+										{
+											"segmentInfo": {
+												"segmentId": "02bfb80c-4c05-49bb-8a72-0f7cf5ee6c76",
+												"originLabel": "Frankfurt Am Main Hbf",
+												"destinationLabel": "Paris Est",
+												"transporterDescription": "ICE 9590 - 2de classe",
+												"comfort": "2de"
+											}
+										}
+									],
+									"isOneOfComfortSpacesMandatory": false
+								}
+							}
+						]
+					}
+				}
+			]
+		},
+		"status": {
+			"isSuccess": true
+		}
+	},
+	"metadata": {}
 }

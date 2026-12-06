@@ -13,6 +13,7 @@ import {
 	defaultFareOptions, noFilters,
 	type CalendarCell, type Connection, type FareFilters, type FareInterval, type FareOptions, type Leg, type Station,
 } from '../../src/lib/types.js'
+import { makeConnection, makeLeg } from '../support/factories.js'
 
 vi.mock('../../src/data/delays.json', () => ({
 	default: {
@@ -45,34 +46,15 @@ vi.mock('../../src/data/score-model.json', () => ({
 
 const station = (name: string): Station => ({ id: `A=1@O=${name}@`, extId: name, name })
 
-const leg = (over: Partial<Leg> = {}): Leg => ({
-	line: 'ICE 1', product: 'ICE', category: 'ICE', number: '1',
+const leg = (over: Partial<Leg> = {}): Leg => makeLeg({
 	// German station ids by default: DB names every stop it returns, and a
 	// Deutschlandticket is only confirmed for a journey that stays in Germany.
 	from: 'A', to: 'B', fromExtId: '8000001', toExtId: '8000002',
-	departure: '2026-08-20T06:00:00Z', arrival: '2026-08-20T10:00:00Z',
-	fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
-	departureRealtime: null, arrivalRealtime: null,
-	direction: null, amenities: [], occupancy: null, cancelled: false,
 	...over,
 })
 
-const connection = (over: Partial<Connection> = {}): Connection => ({
-	departure: '2026-08-20T06:00:00Z',
-	arrival: '2026-08-20T10:00:00Z',
-	durationMs: 4 * 3600_000,
-	changes: 0,
-	price: 40,
-	refreshToken: 'ctx-1',
+const connection = (over: Partial<Connection> = {}): Connection => makeConnection({
 	legs: [leg()],
-	stopovers: [],
-	occupancy: null,
-	departureRealtime: null,
-	arrivalRealtime: null,
-	disruption: null,
-	notices: [],
-	hasPartialPrice: false,
-	cancelled: false,
 	...over,
 })
 
@@ -115,6 +97,7 @@ const api = (): DbApi => ({
 	bestPriceForDay: vi.fn(),
 	journeysAt: vi.fn(async () => []),
 	fareLadder: vi.fn(async () => []),
+	journeyFromShare: vi.fn(),
 })
 
 const vendoApi = (): VendoApi => ({
@@ -321,7 +304,7 @@ describe('a leg with no train it may take', () => {
 			bookingLink: () => ({ href: 'https://www.flixtrain.de/', precision: 'route-day' }),
 		}
 		const legs = legsWithEarlyReturn()
-		legs[1] = { ...legs[1], operatorFares: { '2026-08-21': 19.99 } }
+		legs[1] = { ...legs[1], operatorFares: { '2026-08-21': trip } }
 		render(<Flow legs={legs} filters={noFilters()} operators={[provider]} />)
 		await act(async () => { await Promise.all([loadDelayTable(), loadScoreModel()]) })
 		await user.click(forward())
@@ -792,6 +775,7 @@ describe('a connection to the second station', () => {
 			})),
 			journeysAt: vi.fn(async () => []),
 			fareLadder: vi.fn(async () => []),
+			journeyFromShare: vi.fn(),
 		}
 		const legs = [flowLeg({
 			alternative: { origin: station('Koeln Hbf'), destination: LUENEBURG },
@@ -1104,6 +1088,7 @@ describe('choosing the first-class comparison', () => {
 			name: 'Super Sparpreis', firstClass: true, price: 49.99, conditions: ['Zugbindung'],
 			partial: false, requiresSecondClassTicket: false, bahncardSaving: null, isBahnCardOffer: false,
 		}]),
+		journeyFromShare: vi.fn(),
 	})
 
 	const openZug = async (

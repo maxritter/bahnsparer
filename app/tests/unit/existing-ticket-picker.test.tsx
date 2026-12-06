@@ -19,6 +19,7 @@ const connection: Connection = {
 	legs: [{
 		line: 'ICE 1005', product: 'ICE', category: 'ICE', number: '1005',
 		from: 'Berlin Hbf', to: 'Muenchen Hbf', fromExtId: '8011160', toExtId: '8000261',
+		fromUic: null, toUic: null,
 		departure: '2026-09-17T08:04:00+02:00', arrival: '2026-09-17T12:13:00+02:00',
 		fromPlatform: '7', toPlatform: '12', fromPlatformActual: null, toPlatformActual: null,
 		departureRealtime: null, arrivalRealtime: null, samePlatformAfter: false,
@@ -32,6 +33,7 @@ const connection: Connection = {
 	notices: [],
 	hasPartialPrice: false,
 	cancelled: false,
+	runsOn: null,
 }
 
 const journey: TrackedJourney = {

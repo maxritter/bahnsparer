@@ -3,12 +3,11 @@ import type { DbApi } from '../../src/lib/db-api.js'
 import type { Connection, Leg, Station } from '../../src/lib/types.js'
 import { defaultFareOptions } from '../../src/lib/types.js'
 import { rescueOptions, findRescue, rescueSearchTime } from '../../src/lib/rescue.js'
+import { makeDbApi, makeLeg, type DbApiStub } from '../support/factories.js'
 
-const leg = (line: string, departure: string, arrival: string): Leg => ({
+const leg = (line: string, departure: string, arrival: string): Leg => makeLeg({
 	line, product: 'ICE', category: null, number: null, from: 'X', to: 'Y', fromExtId: null, toExtId: null,
-	departure, arrival, fromPlatform: null, toPlatform: null, fromPlatformActual: null, toPlatformActual: null,
-	departureRealtime: null, arrivalRealtime: null, samePlatformAfter: false, direction: null, amenities: [],
-	occupancy: null, cancelled: false,
+	departure, arrival,
 })
 
 const conn = (line: string, departure: string, arrival: string, price: number, changes = 0): Connection => ({
@@ -55,10 +54,7 @@ describe('rescueOptions', () => {
 
 const station = (name: string): Station => ({ id: `A=1@O=${name}@`, extId: name, name })
 
-const fakeApi = (over: Partial<DbApi>): DbApi => ({
-	locations: vi.fn(), journeysAt: vi.fn(), bestPriceForDay: vi.fn(), fareLadder: vi.fn(),
-	...over,
-} as unknown as DbApi)
+const fakeApi = (over: Partial<DbApiStub>): DbApiStub => makeDbApi(over)
 
 describe('findRescue', () => {
 	it('formats the delayed arrival as Berlin wall time for the DB search', () => {
@@ -68,10 +64,17 @@ describe('findRescue', () => {
 
 	it('resolves both stations, searches, and ranks (complete)', async () => {
 		const api = fakeApi({
-			locations: vi.fn(async (q: string) => [station(q)]),
-			journeysAt: vi.fn(async () => [conn('ICE 9', '2026-08-12T11:10:00+02:00', '2026-08-12T12:30:00+02:00', 40)]),
+			locations: vi.fn<DbApi['locations']>(async q => [station(q)]),
+			journeysAt: vi.fn<DbApi['journeysAt']>(async () => [conn('ICE 9', '2026-08-12T11:10:00+02:00', '2026-08-12T12:30:00+02:00', 40)]),
 		})
-		const result = await findRescue(api, 'Wuerzburg Hbf', 'Muenchen Hbf', '2026-08-12T11:05:00+02:00', '2026-08-12T13:00:00+02:00', { line: 'RE 5', departure: '2026-08-12T11:00:00+02:00' }, defaultFareOptions())
+		const result = await findRescue(api, {
+			transferName: 'Wuerzburg Hbf',
+			destName: 'Muenchen Hbf',
+			afterISO: '2026-08-12T11:05:00+02:00',
+			baselineArrivalISO: '2026-08-12T13:00:00+02:00',
+			exclude: { line: 'RE 5', departure: '2026-08-12T11:00:00+02:00' },
+			options: defaultFareOptions(),
+		})
 		expect(result.complete).toBe(true)
 		expect(result.options).toHaveLength(1)
 		expect(result.options[0].gainMinutes).toBe(30)
@@ -81,41 +84,54 @@ describe('findRescue', () => {
 		const wrong = station('Wuerzburg Sued')
 		const transfer = { ...station('Wuerzburg Hbf'), extId: '8000260' }
 		const destination = { ...station('Muenchen Hbf'), extId: '8000261' }
-		const journeysAt = vi.fn(async () => [])
+		const journeysAt = vi.fn<DbApi['journeysAt']>(async () => [])
 		const api = fakeApi({
-			locations: vi.fn(async (q: string) =>
+			locations: vi.fn<DbApi['locations']>(async q =>
 				q.startsWith('Wuerzburg') ? [wrong, transfer] : [wrong, destination]),
 			journeysAt,
 		})
 
-		const result = await findRescue(
-			api,
-			'Wuerzburg Hbf',
-			'Muenchen Hbf',
-			'2026-08-12T11:05:00',
-			null,
-			{ line: 'RE 5', departure: '2026-08-12T11:00:00+02:00' },
-			defaultFareOptions(),
-			{ transfer: '8000260', destination: '8000261' },
-		)
+		const result = await findRescue(api, {
+			transferName: 'Wuerzburg Hbf',
+			destName: 'Muenchen Hbf',
+			afterISO: '2026-08-12T11:05:00',
+			baselineArrivalISO: null,
+			exclude: { line: 'RE 5', departure: '2026-08-12T11:00:00+02:00' },
+			options: defaultFareOptions(),
+			stationIds: { transfer: '8000260', destination: '8000261' },
+		})
 
 		expect(result.complete).toBe(true)
 		expect(journeysAt).toHaveBeenCalledWith(transfer.id, destination.id, '2026-08-12T11:05:00', defaultFareOptions())
 	})
 
 	it('is incomplete when a station cannot be resolved', async () => {
-		const api = fakeApi({ locations: vi.fn(async () => []) })
-		const result = await findRescue(api, 'Nowhere', 'Muenchen Hbf', '2026-08-12T11:05:00+02:00', null, { line: 'RE 5', departure: 'x' }, defaultFareOptions())
+		const api = fakeApi({ locations: vi.fn<DbApi['locations']>(async () => []) })
+		const result = await findRescue(api, {
+			transferName: 'Nowhere',
+			destName: 'Muenchen Hbf',
+			afterISO: '2026-08-12T11:05:00+02:00',
+			baselineArrivalISO: null,
+			exclude: { line: 'RE 5', departure: 'x' },
+			options: defaultFareOptions(),
+		})
 		expect(result.complete).toBe(false)
 		expect(result.options).toEqual([])
 	})
 
 	it('is incomplete on a search failure, not a throw', async () => {
 		const api = fakeApi({
-			locations: vi.fn(async (q: string) => [station(q)]),
-			journeysAt: vi.fn(async () => { throw new Error('429') }),
+			locations: vi.fn<DbApi['locations']>(async q => [station(q)]),
+			journeysAt: vi.fn<DbApi['journeysAt']>(async () => { throw new Error('429') }),
 		})
-		const result = await findRescue(api, 'A', 'B', '2026-08-12T11:05:00+02:00', null, { line: 'x', departure: 'x' }, defaultFareOptions())
+		const result = await findRescue(api, {
+			transferName: 'A',
+			destName: 'B',
+			afterISO: '2026-08-12T11:05:00+02:00',
+			baselineArrivalISO: null,
+			exclude: { line: 'x', departure: 'x' },
+			options: defaultFareOptions(),
+		})
 		expect(result.complete).toBe(false)
 	})
 })
@@ -124,19 +140,19 @@ describe('pre-resolved stations', () => {
 	it('skips the lookup for a station the caller already resolved', async () => {
 		const fulda: Station = { id: 'A=1@O=Fulda@', extId: '8000115', name: 'Fulda' }
 		const ziel: Station = { id: 'A=1@O=Ziel@', extId: '8000261', name: 'Ziel' }
-		const locations = vi.fn(async () => [fulda])
-		const journeysAt = vi.fn(async () => [])
-		const client = {
-			locations, journeysAt,
-			bestPriceForDay: vi.fn(), fareLadder: vi.fn(), journeyFromShare: vi.fn(),
-		} as unknown as DbApi
+		const locations = vi.fn<DbApi['locations']>(async () => [fulda])
+		const journeysAt = vi.fn<DbApi['journeysAt']>(async () => [])
+		const client = makeDbApi({ locations, journeysAt })
 
-		const result = await findRescue(
-			client, 'Fulda', 'Ziel', '2026-08-12T11:01:00', null,
-			{ line: 'RE 5', departure: '2026-08-12T11:00:00+02:00' },
-			defaultFareOptions(),
-			{ transfer: '8000115', destination: '8000261', resolvedDestination: ziel },
-		)
+		const result = await findRescue(client, {
+			transferName: 'Fulda',
+			destName: 'Ziel',
+			afterISO: '2026-08-12T11:01:00',
+			baselineArrivalISO: null,
+			exclude: { line: 'RE 5', departure: '2026-08-12T11:00:00+02:00' },
+			options: defaultFareOptions(),
+			stationIds: { transfer: '8000115', destination: '8000261', resolvedDestination: ziel },
+		})
 
 		expect(result.complete).toBe(true)
 		expect(locations).toHaveBeenCalledTimes(1)

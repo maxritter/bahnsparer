@@ -499,9 +499,11 @@ describe('SNCF API sessions', () => {
 
 	it('does not accept an early load event from another hidden browser', async () => {
 		const client = fakeBrowser()
-		let finishOpen: ((value: { id: string }) => void) | null = null
+		// A holder keeps the opener's type: a closure assignment to a local `let`
+		// is invisible to control-flow narrowing, which would type it as never.
+		const opener: { finish: ((value: { id: string }) => void) | null } = { finish: null }
 		vi.mocked(client.openWebView).mockImplementationOnce(() =>
-			new Promise(resolve => { finishOpen = resolve }))
+			new Promise(resolve => { opener.finish = resolve }))
 		const factory = createSncfSameOriginApiSessionFactory({
 			client, randomBytes: bytes(), timeoutMs: 1_000,
 		})
@@ -510,6 +512,7 @@ describe('SNCF API sessions', () => {
 		void creating.then(() => settled('resolved'), () => settled('rejected'))
 		await vi.waitFor(() => expect(client.openWebView).toHaveBeenCalled())
 		client.emitLoaded('another-webview')
+		const finishOpen = opener.finish
 		if (!finishOpen) throw new Error('missing browser opener')
 		finishOpen({ id: 'sncf-webview-1' })
 		await new Promise(resolve => setTimeout(resolve, 0))

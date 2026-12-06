@@ -120,101 +120,162 @@ export const summarizeOperatorCheckoutSmoke = (
 	closedWebViews: providers.reduce((sum, provider) => sum + provider.checkout.closedWebViews, 0),
 })
 
+const isCount = (value: number): boolean => Number.isSafeInteger(value) && value >= 0
+
+const hasValidIdentity = (provider: OperatorCheckoutSmokeProviderResult): boolean =>
+	OPERATOR_CHECKOUT_SMOKE_PROVIDER_IDS.includes(provider.providerId) &&
+	Boolean(provider.providerName) && Boolean(provider.corridor) &&
+	/^\d{4}-\d{2}-\d{2}$/.test(provider.isoDay)
+
+const isExactCompleteTrip = (trip: OperatorCheckoutSmokeProviderResult['selectedTrip']): boolean =>
+	trip.completePrice === true && trip.exactFareHandoff === true && /^\p{Lu}{3}$/u.test(trip.priceCurrency)
+
+const hasValidSelection = (provider: OperatorCheckoutSmokeProviderResult): boolean =>
+	Number.isSafeInteger(provider.discoveredTrips) && provider.discoveredTrips >= 1 &&
+	isExactCompleteTrip(provider.selectedTrip)
+
+const hasValidCheckoutCounts = ({ checkout }: OperatorCheckoutSmokeProviderResult): boolean =>
+	['ready', 'error'].includes(checkout.result) &&
+	[checkout.openedWebViews, checkout.shownWebViews, checkout.closedWebViews, checkout.activeAfterClose,
+		checkout.networkRequests, checkout.cartOrderPaymentRequests].every(isCount)
+
+const isValidObservation = (provider: OperatorCheckoutSmokeProviderResult): boolean =>
+	hasValidIdentity(provider) && hasValidSelection(provider) && hasValidCheckoutCounts(provider)
+
+/** Ready means bound to the fare and the official origin, shown once and closed once. */
+const isFareBound = (provider: OperatorCheckoutSmokeProviderResult): boolean =>
+	provider.checkout.oneUseHandoffConsumed === true && provider.checkout.fareBoundReady === true &&
+	provider.checkout.readyState === READY_STATES[provider.providerId]
+
+const isShownOnOfficialOrigin = ({ checkout }: OperatorCheckoutSmokeProviderResult): boolean =>
+	checkout.officialOriginBound === true && checkout.visibleAfterShow === true
+
+const isBoundReadyCheckout = (provider: OperatorCheckoutSmokeProviderResult): boolean =>
+	provider.error === null && isFareBound(provider) && isShownOnOfficialOrigin(provider)
+
+const showedOnceAndClosed = ({ checkout }: OperatorCheckoutSmokeProviderResult): boolean =>
+	checkout.openedWebViews === 1 && checkout.shownWebViews === 1 &&
+	checkout.closedWebViews === 1 && checkout.activeAfterClose === 0
+
+const isValidFailure = (provider: OperatorCheckoutSmokeProviderResult): boolean =>
+	Boolean(provider.error) && !provider.checkout.fareBoundReady && provider.checkout.readyState === null
+
 const assertProviderResult = (provider: OperatorCheckoutSmokeProviderResult): void => {
-	if (!OPERATOR_CHECKOUT_SMOKE_PROVIDER_IDS.includes(provider.providerId) ||
-		!provider.providerName || !provider.corridor || !/^\d{4}-\d{2}-\d{2}$/.test(provider.isoDay) ||
-		!Number.isSafeInteger(provider.discoveredTrips) || provider.discoveredTrips < 1 ||
-		provider.selectedTrip.completePrice !== true || provider.selectedTrip.exactFareHandoff !== true ||
-		!/^\p{Lu}{3}$/u.test(provider.selectedTrip.priceCurrency) ||
-		!['ready', 'error'].includes(provider.checkout.result) ||
-		![provider.checkout.openedWebViews, provider.checkout.shownWebViews,
-			provider.checkout.closedWebViews, provider.checkout.activeAfterClose,
-			provider.checkout.networkRequests, provider.checkout.cartOrderPaymentRequests]
-			.every(value => Number.isSafeInteger(value) && value >= 0)) {
+	if (!isValidObservation(provider)) {
 		throw new Error('Invalid checkout provider observation')
 	}
 	if (provider.checkout.cartOrderPaymentRequests !== 0) {
 		throw new Error('Checkout smoke made a purchase-side request')
 	}
 	if (provider.checkout.result === 'ready') {
-		if (provider.error !== null || provider.checkout.oneUseHandoffConsumed !== true ||
-			provider.checkout.fareBoundReady !== true ||
-			provider.checkout.readyState !== READY_STATES[provider.providerId] ||
-			provider.checkout.officialOriginBound !== true || provider.checkout.visibleAfterShow !== true ||
-			provider.checkout.openedWebViews !== 1 || provider.checkout.shownWebViews !== 1 ||
-			provider.checkout.closedWebViews !== 1 || provider.checkout.activeAfterClose !== 0) {
+		if (!isBoundReadyCheckout(provider) || !showedOnceAndClosed(provider)) {
 			throw new Error('Ready checkout was not shown and closed exactly once')
 		}
 		return
 	}
-	if (!provider.error || provider.checkout.fareBoundReady || provider.checkout.readyState !== null) {
+	if (!isValidFailure(provider)) {
 		throw new Error('Invalid failed checkout observation')
 	}
 }
+
+/** The shared header of a finished (`completed: true`) or blocked (`false`) artifact. */
+const isSmokeArtifact = (root: Record<string, unknown>): boolean =>
+	root.schemaVersion === 1 && root.benchmark === 'operator-checkout-smoke' &&
+	typeof root.collectedAt === 'string' && validInstant(root.collectedAt)
+
+const hasArtifactHeader = (root: Record<string, unknown> | null, completed: boolean): root is Record<string, unknown> =>
+	root !== null && isSmokeArtifact(root) && root.completed === completed && Array.isArray(root.providers)
+
+const isReadOnly = (safety: OperatorCheckoutSmokeArtifact['safety'] | undefined): boolean =>
+	safety?.purchaseActions === 0 && safety.cartOrderPaymentRequests === 0 &&
+	safety.checkoutUrlsStored === 0 && safety.checkoutTokensStored === 0
+
+const hasUniqueIds = (items: ReadonlyArray<{ providerId: string }>): boolean =>
+	new Set(items.map(item => item.providerId)).size === items.length
+
+const includesProvider = (items: ReadonlyArray<{ providerId: string }>, providerId: string): boolean =>
+	items.some(item => item.providerId === providerId)
+
+const coversActiveProviders = (providers: readonly OperatorCheckoutSmokeProviderResult[]): boolean =>
+	providers.length === ACTIVE_OPERATOR_CHECKOUT_SMOKE_PROVIDER_IDS.length && hasUniqueIds(providers) &&
+	ACTIVE_OPERATOR_CHECKOUT_SMOKE_PROVIDER_IDS.every(id => includesProvider(providers, id))
 
 /** Reject incomplete, unsafe or secret-bearing checkout-smoke artifacts. */
 export function assertOperatorCheckoutSmokeArtifact (
 	value: unknown,
 ): asserts value is OperatorCheckoutSmokeArtifact {
-	const root = objectValue(value)
-	if (!root || root.schemaVersion !== 1 || root.benchmark !== 'operator-checkout-smoke' ||
-		typeof root.collectedAt !== 'string' || !validInstant(root.collectedAt) ||
-		root.completed !== true || !Array.isArray(root.providers)) {
+	if (!hasArtifactHeader(objectValue(value), true)) {
 		throw new Error('Invalid operator checkout smoke artifact')
 	}
 	const artifact = value as OperatorCheckoutSmokeArtifact
-	if (artifact.providers.length !== ACTIVE_OPERATOR_CHECKOUT_SMOKE_PROVIDER_IDS.length ||
-		new Set(artifact.providers.map(provider => provider.providerId)).size !== artifact.providers.length ||
-		ACTIVE_OPERATOR_CHECKOUT_SMOKE_PROVIDER_IDS.some(id =>
-			!artifact.providers.some(provider => provider.providerId === id))) {
+	if (!coversActiveProviders(artifact.providers)) {
 		throw new Error('Checkout artifact does not contain every active provider')
 	}
-	for (const provider of artifact.providers) assertProviderResult(provider)
-	if (artifact.safety?.purchaseActions !== 0 || artifact.safety.cartOrderPaymentRequests !== 0 ||
-		artifact.safety.checkoutUrlsStored !== 0 || artifact.safety.checkoutTokensStored !== 0) {
+	for (const provider of artifact.providers) {
+		assertProviderResult(provider)
+	}
+	if (!isReadOnly(artifact.safety)) {
 		throw new Error('Checkout artifact violates the read-only boundary')
 	}
 	const summary = summarizeOperatorCheckoutSmoke(artifact.providers)
 	if (JSON.stringify(summary) !== JSON.stringify(artifact.summary)) {
 		throw new Error('Checkout artifact summary does not match providers')
 	}
-	if (!cleanArtifactText(artifact)) throw new Error('Checkout artifact contains a URL or secret')
+	if (!cleanArtifactText(artifact)) {
+		throw new Error('Checkout artifact contains a URL or secret')
+	}
 }
+
+type Blocker = OperatorCheckoutSmokeBlockedArtifact['blockers'][number]
+
+const isValidBlocker = (blocker: Blocker, providers: readonly OperatorCheckoutSmokeProviderResult[]): boolean =>
+	OPERATOR_CHECKOUT_SMOKE_PROVIDER_IDS.includes(blocker.providerId) &&
+	blocker.stage === 'discovery-or-checkout' && Boolean(blocker.error.trim()) &&
+	!includesProvider(providers, blocker.providerId)
+
+/** Every active provider is either a ready observation or a blocker, and none is both. */
+const partitionsActiveProviders = ({ providers, blockers }: OperatorCheckoutSmokeBlockedArtifact): boolean => {
+	if (providers.length < 1 || blockers.length < 1) {
+		return false
+	}
+	if (!providers.every(provider => provider.checkout.result === 'ready')) {
+		return false
+	}
+	if (!hasUniqueIds(providers) || !hasUniqueIds(blockers)) {
+		return false
+	}
+	if (!blockers.every(blocker => isValidBlocker(blocker, providers))) {
+		return false
+	}
+	return providers.length + blockers.length === ACTIVE_OPERATOR_CHECKOUT_SMOKE_PROVIDER_IDS.length &&
+		ACTIVE_OPERATOR_CHECKOUT_SMOKE_PROVIDER_IDS.every(providerId =>
+			includesProvider(providers, providerId) || includesProvider(blockers, providerId))
+}
+
+const blockedSummaryMatches = ({ summary, providers, blockers }: OperatorCheckoutSmokeBlockedArtifact): boolean =>
+	summary.providers === ACTIVE_OPERATOR_CHECKOUT_SMOKE_PROVIDER_IDS.length &&
+	summary.ready === providers.length &&
+	summary.blocked === blockers.length
 
 /** Validate an honest partial run without weakening the active-provider 5/5 validator. */
 export function assertOperatorCheckoutSmokeBlockedArtifact (
 	value: unknown,
 ): asserts value is OperatorCheckoutSmokeBlockedArtifact {
 	const root = objectValue(value)
-	if (!root || root.schemaVersion !== 1 || root.benchmark !== 'operator-checkout-smoke' ||
-		typeof root.collectedAt !== 'string' || !validInstant(root.collectedAt) ||
-		root.completed !== false || !Array.isArray(root.providers) || !Array.isArray(root.blockers)) {
+	if (!hasArtifactHeader(root, false) || !Array.isArray(root.blockers)) {
 		throw new Error('Invalid blocked operator checkout smoke artifact')
 	}
 	const artifact = value as OperatorCheckoutSmokeBlockedArtifact
-	if (artifact.providers.length < 1 || artifact.blockers.length < 1 ||
-		artifact.providers.some(provider => provider.checkout.result !== 'ready') ||
-		new Set(artifact.providers.map(provider => provider.providerId)).size !== artifact.providers.length ||
-		new Set(artifact.blockers.map(blocker => blocker.providerId)).size !== artifact.blockers.length ||
-		artifact.blockers.some(blocker =>
-			!OPERATOR_CHECKOUT_SMOKE_PROVIDER_IDS.includes(blocker.providerId) ||
-			blocker.stage !== 'discovery-or-checkout' || !blocker.error.trim() ||
-			artifact.providers.some(provider => provider.providerId === blocker.providerId)) ||
-		artifact.providers.length + artifact.blockers.length !==
-			ACTIVE_OPERATOR_CHECKOUT_SMOKE_PROVIDER_IDS.length ||
-		ACTIVE_OPERATOR_CHECKOUT_SMOKE_PROVIDER_IDS.some(providerId =>
-			!artifact.providers.some(provider => provider.providerId === providerId) &&
-			!artifact.blockers.some(blocker => blocker.providerId === providerId))) {
+	if (!partitionsActiveProviders(artifact)) {
 		throw new Error('Blocked checkout artifact does not partition every active provider')
 	}
-	for (const provider of artifact.providers) assertProviderResult(provider)
-	if (artifact.safety?.purchaseActions !== 0 || artifact.safety.cartOrderPaymentRequests !== 0 ||
-		artifact.safety.checkoutUrlsStored !== 0 || artifact.safety.checkoutTokensStored !== 0) {
+	for (const provider of artifact.providers) {
+		assertProviderResult(provider)
+	}
+	if (!isReadOnly(artifact.safety)) {
 		throw new Error('Blocked checkout artifact violates the read-only boundary')
 	}
-	if (artifact.summary.providers !== ACTIVE_OPERATOR_CHECKOUT_SMOKE_PROVIDER_IDS.length ||
-		artifact.summary.ready !== artifact.providers.length ||
-		artifact.summary.blocked !== artifact.blockers.length) {
+	if (!blockedSummaryMatches(artifact)) {
 		throw new Error('Blocked checkout artifact summary does not match observations')
 	}
 	if (!cleanArtifactText(artifact)) {

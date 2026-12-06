@@ -3,30 +3,29 @@ import { render, screen } from '@testing-library/react'
 import { FareGrid } from '../../src/components/FareGrid.js'
 import type { OperatorTrip } from '../../src/lib/operators.js'
 import type { CalendarCell } from '../../src/lib/types.js'
+import { makeCalendarCell } from '../support/factories.js'
 
-const cell = (over: Partial<CalendarCell> = {}): CalendarCell => ({
+// The grid derives the weekday from isoDay; 2026-08-10 is a Monday.
+const cell = (over: Partial<CalendarCell> = {}): CalendarCell => makeCalendarCell({
 	isoDay: '2026-08-10',
-	weekday: 1,
 	past: false,
 	pending: false,
 	resolved: true,
 	price: 79.99,
 	durationMs: 5 * 3600_000,
 	changes: 0,
-	intervals: null,
 	isCheapest: false,
 	partial: false,
 	occupancy: null,
 	disruption: null,
 	fromCache: false,
 	...over,
-} as CalendarCell)
+})
 
 /** A full week, so the grid's seven-column layout is satisfied. */
 const week = (over: Array<Partial<CalendarCell>>): CalendarCell[] =>
 	Array.from({ length: 7 }, (_, i) => cell({
 		isoDay: `2026-08-${String(10 + i).padStart(2, '0')}`,
-		weekday: i + 1,
 		...(over[i] ?? {}),
 	}))
 

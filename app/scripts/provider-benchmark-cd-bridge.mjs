@@ -12,45 +12,62 @@ const REQUEST_ID = /^[a-f0-9]{32}$/
 const MAX_COMMAND_BYTES = 512 * 1024
 const MAX_SCRIPT_BYTES = 256 * 1024
 const MAX_MESSAGE_BYTES = 64 * 1024
-const FORBIDDEN_PATH = /\/(?:eshop\/kosik|kosik|adds?|cart|basket|checkout|orders?|payments?|pay|purchases?|holds?)(?:\/|$)/i
+// `/eshop/kosik` is covered by the `kosik` segment.
+const FORBIDDEN_PATH = /\/(?:kosik|adds?|cart|basket|checkout|orders?|payments?|pay|purchases?|holds?)(?:\/|$)/i
 const preload = fileURLToPath(new URL('./provider-benchmark-cd-preload.cjs', import.meta.url))
 const trace = process.argv.includes('--trace')
 
 const active = new Map()
 const send = value => process.stdout.write(`${JSON.stringify(value)}\n`)
 
-const exactCdPage = rawUrl => {
-	let url
+const JOURNEY_PREFIXES = [
+	`${CD_BASE_PATH}spojeni-tam/`,
+	`${CD_BASE_PATH}volba-ceny/`,
+	`${CD_BASE_PATH}cesta/`,
+]
+const ALLOWED_METHODS = new Set(['GET', 'HEAD', 'POST'])
+
+const parseUrl = rawUrl => {
 	try {
-		url = new URL(rawUrl)
+		return new URL(rawUrl)
 	} catch {
+		return null
+	}
+}
+
+const hasCredentials = url => Boolean(url.username || url.password)
+
+/** HTTPS on the exact CD origin, without credentials or a custom port. */
+const plainCdUrl = url =>
+	url.protocol === 'https:' && url.origin === CD_ORIGIN && !hasCredentials(url) && !url.port
+
+const guidAfter = (pathname, prefix) => pathname.startsWith(prefix) && GUID.test(pathname.slice(prefix.length))
+
+const exactCdPage = rawUrl => {
+	const url = parseUrl(rawUrl)
+	if (!url || !plainCdUrl(url) || url.search || url.hash) {
 		return false
 	}
-	if (url.protocol !== 'https:' || url.origin !== CD_ORIGIN || url.username || url.password ||
-		url.port || url.search || url.hash || FORBIDDEN_PATH.test(url.pathname)) return false
-	if (url.pathname === CD_BASE_PATH) return true
-	if (url.pathname.startsWith(CD_BASE_PATH) && GUID.test(url.pathname.slice(CD_BASE_PATH.length))) return true
-	for (const prefix of [
-		`${CD_BASE_PATH}spojeni-tam/`,
-		`${CD_BASE_PATH}volba-ceny/`,
-		`${CD_BASE_PATH}cesta/`,
-	]) {
-		if (url.pathname.startsWith(prefix) && GUID.test(url.pathname.slice(prefix.length))) return true
+	if (FORBIDDEN_PATH.test(url.pathname)) {
+		return false
 	}
-	return false
+	if (url.pathname === CD_BASE_PATH || guidAfter(url.pathname, CD_BASE_PATH)) {
+		return true
+	}
+	return JOURNEY_PREFIXES.some(prefix => guidAfter(url.pathname, prefix))
 }
 
 const allowedRequest = details => {
-	let url
-	try {
-		url = new URL(details.url)
-	} catch {
+	const url = parseUrl(details.url)
+	if (!url || !plainCdUrl(url) || FORBIDDEN_PATH.test(url.pathname)) {
 		return false
 	}
-	if (url.protocol !== 'https:' || url.origin !== CD_ORIGIN || url.username || url.password ||
-		url.port || FORBIDDEN_PATH.test(url.pathname)) return false
-	if (!['GET', 'HEAD', 'POST'].includes(details.method)) return false
-	if (details.resourceType === 'mainFrame') return exactCdPage(details.url)
+	if (!ALLOWED_METHODS.has(details.method)) {
+		return false
+	}
+	if (details.resourceType === 'mainFrame') {
+		return exactCdPage(details.url)
+	}
 	return true
 }
 
@@ -64,10 +81,14 @@ const clearSession = async browserSession => {
 }
 
 const release = async entry => {
-	if (entry.releasePromise) return entry.releasePromise
+	if (entry.releasePromise) {
+		return entry.releasePromise
+	}
 	entry.releasePromise = (async () => {
 		active.delete(entry.id)
-		if (!entry.window.isDestroyed()) entry.window.destroy()
+		if (!entry.window.isDestroyed()) {
+			entry.window.destroy()
+		}
 		await clearSession(entry.browserSession)
 	})()
 	return entry.releasePromise
@@ -76,8 +97,10 @@ const release = async entry => {
 const emitEvent = (eventName, event) => send({ kind: 'event', eventName, event })
 
 const pageDiagnostic = async entry => {
-	if (entry.window.isDestroyed()) return { error: 'window-closed' }
-	return entry.window.webContents.executeJavaScript(`(async () => {
+	if (entry.window.isDestroyed()) {
+		return { error: 'window-closed' }
+	}
+	return entry.window.webContents.executeJavaScript(String.raw`(async () => {
 		const result={};
 		try {
 			const journey=location.pathname.includes('/cesta/');
@@ -88,9 +111,9 @@ const pageDiagnostic = async entry => {
 			if(sources.length!==1)return result;
 			const source=sources[0];const end=source.indexOf(marker);
 			const start=source.lastIndexOf('var model = ',end);const tail=source.slice(start+12,end);
-			const jsonStart=tail.search(/[\\[{]/);let depth=0;let inString=false;let escaped=false;let jsonEnd=-1;
+			const jsonStart=tail.search(/[\[{]/);let depth=0;let inString=false;let escaped=false;let jsonEnd=-1;
 			for(let index=jsonStart;index<tail.length;index+=1){const char=tail[index];
-				if(inString){if(escaped)escaped=false;else if(char==='\\\\')escaped=true;else if(char==='"')inString=false;continue;}
+				if(inString){if(escaped)escaped=false;else if(char==='\\')escaped=true;else if(char==='"')inString=false;continue;}
 				if(char==='"'){inString=true;continue;}if(char==='{'||char==='[')depth+=1;
 				else if(char==='}'||char===']'){depth-=1;if(depth===0){jsonEnd=index;break;}}
 			}
@@ -153,10 +176,20 @@ const pageDiagnostic = async entry => {
 	})()`, true)
 }
 
+const validOpenOptions = options =>
+	options?.url === CD_ENTRY_URL &&
+	options.hidden === true &&
+	options.persistWebViewData === true &&
+	options.openBlankTargetInWebView === true
+
+const validBenchmarkScript = code =>
+	typeof code === 'string' &&
+	Buffer.byteLength(code, 'utf8') <= MAX_SCRIPT_BYTES &&
+	code.startsWith('void (async () => {') &&
+	code.includes("providerId:'cd'")
+
 const open = command => {
-	const options = command.options
-	if (!options || options.url !== CD_ENTRY_URL || options.hidden !== true ||
-		options.persistWebViewData !== true || options.openBlankTargetInWebView !== true) {
+	if (!validOpenOptions(command.options)) {
 		throw new Error('invalid CD benchmark browser options')
 	}
 	const id = randomBytes(16).toString('hex')
@@ -169,7 +202,7 @@ const open = command => {
 	})
 	const window = new BrowserWindow({
 		show: false,
-		width: 1_440,
+		width: 1440,
 		height: 900,
 		webPreferences: {
 			partition,
@@ -186,16 +219,15 @@ const open = command => {
 	const entry = { id, window, browserSession, releasePromise: null }
 	active.set(id, entry)
 	window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-	window.webContents.on('will-navigate', (event, url) => {
-		if (exactCdPage(url)) return
+	const blockForeignNavigation = (event, url) => {
+		if (exactCdPage(url)) {
+			return
+		}
 		event.preventDefault()
 		emitEvent('urlChangeEvent', { id, url })
-	})
-	window.webContents.on('will-redirect', (event, url) => {
-		if (exactCdPage(url)) return
-		event.preventDefault()
-		emitEvent('urlChangeEvent', { id, url })
-	})
+	}
+	window.webContents.on('will-navigate', blockForeignNavigation)
+	window.webContents.on('will-redirect', blockForeignNavigation)
 	for (const eventName of ['did-navigate', 'did-navigate-in-page']) {
 		window.webContents.on(eventName, (_event, url) => {
 			emitEvent('urlChangeEvent', { id, url })
@@ -205,7 +237,9 @@ const open = command => {
 		emitEvent('browserPageLoaded', { id, url: window.webContents.getURL() })
 	})
 	window.webContents.on('did-fail-load', (_event, _code, _description, url, isMainFrame) => {
-		if (isMainFrame) emitEvent('closeEvent', { id, url })
+		if (isMainFrame) {
+			emitEvent('closeEvent', { id, url })
+		}
 	})
 	window.webContents.on('render-process-gone', () => {
 		emitEvent('closeEvent', { id, url: window.webContents.getURL() })
@@ -224,39 +258,127 @@ const open = command => {
 
 const executeScript = async command => {
 	const entry = active.get(command.browserId)
-	if (!entry || entry.window.isDestroyed()) throw new Error('CD benchmark browser is closed')
-	if (typeof command.code !== 'string' || Buffer.byteLength(command.code, 'utf8') > MAX_SCRIPT_BYTES ||
-		!command.code.startsWith('void (async () => {') ||
-		!command.code.includes("providerId:'cd'")) throw new Error('invalid CD benchmark script')
+	if (!entry || entry.window.isDestroyed()) {
+		throw new Error('CD benchmark browser is closed')
+	}
+	if (!validBenchmarkScript(command.code)) {
+		throw new Error('invalid CD benchmark script')
+	}
 	const currentUrl = entry.window.webContents.getURL()
-	if (!exactCdPage(currentUrl)) throw new Error('CD benchmark page is not allowed')
+	if (!exactCdPage(currentUrl)) {
+		throw new Error('CD benchmark page is not allowed')
+	}
 	await entry.window.webContents.executeJavaScript(command.code, true)
 }
 
 const close = async command => {
 	const entry = active.get(command.browserId)
-	if (entry) await release(entry)
+	if (entry) {
+		await release(entry)
+	}
 }
 
-const handle = async command => {
-	if (!command || typeof command !== 'object' || Array.isArray(command) ||
-		typeof command.id !== 'string' || !REQUEST_ID.test(command.id)) {
-		throw new Error('invalid benchmark command')
-	}
-	if (command.kind === 'open') return open(command)
-	if (command.kind === 'executeScript') {
+const plainObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+
+const validCommand = command =>
+	plainObject(command) && typeof command.id === 'string' && REQUEST_ID.test(command.id)
+
+const shutdown = async () => {
+	await Promise.all([...active.values()].map(release))
+	return { shutdown: true }
+}
+
+// A Map, not an object: `get` matches the exact kind string only, so neither an
+// inherited property name nor a value that converts to a key can dispatch.
+const COMMAND_HANDLERS = new Map([
+	['open', async command => open(command)],
+	['executeScript', async command => {
 		await executeScript(command)
 		return null
-	}
-	if (command.kind === 'close') {
+	}],
+	['close', async command => {
 		await close(command)
 		return null
+	}],
+	['shutdown', shutdown],
+])
+
+const handle = async command => {
+	if (!validCommand(command)) {
+		throw new Error('invalid benchmark command')
 	}
-	if (command.kind === 'shutdown') {
-		await Promise.all([...active.values()].map(release))
-		return { shutdown: true }
+	const handler = COMMAND_HANDLERS.get(command.kind)
+	if (!handler) {
+		throw new Error('unsupported benchmark command')
 	}
-	throw new Error('unsupported benchmark command')
+	return handler(command)
+}
+
+const errorText = (error, fallback, maxLength) =>
+	error instanceof Error ? error.message.slice(0, maxLength) : fallback
+
+/** Copy a bounded, JSON-serializable page message; anything else is dropped. */
+const boundedMessage = value => {
+	let encoded
+	try {
+		encoded = JSON.stringify(value)
+	} catch {
+		return undefined
+	}
+	if (Buffer.byteLength(encoded, 'utf8') > MAX_MESSAGE_BYTES) {
+		return undefined
+	}
+	return JSON.parse(encoded)
+}
+
+const sendDiagnostic = async entry => {
+	let diagnostic
+	try {
+		diagnostic = await pageDiagnostic(entry)
+	} catch (error) {
+		diagnostic = { error: errorText(error, 'diagnostic failed', 160) }
+	}
+	send({ kind: 'diagnostic', diagnostic })
+}
+
+const forwardPageMessage = async (entry, message) => {
+	if (trace && message?.detail?.kind === 'bahnsparer-cd-quote-error') {
+		await sendDiagnostic(entry)
+	}
+	emitEvent('messageFromWebview', { id: entry.id, ...message })
+}
+
+const onPageMessage = (event, value) => {
+	const entry = [...active.values()].find(candidate => candidate.window.webContents === event.sender)
+	if (!entry) {
+		return
+	}
+	const message = boundedMessage(value)
+	if (message === undefined) {
+		return
+	}
+	void forwardPageMessage(entry, message)
+}
+
+/** Answer one command line; resolves true once the bridge should stop reading. */
+const respondToLine = async line => {
+	let id = ''
+	try {
+		if (Buffer.byteLength(line, 'utf8') > MAX_COMMAND_BYTES) {
+			throw new Error('benchmark command is too large')
+		}
+		const command = JSON.parse(line)
+		id = typeof command?.id === 'string' ? command.id : ''
+		const result = await handle(command)
+		send({ kind: 'response', id, result })
+		return result?.shutdown === true
+	} catch (error) {
+		send({
+			kind: 'response', id,
+			error: errorText(error, 'benchmark command failed', 240),
+		})
+		return false
+	}
 }
 
 const main = async () => {
@@ -268,45 +390,12 @@ const main = async () => {
 		event.preventDefault()
 		callback(false)
 	})
-	ipcMain.on(MESSAGE_CHANNEL, (event, value) => {
-		const entry = [...active.values()].find(candidate => candidate.window.webContents === event.sender)
-		if (!entry) return
-		let encoded
-		try {
-			encoded = JSON.stringify(value)
-		} catch {
-			return
-		}
-		if (Buffer.byteLength(encoded, 'utf8') > MAX_MESSAGE_BYTES) return
-		const message = JSON.parse(encoded)
-		void (async () => {
-			if (trace && message?.detail?.kind === 'bahnsparer-cd-quote-error') {
-				let diagnostic
-				try { diagnostic = await pageDiagnostic(entry) } catch (error) {
-					diagnostic = { error: error instanceof Error ? error.message.slice(0, 160) : 'diagnostic failed' }
-				}
-				send({ kind: 'diagnostic', diagnostic })
-			}
-			emitEvent('messageFromWebview', { id: entry.id, ...message })
-		})()
-	})
+	ipcMain.on(MESSAGE_CHANNEL, onPageMessage)
 	send({ kind: 'ready' })
 	const input = createInterface({ input: process.stdin, crlfDelay: Infinity })
 	for await (const line of input) {
-		let command
-		let id = ''
-		try {
-			if (Buffer.byteLength(line, 'utf8') > MAX_COMMAND_BYTES) throw new Error('benchmark command is too large')
-			command = JSON.parse(line)
-			id = typeof command?.id === 'string' ? command.id : ''
-			const result = await handle(command)
-			send({ kind: 'response', id, result })
-			if (result?.shutdown === true) break
-		} catch (error) {
-			send({
-				kind: 'response', id,
-				error: error instanceof Error ? error.message.slice(0, 240) : 'benchmark command failed',
-			})
+		if (await respondToLine(line)) {
+			break
 		}
 	}
 	await Promise.all([...active.values()].map(release))

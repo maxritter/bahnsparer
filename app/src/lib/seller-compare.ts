@@ -80,34 +80,34 @@ const actionable = (request: SellerQuoteRequest, quote: SellerFareQuote): boolea
 
 const positive = (value: number): boolean => Number.isFinite(value) && value > 0.005
 
-/** Compare one alternative with an exact EUR reference and retain every known fare trade-off. */
-export const sellerSavingEvidence = (
-	request: SellerQuoteRequest,
+const exactEurSaving = (
 	reference: SellerFareQuote,
 	candidate: SellerFareQuote,
+	tradeoffs: SellerFareTradeoff[],
+): SellerSavingEvidence | null => {
+	const savingEur = reference.total.amount - candidate.total.amount
+	if (!positive(savingEur) || reference.total.amount <= 0) {
+		return null
+	}
+	return {
+		quote: candidate,
+		reference,
+		savingEur,
+		percent: (savingEur / reference.total.amount) * 100,
+		approximate: false,
+		rate: null,
+		cardOrIssuerFxFeesExcluded: false,
+		tradeoffs,
+	}
+}
+
+const convertedSaving = (
+	reference: SellerFareQuote,
+	candidate: SellerFareQuote,
+	tradeoffs: SellerFareTradeoff[],
 	rates: EcbRateTable | null,
 	nowMs: number,
 ): SellerSavingEvidence | null => {
-	if (!usable(request, reference) || !actionable(request, candidate)) return null
-	if (reference.total.currency !== 'EUR') return null
-	const tradeoffs = sellerFareTermTradeoffs(reference.terms, candidate.terms)
-	if (tradeoffs === null) return null
-
-	if (candidate.total.currency === 'EUR') {
-		const savingEur = reference.total.amount - candidate.total.amount
-		if (!positive(savingEur) || reference.total.amount <= 0) return null
-		return {
-			quote: candidate,
-			reference,
-			savingEur,
-			percent: (savingEur / reference.total.amount) * 100,
-			approximate: false,
-			rate: null,
-			cardOrIssuerFxFeesExcluded: false,
-			tradeoffs,
-		}
-	}
-
 	const comparison = compareEurReferenceToSeller(
 		reference.total.amount, candidate.total, rates, nowMs,
 	)
@@ -121,6 +121,34 @@ export const sellerSavingEvidence = (
 		cardOrIssuerFxFeesExcluded: true,
 		tradeoffs,
 	} : null
+}
+
+const comparable = (
+	request: SellerQuoteRequest,
+	reference: SellerFareQuote,
+	candidate: SellerFareQuote,
+): boolean =>
+	usable(request, reference) && actionable(request, candidate) && reference.total.currency === 'EUR'
+
+/** Compare one alternative with an exact EUR reference and retain every known fare trade-off. */
+export const sellerSavingEvidence = (
+	request: SellerQuoteRequest,
+	reference: SellerFareQuote,
+	candidate: SellerFareQuote,
+	rates: EcbRateTable | null,
+	nowMs: number,
+): SellerSavingEvidence | null => {
+	if (!comparable(request, reference, candidate)) {
+		return null
+	}
+	const tradeoffs = sellerFareTermTradeoffs(reference.terms, candidate.terms)
+	if (tradeoffs === null) {
+		return null
+	}
+	if (candidate.total.currency === 'EUR') {
+		return exactEurSaving(reference, candidate, tradeoffs)
+	}
+	return convertedSaving(reference, candidate, tradeoffs, rates, nowMs)
 }
 
 /** Rank only proven positive alternatives; the largest euro saving comes first. */

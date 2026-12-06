@@ -33,6 +33,37 @@ interface RawInterval {
 	verbindungen?: { verbindung?: RawJourney }[]
 }
 
+const isNumber = (n: unknown): n is number => typeof n === 'number'
+
+const minOrNull = (values: unknown[]): number | null => {
+	const numbers = values.filter(isNumber)
+	return numbers.length ? Math.min(...numbers) : null
+}
+
+const intervalJourneys = (i: RawInterval | undefined): RawJourney[] =>
+	(Array.isArray(i?.verbindungen) ? i.verbindungen : [])
+		.map(v => v?.verbindung).filter((j): j is RawJourney => Boolean(j))
+
+const decodeBucket = (i: RawInterval | undefined): Bucket => {
+	const journeys = intervalJourneys(i)
+	const betrag = i?.preis?.betrag
+	return {
+		ab: typeof i?.ab === 'string' ? i.ab : null,
+		p: isNumber(betrag) ? betrag : null,
+		teil: i?.teilpreis === true,
+		dur: minOrNull(journeys.map(j => j.verbindungsDauerInSeconds)),
+		ch: minOrNull(journeys.map(j => j.umstiegsAnzahl)),
+	}
+}
+
+const parseJson = (bodyText: string): { ok: true; data: unknown } | { ok: false } => {
+	try {
+		return { ok: true, data: JSON.parse(bodyText) }
+	} catch {
+		return { ok: false }
+	}
+}
+
 /**
  * Decode a response body.
  *
@@ -49,29 +80,21 @@ interface RawInterval {
  * Never throws.
  */
 export const decode = (bodyText: string): Decoded => {
-	let data: unknown
-	try { data = JSON.parse(bodyText) } catch { return { min: null, buckets: null } }
-	const raw = (data as { intervalle?: unknown })?.intervalle
+	const parsed = parseJson(bodyText)
+	if (!parsed.ok) {
+		return { min: null, buckets: null }
+	}
+	const raw = (parsed.data as { intervalle?: unknown })?.intervalle
 	const list: RawInterval[] = Array.isArray(raw) ? raw as RawInterval[] : []
-	const buckets: Bucket[] = list.map(i => {
-		const journeys = (Array.isArray(i?.verbindungen) ? i.verbindungen : [])
-			.map(v => v?.verbindung).filter((j): j is RawJourney => Boolean(j))
-		const durations = journeys.map(j => j.verbindungsDauerInSeconds).filter((n): n is number => typeof n === 'number')
-		const changes = journeys.map(j => j.umstiegsAnzahl).filter((n): n is number => typeof n === 'number')
-		return {
-			ab: typeof i?.ab === 'string' ? i.ab : null,
-			p: typeof i?.preis?.betrag === 'number' ? i.preis.betrag : null,
-			teil: i?.teilpreis === true,
-			dur: durations.length ? Math.min(...durations) : null,
-			ch: changes.length ? Math.min(...changes) : null,
-		}
-	})
+	const buckets: Bucket[] = list.map(decodeBucket)
 	return { min: cheapest(buckets), buckets }
 }
 
 /** Buckets that are sellable for the whole route and inside the window. */
 const eligible = (buckets: Bucket[] | null, hours: string[] | null): Bucket[] => {
-	if (!Array.isArray(buckets)) return []
+	if (!Array.isArray(buckets)) {
+		return []
+	}
 	return buckets.filter(b =>
 		!b.teil && typeof b.p === 'number' &&
 		(hours === null || hours.includes(bucketHour(b.ab) ?? '')))
@@ -93,6 +116,8 @@ export const cheapest = (buckets: Bucket[] | null, hours: string[] | null = null
  */
 export const cheapestBucket = (buckets: Bucket[] | null, hours: string[] | null = null): Bucket | null => {
 	const pool = eligible(buckets, hours)
-	if (!pool.length) return null
+	if (!pool.length) {
+		return null
+	}
 	return pool.reduce((best, b) => ((b.p as number) < (best.p as number) ? b : best), pool[0])
 }
