@@ -2,23 +2,18 @@
 // durations, occupancy labels and euro amounts. Split from filters.ts, which
 // re-exports every name here, so the filters read apart from the formatting.
 
-import { berlinOffsetMs } from './calendar.js'
+import { hhmm, wallClock } from './journey-plan-change.js'
 import type { Connection, Occupancy } from './types.js'
 
 export const MINUTE_MS = 60_000
 
 /** Minutes after local Berlin midnight for an ISO timestamp. */
 export const minutesIntoDay = (iso: string): number => {
-	const instant = new Date(iso)
-	const local = new Date(instant.getTime() + berlinOffsetMs(instant))
-	return local.getUTCHours() * 60 + local.getUTCMinutes()
+	return parseTimeOfDay(hhmm(iso)) ?? Number.NaN
 }
 
 /** Local Berlin calendar day for an ISO timestamp, as "YYYY-MM-DD". */
-const berlinDay = (iso: string): string => {
-	const instant = new Date(iso)
-	return new Date(instant.getTime() + berlinOffsetMs(instant)).toISOString().slice(0, 10)
-}
+const berlinDay = (iso: string): string => wallClock(iso).slice(0, 10)
 
 /**
  * Whether the journey is still running at midnight.
@@ -182,11 +177,7 @@ export const formatDurationCell = (ms: number | null | undefined): string => {
 	return totalMinutes >= 600 ? `${Math.round(totalMinutes / 60)} h` : formatDurationShort(ms)
 }
 
-export const formatClock = (iso: string): string => {
-	const instant = new Date(iso)
-	const local = new Date(instant.getTime() + berlinOffsetMs(instant))
-	return `${String(local.getUTCHours()).padStart(2, '0')}:${String(local.getUTCMinutes()).padStart(2, '0')}`
-}
+export const formatClock = hhmm
 
 /**
  * Waiting time between two consecutive legs, in minutes. Returns null when

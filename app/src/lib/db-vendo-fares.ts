@@ -66,7 +66,7 @@ const withPagingContext = (body: string, later: string): string => {
 const fareLadderOf = (data: unknown, options: FareOptions): FareOffer[] => {
 	const root = objectOf(data)
 	const connection = connectionOf(root, options.firstClass)
-	if (connection && hasFlixLeg(connection)) {
+	if (connection && (connection.cancelled || hasFlixLeg(connection))) {
 		return []
 	}
 	const itinerary = fareQuoteItinerary(connection)

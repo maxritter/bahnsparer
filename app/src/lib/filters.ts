@@ -308,10 +308,10 @@ export const cheapestUnderFilters = (
 ): DayBest | null => {
 	const eligible = withoutUnconfirmedFlixHeadlines(intervals)
 	const priced = filterConnections(eligible, filters, firstClass)
-		.filter((connection): connection is PricedConnection => typeof connection.price === 'number')
+		.filter((connection): connection is PricedConnection => !connection.cancelled && typeof connection.price === 'number')
 	const best = cheapestOf(priced.filter(connection => !connection.hasPartialPrice)) ?? cheapestOf(priced)
 	if (best) {
 		return toBest(best, firstClass)
 	}
-	return hasActiveFilters(filters) ? null : headlineDay(eligible)
+	return hasActiveFilters(filters) ? null : headlineDay(eligible.filter(interval => !interval.connections.length))
 }

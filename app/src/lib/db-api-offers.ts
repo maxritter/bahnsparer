@@ -213,6 +213,9 @@ const ladderOfferOf = (
 
 /** Every fare one recon journey offers; a BahnCard product follows the fare it discounts. */
 const journeyLadder = (journey: RawJourney, options: FareOptions): FareOffer[] => {
+	if (journey.verbindungsAbschnitte?.some(section => section.originCancelled || section.destinationCancelled)) {
+		return []
+	}
 	const hasFlix = flixJourney(journey)
 	return (journey.reiseAngebote ?? [])
 		.map((raw, index, all) => ladderOfferOf(journey, raw, all[index + 1], options, hasFlix))

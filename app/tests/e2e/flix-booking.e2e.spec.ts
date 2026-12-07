@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import fares from '../fixtures/flix-db-launch.json' with { type: 'json' }
 
 const day = '2026-12-14'
+test.use({ timezoneId: 'America/New_York' })
 const stations = [
 	{ name: 'Berlin Hbf', extId: '8098160', lat: 52.525, lon: 13.3695 },
 	{ name: 'Heidelberg Hbf', extId: '8000156', lat: 49.4038, lon: 8.6767 },
@@ -9,7 +10,7 @@ const stations = [
 ]
 const localOrigin = `http://127.0.0.1:${process.env.BAHNSPARER_E2E_PORT ?? 49174}`
 type Scenario = 'direct' | 'mixed'
-const selectJourney = async (page: Page, scenario: Scenario, availability = { flix: true, ice: true }) => {
+const selectJourney = async (page: Page, scenario: Scenario, availability = { flix: true, ice: true, cancelled: false }) => {
 	const destination = scenario === 'direct' ? stations[1] : stations[2]
 	await page.clock.install({ time: new Date('2026-12-07T08:00:00Z') })
 	await page.addInitScript(() => localStorage.setItem('bahnsparer.state', JSON.stringify({ onboardedAt: Date.now() })))
@@ -35,8 +36,11 @@ const selectJourney = async (page: Page, scenario: Scenario, availability = { fl
 			body = { verbindungen: [String(request.abfahrtsHalt).includes('8000156') ? fares.db.ice : fares.db[scenario]] }
 		} else if (target.pathname.endsWith('/recon')) {
 			const key = route.request().postDataJSON().ctxRecon
+			const fresh = key === 'ice' && availability.cancelled
+				? { ...fares.db.ice, verbindungsAbschnitte: fares.db.ice.verbindungsAbschnitte.map(s => ({ ...s, originCancelled: true })) }
+				: fares.db[key as keyof typeof fares.db]
 			body = { verbindungen: key === 'ordinary' || (key === 'ice' && !availability.ice)
-				? [] : [fares.db[key as keyof typeof fares.db]].filter(Boolean) }
+				? [] : [fresh].filter(Boolean) }
 		}
 		return route.fulfill({ json:body, headers: { 'access-control-allow-origin':'*', 'x-upstream-status':'200' } })
 	})
@@ -51,19 +55,23 @@ const selectJourney = async (page: Page, scenario: Scenario, availability = { fl
 	await page.getByRole('button',{name:'Verbindungen am Reisetag zeigen'}).click()
 	const selected = page.locator('li.connection').filter({ hasText: 'FLX 1237' })
 	await expect(selected).toHaveCount(1)
-	if (scenario === 'direct') await expect(selected).toContainText('43,38')
+	if (scenario === 'direct') {
+		await expect(selected).toContainText('43,38')
+		await expect(selected.locator('.connection-clock')).toHaveText(/13:52.*18:57/)
+	}
 	await selected.getByRole('button', { name: /^(W\u00e4hlen|Gew\u00e4hlt)$/ }).click()
 	await page.getByRole('button', { name: /Weiter zur/ }).click()
 	return page.getByRole('region', {name:'Preise und Buchung',exact:true})
 }
 
-for (const missing of ['flix', 'ice'] as const) {
+for (const missing of ['flix', 'ice', 'cancelled'] as const) {
 	test(`withhold both separate actions when the ${missing} ticket disappears`, async ({ page }) => {
-		const availability = { flix: true, ice: true }
+		const availability = { flix: true, ice: true, cancelled: false }
 		const panel = await selectJourney(page, 'mixed', availability)
 		const action = panel.getByRole('link', { name: 'Bei Flix zur Auswahl' })
 		await expect(action).toBeVisible()
-		availability[missing] = false
+		if (missing === 'cancelled') availability.cancelled = true
+		else availability[missing] = false
 		await panel.getByRole('button', { name: 'Preise aktualisieren' }).click()
 		await expect(panel).toContainText('Kein best\u00e4tigter Preis')
 		await expect(action).toHaveCount(0)
