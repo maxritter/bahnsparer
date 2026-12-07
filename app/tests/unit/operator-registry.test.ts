@@ -571,6 +571,33 @@ describe('cacheDays', () => {
 		expect(inner.day).toHaveBeenCalledTimes(4)
 	})
 
+	it('refreshes a settled fare and keeps the new empty day', async () => {
+		const day = vi.fn<OperatorProvider['day']>()
+			.mockResolvedValueOnce([trip({ price: 12 })]).mockResolvedValueOnce([])
+		const cached = cacheDays(provider('a', { day }))
+		await expect(cached.day(route, '2026-08-20', options)).resolves.toHaveLength(1)
+		await expect(cached.refreshDay!(route, '2026-08-20', options)).resolves.toEqual([])
+		await expect(cached.day(route, '2026-08-20', options)).resolves.toEqual([])
+		expect(day).toHaveBeenCalledTimes(2)
+	})
+
+	it('does not let the stale in-flight result overwrite a fresh day', async () => {
+		let releaseStale: (trips: OperatorTrip[]) => void = () => {}
+		const day = vi.fn<OperatorProvider['day']>()
+			.mockImplementationOnce(() => new Promise(resolve => { releaseStale = resolve }))
+			.mockResolvedValueOnce([trip({ price: 33 })])
+		const cached = cacheDays(provider('a', { day }))
+		const stale = cached.day(route, '2026-08-20', options)
+		const fresh = cached.refreshDay!(route, '2026-08-20', options)
+		const follower = cached.day(route, '2026-08-20', options)
+		await expect(fresh).resolves.toEqual([trip({ price: 33 })])
+		await expect(follower).resolves.toEqual([trip({ price: 33 })])
+		releaseStale([trip({ price: 12 })])
+		await stale
+		await expect(cached.day(route, '2026-08-20', options)).resolves.toEqual([trip({ price: 33 })])
+		expect(day).toHaveBeenCalledTimes(2)
+	})
+
 	it('asks again once the entry has expired', async () => {
 		const inner = provider('a')
 		const cached = cacheDays(inner, 0)

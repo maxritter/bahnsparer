@@ -3,6 +3,8 @@
 
 import { lastOf, legOf, locationOf, noticesOf, occupancyOf, realtimeOf } from './db-vendo-fares-leg.js'
 import { numberOf, objectOf, objectsOf, textOf } from './db-vendo-fares-json.js'
+import { bookingFirstClass } from './db-api-raw.js'
+import { withoutUnconfirmedFlixPrice } from './flix-db-fares.js'
 import type { Connection, Stopover } from './types.js'
 
 export { lastOf, locationOf } from './db-vendo-fares-leg.js'
@@ -54,7 +56,7 @@ export const connectionOf = (
 	)
 	const serviceDay = objectsOf(journey.serviceDays)[0]
 	const duration = numberOf(journey.reiseDauer)
-	return {
+	return withoutUnconfirmedFlixPrice({
 		departure,
 		arrival,
 		durationMs: duration === null
@@ -62,7 +64,7 @@ export const connectionOf = (
 			: duration * 1000,
 		changes: numberOf(journey.umstiegeAnzahl) ?? Math.max(0, legs.filter(leg => leg.product !== 'WALK').length - 1),
 		price,
-		firstClass: textOf(total?.klasse) ? total?.klasse === 'KLASSE_1' : requestedFirstClass,
+		firstClass: bookingFirstClass(total?.klasse, requestedFirstClass),
 		legs,
 		stopovers: sections.flatMap(section => objectsOf(section.halte)
 			.map(stopoverOf).filter((stop): stop is Stopover => stop !== null)),
@@ -77,7 +79,7 @@ export const connectionOf = (
 		lastBookableDay: textOf(serviceDay?.planungsZeitraumEnde) ??
 			textOf(serviceDay?.letztesDatumInZeitraum) ?? undefined,
 		runsOn: textOf(serviceDay?.irregular) ?? textOf(serviceDay?.regular),
-	}
+	})
 }
 
 export const messageTexts = (value: unknown): string[] => {

@@ -187,7 +187,7 @@ export const cacheKey = (from: string, to: string, options: FareOptions): string
 		.join(',')
 	const via = options.via.map(stop => `${stop.id}:${stop.dwellMinutes ?? '-'}`).join(',')
 	return [
-		from, to,
+		from, to, 'confirmed-flix-fares',
 		classKey(options),
 		travellers,
 		[...options.products].sort((a, b) => a.localeCompare(b)).join(','),

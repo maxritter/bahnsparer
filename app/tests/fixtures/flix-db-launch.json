@@ -1,0 +1,400 @@
+{
+	"db": {
+		"direct": {
+			"ctxRecon": "direct",
+			"umstiegsAnzahl": 0,
+			"verbindungsDauerInSeconds": 18300,
+			"angebotsPreis": {
+				"betrag": 43.38,
+				"waehrung": "EUR"
+			},
+			"hasTeilpreis": false,
+			"verbindungsAbschnitte": [
+				{
+					"startHalt": {
+						"name": "Berlin Hbf",
+						"extId": "8098160",
+						"abfahrt": {
+							"sollzeit": "2026-12-14T13:52:00"
+						}
+					},
+					"zielHalt": {
+						"name": "Heidelberg Hbf",
+						"extId": "8000156",
+						"ankunft": {
+							"sollzeit": "2026-12-14T18:57:00"
+						}
+					},
+					"verkehrsmittel": {
+						"kategorie": "DRF",
+						"nummer": "1237",
+						"produktGattung": "IR",
+						"name": "FLX 1237",
+						"zugattribute": [
+							{
+								"kategorie": "BEF\u00d6RDERER",
+								"value": "FlixTrain"
+							}
+						]
+					}
+				}
+			],
+			"reiseAngebote": [
+				{
+					"name": "Standard-Ticket",
+					"preis": {
+						"betrag": 43.38,
+						"waehrung": "EUR"
+					},
+					"klasse": "KLASSE_2",
+					"teilpreis": false,
+					"typ": "REISEANGEBOT",
+					"konditionsAnzeigen": [
+						{
+							"textKurz": "Zugbindung"
+						},
+						{
+							"textKurz": "Stornierung bis 15 Min. vor Abfahrt (ggf. kostenpflichtig) m\u00f6glich"
+						},
+						{
+							"textKurz": "Sitzplatz inklusive"
+						},
+						{
+							"textKurz": "Verkauf im Auftrag der FlixTrain GmbH"
+						}
+					],
+					"hinfahrt": {
+						"fahrtAngebote": [
+							{
+								"issuer": "FLIXTRAIN",
+								"name": "Standard-Ticket",
+								"preis": {
+									"betrag": 43.38,
+									"waehrung": "EUR"
+								},
+								"klasse": "KLASSE_2",
+								"buchbarkeit": "NICHT_BUCHBAR",
+								"angebotAbgelaufen": false,
+								"angebotsTyp": "REISEANGEBOT",
+								"konditionsAnzeigen": [
+									{
+										"textKurz": "Zugbindung"
+									},
+									{
+										"textKurz": "Stornierung bis 15 Min. vor Abfahrt (ggf. kostenpflichtig) m\u00f6glich"
+									},
+									{
+										"textKurz": "Sitzplatz inklusive"
+									},
+									{
+										"textKurz": "Verkauf im Auftrag der FlixTrain GmbH"
+									}
+								]
+							}
+						]
+					}
+				}
+			]
+		},
+		"mixed": {
+			"ctxRecon": "mixed",
+			"umstiegsAnzahl": 1,
+			"verbindungsDauerInSeconds": 21600,
+			"angebotsPreis": {
+				"betrag": 61.37,
+				"waehrung": "EUR"
+			},
+			"hasTeilpreis": false,
+			"verbindungsAbschnitte": [
+				{
+					"startHalt": {
+						"name": "Berlin Hbf",
+						"extId": "8098160",
+						"abfahrt": {
+							"sollzeit": "2026-12-14T13:52:00"
+						}
+					},
+					"zielHalt": {
+						"name": "Heidelberg Hbf",
+						"extId": "8000156",
+						"ankunft": {
+							"sollzeit": "2026-12-14T18:57:00"
+						}
+					},
+					"verkehrsmittel": {
+						"kategorie": "DRF",
+						"nummer": "1237",
+						"produktGattung": "IR",
+						"name": "FLX 1237",
+						"zugattribute": [
+							{
+								"kategorie": "BEF\u00d6RDERER",
+								"value": "FlixTrain"
+							}
+						]
+					}
+				},
+				{
+					"startHalt": {
+						"name": "Heidelberg Hbf",
+						"extId": "8000156",
+						"abfahrt": {
+							"sollzeit": "2026-12-14T19:13:00"
+						}
+					},
+					"zielHalt": {
+						"name": "Stuttgart Hbf",
+						"extId": "8000096",
+						"ankunft": {
+							"sollzeit": "2026-12-14T19:52:00"
+						}
+					},
+					"verkehrsmittel": {
+						"kategorie": "ICE",
+						"nummer": "1097",
+						"produktGattung": "ICE",
+						"name": "ICE 1097",
+						"zugattribute": [
+							{
+								"kategorie": "BEF\u00d6RDERER",
+								"value": "DB Fernverkehr AG"
+							}
+						]
+					}
+				}
+			],
+			"reiseAngebote": [
+				{
+					"name": "Nicht flexibel",
+					"preis": {
+						"betrag": 61.37,
+						"waehrung": "EUR"
+					},
+					"klasse": "KLASSE_2",
+					"teilpreis": false,
+					"klammerTyp": "REISEKETTE",
+					"typ": "REISEANGEBOT",
+					"konditionsAnzeigen": [
+						{
+							"textKurz": "Stornierung oder Umtausch nicht oder eingeschr\u00e4nkt m\u00f6glich (siehe Details)"
+						}
+					],
+					"hinfahrt": {
+						"fahrtAngebote": [
+							{
+								"issuer": "FLIXTRAIN",
+								"name": "Standard-Ticket",
+								"preis": {
+									"betrag": 43.38,
+									"waehrung": "EUR"
+								},
+								"klasse": "KLASSE_2",
+								"buchbarkeit": "NICHT_BUCHBAR",
+								"angebotAbgelaufen": false,
+								"haltIntervall": {
+									"abfahrtHalt": "Berlin Hbf",
+									"ankunftHalt": "Heidelberg Hbf"
+								},
+								"angebotsTyp": "REISEANGEBOT",
+								"konditionsAnzeigen": [
+									{
+										"textKurz": "Zugbindung"
+									},
+									{
+										"textKurz": "Stornierung bis 15 Min. vor Abfahrt (ggf. kostenpflichtig) m\u00f6glich"
+									},
+									{
+										"textKurz": "Sitzplatz inklusive"
+									},
+									{
+										"textKurz": "Verkauf im Auftrag der FlixTrain GmbH"
+									}
+								]
+							},
+							{
+								"name": "Super Sparpreis",
+								"preis": {
+									"betrag": 17.99,
+									"waehrung": "EUR"
+								},
+								"klasse": "KLASSE_2",
+								"buchbarkeit": "BUCHBAR",
+								"angebotAbgelaufen": false,
+								"haltIntervall": {
+									"abfahrtHalt": "Heidelberg Hbf",
+									"ankunftHalt": "Stuttgart Hbf"
+								},
+								"angebotsTyp": "REISEANGEBOT",
+								"konditionsAnzeigen": [
+									{
+										"textKurz": "Zugbindung"
+									},
+									{
+										"textKurz": "Stornierung ausgeschlossen"
+									},
+									{
+										"textKurz": "Kein City-Ticket"
+									}
+								]
+							}
+						]
+					}
+				}
+			]
+		},
+		"ice": {
+			"ctxRecon": "ice",
+			"umstiegsAnzahl": 0,
+			"verbindungsDauerInSeconds": 2340,
+			"angebotsPreis": {
+				"betrag": 17.99,
+				"waehrung": "EUR"
+			},
+			"hasTeilpreis": false,
+			"verbindungsAbschnitte": [
+				{
+					"startHalt": {
+						"name": "Heidelberg Hbf",
+						"extId": "8000156",
+						"abfahrt": {
+							"sollzeit": "2026-12-14T19:13:00"
+						}
+					},
+					"zielHalt": {
+						"name": "Stuttgart Hbf",
+						"extId": "8000096",
+						"ankunft": {
+							"sollzeit": "2026-12-14T19:52:00"
+						}
+					},
+					"verkehrsmittel": {
+						"kategorie": "ICE",
+						"nummer": "1097",
+						"produktGattung": "ICE",
+						"name": "ICE 1097",
+						"zugattribute": [
+							{
+								"kategorie": "BEF\u00d6RDERER",
+								"value": "DB Fernverkehr AG"
+							}
+						]
+					}
+				}
+			],
+			"reiseAngebote": [
+				{
+					"name": "Super Sparpreis",
+					"preis": {
+						"betrag": 17.99,
+						"waehrung": "EUR"
+					},
+					"klasse": "KLASSE_2",
+					"teilpreis": false,
+					"typ": "REISEANGEBOT",
+					"konditionsAnzeigen": [
+						{
+							"textKurz": "Zugbindung"
+						},
+						{
+							"textKurz": "Stornierung ausgeschlossen"
+						},
+						{
+							"textKurz": "Kein City-Ticket"
+						}
+					],
+					"hinfahrt": {
+						"fahrtAngebote": [
+							{
+								"name": "Super Sparpreis",
+								"preis": {
+									"betrag": 17.99,
+									"waehrung": "EUR"
+								},
+								"klasse": "KLASSE_2",
+								"buchbarkeit": "BUCHBAR",
+								"angebotAbgelaufen": false,
+								"angebotsTyp": "REISEANGEBOT",
+								"konditionsAnzeigen": [
+									{
+										"textKurz": "Zugbindung"
+									},
+									{
+										"textKurz": "Stornierung ausgeschlossen"
+									},
+									{
+										"textKurz": "Kein City-Ticket"
+									}
+								]
+							}
+						]
+					}
+				}
+			]
+		}
+	},
+	"flix": {
+		"platform_fee_in_price_required": true,
+		"stations": {
+			"394a5408-d778-4959-a63e-973253443ed2": {
+				"id": "394a5408-d778-4959-a63e-973253443ed2",
+				"name": "Berlin Hbf",
+				"is_train": true
+			},
+			"ee967467-b7c5-457f-b71e-f81a430dc959": {
+				"id": "ee967467-b7c5-457f-b71e-f81a430dc959",
+				"name": "Heidelberg Hbf",
+				"is_train": true
+			}
+		},
+		"brands": {
+			"adf3cadd-7991-436c-be53-eb0f9c5ac165": {
+				"name": "FlixTrain",
+				"type": "core"
+			}
+		},
+		"trips": [
+			{
+				"results": {
+					"selected": {
+						"uid": "direct:549dfa3e-c87f-436c-8638-77a2d2496e62:394a5408-d778-4959-a63e-973253443ed2:ee967467-b7c5-457f-b71e-f81a430dc959",
+						"status": "available",
+						"departure": {
+							"date": "2026-12-14T13:52:00+01:00",
+							"city_id": "40d8f682-8646-11e6-9066-549f350fcb0c",
+							"station_id": "394a5408-d778-4959-a63e-973253443ed2"
+						},
+						"arrival": {
+							"date": "2026-12-14T18:57:00+01:00",
+							"city_id": "40d9068f-8646-11e6-9066-549f350fcb0c",
+							"station_id": "ee967467-b7c5-457f-b71e-f81a430dc959"
+						},
+						"price": {
+							"total": 41.99,
+							"original": 41.99,
+							"average": 41.99,
+							"total_with_platform_fee": 43.38,
+							"average_with_platform_fee": 43.38
+						},
+						"legs": [
+							{
+								"brand_id": "adf3cadd-7991-436c-be53-eb0f9c5ac165",
+								"means_of_transport": "train",
+								"departure": {
+									"date": "2026-12-14T13:52:00+01:00",
+									"city_id": "40d8f682-8646-11e6-9066-549f350fcb0c",
+									"station_id": "394a5408-d778-4959-a63e-973253443ed2"
+								},
+								"arrival": {
+									"date": "2026-12-14T18:57:00+01:00",
+									"city_id": "40d9068f-8646-11e6-9066-549f350fcb0c",
+									"station_id": "ee967467-b7c5-457f-b71e-f81a430dc959"
+								},
+								"is_marketplace": false
+							}
+						]
+					}
+				}
+			}
+		]
+	}
+}

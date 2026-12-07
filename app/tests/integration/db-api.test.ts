@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { BlockedError, createDbApi } from '../../src/lib/db-api.js'
 import { createMeter } from '../../src/lib/throttle.js'
 import { cheapestUnderFilters } from '../../src/lib/filters.js'
+import { invalidateFareLadder } from '../../src/lib/first-class-fares.js'
 import { defaultFareOptions, noFilters } from '../../src/lib/types.js'
 import type { FareOptions, Transport } from '../../src/lib/types.js'
 import { mockCall } from '../support/factories.js'
@@ -93,15 +94,28 @@ describe('bestPriceForDay against a recorded response', () => {
  * day price that no direct DB train could match.
  */
 describe('a fare the day endpoint marks as partial', () => {
-	it('carries the wrapper flag onto the connection, so the complete fare wins the day', async () => {
+	it('keeps the partial Flix quote inspectable but never lets it win the day', async () => {
 		const api = createDbApi({ transport: transportReturning(200, PARTIAL) })
 		const { intervals } = await api.bestPriceForDay('a', 'b', '2026-09-08', OPTIONS)
 		const connections = intervals.flatMap(interval => interval.connections)
 
-		expect(connections.map(connection => [connection.price, connection.hasPartialPrice]))
-			.toEqual([[30.99, true], [67.99, false]])
-		expect(intervals[0].partial).toBe(true)
+		expect(connections.map(connection => [connection.price, connection.fareQuotedPrice, connection.hasPartialPrice]))
+			.toEqual([[null, 30.99, true], [67.99, undefined, false]])
+		expect(intervals[0]).toMatchObject({ price: 67.99, partial: false })
 		expect(cheapestUnderFilters(intervals, noFilters())).toMatchObject({ price: 67.99, partial: false })
+	})
+
+	it('does not fall back to a purported complete Flix interval price without ticket evidence', async () => {
+		const raw = JSON.parse(PARTIAL)
+		raw.intervalle[0].teilpreis = false
+		raw.intervalle[0].verbindungen = raw.intervalle[0].verbindungen.slice(0, 1)
+		raw.intervalle[0].verbindungen[0].teilpreis = false
+		const transport = transportReturning(200, JSON.stringify(raw))
+		const { intervals } = await createDbApi({ transport }).bestPriceForDay('a', 'b', '2026-09-08', OPTIONS)
+
+		expect(intervals[0]).toMatchObject({ price: null, isBest: false })
+		expect(cheapestUnderFilters(intervals, noFilters())).toBeNull()
+		expect(transport).toHaveBeenCalledTimes(1)
 	})
 })
 
@@ -615,6 +629,169 @@ describe('fareLadder with a FlixTrain carrier chain', () => {
 	}
 	const ladder = (body: string) => createDbApi({ transport: transportReturning(200, body) })
 		.fareLadder('ctx', '2026-12-14T13:52:00', defaultFareOptions())
+
+	it('shares recon across fare readers and keeps unavailable ticket details out of the fare ladder', async () => {
+		const transport = transportReturning(200, CHAIN)
+		const api = createDbApi({ transport })
+		const at = '2026-12-14T13:52:00'
+		const [details, offers] = await Promise.all([
+			api.flixTicketQuote?.('ctx', at, OPTIONS),
+			api.fareLadder('ctx', at, OPTIONS),
+		])
+
+		expect(transport).toHaveBeenCalledTimes(1)
+		expect(details).toMatchObject({
+			price: 85.37, partial: false, bookable: false, mixedClass: false,
+			parts: [
+				{ issuer: 'FlixTrain', price: 67.38, firstClass: false, from: 'Berlin Hbf', to: 'Heidelberg Hbf' },
+				{ issuer: 'DB', price: 17.99, firstClass: false, from: 'Heidelberg Hbf', to: 'Stuttgart Hbf' },
+			],
+		})
+		expect(offers.filter(offer => !offer.partial)).toEqual([])
+	})
+
+	it('refreshes both recon readers when the selected party loses an offer, without clearing other parties', async () => {
+		const transport = vi.fn<Transport>()
+			.mockResolvedValueOnce({ status: 200, body: onSale() })
+			.mockResolvedValueOnce({ status: 200, body: onSale() })
+			.mockResolvedValueOnce({ status: 200, body: CHAIN })
+		const first = createDbApi({ transport })
+		const second = createDbApi({ transport })
+		const token = 'ctx'
+		const at = '2026-12-14T13:52:00'
+		const other = { ...OPTIONS, travellers: [...OPTIONS.travellers, ...OPTIONS.travellers] }
+		await expect(first.flixTicketQuote?.(token, at, OPTIONS)).resolves.toMatchObject({ bookable: true })
+		await expect(second.flixTicketQuote?.(token, at, other)).resolves.toMatchObject({ bookable: true })
+		expect((await first.fareLadder(token, at, OPTIONS)).some(offer => !offer.partial)).toBe(true)
+		expect(transport).toHaveBeenCalledTimes(2)
+
+		invalidateFareLadder(first, token, at, OPTIONS)
+		const [details, ladder] = await Promise.all([
+			second.flixTicketQuote?.(token, at, OPTIONS),
+			first.fareLadder(token, at, OPTIONS),
+		])
+		expect(details).toMatchObject({ price: 85.37, bookable: false })
+		expect(ladder.some(offer => !offer.partial)).toBe(false)
+		await expect(first.flixTicketQuote?.(token, at, other)).resolves.toMatchObject({ bookable: true })
+		expect(transport).toHaveBeenCalledTimes(3)
+	})
+
+	it('rejects a recon arrival at a different stop even with the same schedule and train numbers', async () => {
+		const api = createDbApi({ transport: transportReturning(200, CHAIN) })
+		const at = '2026-12-14T13:52:00'
+		const [expected] = await api.journeysAt('a', 'b', at, OPTIONS)
+		expect(expected).toMatchObject({ price: null, fareQuotedPrice: 85.37 })
+		const sameTime = { ...expected, legs: expected.legs.map(leg => ({ ...leg, toExtId: '8009999' })) }
+		await expect(api.flixTicketQuote?.('ctx', at, OPTIONS, expected)).resolves.toMatchObject({ price: 85.37 })
+		await expect(api.flixTicketQuote?.('ctx', at, OPTIONS, sameTime)).resolves.toBeNull()
+	})
+
+	it.each([
+		['unknown bookability', { buchbarkeit: undefined }],
+		['unknown expiry', { angebotAbgelaufen: undefined }],
+		['expired', { angebotAbgelaufen: true }],
+	])('retains the Flix quote for inspection but never prices a ticket with %s', async (_label, status) => {
+		const root = JSON.parse(onSale())
+		for (const offer of root.verbindungen[0].reiseAngebote) {
+			Object.assign(offer.hinfahrt.fahrtAngebote[0], status)
+		}
+		const api = createDbApi({ transport: transportReturning(200, JSON.stringify(root)) })
+		const at = '2026-12-14T13:52:00'
+		await expect(api.flixTicketQuote?.('ctx', at, OPTIONS)).resolves.toMatchObject({
+			price: 85.37, bookable: false, partial: false,
+		})
+		await expect(api.fareLadder('ctx', at, OPTIONS)).resolves.toEqual([])
+	})
+
+	it('carries the selected first-class direction from day and timetable to inspection-only mixed recon', async () => {
+		const root = JSON.parse(onSale())
+		const offers = root.verbindungen[0].reiseAngebote
+		const mixed = structuredClone(offers[0])
+		mixed.klasse = 'KLASSENMIX'
+		mixed.hinfahrt.fahrtAngebote[1] = offers[1].hinfahrt.fahrtAngebote[0]
+		mixed.preis.betrag = 91.37
+		offers.push(mixed)
+		const at = '2026-12-14T13:52:00'
+		const journey = root.verbindungen[0]
+		journey.ctxRecon = 'stuttgart-direction'
+		journey.angebotsPreisKlasse = 'KLASSENMIX'
+		journey.angebotsPreis = mixed.preis
+		const transport = vi.fn<Transport>(async request => ({
+			status: 200,
+			body: JSON.stringify(request.url.endsWith('/tagesbestpreis') ? {
+				intervalle: [{
+					ab: '2026-12-14T13:00:00', bis: '2026-12-14T16:00:00', preis: mixed.preis,
+					verbindungen: [{ klasse: 'KLASSENMIX', abPreis: mixed.preis, verbindung: journey }],
+				}],
+			} : root),
+		}))
+		const api = createDbApi({ transport })
+		const family: FareOptions = { ...OPTIONS, firstClass: true, travellers: [
+			{ type: 'ERWACHSENER', bahncard: 'BC25_1' },
+			{ type: 'KIND', age: 12, bahncard: null },
+		] }
+		const day = await api.bestPriceForDay('Berlin Hbf', 'Stuttgart Hbf', '2026-12-14', family)
+		const selected = day.intervals[0].connections[0]
+		expect(day.intervals[0].price).toBeNull()
+		expect(selected).toMatchObject({ firstClass: true, fareQuotedPrice: 91.37, price: null })
+		const [timetable] = await api.journeysAt('Berlin Hbf', 'Stuttgart Hbf', at, family)
+		expect(timetable).toMatchObject({ firstClass: true, fareQuotedPrice: 91.37, price: null })
+		const selectedOptions = { ...family, firstClass: selected.firstClass ?? family.firstClass }
+		await expect(api.flixTicketQuote?.(selected.refreshToken!, selected.departure, selectedOptions, selected)).resolves.toMatchObject({
+			price: 91.37, partial: false, mixedClass: true, bookable: false,
+			parts: [{ firstClass: false }, { firstClass: true }],
+		})
+		const ladder = await api.fareLadder(selected.refreshToken!, selected.departure, selectedOptions)
+		expect(ladder.some(offer => offer.price === 91.37 || (offer.firstClass && !offer.partial))).toBe(false)
+		await expect(api.flixTicketQuote?.('ctx', at, OPTIONS)).resolves.toMatchObject({
+			price: 85.37, mixedClass: false, bookable: true,
+		})
+		expect(transport).toHaveBeenCalledTimes(4)
+		const request = transport.mock.calls[2][0]
+		expect(JSON.parse(String(request.body))).toMatchObject({
+			ctxRecon: 'stuttgart-direction',
+			anfrageZeitpunkt: at,
+			klasse: 'KLASSE_1',
+			reisende: [{ typ: 'ERWACHSENER' }, { typ: 'FAMILIENKIND' }],
+		})
+	})
+
+	it('requires the Flix ticket to cover the actual Flix leg before counting the bundle', async () => {
+		const root = JSON.parse(onSale())
+		const offer = root.verbindungen[0].reiseAngebote[0]
+		const [first, second] = offer.hinfahrt.fahrtAngebote
+		delete first.issuer
+		second.issuer = 'FLIXTRAIN'
+		root.verbindungen[0].reiseAngebote = [offer]
+		const api = createDbApi({ transport: transportReturning(200, JSON.stringify(root)) })
+		await expect(api.flixTicketQuote?.('ctx', '2026-12-14T13:52:00', OPTIONS)).resolves.toMatchObject({
+			price: 85.37, partial: true, bookable: false,
+		})
+	})
+
+	it('extracts one complete direct Flix ticket without a carrier-chain wrapper', async () => {
+		const root = JSON.parse(onSale())
+		const journey = root.verbindungen[0]
+		journey.verbindungsAbschnitte = journey.verbindungsAbschnitte.slice(0, 1)
+		const offer = journey.reiseAngebote[0]
+		delete offer.klammerTyp
+		const [ticket] = offer.hinfahrt.fahrtAngebote
+		offer.hinfahrt.fahrtAngebote = [ticket]
+		offer.preis = ticket.preis
+		journey.reiseAngebote = [offer]
+		const api = createDbApi({ transport: transportReturning(200, JSON.stringify(root)) })
+		await expect(api.flixTicketQuote?.('ctx', '2026-12-14T13:52:00', OPTIONS)).resolves.toMatchObject({
+			price: 67.38, partial: false, bookable: true,
+			parts: [{ issuer: 'FlixTrain', from: 'Berlin Hbf', to: 'Heidelberg Hbf', name: 'Standard-Ticket' }],
+		})
+		ticket.haltIntervall = null
+		const direct = createDbApi({ transport: transportReturning(200, JSON.stringify(root)) })
+		await expect(direct.flixTicketQuote?.('ctx', '2026-12-14T13:52:00', OPTIONS)).resolves.toMatchObject({
+			price: 67.38, partial: false, bookable: false,
+			parts: [{ issuer: 'FlixTrain', from: 'Berlin Hbf', to: 'Heidelberg Hbf', name: 'Standard-Ticket' }],
+		})
+		await expect(direct.fareLadder('ctx', '2026-12-14T13:52:00', OPTIONS)).resolves.toEqual([])
+	})
 
 	it('prices no bundle while one of its tickets is not on sale', async () => {
 		const offers = await ladder(CHAIN)

@@ -2,6 +2,7 @@
 // Split from db-api.ts, whose endpoints all answer in this shape.
 
 import { lastOf, occupancyOf, parseLeg, realtimeOf } from './db-api-leg.js'
+import { withoutUnconfirmedFlixPrice } from './flix-db-fares.js'
 import type { RawJourney, RawMessage, RawNote } from './db-api-raw.js'
 import type { Connection, Notice } from './types.js'
 
@@ -58,7 +59,7 @@ export const parseJourney = (
 
 	const legs = sections.map(parseLeg)
 
-	return {
+	return withoutUnconfirmedFlixPrice({
 		departure,
 		arrival,
 		durationMs,
@@ -96,7 +97,7 @@ export const parseJourney = (
 			arrival: halt.ankunft?.sollzeit ?? null,
 		}))),
 		legs,
-	}
+	})
 }
 
 export const messagesOf = (raw: RawMessage[] | undefined): string[] => {

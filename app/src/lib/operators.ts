@@ -113,6 +113,8 @@ export interface OperatorTrip {
 	booking?: OperatorBookingLink & { precision: 'fare' }
 	/** Exact physical legs when the provider returned enough identity for tracking and deduplication. */
 	itinerary?: SellerItinerary
+	/** Confirmed own-brand, direct FlixTrain ride from the Flix result. */
+	flixTrain?: { trainNumber: string | null }
 }
 
 export type OperatorProviderRole = 'operator' | 'journey-seller'
@@ -187,6 +189,8 @@ export interface OperatorProvider {
 	blockReason? (options: FareOptions, blocker: OperatorBlocker): string
 	/** One day's bookable trains. One request. */
 	day (route: OperatorRoute, isoDay: string, options: FareOptions): Promise<OperatorTrip[]>
+	/** Foreground retry that bypasses an older day quote. */
+	refreshDay? (route: OperatorRoute, isoDay: string, options: FareOptions): Promise<OperatorTrip[]>
 	/**
 	 * Read-only prices for calendar and background work.
 	 *
@@ -258,26 +262,35 @@ export const cacheDays = (provider: OperatorProvider, ttlMs = 5 * 60_000): Opera
 		route: OperatorRoute,
 		isoDay: string,
 		options: FareOptions,
+		refresh = false,
 	): Promise<OperatorTrip[]> => {
 		// Scan results deliberately do not satisfy a foreground request: they have
 		// no fresh checkout token. The reverse would spend checkout work in a scan.
 		const key = `${kind}|${provider.id}|${JSON.stringify(route)}|${isoDay}|${JSON.stringify(options.travellers)}|${options.firstClass}`
-		const hit = settled.get(key)
-		if (hit && Date.now() - hit.at < ttlMs) {
-			return Promise.resolve(hit.trips)
-		}
-		const pending = inFlight.get(key)
-		if (pending !== undefined) {
-			return pending
+		if (refresh) {
+			settled.delete(key)
+		} else {
+			const hit = settled.get(key)
+			if (hit && Date.now() - hit.at < ttlMs) {
+				return Promise.resolve(hit.trips)
+			}
+			const pending = inFlight.get(key)
+			if (pending !== undefined) {
+				return pending
+			}
 		}
 
 		const request = load(route, isoDay, options)
 			.then(trips => {
-				settled.set(key, { at: Date.now(), trips })
+				if (inFlight.get(key) === request) {
+					settled.set(key, { at: Date.now(), trips })
+				}
 				return trips
 			})
 			.finally(() => {
-				inFlight.delete(key)
+				if (inFlight.get(key) === request) {
+					inFlight.delete(key)
+				}
 			})
 		inFlight.set(key, request)
 		return request
@@ -288,6 +301,9 @@ export const cacheDays = (provider: OperatorProvider, ttlMs = 5 * 60_000): Opera
 		...provider,
 		async day (route, isoDay, options) {
 			return cached('day', provider.day.bind(provider), route, isoDay, options)
+		},
+		async refreshDay (route, isoDay, options) {
+			return cached('day', (provider.refreshDay ?? provider.day).bind(provider), route, isoDay, options, true)
 		},
 		...(scanDay ? {
 			async scanDay (route: OperatorRoute, isoDay: string, options: FareOptions) {

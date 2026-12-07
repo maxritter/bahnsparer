@@ -93,6 +93,8 @@ export interface FlixTrip {
 	 * assuming.
 	 */
 	operators: string[]
+	/** Own-brand direct train, with its railway number when supplied. */
+	flixTrain?: { trainNumber: string | null }
 }
 
 /** One day at FlixTrain. An empty `trips` means no train service that day. */

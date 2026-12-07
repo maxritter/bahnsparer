@@ -1,3 +1,5 @@
+import type { OperatorTrip } from './operators.js'
+
 /** A resolved station. `id` is the location identifier the API expects. */
 export interface Station {
 	id: string
@@ -449,12 +451,14 @@ export interface Stopover {
 }
 
 export interface Connection {
+	/** Independent Flix offer for this exact direct departure. DB's price stays separate. */
+	matchedFlix?: OperatorTrip
 	departure: string
 	arrival: string
 	durationMs: number
 	changes: number
 	price: number | null
-	/** Original DB amount before an automatically confirmed first-class total. */
+	/** DB's original indicative amount, never an eligible price on its own. */
 	fareQuotedPrice?: number
 	firstClassFareChecked?: boolean
 	/**

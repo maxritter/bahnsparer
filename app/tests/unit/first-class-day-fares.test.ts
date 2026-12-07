@@ -71,6 +71,17 @@ const fixture = (connections: Connection[]) => {
 	return { client, day }
 }
 describe('first-class day prices', () => {
+	it('keeps an explicitly expired fare out of verified prices without requiring an availability field on DB offers', async () => {
+		const { client, day } = fixture([connection('expired', 12.9)])
+		const expired = { ...offer(12.9), regionalEvidence: {
+			itinerary: null, conditions: [], currency: 'EUR', partyKey: '',
+			coverageKnown: true, classKnown: true, explicitlyUnavailable: true,
+		} }
+		vi.mocked(client.fareLadder).mockResolvedValue([expired, offer(24.99)])
+		const result = await fareForTravelDay(client, { from: 'Hagen', to: 'Koeln', isoDay: day.isoDay }, options, NOW)
+		expect(result.intervals[0].price).toBe(24.99)
+	})
+
 	it('automatically compares the complete ICE fare with base ticket plus regional upgrade', async () => {
 		const { client, day } = fixture([connection('regional', 12.9), connection('ice', 17.99, true)])
 		const result = await fareForTravelDay(client, { from: 'Hagen', to: 'Koeln', isoDay: day.isoDay }, options, NOW)

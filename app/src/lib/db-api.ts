@@ -13,6 +13,7 @@ import { BlockedError } from './db-errors.js'
 import { isNamedError, requestJson, retryOnceUnblocked, retryRateLimited, type JsonClient } from './db-api-call.js'
 import { jsonHeaders, type JourneyRequestExtras } from './db-api-request.js'
 import { createWebDbApi, type DbCall } from './db-api-web.js'
+import type { FlixTicketQuote } from './flix-ticket-quote.js'
 import type { Connection, DayFares, FareOffer, FareOptions, Station, Transport } from './types.js'
 import { cachedFareLadder, shareFareLadderCache } from './first-class-fares.js'
 
@@ -51,6 +52,10 @@ export interface DbApi {
 	 * names, their conditions, and DB's own BahnCard saving figure.
 	 */
 	fareLadder (refreshToken: string, isoDateTime: string, options: FareOptions): Promise<FareOffer[]>
+	/** DB's ticket evidence for a Flix-bearing journey, including indicative quotes. */
+	flixTicketQuote? (
+		refreshToken: string, isoDateTime: string, options: FareOptions, expected?: Connection,
+	): Promise<FlixTicketQuote | null>
 	/** DB's live fee for reserving this exact selected connection, when bookable. */
 	reservationPrice? (connection: Connection, options: FareOptions): Promise<number | null>
 	/** Resolve the exact connection carried by a DB Navigator share. */
@@ -141,7 +146,7 @@ export const createDbApi = ({ transport, meter, retries = 3, onBlocked, rejectio
 	)
 
 	const backends: Backends = {
-		web: createWebDbApi(call),
+		web: createWebDbApi(call, transport),
 		vendo: createVendoFareApi({ transport, meter, retries }),
 		useVendo: false,
 	}
@@ -155,6 +160,9 @@ export const createDbApi = ({ transport, meter, retries = 3, onBlocked, rejectio
 		),
 		fareLadder: (refreshToken, isoDateTime, options) => withVendoFallback(
 			backends, backend => backend.fareLadder(refreshToken, isoDateTime, options),
+		),
+		flixTicketQuote: (token, at, options, expected) => withVendoFallback(
+			backends, backend => backend.flixTicketQuote?.(token, at, options, expected) ?? Promise.resolve(null),
 		),
 		reservationPrice: (connection, options) => withVendoFallback(
 			backends, backend => backend.reservationPrice?.(connection, options) ?? Promise.resolve(null),

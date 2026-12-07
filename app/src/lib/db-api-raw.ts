@@ -1,6 +1,14 @@
 // Raw response shapes of int.bahn.de's fare API, as measured. Split from
 // db-api.ts so the parsers and the client share one definition.
 
+/** A class mix is not a second-class quote. Keep the requested class for recon. */
+export const bookingFirstClass = (quotedClass: unknown, requested: boolean): boolean => {
+	if (quotedClass === 'KLASSE_1' || quotedClass === 'KLASSE_2') {
+		return quotedClass === 'KLASSE_1'
+	}
+	return requested
+}
+
 export interface RawLocation {
 	id: string
 	extId: string
@@ -57,10 +65,15 @@ export interface RawSeatOffer {
  * Super Sparpreis from there. DB names only foreign issuers.
  */
 export interface RawTicketPart {
+	name?: string
+	klasse?: string
+	preis?: RawMoney | null
+	konditionsAnzeigen?: RawCondition[]
+	angebotsTyp?: string
 	buchbarkeit?: string
 	angebotAbgelaufen?: boolean
 	issuer?: string
-	haltIntervall?: { abfahrtHalt?: string, ankunftHalt?: string }
+	haltIntervall?: { abfahrtHalt?: string, ankunftHalt?: string } | null
 }
 
 export interface RawReservationDirection {
@@ -79,6 +92,7 @@ export interface RawOffer {
 	angebotAbgelaufen?: boolean
 	/** `REISEKETTE` when the offer bundles separate tickets of several carriers. */
 	klammerTyp?: string
+	typ?: string
 }
 
 export interface RawLoad {
@@ -151,6 +165,7 @@ export interface RawJourney {
 	reiseAngebote?: RawOffer[]
 	/** Present on the fahrplan endpoint, absent on tagesbestpreis. */
 	angebotsPreis?: { betrag?: number } | null
+	angebotsPreisKlasse?: string
 }
 
 export interface RawConnection {

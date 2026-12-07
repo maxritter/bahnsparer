@@ -79,6 +79,30 @@ describe('watch state', () => {
 })
 
 describe('checkWatches', () => {
+	it.each([null, 25])('ignores a DB-listed Flix headline and alerts only on a complete %s fare', async ordinary => {
+		const day = '2026-08-20'
+		const listedFlix = connection(9.99)
+		listedFlix.legs[0].line = 'FLX 20'
+		const client = makeDbApi({
+			bestPriceForDay: vi.fn(async () => ({
+				isoDay: day,
+				messages: [],
+				lastBookableDay: null,
+				intervals: [{
+					from: '', to: '', price: 9.99, isBest: true, partial: false,
+					connections: ordinary === null ? [listedFlix] : [listedFlix, connection(ordinary)],
+				}],
+			})),
+		})
+		const result = await checkWatches(client, [watch({ dates: [day] })], {
+			now: NOW, daysPerRun: 1, spacingMs: 0,
+		})
+		expect(result.alerts.map(alert => alert.price)).toEqual(ordinary === null ? [] : [ordinary])
+		expect(result.watches[0].knownPrices[day]).toBe(ordinary ?? undefined)
+		expect(client.bestPriceForDay).toHaveBeenCalledTimes(1)
+		expect(client.fareLadder).not.toHaveBeenCalled()
+	})
+
 	it('alerts when a fare is at or below the threshold', async () => {
 		const api = apiReturning({}, 25)
 		const { alerts } = await checkWatches(api, [watch({ threshold: 30 })], { daysPerRun: 1, spacingMs: 0, now: NOW })

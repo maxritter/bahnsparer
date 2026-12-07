@@ -6,12 +6,14 @@
 
 import { createFlixApi, flixShopLink, type FlixApi, type FlixParty, type FlixTrip } from './flix-api.js'
 import { resolveCorridor, type FlixCorridor } from './flix-route.js'
+import { isFlixLeg } from './flix-db-fares.js'
+import { FLIX_ID } from './flix-train-match.js'
 import type {
 	OperatorBlocker, OperatorBookingLink, OperatorProvider, OperatorRoute, OperatorTrip,
 } from './operators.js'
-import type { FareOptions, Leg, Station, Transport } from './types.js'
+import type { FareOptions, Station, Transport } from './types.js'
 
-export const FLIX_ID = 'flix'
+export { FLIX_ID }
 
 interface FlixRoute extends OperatorRoute {
 	readonly corridor: FlixCorridor
@@ -36,9 +38,6 @@ export const flixParty = (options: FareOptions): { party: FlixParty } | { blocke
 
 const isFlixRoute = (route: OperatorRoute): route is FlixRoute =>
 	route.providerId === FLIX_ID
-
-const matchesLeg = (leg: Leg): boolean =>
-	/(^|\b)flx(?:train)?\b/i.test(leg.line) || /flix/i.test(leg.operator ?? '')
 
 const serves = (origin: Station, destination: Station): OperatorRoute | null => {
 	const corridor = resolveCorridor(origin, destination)
@@ -77,6 +76,7 @@ const operatorTrip = (trip: FlixTrip): OperatorTrip => ({
 	arrivalStation: trip.arrivalStation,
 	departureStopId: trip.departureStopId,
 	arrivalStopId: trip.arrivalStopId,
+	...(trip.flixTrain && { flixTrain: trip.flixTrain }),
 })
 
 const tripStops = (trip: OperatorTrip | undefined): { from: string, to: string } | undefined =>
@@ -106,7 +106,7 @@ export const createFlixProvider = (transport: Transport, api: FlixApi = createFl
 	// The fallback label only. Every trip carries the brand actually running it,
 	// because half of them are not FlixTrain.
 	name: 'FlixTrain',
-	matchesLeg,
+	matchesLeg: isFlixLeg,
 	serves,
 	blocks,
 	blockReason,

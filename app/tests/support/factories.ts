@@ -307,16 +307,12 @@ export const makeFareAlert = (over: Partial<FareAlert> = {}): FareAlert => ({
 // Service stubs
 // ---------------------------------------------------------------------------
 
-type RequiredDbApiMethod = Exclude<keyof DbApi, 'reservationPrice'>
-
 /** A `DbApi` whose methods are typed mocks, so `.mock.calls` keeps its argument types. */
-export type DbApiStub = { [K in RequiredDbApiMethod]: Mock<DbApi[K]> } & {
-	reservationPrice?: Mock<NonNullable<DbApi['reservationPrice']>>
-}
+export type DbApiStub = { [K in keyof DbApi]: Mock<NonNullable<DbApi[K]>> }
 
 /**
  * Default: every required method rejects with "DbApi.<name> is not stubbed";
- * the optional `reservationPrice` stays absent, as for a client without it.
+ * optional methods stay absent, as on clients without those capabilities.
  */
 export const makeDbApi = (over: Partial<DbApiStub> = {}): DbApiStub => ({
 	locations: vi.fn<DbApi['locations']>(notStubbed('DbApi.locations')),

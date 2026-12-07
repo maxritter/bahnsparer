@@ -4,9 +4,10 @@
 // handed.
 
 import type { DbApi } from './db-api.js'
+import { flixTicketQuoteOf } from './db-api-flix-quote.js'
 import { messagesOf, parseJourney } from './db-api-journey.js'
 import { fareLadderOf, reservationFee } from './db-api-offers.js'
-import type { RawConnection, RawInterval, RawJourney, RawLocation, RawMessage } from './db-api-raw.js'
+import { bookingFirstClass, type RawConnection, type RawInterval, type RawJourney, type RawLocation, type RawMessage } from './db-api-raw.js'
 import {
 	BESTPRICE_ENDPOINT,
 	fareRequestBody,
@@ -19,9 +20,11 @@ import {
 	toShortLid,
 } from './db-api-request.js'
 import { followLaterPages } from './journey-pages.js'
+import { cachedWebRecon } from './first-class-fares-quotes.js'
+import { withoutUnconfirmedFlixHeadlines } from './flix-db-fares.js'
 import { uicFromLid } from './provider-network.js'
 import { sharedJourneyId } from './share-import.js'
-import type { Connection, DayFares, FareInterval, FareOptions, Station } from './types.js'
+import type { Connection, DayFares, FareInterval, FareOptions, Station, Transport } from './types.js'
 
 /** One request with the client's retry policy applied. */
 export type DbCall = (url: string, method?: string, body?: string | null) => Promise<unknown>
@@ -50,7 +53,7 @@ const dayConnectionOf = (raw: RawConnection, options: FareOptions): Connection |
 	// flag travels with the connection because a first-class row can
 	// end up chosen inside a second-class search - and the booking
 	// link then has to open the class the fare was quoted for.
-	raw.klasse ? raw.klasse === 'KLASSE_1' : options.firstClass,
+	bookingFirstClass(raw.klasse, options.firstClass),
 	raw.teilpreis === true,
 )
 
@@ -82,7 +85,7 @@ const latestPlanningEnd = (intervals: FareInterval[]): string | null =>
 		}, null)
 
 const journeyOf = (journey: RawJourney, options: FareOptions): Connection | null =>
-	parseJourney(journey, amountOf(journey.angebotsPreis), options.firstClass)
+	parseJourney(journey, amountOf(journey.angebotsPreis), bookingFirstClass(journey.angebotsPreisKlasse, options.firstClass))
 
 const journeysOf = (journeys: RawJourney[] | undefined, options: FareOptions): Connection[] =>
 	(journeys ?? [])
@@ -121,7 +124,7 @@ const fetchDayFares = async (
 		intervalle?: RawInterval[]
 		nachrichten?: RawMessage[]
 	}
-	const intervals = (data.intervalle ?? []).map(interval => intervalOf(interval, options))
+	const intervals = withoutUnconfirmedFlixHeadlines((data.intervalle ?? []).map(interval => intervalOf(interval, options)))
 	return { isoDay, messages: messagesOf(data.nachrichten), intervals, lastBookableDay: latestPlanningEnd(intervals) }
 }
 
@@ -174,7 +177,7 @@ const fetchSharedJourney = async (
 	return journeysOf(journeys, options)[0] ?? null
 }
 
-export const createWebDbApi = (call: DbCall): DbApi => ({
+export const createWebDbApi = (call: DbCall, transport: Transport): DbApi => ({
 	locations: (query, { limit = 6 } = {}) => fetchStations(call, query, limit),
 	bestPriceForDay: (from, to, isoDay, options) => fetchDayFares(call, from, to, isoDay, options),
 	journeysAt: (from, to, isoDateTime, options, extras) => {
@@ -182,7 +185,14 @@ export const createWebDbApi = (call: DbCall): DbApi => ({
 		return followLaterPages(isoDateTime, later => fetchJourneyPage(call, body, later, options), extras)
 	},
 	fareLadder: async (refreshToken, isoDateTime, options) =>
-		fareLadderOf(await fetchRecon(call, reconRequestBody(refreshToken, isoDateTime, options)) ?? [], options),
+		fareLadderOf(await quoteRecon(call, transport, refreshToken, isoDateTime, options), options),
+	flixTicketQuote: async (token, at, options, expected) =>
+		flixTicketQuoteOf(await quoteRecon(call, transport, token, at, options), at, options, expected),
 	reservationPrice: (connection, options) => fetchReservationPrice(call, connection, options),
 	journeyFromShare: (sharedText, options) => fetchSharedJourney(call, sharedText, options),
 })
+
+const quoteRecon = (
+	call: DbCall, transport: Transport, token: string, at: string, options: FareOptions,
+): Promise<RawJourney[]> => cachedWebRecon(transport, token, at, options, async () =>
+	await fetchRecon(call, reconRequestBody(token, at, options)) ?? [])

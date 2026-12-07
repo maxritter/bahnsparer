@@ -15,6 +15,7 @@ import { headersFor, reconBody, requestBody } from './db-vendo-fares-request.js'
 import { followLaterPages } from './journey-pages.js'
 import type { Connection, DayFares, FareInterval, FareOffer, FareOptions, Transport, TransportResponse } from './types.js'
 import { fareQuoteItinerary } from './types.js'
+import { hasFlixLeg, withoutUnconfirmedFlixHeadlines } from './flix-db-fares.js'
 import { requestedBahnCardLabel } from './fare-bahncard.js'
 
 const VENDO_BASE = 'https://app.services-bahn.de/mob'
@@ -47,7 +48,9 @@ const intervalOf = (raw: JsonObject, firstClass: boolean): FareInterval => ({
 
 const dayFaresOf = (data: unknown, isoDay: string, firstClass: boolean): DayFares => {
 	const root = objectOf(data) ?? {}
-	const intervals = objectsOf(root.tagesbestPreisIntervalle).map(raw => intervalOf(raw, firstClass))
+	const intervals = withoutUnconfirmedFlixHeadlines(
+		objectsOf(root.tagesbestPreisIntervalle).map(raw => intervalOf(raw, firstClass)),
+	)
 	const bookableDays = intervals.flatMap(interval => interval.connections)
 		.map(connection => connection.lastBookableDay)
 		.filter((day): day is string => Boolean(day))
@@ -62,7 +65,11 @@ const withPagingContext = (body: string, later: string): string => {
 
 const fareLadderOf = (data: unknown, options: FareOptions): FareOffer[] => {
 	const root = objectOf(data)
-	const itinerary = fareQuoteItinerary(connectionOf(root, options.firstClass))
+	const connection = connectionOf(root, options.firstClass)
+	if (connection && hasFlixLeg(connection)) {
+		return []
+	}
+	const itinerary = fareQuoteItinerary(connection)
 	return fareOffersOf(root?.angebote).map(offer => ({
 		...offer,
 		...(offer.isBahnCardOffer || offer.bahncardSaving === null ? {} : {

@@ -17,6 +17,7 @@ import {
 	transferWaitMinutes,
 } from './filters-format.js'
 import { hasActiveFilters, type Connection, type FareFilters, type FareInterval, type Notice } from './types.js'
+import { withoutUnconfirmedFlixHeadlines } from './flix-db-fares.js'
 
 export {
 	delayLabel,
@@ -305,11 +306,12 @@ export const cheapestUnderFilters = (
 	filters: FareFilters,
 	firstClass = false,
 ): DayBest | null => {
-	const priced = filterConnections(intervals, filters, firstClass)
+	const eligible = withoutUnconfirmedFlixHeadlines(intervals)
+	const priced = filterConnections(eligible, filters, firstClass)
 		.filter((connection): connection is PricedConnection => typeof connection.price === 'number')
 	const best = cheapestOf(priced.filter(connection => !connection.hasPartialPrice)) ?? cheapestOf(priced)
 	if (best) {
 		return toBest(best, firstClass)
 	}
-	return hasActiveFilters(filters) ? null : headlineDay(intervals)
+	return hasActiveFilters(filters) ? null : headlineDay(eligible)
 }

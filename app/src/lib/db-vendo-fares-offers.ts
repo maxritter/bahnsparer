@@ -93,6 +93,12 @@ const offersAt = (raw: JsonObject): FareOffer[] => [
 	raw.bahncardInfo ? bahncardOffer(raw.bahncardInfo) : null,
 ].filter((offer): offer is FareOffer => offer !== null)
 
+const isUnverifiedChain = (node: JsonObject): boolean => {
+	const category = textOf(node.klammerTyp) ?? textOf(node.typ)
+	const issuer = textOf(node.issuer) ?? textOf(objectOf(node.reisePosition)?.issuer)
+	return category === 'REISEKETTE' || issuer?.toUpperCase() === 'FLIXTRAIN'
+}
+
 /** Every offer anywhere in the answer, depth first, in document order. */
 const collectOffers = (node: unknown, offers: FareOffer[]): void => {
 	if (Array.isArray(node)) {
@@ -102,7 +108,7 @@ const collectOffers = (node: unknown, offers: FareOffer[]): void => {
 		return
 	}
 	const raw = objectOf(node)
-	if (!raw) {
+	if (!raw || isUnverifiedChain(raw)) {
 		return
 	}
 	offers.push(...offersAt(raw))

@@ -5,7 +5,7 @@ const hasValidPrice = (offer: FareOffer): boolean => Number.isFinite(offer.price
 const isWholeOffer = (offer: FareOffer): boolean => !offer.partial && !offer.isBahnCardOffer
 
 const isUsableOffer = (offer: FareOffer, firstClass: boolean, hasCard: boolean): boolean => {
-	if (offer.firstClass !== firstClass || !isWholeOffer(offer)) {
+	if (offer.firstClass !== firstClass || !isWholeOffer(offer) || offer.regionalEvidence?.explicitlyUnavailable) {
 		return false
 	}
 	const cardMatches = hasCard || offer.bahncardSaving === null

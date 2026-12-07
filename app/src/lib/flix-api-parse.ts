@@ -1,4 +1,5 @@
 import type { FlixDay, FlixTrip } from './flix-api.js'
+import { isFlixTrainBrand } from './flix-train-match.js'
 
 interface RawStation {
 	id?: string
@@ -14,6 +15,10 @@ interface RawEndpoint {
 interface RawLeg {
 	means_of_transport?: string
 	brand_id?: string
+	is_marketplace?: boolean
+	departure?: RawEndpoint
+	arrival?: RawEndpoint
+	train_number?: string | number | null
 }
 
 interface RawBrand {
@@ -95,7 +100,8 @@ const pricedResult = (result: RawResult, feeIncluded: boolean): Priced | null =>
 	const fare = result.price?.total
 	const withFee = result.price?.total_with_platform_fee
 	const price = feeIncluded ? withFee : fare
-	if (typeof price !== 'number' || typeof fare !== 'number') {
+	if (typeof price !== 'number' || typeof fare !== 'number' ||
+		!Number.isFinite(price) || !Number.isFinite(fare) || price < 0 || fare < 0) {
 		return null
 	}
 	return { price, fare }
@@ -116,6 +122,24 @@ const timedResult = (result: RawResult): Timed | null => {
 	return { departure, arrival, durationMs }
 }
 
+const matchesEndpoint = (outer?: RawEndpoint, leg?: RawEndpoint): boolean =>
+	!!outer?.station_id && outer.station_id === leg?.station_id &&
+	parseInstant(outer.date) === parseInstant(leg.date)
+
+const directFlixIdentity = (result: RawResult, context: SearchContext): FlixTrip['flixTrain'] => {
+	const leg = result.legs?.length === 1 ? result.legs[0] : undefined
+	const brand = leg?.brand_id ? context.brands[leg.brand_id] : undefined
+	if (!brand?.name || brand.type !== 'core' || !isFlixTrainBrand(brand.name) ||
+		leg?.is_marketplace !== false || !matchesEndpoint(result.departure, leg.departure) ||
+		!matchesEndpoint(result.arrival, leg.arrival) ||
+		context.stations[result.departure?.station_id ?? '']?.is_train !== true ||
+		context.stations[result.arrival?.station_id ?? '']?.is_train !== true) {
+		return undefined
+	}
+	const trainNumber = leg.train_number == null ? null : String(leg.train_number)
+	return trainNumber === null || /^\d+$/.test(trainNumber) ? { trainNumber } : undefined
+}
+
 const parseTrip = (result: RawResult, context: SearchContext): FlixTrip | null => {
 	if (!isBookableTrain(result)) {
 		return null
@@ -126,6 +150,7 @@ const parseTrip = (result: RawResult, context: SearchContext): FlixTrip | null =
 		return null
 	}
 	const legs = result.legs ?? []
+	const flixTrain = directFlixIdentity(result, context)
 	return {
 		id: result.uid ?? `${timed.departure}:${priced.price}`,
 		...timed,
@@ -136,6 +161,7 @@ const parseTrip = (result: RawResult, context: SearchContext): FlixTrip | null =
 		departureStopId: result.departure?.station_id ?? '',
 		arrivalStopId: result.arrival?.station_id ?? '',
 		operators: operatorsOf(context.brands, legs),
+		...(flixTrain && { flixTrain }),
 	}
 }
 

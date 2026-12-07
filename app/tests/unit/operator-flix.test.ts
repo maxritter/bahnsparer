@@ -182,6 +182,17 @@ describe('what a Flix trip becomes in the list', () => {
 		}
 	})
 
+	it('marks only verified own-brand direct trains for the DB join', async () => {
+		const { provider, route } = routeOf()
+		const trips = await provider.day(route!, '2026-08-22', defaultFareOptions())
+		const ownDirect = trips.filter(trip => trip.changes === 0 && trip.operator === 'FlixTrain')
+		const other = trips.filter(trip => trip.changes > 0 || trip.operator !== 'FlixTrain')
+		expect(ownDirect.length).toBeGreaterThan(0)
+		expect(other.length).toBeGreaterThan(0)
+		for (const trip of ownDirect) expect(trip.flixTrain).toEqual({ trainNumber: null })
+		for (const trip of other) expect(trip.flixTrain).toBeUndefined()
+	})
+
 	it('asks Flix about the day it was given', async () => {
 		const { provider, urls, route } = routeOf()
 		await provider.day(route!, '2026-08-22', defaultFareOptions())

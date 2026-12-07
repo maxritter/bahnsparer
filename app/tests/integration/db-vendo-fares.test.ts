@@ -52,6 +52,55 @@ const CONNECTION = {
 }
 
 describe('DB Navigator fare fallback', () => {
+	it('keeps the itinerary but refuses a Flix timetable price on both mobile endpoints', async () => {
+		const flix = structuredClone(CONNECTION)
+		flix.verbindung.verbindungsAbschnitte[0].mitteltext = 'FLX 616'
+		const transport = vi.fn<Transport>(async request => ({
+			status: 200,
+			body: JSON.stringify(request.url.endsWith('tagesbestpreis') ? {
+				tagesbestPreisIntervalle: [{
+					angebotsPreis: { waehrung: 'EUR', betrag: 54.99 },
+					istBestpreis: true,
+					verbindungen: [flix],
+				}],
+			} : { verbindungen: [flix] }),
+		}))
+		const api = createVendoFareApi({ transport })
+		const day = await api.bestPriceForDay('a', 'b', '2026-09-05', defaultFareOptions())
+		expect(day.intervals[0]).toMatchObject({ price: null, isBest: false })
+		const [journey] = await api.journeysAt('a', 'b', '2026-09-05T08:00:00', defaultFareOptions())
+		expect(journey).toMatchObject({ price: null, fareQuotedPrice: 54.99, legs: [{ line: 'FLX 616' }] })
+		expect(transport).toHaveBeenCalledTimes(2)
+	})
+
+	it('keeps the requested first class on a Vendo class mix without making it eligible', async () => {
+		const flix = structuredClone(CONNECTION)
+		flix.verbindung.verbindungsAbschnitte[0].mitteltext = 'FLX 616'
+		flix.angebote.preise.gesamt.klasse = 'KLASSENMIX'
+		const api = createVendoFareApi({ transport: async () => ({
+			status: 200,
+			body: JSON.stringify({ verbindungen: [flix] }),
+		}) })
+		const [journey] = await api.journeysAt('a', 'b', '2026-09-05T08:00:00', {
+			...defaultFareOptions(), firstClass: true,
+		})
+		expect(journey).toMatchObject({ firstClass: true, price: null, fareQuotedPrice: 54.99 })
+	})
+
+	it('does not turn a nested Vendo carrier-chain child into a whole fare', async () => {
+		const transport = vi.fn<Transport>(async () => ({ status: 200, body: JSON.stringify({
+			angebote: { angebotsCluster: [{
+				klammerTyp: 'REISEKETTE',
+				angebote: [{
+					reisePosition: { name: 'DB Super Sparpreis', preis: { betrag: 17.99, waehrung: 'EUR' } },
+					lupKategorien: { klasse: 'KLASSE_2' },
+				}],
+			}] },
+		}) }))
+		const api = createVendoFareApi({ transport })
+		await expect(api.fareLadder('ctx', '2026-09-05T08:11:00', defaultFareOptions())).resolves.toEqual([])
+	})
+
 	it('reads the recorded BahnCard discount beneath streichpreis and labels only discounted fares', async () => {
 		const body = readFileSync('tests/fixtures/recon-bahncard-discount.json', 'utf8')
 		const transport = vi.fn<Transport>(async () => ({ status: 200, body }))

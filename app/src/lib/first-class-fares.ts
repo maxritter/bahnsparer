@@ -1,6 +1,7 @@
 import type { DbApi } from './db-api.js'
 import { LONG_DISTANCE_PRODUCTS, type Connection, type DayFares, type FareOptions, type FareFilters } from './types.js'
 import { filterConnections } from './filters.js'
+import { hasFlixLeg, withoutUnconfirmedFlixPrice } from './flix-db-fares.js'
 import { createFareQuery, type FareQuery, type QueryControls } from './first-class-fares-query.js'
 import { lowestNumber, resolveVerifiedPrice } from './first-class-fares-offers.js'
 
@@ -11,6 +12,7 @@ const LONG_DISTANCE_PRODUCT_SET: ReadonlySet<string> = new Set(LONG_DISTANCE_PRO
 /** Only regional first-class quotes can be supplements to a separate ticket. */
 export const needsFirstClassFare = (connection: Connection): boolean =>
 	connection.firstClass !== false && !connection.hasPartialPrice &&
+	!hasFlixLeg(connection) &&
 	!connection.legs.some(leg => LONG_DISTANCE_PRODUCT_SET.has(leg.product))
 
 export const FIRST_CLASS_DAY_REQUESTS = 2
@@ -31,6 +33,9 @@ const uncheckedConnection = (connection: Connection): Connection => ({
 })
 
 const verifiedConnection = (connection: Connection, verified: Map<string, Connection>): Connection => {
+	if (hasFlixLeg(connection)) {
+		return withoutUnconfirmedFlixPrice(connection)
+	}
 	if (connection.firstClass === false) {
 		return { ...connection, price: null, firstClassFareChecked: true }
 	}

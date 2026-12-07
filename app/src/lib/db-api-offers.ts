@@ -6,7 +6,7 @@ import type {
 	RawCondition, RawJourney, RawMoney, RawOffer, RawReservationFee, RawSeatOffer, RawSection,
 } from './db-api-raw.js'
 import { parseJourney } from './db-api-journey.js'
-import { CARRIER_CHAIN, chainOffer, unavailable } from './db-api-offers-chain.js'
+import { CARRIER_CHAIN, chainOffer, flixJourney, unavailable } from './db-api-offers-chain.js'
 import { requestedBahnCardLabel } from './fare-bahncard.js'
 import { fareQuoteItinerary, type Connection, type FareOffer, type FareOptions, type Leg } from './types.js'
 
@@ -197,10 +197,11 @@ const regionalEvidenceOf = (
 })
 
 const ladderOfferOf = (
-	journey: RawJourney, raw: RawOffer, card: RawOffer | undefined, options: FareOptions,
+	journey: RawJourney, raw: RawOffer, card: RawOffer | undefined, options: FareOptions, hasFlix: boolean,
 ): FareOffer | null => {
 	const parsed = parseOffer(raw)
-	const offer = parsed && raw.klammerTyp === CARRIER_CHAIN ? chainOffer(journey, raw, parsed) : parsed
+	const offer = parsed && (hasFlix || raw.klammerTyp === CARRIER_CHAIN) && !parsed.isBahnCardOffer
+		? chainOffer(journey, raw, parsed) : parsed
 	if (!offer) {
 		return null
 	}
@@ -211,10 +212,12 @@ const ladderOfferOf = (
 }
 
 /** Every fare one recon journey offers; a BahnCard product follows the fare it discounts. */
-const journeyLadder = (journey: RawJourney, options: FareOptions): FareOffer[] =>
-	(journey.reiseAngebote ?? [])
-		.map((raw, index, all) => ladderOfferOf(journey, raw, all[index + 1], options))
+const journeyLadder = (journey: RawJourney, options: FareOptions): FareOffer[] => {
+	const hasFlix = flixJourney(journey)
+	return (journey.reiseAngebote ?? [])
+		.map((raw, index, all) => ladderOfferOf(journey, raw, all[index + 1], options, hasFlix))
 		.filter((offer): offer is FareOffer => offer !== null)
+}
 
 /** The fare ladder of a recon answer. */
 export const fareLadderOf = (journeys: RawJourney[], options: FareOptions): FareOffer[] => {
