@@ -44,6 +44,15 @@ const selectJourney = async (page: Page, scenario: Scenario, availability = { fl
 		}
 		return route.fulfill({ json:body, headers: { 'access-control-allow-origin':'*', 'x-upstream-status':'200' } })
 	})
+	await page.route('**/src/data/delays.json*', route => route.fulfill({
+		contentType: 'text/javascript',
+		body: 'export default ' + JSON.stringify({
+			von: '2026-01', bis: '2026-11', quelle: 'DB Timetables', lizenz: 'CC BY 4.0',
+			minBeobachtungen: 30, puenktlichUnterMinuten: 6, zuege: {}, basis: {},
+			felder: ['ankunftPuenktlich', 'ankunftP90', 'ankunftMedian', 'abfahrtPuenktlich', 'ausfall', 'beobachtungen'],
+			nahverkehr: { '8000156': '28.a.2.29.3.2666' },
+		}),
+	}))
 	await page.goto(localOrigin)
 	await page.getByRole('button', { name: 'Fester Tag' }).click()
 	await page.locator('button.when-day-card').first().click()
@@ -58,6 +67,7 @@ const selectJourney = async (page: Page, scenario: Scenario, availability = { fl
 	if (scenario === 'direct') {
 		await expect(selected).toContainText('43,38')
 		await expect(selected.locator('.connection-clock')).toHaveText(/13:52.*18:57/)
+		await expect(selected.locator('.arrival-clocks strong')).toHaveText(['18:59', '19:07'])
 	}
 	await selected.getByRole('button', { name: /^(W\u00e4hlen|Gew\u00e4hlt)$/ }).click()
 	await page.getByRole('button', { name: /Weiter zur/ }).click()

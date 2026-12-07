@@ -74,7 +74,8 @@ it('runs the saved-watch event without storing or notifying an unconfirmed Flix 
 				preis: { betrag: 17.99 }, bestpreis: false, teilpreis: false,
 				verbindungen: [{ abPreis: { betrag: 17.99 }, klasse: 'KLASSE_2', teilpreis: false,
 					verbindung: { ...fixtures.db.ice, verbindungsAbschnitte: fixtures.db.ice.verbindungsAbschnitte?.map(s => ({ ...s, originCancelled: true })) } }],
-			}] : [])] }),
+			}, { ab: `${travelDay}T08:00:00`, bis: `${travelDay}T09:00:00`,
+				preis: { betrag: 10 }, bestpreis: false, teilpreis: false, verbindungen: [] }] : [])] }),
 		} })
 	})
 	await import('../../src/runner/background.js')

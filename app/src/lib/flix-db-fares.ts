@@ -18,9 +18,6 @@ export const withoutUnconfirmedFlixHeadlines = (intervals: FareInterval[]): Fare
 		return intervals
 	}
 	const eligible = intervals.map(interval => {
-		if (!interval.connections.length) {
-			return interval
-		}
 		const connections = interval.connections.map(withoutUnconfirmedFlixPrice)
 		const complete = connections.reduce<number | null>((best, row) =>
 			row.cancelled || row.hasPartialPrice || row.price === null

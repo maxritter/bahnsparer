@@ -313,5 +313,6 @@ export const cheapestUnderFilters = (
 	if (best) {
 		return toBest(best, firstClass)
 	}
-	return hasActiveFilters(filters) ? null : headlineDay(eligible.filter(interval => !interval.connections.length))
+	const summaryOnly = eligible.every(interval => interval.connections.length === 0)
+	return summaryOnly && !hasActiveFilters(filters) ? headlineDay(eligible) : null
 }

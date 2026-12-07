@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { formatClock } from '../lib/filters.js'
+import { sellerExplicitInstant } from '../lib/seller-request.js'
 import { monthLabel, shortDate } from '../lib/labels.js'
 import type { DelayRecord, DelayTable, RecentRecord } from '../lib/delay-table.js'
 import type { ConnectionScore, ReliabilityPart } from '../lib/score.js'
@@ -23,8 +24,10 @@ const recentWindowEndLabel = (exclusiveEnd: string): string => {
 	return shortDate(lastDay).replace(/^[^,]+,\s*/, '')
 }
 
-const arrivalClock = (scheduled: string, delayMinutes: number): string =>
-	formatClock(new Date(new Date(scheduled).getTime() + delayMinutes * 60_000).toISOString())
+const arrivalClock = (scheduled: string, delayMinutes: number): string => {
+	const instant = sellerExplicitInstant(scheduled)
+	return instant ? formatClock(new Date(Date.parse(instant) + delayMinutes * 60_000).toISOString()) : ''
+}
 
 export const arrivalBasisLabel = (record: DelayRecord, leg: Leg): ReactNode => {
 	if (record.basis === 'regional') {
