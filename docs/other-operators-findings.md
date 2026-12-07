@@ -407,6 +407,14 @@ seller (`FlixTrain`) with the operating brands in its title.
 
 ## Matching a DB station to a Flix city
 
+For the direct-train comparison introduced in 1.30.0, the city match only decides
+which Flix search to run. The list groups a departure only when the actual boarding
+and alighting stops, scheduled times and operator identify one direct FlixTrain.
+The stop-specific shop link opens the list for that day. On 7 December 2026 the
+shop listed three Berlin–Heidelberg departures for 14 December, including the
+selected 13:52–18:57 train at €43.38. See the [launch-day DB measurements](db-api-findings.md#sales-opened-on-7-december-2026)
+for the separate ICE fare and the 16-minute connection to Stuttgart.
+
 ⛔ **Never match by name.** Flix's autocomplete is fuzzy, and its top hit for a
 DB station name is routinely a different city:
 

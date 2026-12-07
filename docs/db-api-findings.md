@@ -622,16 +622,27 @@ desktop app's DB bridge on 6 December, 09:20, for travel on 14 and 19 December
   `teilpreis: false`. Their one ticket covers only Heidelberg Hbf -> Stuttgart
   Hbf. Read as whole fares they made a 23,99 first-class Berlin -> Stuttgart.
 
-How the app reads it (`db-api-offers.ts`): a REISEKETTE offer whose tickets do
-not run from the journey's first stop to its last without a gap is partial; one
-with a ticket not `BUCHBAR` is left out; a whole bundle leads its conditions
-with "2 Fahrkarten: FlixTrain bis Heidelberg Hbf, DB ab Heidelberg Hbf". The
-booking stays at bahn.de; the FlixTrain profile switch still hides these trains
-together with the Flix shop. Fixture: `tests/fixtures/recon-flixtrain-reisekette.json`.
+The pre-launch response is preserved in `app/tests/fixtures/recon-flixtrain-reisekette.json`.
 
-Not yet measured: the answers after sales open on 7 December, a FlixTrain-only
-journey priced by DB, the effect of a BahnCard or Deutschland-Ticket on the
-FlixTrain ticket, and the DB Navigator (Vendo) offer shape.
+### Sales opened on 7 December 2026
+
+The following quotes were observed on 7 December for travel on 14 December. The fixture
+`app/tests/fixtures/flix-db-launch.json` contains the direct train, mixed journey,
+standalone ICE and matching Flix response.
+
+| Selected journey | What the services returned |
+|---|---|
+| FLX 1237, Berlin Hbf 13:52 to Heidelberg Hbf 18:57 | DB quoted €43.38. The Flix shop showed €43.38 including the required fee. The single Flix ticket in DB recon had no `haltIntervall` and was marked `NICHT_BUCHBAR`. |
+| Continue on ICE 1097, Heidelberg Hbf 19:13 to Stuttgart Hbf 19:52 | DB quoted €61.37. The same Flix departure and an independent DB lookup for the exact ICE gave €43.38 + €17.99. The DB shop showed the train and €17.99 on the tested Pixel 7a. |
+| Same two trains with BahnCard 25 | The DB leg fell to €13.49, giving €56.87 in total. The Flix leg stayed at €43.38. A Deutschlandticket made no difference on this all-long-distance journey. |
+| First-class request or family | DB returned `KLASSENMIX` at €67.37 for first class on the ICE and second class on Flix. One adult and one child cost €103.36. The separate Flix lookup supports adult second-class parties. |
+
+The timetable total alone does not establish that DB will sell every ticket. Buchen can
+show the DB quote and its ticket conditions while distinguishing an unconfirmed checkout.
+Separate-purchase actions require exact, current offers for both legs. If either disappears
+or the ICE is cancelled on refresh, both actions are withdrawn. Combined DB checkout and
+the corresponding Vendo offer shape remain unconfirmed. Calendar and background checks
+never spend extra recon requests to turn these quotes into alert prices.
 
 ## DB Navigator share import - measured 2026-08-17
 

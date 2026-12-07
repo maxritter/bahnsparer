@@ -1,6 +1,6 @@
 {
 	"name": "bahnsparer",
-	"version": "1.29.1",
+	"version": "1.30.0",
 	"private": true,
 	"license": "GPL-3.0-only",
 	"desktopName": "de.bahnsparer.app.desktop",

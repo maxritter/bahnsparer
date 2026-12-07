@@ -36,7 +36,7 @@ Every operator request runs straight from your device — no Bahnsparer server, 
   <img src="docs/img/readme-hero-light.webp" alt="Bahnsparer across four screens: multi-day fare calendar, connection reliability and usual arrival times, price alert with history chart, and live journey tracking for Berlin Hbf to München Hbf." width="840">
 </picture>
 
-<sub>Example route shown in the app UI (Berlin Hbf &rarr; M&uuml;nchen Hbf). Prices are non-binding; booking happens with the named rail operator.</sub>
+<sub>Example route shown in the app UI (Berlin Hbf &rarr; M&uuml;nchen Hbf). Prices are non-binding. Book with the seller shown for each ticket.</sub>
 
 </div>
 
@@ -55,6 +55,8 @@ Every operator request runs straight from your device — no Bahnsparer server, 
 | **Preise** | Price alerts with local observation history and conservative fixed-day booking guidance. |
 | **Fahrten** | Live arrival and transfer tracking, optional DB-account trip import, recorded arrival log and passenger-rights claim preparation. |
 | **Profil** | Traveller defaults, BahnCard and Deutschlandticket settings, notifications, optional private iCloud sync (iPhone/iPad), language, theme and local data export. |
+
+When Flix and bahn.de list the same direct FlixTrain, Bahnsparer shows one departure with both sellers’ prices. On a journey that combines FlixTrain and a DB train, you can see what each ticket covers and how long you have to change. If both legs can be priced separately for your group, you can open each seller’s shop. With separate tickets, missing the connection can mean buying another ticket.
 
 ---
 

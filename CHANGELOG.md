@@ -2,6 +2,12 @@
 
 All releases and downloadable binaries live on [GitHub Releases](https://github.com/maxritter/bahnsparer/releases).
 
+## 1.30.0 – 2026-12-07
+
+- Compare Flix and bahn.de prices on one row for the same direct FlixTrain departure.
+- See both tickets, their conditions and the transfer time on mixed FlixTrain and DB journeys. Separate booking links appear when both fares can be verified.
+- Price alerts exclude cancelled trains and unconfirmed whole-journey prices. German train and arrival-estimate times display correctly when the device is abroad.
+
 ## 1.28.5 – 2026-12-05
 
 - Removes the automatic full-screen Christmas fundraiser popup on launch.
