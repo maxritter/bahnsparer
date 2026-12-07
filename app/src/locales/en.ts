@@ -2,6 +2,7 @@ const ARRIVAL_REMINDER = 'Arrival reminder'
 
 /** English app messages. German source strings stay in the components. */
 export const englishAppMessages = [
+	['Pers.', 'trav.'],
 	['Siehe Buchungsoptionen', 'See booking options'],
 	['Mit Deutschlandticket abgedeckt \u00b7', 'Covered by a Deutschlandticket \u00b7'],
 	['Flix und bahn.de', 'Flix and bahn.de'],
