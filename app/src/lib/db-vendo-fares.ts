@@ -42,7 +42,7 @@ const intervalOf = (raw: JsonObject, firstClass: boolean): FareInterval => ({
 	isBest: raw.istBestpreis === true,
 	partial: raw.istTeilpreis === true,
 	connections: objectsOf(raw.verbindungen)
-		.map(connection => connectionOf(connection, firstClass, raw.istTeilpreis === true))
+		.map(connection => connectionOf(connection, firstClass, { forcedPartial: raw.istTeilpreis === true }))
 		.filter((connection): connection is Connection => connection !== null),
 })
 
@@ -131,7 +131,9 @@ export const createVendoFareApi = ({
 				const root = objectOf(await call('/angebote/fahrplan', JOURNEY_MEDIA, 'POST', request))
 				return {
 					connections: objectsOf(root?.verbindungen)
-						.map(connection => connectionOf(connection, options.firstClass))
+						.map(connection => connectionOf(connection, options.firstClass, {
+							deutschlandTicketOnly: options.deutschlandTicketOnly,
+						}))
 						.filter((connection): connection is Connection => connection !== null),
 					later: textOf(root?.spaeterContext) ?? null,
 				}

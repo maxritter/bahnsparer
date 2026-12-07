@@ -87,6 +87,22 @@ describe('DB Navigator fare fallback', () => {
 		expect(journey).toMatchObject({ firstClass: true, price: null, fareQuotedPrice: 54.99 })
 	})
 
+	it('rejects explicit mixed class in a restricted Vendo timetable without hiding ordinary results', async () => {
+		const mixed = structuredClone(CONNECTION)
+		Object.assign(mixed.verbindung.verbindungsAbschnitte[0], {
+			mitteltext: 'RE 9', kurztext: 'RE', zugNummer: '9', produktGattung: 'REGIONAL',
+		})
+		mixed.angebote.preise.gesamt.klasse = 'KLASSENMIX'
+		const api = createVendoFareApi({ transport: async () => ({
+			status: 200,
+			body: JSON.stringify({ verbindungen: [mixed] }),
+		}) })
+		const at = '2026-09-05T08:00:00'
+		const options = defaultFareOptions()
+		await expect(api.journeysAt('a', 'b', at, options)).resolves.toHaveLength(1)
+		await expect(api.journeysAt('a', 'b', at, { ...options, deutschlandTicketOnly: true })).resolves.toEqual([])
+	})
+
 	it('does not turn a nested Vendo carrier-chain child into a whole fare', async () => {
 		const transport = vi.fn<Transport>(async () => ({ status: 200, body: JSON.stringify({
 			angebote: { angebotsCluster: [{

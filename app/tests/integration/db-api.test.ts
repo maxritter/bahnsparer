@@ -630,6 +630,21 @@ describe('fareLadder with a FlixTrain carrier chain', () => {
 	const ladder = (body: string) => createDbApi({ transport: transportReturning(200, body) })
 		.fareLadder('ctx', '2026-12-14T13:52:00', defaultFareOptions())
 
+	it('rejects explicit mixed class in a restricted web timetable without hiding ordinary results', async () => {
+		const root = JSON.parse(CHAIN)
+		const journey = root.verbindungen[0]
+		journey.verbindungsAbschnitte = journey.verbindungsAbschnitte.slice(-1)
+		const vehicle = journey.verbindungsAbschnitte[0].verkehrsmittel
+		Object.assign(vehicle, { name: 'RE 9', nummer: '9', kategorie: 'RE', produktGattung: 'REGIONAL' })
+		journey.angebotsPreisKlasse = 'KLASSENMIX'
+		const api = createDbApi({ transport: transportReturning(200, JSON.stringify(root)) })
+		const at = '2026-12-14T19:13:00'
+		await expect(api.journeysAt('Heidelberg Hbf', 'Stuttgart Hbf', at, OPTIONS)).resolves.toHaveLength(1)
+		await expect(api.journeysAt('Heidelberg Hbf', 'Stuttgart Hbf', at, {
+			...OPTIONS, deutschlandTicketOnly: true,
+		})).resolves.toEqual([])
+	})
+
 	it('shares recon across fare readers and keeps unavailable ticket details out of the fare ladder', async () => {
 		const transport = transportReturning(200, CHAIN)
 		const api = createDbApi({ transport })

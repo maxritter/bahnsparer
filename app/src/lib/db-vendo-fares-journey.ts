@@ -27,7 +27,7 @@ const stopoverOf = (value: unknown): Stopover | null => {
 export const connectionOf = (
 	value: unknown,
 	requestedFirstClass: boolean,
-	forcedPartial = false,
+	{ forcedPartial = false, deutschlandTicketOnly = false } = {},
 ): Connection | null => {
 	const wrapper = objectOf(value)
 	if (!wrapper) {
@@ -46,6 +46,9 @@ export const connectionOf = (
 	const offers = objectOf(wrapper.angebote)
 	const prices = objectOf(offers?.preise)
 	const total = objectOf(prices?.gesamt)
+	if (deutschlandTicketOnly && total?.klasse === 'KLASSENMIX') {
+		return null
+	}
 	const fromPrice = objectOf(total?.ab)
 	const price = numberOf(fromPrice?.betrag)
 	const legs = sections.map(legOf)

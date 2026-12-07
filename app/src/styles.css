@@ -10668,3 +10668,22 @@ input[type="checkbox"] {
 	.christmas-app-masthead .wordmark { font-size: 1.25rem; }
 	.christmas-app-logo { width: 32px; height: 32px; }
 }
+.flix-directions,
+.flix-booking,
+.flix-quote,
+.flix-ticket {
+	display: grid;
+	gap: 0.75rem;
+}
+.flix-booking h3,
+.flix-booking p {
+	margin: 0;
+}
+.flix-ticket {
+	gap: 0.375rem;
+	padding-block: 0.75rem;
+	border-top: 1px solid var(--line);
+}
+.flix-ticket .book {
+	justify-self: start;
+}

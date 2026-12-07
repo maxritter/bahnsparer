@@ -84,8 +84,12 @@ const latestPlanningEnd = (intervals: FareInterval[]): string | null =>
 			return latest === null || end > latest ? end : latest
 		}, null)
 
-const journeyOf = (journey: RawJourney, options: FareOptions): Connection | null =>
-	parseJourney(journey, amountOf(journey.angebotsPreis), bookingFirstClass(journey.angebotsPreisKlasse, options.firstClass))
+const journeyOf = (journey: RawJourney, options: FareOptions): Connection | null => {
+	if (options.deutschlandTicketOnly && journey.angebotsPreisKlasse === 'KLASSENMIX') {
+		return null
+	}
+	return parseJourney(journey, amountOf(journey.angebotsPreis), bookingFirstClass(journey.angebotsPreisKlasse, options.firstClass))
+}
 
 const journeysOf = (journeys: RawJourney[] | undefined, options: FareOptions): Connection[] =>
 	(journeys ?? [])

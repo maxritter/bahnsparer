@@ -14,6 +14,8 @@ import { JourneyCompanionView } from './JourneyCompanionView.js'
 import { RegionalTicketPanel, createSummaryFareApi, regionalSelectionKey } from './RegionalTicketPanel.js'
 import { useVouchers } from './VoucherContext.js'
 import { TripBooking, TripSummaryNote } from './TripSummaryBooking.js'
+import { hasFlixLeg } from '../lib/flix-db-fares.js'
+import { FlixDirectionBooking } from './FlixDirectionBooking.js'
 import {
 	ChecksCounter, ChecksProgressBar, TripLegChecks, useCheckProgress, useTripAnswers,
 } from './TripSummaryChecksCard.js'
@@ -192,6 +194,7 @@ export const TripSummary = ({
 		onFailed: setSellerCheckoutFailed,
 	})
 	const facts = tripFacts({ legs, options, answers: answers.answers, sellerChoices, vouchers, nights })
+	const hasFlixBooking = legs.some(leg => leg.connection && hasFlixLeg(leg.connection))
 
 	return (
 		<div className="trip-summary">
@@ -231,6 +234,21 @@ export const TripSummary = ({
 
 			{pairs && <div className="trip-pairs-slot">{pairs}</div>}
 
+			{hasFlixBooking ? <div onClickCapture={markBookingTap} className="flix-directions">
+				{legs.map((leg, index) => leg.connection && hasFlixLeg(leg.connection)
+					? <FlixDirectionBooking key={leg.key} leg={leg} api={api} options={options}
+						pool={savingsPool} provider={operators.find(p => p.id === 'flix' && !hiddenOperators.includes(p.id))}
+						roundTrip={roundTrip} />
+					: <section className="card" key={leg.key} aria-label={LABELS[leg.key]}>
+						<h3>{LABELS[leg.key]}</h3>
+						<TripBooking combined={false} props={{
+							legs: [leg], options, ownsDeutschlandTicket: allDeutschlandTicket, roundTrip: false,
+							sellerChoices: [sellerChoices[index]], sellerRegistry, refreshSellerBooking: (_, id) => refreshSellerBooking(index, id),
+							mixedStations: false, mixedClasses: false, operatorNeedsConnectors: facts.operatorNeedsConnectors,
+							sellerCheckoutFailed,
+						}} />
+					</section>)}
+			</div> : <>
 			<PayNotes facts={facts.pay} />
 
 			{/*
@@ -266,6 +284,7 @@ export const TripSummary = ({
 					bookedElsewhere={facts.bookedElsewhere}
 				/>
 			</div>
+			</>}
 			</div>
 
 			<div className="trip-summary-aside">

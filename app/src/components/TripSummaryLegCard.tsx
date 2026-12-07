@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatClock, formatDuration } from '../lib/filters.js'
+import { hasFlixLeg } from '../lib/flix-db-fares.js'
 import { longDate, shortDate } from '../lib/labels.js'
 import type { OperatorProvider, OperatorTrip } from '../lib/operators.js'
 import { scoreConnection } from '../lib/score.js'
@@ -158,6 +159,7 @@ const DbLegRow = ({
 				firstClass={effectiveOptions.firstClass}
 				showClass={effectiveOptions.firstClass !== searchFirstClass}
 				{...trainNote}
+				{...(connection.price === null && hasFlixLeg(connection) && { priceSlot: 'Siehe Buchungsoptionen' })}
 				delays={delays}
 				score={delays && model
 					? scoreConnection(connection, delays, model, arrivalWindowModel ?? undefined)
