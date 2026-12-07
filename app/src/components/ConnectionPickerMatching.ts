@@ -1,3 +1,4 @@
+import { FLIX_ID } from '../lib/flix-train-match.js'
 import type { OperatorProvider, OperatorTrip } from '../lib/operators.js'
 import { LONG_DISTANCE_PRODUCTS, type Connection, type Leg, type Station } from '../lib/types.js'
 
@@ -38,6 +39,11 @@ export const providerTripMatchesConnection = (
 	provider: OperatorProvider,
 	connection: Connection,
 ): boolean => {
+	if (provider.id === FLIX_ID) {
+		// Flix matching is a one-to-one join before the filter, not a row-by-row
+		// guess based on equal times. An ambiguous join leaves both rows visible.
+		return false
+	}
 	if (!sameInstant(connection.departure, trip.departure) || !sameInstant(connection.arrival, trip.arrival)) {
 		return false
 	}

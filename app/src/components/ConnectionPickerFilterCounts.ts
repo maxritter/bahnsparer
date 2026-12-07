@@ -1,8 +1,10 @@
-import { filterConnections } from '../lib/filters.js'
+import type { filterConnections } from '../lib/filters.js'
 import { filterHiddenOperatorIntervals } from '../lib/operator-registry.js'
 import type { OperatorProvider, OperatorTrip } from '../lib/operators.js'
 import { hasActiveFilters, noFilters } from '../lib/types.js'
 import type { Connection, FareFilters, FareInterval } from '../lib/types.js'
+import { joinedFlixRows, pickerConnectionPass } from './ConnectionPickerFlix.js'
+import { uniqueConnections } from './ConnectionPickerList.js'
 import { tripMatchesConnection } from './ConnectionPickerMatching.js'
 
 type Lookup = (connection: Connection) => number | null
@@ -27,16 +29,20 @@ export const countUnder = (candidate: FareFilters, source: {
 	scoreValueOf: Lookup
 	usable: (connection: { departure: string }) => boolean
 	shownAsComparison: (connection: Connection) => boolean
+	canJoinFlix?: boolean
 }): number => {
 	const { operators } = source
-	const dbRows = filterConnections(
-		filterHiddenOperatorIntervals(source.listIntervals, operators, candidate.hiddenOperators),
-		candidate, source.firstClass, source.punctualOf, source.scoreValueOf,
-	).filter(connection => !source.shownAsComparison(connection))
 	const trips = source.operatorTrips.filter(trip =>
 		source.usable(trip) && !candidate.hiddenOperators.includes(trip.providerId))
+	const joined = joinedFlixRows(
+		filterHiddenOperatorIntervals(source.listIntervals, operators, candidate.hiddenOperators),
+		source.canJoinFlix ? trips : [],
+	)
+	const dbRows = uniqueConnections(pickerConnectionPass(
+		joined.projectedIntervals, candidate, source.firstClass, source.punctualOf, source.scoreValueOf,
+	)).filter(connection => !source.shownAsComparison(connection))
 	const ownRow = (trip: OperatorTrip): boolean =>
-		!dbRows.some(connection => tripMatchesConnection(operators, trip, connection))
+		!joined.hiddenTrips.has(trip) && !dbRows.some(connection => tripMatchesConnection(operators, trip, connection))
 	return dbRows.length + trips.filter(ownRow).length
 }
 
@@ -47,7 +53,7 @@ export const hiddenByFilters = (filters: FareFilters, shown: number, source: {
 	punctualOf: Parameters<typeof filterConnections>[3]
 	scoreValueOf: Lookup
 }): number => (hasActiveFilters(filters)
-	? Math.max(0, filterConnections(
+	? Math.max(0, pickerConnectionPass(
 		source.listIntervals, noFilters(), source.firstClass, source.punctualOf, source.scoreValueOf,
 	).length - shown)
 	: 0)

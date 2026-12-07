@@ -262,7 +262,9 @@ export const ConnectionRow = ({
 	const withSource = price === 0 && connection.deutschlandTicketCovered === true
 	// A personal DB voucher from Profil: the anchor says what the traveller
 	// pays, the note keeps DB's list price. Never on a partial fare.
-	const voucher = connection.hasPartialPrice ? null : applyVoucher(price, useVouchers())
+	const vouchers = useVouchers()
+	const flixPrice = connection.matchedFlix?.price === price
+	const voucher = connection.hasPartialPrice || flixPrice ? null : applyVoucher(price, vouchers)
 	const toggle = <DisclosureToggle expanded={expanded} onToggle={onToggle} />
 
 	const kennzahlen = (

@@ -2136,86 +2136,107 @@ describe('DB-listed operator and class details', () => {
 		expect(screen.getByText(/Keine Verbindung passt zu den Filtern/)).toBeTruthy()
 	})
 
-	it('keeps the cheaper direct Flix fare when DB lists the same departure', async () => {
-		const dbListedFlix = connection({
-			price: 29.99,
-			legs: [{ ...leg({ line: 'FLX 30' }), operator: 'FlixTrain' } as Leg],
-		})
-		const duplicateProvider = {
-			...provider,
-			day: vi.fn(async () => [{
-				id: 'same-flix', providerId: 'flix', operator: 'FlixTrain',
-				departure: dbListedFlix.departure, arrival: dbListedFlix.arrival,
-				durationMs: dbListedFlix.durationMs, price: 19.99, changes: 0,
-				departureStation: 'Koeln Hbf', arrivalStation: 'Hamburg Hbf',
-				departureStopId: 'koeln', arrivalStopId: 'hamburg',
-			}]),
-		}
-
-		await renderPicker(
-			api(),
-			{ intervals: [interval([dbListedFlix])] },
-			{ operators: [duplicateProvider] },
-		)
-		await waitFor(() => expect(duplicateProvider.day).toHaveBeenCalled())
-
-		expect(screen.getAllByRole('button', { name: 'W\u00e4hlen' })).toHaveLength(1)
-		expect(screen.getByText('19,99 \u20ac')).toBeTruthy()
-		expect(screen.queryByText('29,99 \u20ac')).toBeNull()
-		expect(screen.getByText(/1 Verbindung · 2\. Klasse/)).toBeTruthy()
+	const directLeg = makeLeg({
+		line: 'FLX 1237', category: 'FLX', number: '1237', operator: 'FlixTrain',
+		from: 'Berlin Hbf', to: 'Heidelberg Hbf', fromExtId: '8011160', toExtId: '8000156',
+		departure: '2026-12-14T13:52:00', arrival: '2026-12-14T18:57:00',
+	})
+	const directTrip = makeOperatorTrip({
+		id: 'matched-flix', providerId: 'flix', operator: 'FlixTrain', price: 43.38,
+		departure: '2026-12-14T13:52:00+01:00', arrival: '2026-12-14T18:57:00+01:00',
+		departureStation: directLeg.from, arrivalStation: directLeg.to,
+		departureStopId: 'berlin-hbf', arrivalStopId: 'heidelberg-hbf',
+		flixTrain: { trainNumber: null },
+	})
+	const listedDirect = (price: number | null): Connection => connection({
+		price, legs: [directLeg],
+		departure: directLeg.departure, arrival: directLeg.arrival,
+	})
+	const directCell = (connections: Connection[]): Partial<CalendarCell> => ({
+		isoDay: '2026-12-14', intervals: [{ ...interval(connections), from: directLeg.departure, to: directLeg.arrival }],
 	})
 
-	it('moves a DB selection to the cheaper direct row when provider results arrive', async () => {
-		const dbListedFlix = connection({
-			price: 29.99,
-			legs: [{ ...leg({ line: 'FLX 30' }), operator: 'FlixTrain' } as Leg],
-		})
-		const directTrip: OperatorTrip = {
-			id: 'same-flix', providerId: 'flix', operator: 'FlixTrain',
-			departure: dbListedFlix.departure, arrival: dbListedFlix.arrival,
-			durationMs: dbListedFlix.durationMs, price: 19.99, changes: 0,
-			departureStation: 'Koeln Hbf', arrivalStation: 'Hamburg Hbf',
-			departureStopId: 'koeln', arrivalStopId: 'hamburg',
-		}
-		const duplicateProvider = { ...provider, day: vi.fn(async () => [directTrip]) }
+	it.each([null, 43.38, 29.99])('keeps one selectable direct train and both seller quotes (DB price %s)', async price => {
+		const onSelect = vi.fn()
 		const onSelectTrip = vi.fn()
+		const db = listedDirect(price)
+		await renderPicker(api(), directCell([db, db]), {
+			operators: [{ ...provider, day: async () => [directTrip] }],
+			onSelect, onSelectTrip,
+		})
 
-		await renderPicker(
-			api(),
-			{ intervals: [interval([dbListedFlix])] },
-			{ operators: [duplicateProvider], selected: dbListedFlix, onSelectTrip },
-		)
-
-		await waitFor(() => expect(onSelectTrip).toHaveBeenCalledWith(directTrip))
+		expect(screen.getAllByRole('button', { name: 'W\u00e4hlen' })).toHaveLength(1)
+		await userEvent.click(screen.getByRole('button', { name: 'W\u00e4hlen' }))
+		expect(onSelect).toHaveBeenLastCalledWith({ ...db, matchedFlix: directTrip })
+		expect(onSelectTrip).not.toHaveBeenCalled()
 		expect(screen.getByText(/1 Verbindung · 2\. Klasse/)).toBeTruthy()
 	})
 
-	it('keeps the cheaper DB fare when the provider lists the same departure', async () => {
-		const dbListedFlix = connection({
-			price: 19.99,
-			legs: [{ ...leg({ line: 'FLX 30' }), operator: 'FlixTrain' } as Leg],
+	it.each([
+		{ departureStation: 'Berlin S\u00fcdkreuz' }, { arrivalStopId: '' },
+		{ arrival: '2026-12-14T18:58:00+01:00' },
+		{ changes: 1 }, { flixTrain: { trainNumber: '9999' } }, { operator: 'nationalexpress' },
+	])('keeps a different train separate (%j)', async mismatch => {
+		await renderPicker(api(), directCell([listedDirect(29.99)]), {
+			operators: [{ ...provider, day: async () => [{ ...directTrip, ...mismatch }] }],
 		})
-		const duplicateProvider = {
-			...provider,
-			day: vi.fn(async () => [{
-				id: 'same-flix', providerId: 'flix', operator: 'FlixTrain',
-				departure: dbListedFlix.departure, arrival: dbListedFlix.arrival,
-				durationMs: dbListedFlix.durationMs, price: 29.99, changes: 0,
-				departureStation: 'Koeln Hbf', arrivalStation: 'Hamburg Hbf',
-				departureStopId: 'koeln', arrivalStopId: 'hamburg',
-			}]),
-		}
+		expect(screen.getAllByRole('button', { name: 'W\u00e4hlen' })).toHaveLength(2)
+	})
 
-		await renderPicker(
-			api(),
-			{ intervals: [interval([dbListedFlix])] },
-			{ operators: [duplicateProvider] },
-		)
-		await waitFor(() => expect(duplicateProvider.day).toHaveBeenCalled())
+	it('keeps multiple same-time trains separate when Flix omits the train number', async () => {
+		const db = listedDirect(43.38)
+		const other = { ...db, legs: [{ ...directLeg, line: 'FLX 9999', number: '9999' }] }
+		await renderPicker(api(), directCell([db, other]), {
+			operators: [{ ...provider, day: async () => [directTrip] }],
+		})
+		expect(screen.getAllByRole('button', { name: 'W\u00e4hlen' })).toHaveLength(3)
+	})
 
+	it('drops a vanished Flix quote without carrying a paid total into the old DB train', async () => {
+		const db = { ...listedDirect(null), fareQuotedPrice: 43.38 }
+		const client = api()
+		const onSelect = vi.fn()
+		const chosen = { ...db, matchedFlix: directTrip }
+		const view = await renderPicker(client, directCell([db]), {
+			operators: [{ ...provider, day: async () => [directTrip] }],
+			selected: chosen, onSelect,
+		})
+		expect(screen.getByText('43,38 \u20ac')).toBeTruthy()
+		view.rerender(pickerElement(client, directCell([db]), {
+			operators: [{ ...provider, day: async () => [] }],
+			selected: chosen, onSelect,
+		}))
+		await waitFor(() => expect(onSelect).toHaveBeenLastCalledWith(db))
+		expect(screen.queryByText('43,38 \u20ac')).toBeNull()
+		expect(screen.getByText('Preis offen')).toBeTruthy()
+	})
+
+	it('removes direct and mixed Flix journeys but keeps the DB train when Flix is hidden', async () => {
+		const direct = listedDirect(null)
+		const ice = connection({ price: 64.99, legs: [makeLeg({ line: 'ICE 1097' })] })
+		const mixed = { ...direct, fareQuotedPrice: 61.37, changes: 1, legs: [directLeg, ...ice.legs] }
+		const hidden = { ...noFilters(), hiddenOperators: ['flix'] }
+		const day = vi.fn(async () => [directTrip])
+		await renderPicker(api(), directCell([direct, mixed, ice]), { operators: [{ ...provider, day }], filters: hidden })
+		expect(day).not.toHaveBeenCalled()
+		expect(screen.queryByText('FLX 1237')).toBeNull()
+		expect(screen.getByText('ICE 1097')).toBeTruthy()
 		expect(screen.getAllByRole('button', { name: 'W\u00e4hlen' })).toHaveLength(1)
-		expect(screen.getByText('19,99 \u20ac')).toBeTruthy()
-		expect(screen.queryByText('29,99 \u20ac')).toBeNull()
+	})
+
+	it('keeps an unconfirmed mixed DB journey selectable for inspection only', async () => {
+		const mixed = connection({
+			price: null, fareQuotedPrice: 67.37, changes: 1,
+			legs: [directLeg, makeLeg({ line: 'ICE 1097' })], firstClass: true,
+			departure: directLeg.departure, arrival: '2026-12-14T19:52:00+01:00',
+		})
+		const onSelect = vi.fn()
+		await renderPicker(api(), directCell([mixed]), {
+			onSelect, options: { ...defaultFareOptions(), firstClass: true },
+		})
+		expect(onSelect).not.toHaveBeenCalled()
+		await userEvent.click(screen.getByRole('button', { name: 'W\u00e4hlen' }))
+		expect(onSelect).toHaveBeenLastCalledWith(mixed)
 	})
 
 	it('measures a provider saving against the cheapest COMPLETE DB fare, never a partial one', async () => {

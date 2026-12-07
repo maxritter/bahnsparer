@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DependencyList, type Dispatch, type SetStateAction } from 'react'
 import type { DbApi } from '../lib/db-api.js'
 import { deutschlandTicketCanCover } from '../lib/dticket.js'
+import { hasFlixLeg } from '../lib/flix-db-fares.js'
 import type { ExistingTicket } from '../lib/journeys.js'
 import type { OperatorTrip } from '../lib/operators.js'
 import { foregroundPool } from '../lib/throttle.js'
@@ -51,7 +52,7 @@ export interface PickerDay {
 const withUnconfirmedQuotes = (intervals: FareInterval[]): FareInterval[] => intervals.map(interval => ({
 	...interval,
 	connections: interval.connections.map(connection => connection.price === null &&
-		typeof connection.fareQuotedPrice === 'number'
+		typeof connection.fareQuotedPrice === 'number' && !hasFlixLeg(connection)
 		? { ...connection, price: connection.fareQuotedPrice, firstClassFareChecked: false } : connection),
 }))
 

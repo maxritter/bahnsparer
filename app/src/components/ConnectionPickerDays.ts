@@ -1,3 +1,4 @@
+import { hasFlixLeg } from '../lib/flix-db-fares.js'
 import type { Connection, FareInterval, Leg } from '../lib/types.js'
 import type { Async } from './TripPanels.js'
 
@@ -18,7 +19,8 @@ const fareClassDigit = (connection: Connection): string => (connection.firstClas
  * fare is asked in. A Deutschlandticket row has its own pricing path.
  */
 export const deferredFareKey = (connection: Connection): string | null => {
-	if (connection.price !== null || connection.deutschlandTicketCovered === true || !connection.refreshToken) {
+	if (connection.price !== null || connection.deutschlandTicketCovered === true || !connection.refreshToken ||
+		hasFlixLeg(connection)) {
 		return null
 	}
 	return `${connection.refreshToken}|${fareClassDigit(connection)}`

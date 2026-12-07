@@ -6,6 +6,7 @@ import {
 	connectionKey, isCompleteSameTrain, loadedSeparately, repricedSelection, sameChoice, sameFare,
 } from './ConnectionPickerChoice.js'
 import { ladderFare, ladderTotal, type FareContext } from './ConnectionPickerLadderFare.js'
+import { isInspectableFlix } from './ConnectionPickerFlix.js'
 import { sameEndpoints, tripMatchesConnection } from './ConnectionPickerMatching.js'
 import type { Recommendation } from './ConnectionPickerSearchPrice.js'
 
@@ -55,7 +56,7 @@ const verifiedSelection = (
 	existingTicket: ExistingTicket | undefined,
 	fareContext: FareContext,
 ): { refreshed: Connection | null, fareCannotRemain: boolean } => {
-	if (!raw) {
+	if (!raw || isInspectableFlix(raw)) {
 		return { refreshed: null, fareCannotRemain: false }
 	}
 	const fare = ladderFare(raw, fareContext)

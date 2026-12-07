@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
-import { filterConnections } from '../lib/filters.js'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { longDate } from '../lib/labels.js'
 import { dayShopLink } from '../lib/shop-link.js'
 import type { DbApi } from '../lib/db-api.js'
@@ -19,6 +18,7 @@ import { usePickerDay } from './ConnectionPickerDay.js'
 import { earliestOnward, inWindow } from './ConnectionPickerDays.js'
 import type { DbRowContext } from './ConnectionPickerDbRow.js'
 import { useFilterDraft } from './ConnectionPickerFilterDraft.js'
+import { flixSelectionChanged, joinedFlixRows, pickerConnectionPass } from './ConnectionPickerFlix.js'
 import { useFirstClassComparison, type ComparisonFilter } from './ConnectionPickerFirstClassComparison.js'
 import type { FareContext } from './ConnectionPickerLadderFare.js'
 import {
@@ -202,9 +202,29 @@ export const ConnectionPicker = ({
 		() => filterHiddenOperatorIntervals(listIntervals, operators, filters.hiddenOperators),
 		[filters.hiddenOperators, listIntervals, operators],
 	)
-	const all = uniqueConnections(filterConnections(
-		operatorFilteredIntervals, filters, options.firstClass, punctualOf, scoreValueOf,
-	))
+	const canJoinFlix = !existingTicket && !options.firstClass && !options.deutschlandTicketOnly && !options.bikeCarriage
+	const joined = useMemo(
+		() => joinedFlixRows(operatorFilteredIntervals, canJoinFlix ? operatorTrips : []),
+		[operatorFilteredIntervals, operatorTrips, canJoinFlix],
+	)
+	const all = useMemo(() => uniqueConnections(pickerConnectionPass(
+		joined.projectedIntervals, filters, options.firstClass, punctualOf, scoreValueOf,
+	)), [joined, filters, options.firstClass, punctualOf, scoreValueOf])
+	const visibleSelection = joined.selectedDisplay(selected)
+	const chooseRow = useCallback((row: Connection | null) => onSelect(joined.selectedOriginal(row)), [joined, onSelect])
+	useEffect(() => {
+		if (!operatorsLoading && selected) {
+			const fresh = all.find(row => row === visibleSelection || connectionKey(row) === connectionKey(selected))
+			const ready = joined.selectedOriginal(fresh ?? null)
+			if (ready && flixSelectionChanged(selected, ready) && (selected.matchedFlix || ready.matchedFlix)) {
+				onSelect(ready)
+			}
+		}
+		if (selectedTrip && !operatorsLoading) {
+			const paired = all.find(row => row.matchedFlix && tripKey(row.matchedFlix) === tripKey(selectedTrip))
+			if (paired) chooseRow(paired)
+		}
+	}, [all, chooseRow, joined, onSelect, operatorsLoading, selected, selectedTrip, visibleSelection])
 	/*
 	 * The list's own answer to a missed change (2026-09-05 audit, 6b): the
 	 * earliest train in this day's list leaving the change station after the
@@ -213,7 +233,7 @@ export const ConnectionPicker = ({
 	 */
 	const onwardAfterMiss = (station: string, afterDeparture: string): { departure: string, arrival: string } | null =>
 		earliestOnward(all, station, afterDeparture)
-	const pricedAll = all.filter(hasPrice)
+	const pricedAll = useMemo(() => all.filter(hasPrice), [all])
 	/*
 	 * The window the strip is showing as picked.
 	 *
@@ -239,13 +259,13 @@ export const ConnectionPicker = ({
 	})
 	useUpgradeBaseRequests({ existingTicket, options, all, fareContext, api, baseFares, inFlight: fareLadders.inFlight })
 	const search = useUpgradeAwareSearchPrice({
-		existingTicket, options, filters, all, pricedAll, usable, scoreValueOf, listIntervals, notBefore, pickedWindow,
-		fareContext, loadLadder, delays: scores.delays, model: scores.model,
+		existingTicket, options, all, pricedAll, usable, scoreValueOf, pickedWindow, fareContext, loadLadder,
 	})
-	const listedTrips = useListedOperatorTrips(operatorTrips, operators, usable, all)
+	const listedTrips = useListedOperatorTrips(operatorTrips, operators, usable, all, joined.hiddenTrips)
 	const selection = useSelectionSync({
-		selected, selectedTrip, existingTicket, options, all, usable, fareContext, search, listedTrips, operators,
-		intervals: day.intervals, rawRecommended: search.rawRecommended, loadLadder, onSelect, onSelectTrip,
+		selected: visibleSelection, selectedTrip, existingTicket, options, all, usable, fareContext, search,
+		listedTrips, operators,
+		intervals: day.intervals, rawRecommended: search.rawRecommended, loadLadder, onSelect: chooseRow, onSelectTrip,
 		sources: {
 			options,
 			compareFirstClass,
@@ -278,7 +298,7 @@ export const ConnectionPicker = ({
 		sharedWithTrips(operators, listedTrips),
 	)
 	const { displayedVisible, bestMarks, merged } = buildPickerList({
-		timeFiltered, all, sort, flexOf, selected, shownElsewhere, usable, listedTrips, interleaved, punctualOf,
+		timeFiltered, all, sort, flexOf, selected: visibleSelection, shownElsewhere, usable, listedTrips, interleaved, punctualOf,
 		scoreValueOf,
 		existingTicket: existingTicket !== undefined,
 		firstClass: options.firstClass,
@@ -300,10 +320,10 @@ export const ConnectionPicker = ({
 	const filterEntries = activeFilterEntries(filters, operators)
 	const counts = pickerCounts({
 		filters, filterEntries, timeFiltered, shownElsewhere, listedTrips, all, pricedAll, displayedVisible, usable,
-		effectiveSearchPrice: search.effectiveSearchPrice,
+		effectiveSearchPrice: row => search.effectiveSearchPrice(joined.selectedOriginal(row) ?? row),
 		draft: filterDraft.draftFilters,
 		source: {
-			listIntervals, operators, operatorTrips, usable, punctualOf, scoreValueOf,
+			listIntervals, operators, operatorTrips, usable, punctualOf, scoreValueOf, canJoinFlix,
 			firstClass: options.firstClass,
 			shownAsComparison: firstClass.shownAsComparison,
 		},
@@ -338,7 +358,7 @@ export const ConnectionPicker = ({
 	/** Fixed-date and filterable pickers name the day and count in their own head. */
 	const hasDayHead = onEditDay !== undefined || onFilters !== undefined
 	const rowContext: DbRowContext = {
-		fareContext, existingTicket, sort, selected, openKey, bestMarks, flexOf, comparisonRow, onSelect,
+		fareContext, existingTicket, sort, selected, openKey, bestMarks, flexOf, comparisonRow, onSelect: chooseRow,
 		onwardAfterMiss,
 		firstClass: options.firstClass,
 		selectedListKey: selection.selectedListKey,

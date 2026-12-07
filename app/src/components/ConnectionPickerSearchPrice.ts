@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import type { ExistingTicket } from '../lib/journeys.js'
-import type { Connection, FareFilters, FareInterval, FareOffer, FareOptions } from '../lib/types.js'
+import type { Connection, FareInterval, FareOffer, FareOptions } from '../lib/types.js'
 import { connectionKey } from './ConnectionPickerChoice.js'
 import { inWindow } from './ConnectionPickerDays.js'
 import { verifiedOrNextCompleteFirstClass } from './ConnectionPickerFares.js'
@@ -30,20 +30,14 @@ export interface UpgradeAwareSearchPrice {
  * first-class search's cheapest fare is proven a whole ticket or an upgrade.
  */
 export const useUpgradeAwareSearchPrice = ({
-	existingTicket, options, filters, all, pricedAll, usable, scoreValueOf, listIntervals, delays, model, notBefore,
-	pickedWindow, fareContext, loadLadder,
+	existingTicket, options, all, pricedAll, usable, scoreValueOf, pickedWindow, fareContext, loadLadder,
 }: {
 	existingTicket: ExistingTicket | undefined
 	options: FareOptions
-	filters: FareFilters
 	all: Connection[]
 	pricedAll: Array<Connection & { price: number }>
 	usable: (connection: { departure: string }) => boolean
 	scoreValueOf: (connection: Connection) => number | null
-	listIntervals: FareInterval[]
-	delays: unknown
-	model: unknown
-	notBefore: string | undefined
 	pickedWindow: FareInterval | null
 	fareContext: FareContext
 	loadLadder: (connection: Connection) => Promise<void>
@@ -60,9 +54,7 @@ export const useUpgradeAwareSearchPrice = ({
 	 */
 	const rawRecommended = useMemo(
 		() => rawRecommendation(existingTicket, all, pricedAll, usable, scoreValueOf),
-		// `all` is rebuilt every render, so the INPUTS are what memoises this: the
-		// same intervals under the same filters produce the same list.
-		[listIntervals, filters, options.firstClass, delays, model, notBefore, existingTicket],
+		[all, pricedAll, usable, scoreValueOf, existingTicket],
 	)
 	const primary = firstClass && !existingTicket ? rawRecommended?.cheapest ?? null : null
 	const primaryKey = primary ? connectionKey(primary) : ''
@@ -106,7 +98,7 @@ export const useUpgradeAwareSearchPrice = ({
 			effectiveRecommendationCandidates.filter(candidate => usable(candidate) && inWindow(candidate, pickedWindow)),
 			scoreValueOf,
 		),
-		[effectiveRecommendationCandidates, existingTicket, notBefore, pickedWindow, scoreValueOf],
+		[effectiveRecommendationCandidates, existingTicket, usable, pickedWindow, scoreValueOf],
 	)
 	const effectiveSearchPrice = (connection: Connection): number | null => searchPriceOf(connection, state)
 

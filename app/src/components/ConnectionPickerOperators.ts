@@ -9,6 +9,8 @@ import { keepsOperatorTrip } from './ConnectionPickerMatching.js'
 import { settleWhileCurrent } from './ConnectionPickerRequests.js'
 import { operatorOmissionMessage } from './TripPanels.js'
 
+const NO_TRIPS: OperatorTrip[] = []
+
 /** Which competing operators this day can ask, which it cannot and why, and the DB rows they hide. */
 export const useOperatorSources = (
 	operators: OperatorProvider[],
@@ -53,26 +55,26 @@ export const useOperatorTrips = (
 	isoDay: string,
 	options: FareOptions,
 ): { operatorTrips: OperatorTrip[], operatorsLoading: boolean } => {
-	const [operatorTrips, setOperatorTrips] = useState<OperatorTrip[]>([])
-	const [operatorsLoading, setOperatorsLoading] = useState(false)
+	const query = useMemo(() => ({ active, isoDay, options }), [active, isoDay, options])
+	const [result, setResult] = useState<{ query: typeof query, trips: OperatorTrip[] } | null>(null)
 
 	useEffect(() => {
-		setOperatorTrips([])
-		if (active.length === 0) {
-			setOperatorsLoading(false)
+		if (query.active.length === 0) {
 			return
 		}
-		setOperatorsLoading(true)
-		return settleWhileCurrent(allTrips(active, isoDay, options), {
-			answer: setOperatorTrips,
+		return settleWhileCurrent(allTrips(query.active, query.isoDay, query.options), {
+			answer: trips => setResult({ query, trips }),
 			// Silence is right here: the DB list is the answer the traveller asked
 			// for, and it must not carry an error about a second operator.
-			failure: () => setOperatorTrips([]),
-			done: () => setOperatorsLoading(false),
+			failure: () => setResult({ query, trips: NO_TRIPS }),
+			done: () => {},
 		})
-	}, [active, isoDay, options])
+	}, [query])
 
-	return { operatorTrips, operatorsLoading }
+	return {
+		operatorTrips: result?.query === query ? result.trips : NO_TRIPS,
+		operatorsLoading: active.length > 0 && result?.query !== query,
+	}
 }
 
 /** The competing departures still worth a row: usable, and not the same train DB already lists. */
@@ -81,6 +83,8 @@ export const useListedOperatorTrips = (
 	operators: OperatorProvider[],
 	usable: (connection: { departure: string }) => boolean,
 	all: Connection[],
+	joined: ReadonlySet<OperatorTrip>,
 ): OperatorTrip[] => useMemo(() => operatorTrips.filter(trip =>
-	usable(trip) && keepsOperatorTrip(trip, operators.find(candidate => candidate.id === trip.providerId), all),
-), [all, operatorTrips, operators, usable])
+	!joined.has(trip) && usable(trip) &&
+	keepsOperatorTrip(trip, operators.find(candidate => candidate.id === trip.providerId), all),
+), [all, joined, operatorTrips, operators, usable])

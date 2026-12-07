@@ -1,7 +1,8 @@
 import { useEffect, type Dispatch, type SetStateAction } from 'react'
-import { cheapestUnderFilters, filterConnections } from '../lib/filters.js'
+import { cheapestUnderFilters } from '../lib/filters.js'
 import type { OperatorTrip } from '../lib/operators.js'
 import type { CalendarCell, Connection, FareFilters, FareInterval } from '../lib/types.js'
+import { isInspectableFlix, pickerConnectionPass } from './ConnectionPickerFlix.js'
 import { cellOn } from './TripFlowDays.js'
 import type { FlowLeg, LegKey } from './TripFlowTypes.js'
 
@@ -75,6 +76,7 @@ const loadedSeparately = (picked: Connection, intervals: FareInterval[]): boolea
 	}
 	return picked.deutschlandTicketCovered === true ||
 		picked.firstClass === true ||
+		picked.matchedFlix !== undefined || isInspectableFlix(picked) ||
 		picked.endpoints !== undefined
 }
 
@@ -92,7 +94,7 @@ const candidatesFor = (picked: Connection, intervals: FareInterval[]): FareInter
 )
 
 const stillAllowed = (picked: Connection, day: CalendarCell | undefined, rules: ChoiceRules): boolean => {
-	const allowed = filterConnections(
+	const allowed = pickerConnectionPass(
 		// The class the FARE was quoted for, so an occupancy filter reads
 		// the same figure the row it is filtering was labelled with.
 		rules.visibleIntervals(candidatesFor(picked, day?.intervals ?? [])), rules.filters,

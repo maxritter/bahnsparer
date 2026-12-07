@@ -8,6 +8,7 @@ import type { Connection } from '../lib/types.js'
 import { ConnectionRow } from './ConnectionRow.js'
 import { connectionKey, isChosenFirstClassTrain } from './ConnectionPickerChoice.js'
 import { withUpgradeTotal } from './ConnectionPickerFares.js'
+import { isInspectableFlix } from './ConnectionPickerFlix.js'
 import { ladderFare, type FareContext } from './ConnectionPickerLadderFare.js'
 import type { DbRow } from './ConnectionPickerList.js'
 import { CoveredGroupHead } from './ConnectionPickerRows.js'
@@ -151,7 +152,7 @@ const RowAction = ({ connection, rendered, selected, fare, context }: {
 	// The price anchor already says "Preis wird geprueft"; the action
 	// waits with it rather than choosing a train at an unknown fare.
 	const pricePending = !ticketMode && rendered.pricePending === true
-	const choosable = ticketMode || totalKnown
+	const choosable = ticketMode || totalKnown || isInspectableFlix(rendered)
 	const waitsForTotal = !ticketMode && !totalKnown && totalChecking
 	const choose = (): void => {
 		if (choosable) {
@@ -221,7 +222,8 @@ export const DbConnectionRow = ({ item, context }: { item: DbRow, context: DbRow
 	// The supplement outranks the recommendation reason: one explains
 	// why this row was preselected, the other that its price is not
 	// the whole ticket.
-	const rowNote = fareNote(fare, recommendationNote(connection, context))
+	const inspectable = isInspectableFlix(rendered)
+	const rowNote = inspectable ? null : fareNote(fare, recommendationNote(connection, context))
 	// A comparison row inside a second-class search states ITS OWN
 	// class - the tag, the occupancy figure and the per-leg labels
 	// all follow the fare rather than the query. A first-class
@@ -242,8 +244,10 @@ export const DbConnectionRow = ({ item, context }: { item: DbRow, context: DbRow
 				fastestDurationMs={context.fastest}
 				onwardAfterMiss={context.onwardAfterMiss}
 				{...rowExtras(connection, context)}
-				{...upgradeRowProps(fare, isTotalKnown(fare))}
+				{...(!inspectable && upgradeRowProps(fare, isTotalKnown(fare)))}
 				{...(rowNote ? { note: rowNote } : {})}
+				{...(rendered.matchedFlix && { trainNote: 'Flix und bahn.de' })}
+				{...(inspectable && { priceSlot: 'Preis offen' })}
 				{...existingTicketProps(connection, context)}
 				action={<RowAction connection={connection} rendered={rendered} selected={selected} fare={fare} context={context} />}
 				onToggle={() => context.onToggle(connection)}
