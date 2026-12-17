@@ -53,7 +53,7 @@ NODE
 )
 (
 	cd "$ANDROID_DIRECTORY"
-	./gradlew assembleRelease bundleRelease --no-daemon \
+	./gradlew :app:assembleRelease :app:bundleRelease --no-daemon \
 		-PversionName="$VERSION" \
 		-PversionCode="$BUILD_NUMBER"
 )
