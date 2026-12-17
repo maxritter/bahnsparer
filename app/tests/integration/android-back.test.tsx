@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { CHRISTMAS_CAMPAIGN_HIDDEN_KEY, CHRISTMAS_CAMPAIGN_PAGE } from '../../src/lib/christmas-campaign.js'
 import type { Connection, DayFares } from '../../src/lib/types.js'
 import { makeConnection, makeLeg } from '../support/factories.js'
 
@@ -119,44 +118,6 @@ describe('Android hardware Back', () => {
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 		expect(screen.queryByRole('heading', { name: 'Zeit und Geld sparen' })).toBeNull()
 		expect(exitApp).not.toHaveBeenCalled()
-	})
-
-	it('never auto-opens the campaign, dismisses it with Back, launches natively and hides permanently', async () => {
-		vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-14T09:00:00Z'))
-		openUrl.mockResolvedValueOnce({ completed: false }).mockResolvedValueOnce({ completed: true })
-		const user = userEvent.setup()
-		render(<App />)
-
-		expect(screen.queryByRole('dialog', { name: /Kinder in Not/ })).toBeNull()
-		const infoButton = screen.getByRole('button', { name: 'Infos zur Weihnachtsaktion' })
-		await user.click(infoButton)
-		expect(await screen.findByRole('dialog', { name: /Kinder in Not/ })).toBeTruthy()
-		await act(async () => { back?.() })
-		await waitFor(() => expect(screen.queryByRole('dialog', { name: /Kinder in Not/ })).toBeNull())
-		expect(exitApp).not.toHaveBeenCalled()
-
-		await user.click(screen.getByRole('tab', { name: 'Profil' }))
-		const trigger = screen.getByRole('button', { name: 'Weihnachtsaktion' })
-		await user.click(trigger)
-		const action = await screen.findByRole('link', { name: /Zur Weihnachtsaktion/ })
-		await user.click(action)
-		expect((await screen.findByRole('alert')).textContent).toContain('Der Browser konnte nicht ge\u00f6ffnet werden.')
-		await user.click(action)
-		await waitFor(() => expect(screen.queryByRole('dialog', { name: /Kinder in Not/ })).toBeNull())
-		expect(document.activeElement).toBe(trigger)
-		expect(openUrl.mock.calls).toEqual([
-			[{ url: CHRISTMAS_CAMPAIGN_PAGE }],
-			[{ url: CHRISTMAS_CAMPAIGN_PAGE }],
-		])
-
-		await user.click(trigger)
-		await user.click(await screen.findByRole('button', { name: 'Weihnachtsaktion dauerhaft ausblenden' }))
-		await user.click(screen.getByRole('button', { name: 'Dauerhaft ausblenden' }))
-		await waitFor(() => expect(screen.queryByRole('dialog', { name: /Kinder in Not/ })).toBeNull())
-		expect(localStorage.getItem(CHRISTMAS_CAMPAIGN_HIDDEN_KEY)).toBe('1')
-		expect(screen.queryByRole('button', { name: 'Infos zur Weihnachtsaktion' })).toBeNull()
-		expect(screen.queryByRole('button', { name: 'Weihnachtsaktion' })).toBeNull()
-		expect(screen.getByRole('heading', { name: /Bahnsparer unterst/ })).toBeTruthy()
 	})
 
 	it('returns from the first result step to the search form before exiting', { timeout: 20_000 }, async () => {

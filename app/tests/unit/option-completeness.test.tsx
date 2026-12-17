@@ -65,14 +65,21 @@ describe('complete native traveller fields', () => {
 		for (let count = 5; count > 1; count--) await user.click(screen.getByRole('button', { name: `Person ${count} entfernen` }))
 		expect(screen.queryByRole('button', { name: 'Person 1 entfernen' })).toBeNull()
 		const person = screen.getByRole('group', { name: 'Person 1' })
+		expect((within(person).getByRole('option', { name: '0 bis 5 Jahre' }) as HTMLOptionElement).disabled).toBe(true)
 		expect((within(person).getByRole('option', { name: 'Hund' }) as HTMLOptionElement).disabled).toBe(true)
 	})
 
-	it('preserves an existing under-six child without offering it for a new person', () => {
-		render(<TravellerHarness initial={[adult(), { type: 'KLEINKIND', bahncard: null }]} />)
+	it('allows selecting an under-six child alongside a paying traveller and keeps the paying traveller protected', async () => {
+		const user = userEvent.setup()
+		render(<TravellerHarness initial={[adult(), adult()]} />)
+		await user.selectOptions(screen.getByLabelText('Alter / Reisender f\u00fcr Person 2'), 'KLEINKIND')
 		expect((screen.getByLabelText('Alter / Reisender f\u00fcr Person 2') as HTMLSelectElement).value).toBe('KLEINKIND')
+		expect(screen.queryByLabelText('BahnCard f\u00fcr Person 2')).toBeNull()
 		expect(screen.queryByLabelText('D-Ticket vorhanden f\u00fcr Person 2')).toBeNull()
-		expect(within(screen.getByLabelText('Alter / Reisender f\u00fcr Person 1')).queryByRole('option', { name: /gespeichert/ })).toBeNull()
+		expect(screen.queryByRole('button', { name: 'Person 1 entfernen' })).toBeNull()
+		expect(screen.getByRole('button', { name: 'Person 2 entfernen' })).toBeTruthy()
+		const person1 = screen.getByRole('group', { name: 'Person 1' })
+		expect((within(person1).getByRole('option', { name: '0 bis 5 Jahre' }) as HTMLOptionElement).disabled).toBe(true)
 	})
 })
 

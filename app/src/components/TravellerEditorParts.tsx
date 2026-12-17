@@ -11,6 +11,7 @@ export const AGE_BANDS: Partial<Record<TravellerType, string>> = {
 	SENIOR: 'ab 65 Jahren',
 	JUGENDLICHER: '15 bis 26 Jahre',
 	KIND: '6 bis 14 Jahre',
+	KLEINKIND: '0 bis 5 Jahre',
 }
 
 const YOUTH_MIN_AGE = 15
@@ -26,19 +27,22 @@ export const ageInvalid = (age: number | undefined): true | undefined => ageOutO
 /** The number field's value as an age, or no age for an empty field. */
 export const ageFromInput = (value: string): number | undefined => (value === '' ? undefined : Number(value))
 
-/** A dog may not replace the last paying traveller. */
-export const dogBlocked = (current: TravellerType, next: TravellerType, paying: number): boolean =>
-	next === 'HUND' && current !== 'HUND' && paying <= 1
+/** Dogs and under-sixes return no DB offer on their own. */
+const isNonPaying = (type: TravellerType): boolean => type === 'HUND' || type === 'KLEINKIND'
+
+/** A non-paying traveller (dog or under-6 child) may not replace the last paying traveller. */
+export const nonPayingBlocked = (current: TravellerType, next: TravellerType, paying: number): boolean =>
+	isNonPaying(next) && !isNonPaying(current) && paying <= 1
 
 export const payingCount = (travellers: Traveller[]): number =>
-	travellers.filter(traveller => traveller.type !== 'HUND').length
+	travellers.filter(traveller => !isNonPaying(traveller.type)).length
 
 /**
  * One paying traveller has to remain, or DB returns no offer at all and
  * the whole calendar renders empty.
  */
 export const canRemove = (travellers: Traveller[], paying: number, traveller: Traveller): boolean =>
-	travellers.length > 1 && (paying > 1 || traveller.type === 'HUND')
+	travellers.length > 1 && (paying > 1 || isNonPaying(traveller.type))
 
 /** The patch for a new traveller type: drops what that type cannot hold. */
 export const retyped = (traveller: Traveller, type: TravellerType): Partial<Traveller> => ({
@@ -151,7 +155,7 @@ export const PersonFieldsRow = ({ traveller, index, paying, removable, onPatch, 
 				<label className="option-inline"><span className="caption">Alter / Reisender</span>
 					<select aria-label={`Alter / Reisender f\u00fcr Person ${person}`} value={traveller.type} onChange={event => onChangeType(event.target.value as TravellerType)}>
 						{!SELECTABLE_TRAVELLERS.includes(traveller.type) && <option value={traveller.type} disabled>{travellerName(traveller.type)} (gespeichert)</option>}
-						{SELECTABLE_TRAVELLERS.map(type => <option key={type} value={type} disabled={dogBlocked(traveller.type, type, paying)}>{AGE_BANDS[type] ?? travellerName(type)}</option>)}
+						{SELECTABLE_TRAVELLERS.map(type => <option key={type} value={type} disabled={nonPayingBlocked(traveller.type, type, paying)}>{AGE_BANDS[type] ?? travellerName(type)}</option>)}
 					</select>
 				</label>
 				{traveller.type === 'JUGENDLICHER' && <label className="option-inline"><span className="caption">Genaues Alter</span>
@@ -173,7 +177,8 @@ const TYPE: MenuKind = 'type'
 const CARD: MenuKind = 'card'
 
 /** The type chip and its menu, with the age field for a youth. */
-const TypeChoice = ({ traveller, index, menu, onPatch, onChangeType }: PersonProps & {
+const TypeChoice = ({ traveller, index, paying, menu, onPatch, onChangeType }: PersonProps & {
+	paying: number
 	menu: ChoiceMenu
 	onChangeType: (type: TravellerType) => void
 }) => {
@@ -215,6 +220,7 @@ const TypeChoice = ({ traveller, index, menu, onPatch, onChangeType }: PersonPro
 							role="option"
 							key={type}
 							aria-selected={traveller.type === type}
+							disabled={nonPayingBlocked(traveller.type, type, paying)}
 							onClick={() => onChangeType(type)}
 						>
 							{travellerName(type)}
@@ -264,14 +270,15 @@ const CardChoice = ({ traveller, index, menu, onPatch }: PersonProps & { menu: C
 }
 
 /** The "compact" layout's row: one chip per choice. */
-export const PersonChips = ({ traveller, index, menu, removable, onPatch, onChangeType, onRemove }: PersonProps & {
+export const PersonChips = ({ traveller, index, paying, menu, removable, onPatch, onChangeType, onRemove }: PersonProps & {
+	paying: number
 	menu: ChoiceMenu
 	removable: boolean
 	onChangeType: (type: TravellerType) => void
 	onRemove: () => void
 }) => (
 	<fieldset className="person" aria-label={`Person ${index + 1}`}>
-		<TypeChoice traveller={traveller} index={index} menu={menu} onPatch={onPatch} onChangeType={onChangeType} />
+		<TypeChoice traveller={traveller} index={index} paying={paying} menu={menu} onPatch={onPatch} onChangeType={onChangeType} />
 
 		{CAN_HOLD_BAHNCARD(traveller.type) && (
 			<CardChoice traveller={traveller} index={index} menu={menu} onPatch={onPatch} />

@@ -338,6 +338,7 @@ describe('Reisende', () => {
 		['SENIOR', { type: 'SENIOR', bahncard: 'BC25_2', deutschlandTicket: true }],
 		['JUGENDLICHER', { type: 'JUGENDLICHER', bahncard: 'BC25_2', deutschlandTicket: true }],
 		['KIND', { type: 'KIND', bahncard: null, deutschlandTicket: true }],
+		['KLEINKIND', { type: 'KLEINKIND', bahncard: null, deutschlandTicket: false }],
 		['HUND', { type: 'HUND', bahncard: null, deutschlandTicket: false }],
 	]
 
@@ -347,9 +348,11 @@ describe('Reisende', () => {
 		await user.click(chips(1)[0])
 		const options = within(screen.getByRole('listbox', { name: 'Person 1' })).getAllByRole('option')
 		expect(options.map(option => option.textContent)).toEqual([
-			'Erwachsener27 bis 64 Jahre', 'Seniorab 65 Jahren', 'Jugendlicher15 bis 26 Jahre', 'Kind6 bis 14 Jahre', 'Hund',
+			'Erwachsener27 bis 64 Jahre', 'Seniorab 65 Jahren', 'Jugendlicher15 bis 26 Jahre', 'Kind6 bis 14 Jahre', 'Kleinkind0 bis 5 Jahre', 'Hund',
 		])
-		expect(options.map(option => option.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false', 'false'])
+		expect(options.map(option => option.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false', 'false', 'false'])
+		expect((options[4] as HTMLButtonElement).disabled).toBe(true)
+		expect((options[5] as HTMLButtonElement).disabled).toBe(true)
 		expect(SELECTABLE_TRAVELLERS).toHaveLength(options.length)
 	})
 

@@ -21,7 +21,6 @@ export interface ProfileTabProps {
 	db: DbAccountImport
 	onBackgroundTest: () => void
 	onChange: (settings: Settings) => void
-	onOpenCampaign: ((trigger: HTMLButtonElement) => void) | undefined
 	onResetAll: () => void
 }
 
@@ -91,7 +90,6 @@ export const ProfileTab = (props: ProfileTabProps) => {
 					ui.setTour(true)
 				}}
 				onOpenGuide={anchor => ui.setGuide(anchor ?? '')}
-				onOpenCampaign={props.onOpenCampaign}
 				onResetAll={props.onResetAll}
 			/>
 		</section>

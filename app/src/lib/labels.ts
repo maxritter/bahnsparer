@@ -47,9 +47,13 @@ export const TRAVELLER_LABELS: Record<TravellerType, string> = {
 	HUND: 'Hund',
 }
 
-/** The types a user may add. Under-6s ride free and DB prices them at nothing. */
+/**
+ * The types a user may add. Under-6s ride free at DB (requiring at least one
+ * paying traveller), and are selectable so families can pass them to bahn.de
+ * when booking seats in the Kleinkindabteil.
+ */
 export const SELECTABLE_TRAVELLERS: TravellerType[] =
-	['ERWACHSENER', 'SENIOR', 'JUGENDLICHER', 'KIND', 'HUND']
+	['ERWACHSENER', 'SENIOR', 'JUGENDLICHER', 'KIND', 'KLEINKIND', 'HUND']
 
 /** True for traveller types that can hold a discount card. */
 export const CAN_HOLD_BAHNCARD = (type: TravellerType): boolean =>

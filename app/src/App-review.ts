@@ -9,7 +9,6 @@ interface ReviewScreen {
 	tab: Tab
 	error: string | null
 	tour: boolean
-	campaignOpen: boolean
 }
 
 /** When the app may ask for a store rating, and the searches that count toward it. */

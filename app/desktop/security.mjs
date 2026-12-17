@@ -29,10 +29,11 @@ const REMOTE_RULES = new Map([
 	['govolta.nl', { paths: ['/api/live_calendar'], methods: ['GET'] }],
 	['brn-ybus-pubapi.sa.cz', { exactPaths: ['/restapi/routes/search/simple'], methods: ['GET'] }],
 ])
-// Every DB host above is under this registrable domain, and Akamai's bot-manager
-// cookies are set on it (`Domain=.bahn.de`). Electron matches subdomains for a
-// `domain` filter, so one entry covers all three.
+// Akamai's bot-manager cookies are set on both registrable DB domains
+// (`Domain=.bahn.de` and `Domain=.services-bahn.de`). Electron matches
+// subdomains for a `domain` filter, so these two entries cover all DB hosts.
 export const DB_COOKIE_DOMAIN = 'bahn.de'
+export const DB_COOKIE_DOMAINS = ['bahn.de', 'services-bahn.de']
 const REMOTE_HEADERS = new Set([
 	'accept', 'accept-language', 'content-type', 'user-agent', 'x-app-version', 'x-correlation-id',
 	'x-requested-with', 'x-requesttoken-cd', 'origin', 'referer',
@@ -55,7 +56,6 @@ const EXTERNAL_HOSTS = new Set([
 	'wa.me', 't.me', 'x.com', 'www.facebook.com',
 ])
 const MAIL_TARGETS = new Set(['mail@maxritter.net'])
-const CAMPAIGN_URL = 'https://www.betterplace.org/spenden/bahnsparer'
 const MAX_BODY_BYTES = 2 * 1024 * 1024
 
 const record = value => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -161,9 +161,6 @@ export const safeExternalUrl = value => {
 		url = new URL(value)
 	} catch {
 		return null
-	}
-	if (url.href === CAMPAIGN_URL) {
-		return value
 	}
 	if (url.protocol === 'https:' && EXTERNAL_HOSTS.has(url.hostname) && !url.username && !url.password) {
 		return value

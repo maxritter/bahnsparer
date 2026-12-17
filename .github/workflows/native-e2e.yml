@@ -24,6 +24,7 @@ on:
       - 'app/scripts/e2e-targets.mjs'
       - 'app/scripts/patch-background-runner.mjs'
       - 'app/scripts/patch-capacitor-android.mjs'
+      - 'app/scripts/patch-in-app-review.mjs'
       - 'app/scripts/patch-capacitor-android-apply.mjs'
       - 'app/vite.runner.config.ts'
       - '.github/workflows/native-e2e.yml'
@@ -44,6 +45,7 @@ on:
       - 'app/scripts/e2e-targets.mjs'
       - 'app/scripts/patch-background-runner.mjs'
       - 'app/scripts/patch-capacitor-android.mjs'
+      - 'app/scripts/patch-in-app-review.mjs'
       - 'app/scripts/patch-capacitor-android-apply.mjs'
       - 'app/vite.runner.config.ts'
       - '.github/workflows/native-e2e.yml'
@@ -85,7 +87,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: app/package-lock.json
 
@@ -161,7 +163,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: app/package-lock.json
 

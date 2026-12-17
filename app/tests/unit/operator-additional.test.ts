@@ -79,6 +79,19 @@ describe('Westbahn provider', () => {
 		expect(first.price).toBe(375.58)
 		expect(first.className).toBe('First bei Westbahn')
 	})
+
+	it('blocks under-six children with an explicit German explanation', () => {
+		const provider = createWestbahnProvider(transportOf({ data: [] }).transport)
+		const withInfant = {
+			...defaultFareOptions(),
+			travellers: [
+				{ type: 'ERWACHSENER' as const, bahncard: null },
+				{ type: 'KLEINKIND' as const, bahncard: null },
+			],
+		}
+		expect(provider.blocks(withInfant)).toBe('party')
+		expect(provider.blockReason?.(withInfant, 'party')).toContain('Kleinkinder')
+	})
 })
 
 describe('Leo Express provider', () => {
@@ -264,5 +277,19 @@ describe('GoVolta provider', () => {
 		expect(provider.blocks({
 			...defaultFareOptions(), travellers: [{ type: 'HUND', bahncard: null }],
 		})).toBe('party')
+		expect(provider.blocks({
+			...defaultFareOptions(),
+			travellers: [
+				{ type: 'ERWACHSENER', bahncard: null },
+				{ type: 'KLEINKIND', bahncard: null },
+			],
+		})).toBe('party')
+		expect(provider.blockReason?.({
+			...defaultFareOptions(),
+			travellers: [
+				{ type: 'ERWACHSENER', bahncard: null },
+				{ type: 'KLEINKIND', bahncard: null },
+			],
+		}, 'party')).toContain('Kleinkindpreis')
 	})
 })

@@ -29,7 +29,7 @@ const SYSTEM_BARS_SOURCE = `${[
 
 const roots: string[] = []
 
-const fixture = async (version = '8.5.2') => {
+const fixture = async (version = '9.2.0') => {
 	const appRoot = await mkdtemp(join(tmpdir(), 'bahnsparer-capacitor-android-'))
 	roots.push(appRoot)
 	const files = [
@@ -72,7 +72,7 @@ describe('Capacitor Android vendor patch', () => {
 	it('fails closed when the installed Capacitor version changes', async () => {
 		const appRoot = await fixture('8.5.3')
 
-		await expect(patchCapacitorAndroid({ appRoot, logger: silentLogger })).rejects.toThrow('Expected @capacitor/android 8.5.2')
+		await expect(patchCapacitorAndroid({ appRoot, logger: silentLogger })).rejects.toThrow('Expected @capacitor/android 9.2.0')
 		expect(await readFile(systemBarsPath(appRoot), 'utf8')).toBe(SYSTEM_BARS_SOURCE)
 	})
 

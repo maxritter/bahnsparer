@@ -1,5 +1,12 @@
 apply plugin: 'com.android.application'
 
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
 // Release signing. The credentials live in android/keystore.properties, which is
 // gitignored along with the keystore itself - see the root .gitignore.
 //
@@ -96,11 +103,10 @@ android {
 
 repositories {
     flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
         // Required by @capacitor/background-runner: its JS engine ships as an
         // .aar that `npx cap add` does not put on the repository path.
         //
-        // @capacitor/cli 8 injects this same line on every `cap sync`, which
+        // @capacitor/cli injects this same line on every `cap sync`, which
         // shows up as a duplicate in the diff. Keep the documented copy and
         // drop the injected one - the two are identical, so the build is
         // unaffected either way.
@@ -114,7 +120,7 @@ dependencies {
     // Auth Tabs keep OAuth in the user's browser while returning only the
     // provider-declared callback URI to this app. Pin the direct API owner so a
     // transitive dependency cannot silently remove or downgrade the contract.
-    implementation "androidx.browser:browser:1.9.0"
+    implementation "androidx.browser:browser:1.10.0"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "org.chromium.net:cronet-bundled:500.1.0"
@@ -123,7 +129,6 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     androidTestImplementation "androidx.test.uiautomator:uiautomator:2.4.0"
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'

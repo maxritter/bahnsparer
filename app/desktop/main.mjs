@@ -3,10 +3,10 @@ import { extname, join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, powerMonitor, protocol, session, shell } from 'electron'
 import electronUpdater from 'electron-updater'
 import {
-	DB_COOKIE_DOMAIN, isTrustedAppUrl, resolveAppAsset, safeExternalUrl,
+	DB_COOKIE_DOMAINS, isTrustedAppUrl, resolveAppAsset, safeExternalUrl,
 	validateDbRequest,
 } from './security.mjs'
-import { isDbOfferUrl, requestDbOffer } from './bahn-request.mjs'
+import { isDbOfferUrl, isVendoUrl, requestDbOffer } from './bahn-request.mjs'
 import { startDesktopUpdater } from './updater.mjs'
 import { closeAllSellerCheckouts, registerSellerCheckout } from './main-seller-checkout.mjs'
 
@@ -24,7 +24,7 @@ const CONTENT_SECURITY_POLICY = [
 	"style-src 'self' 'unsafe-inline'",
 	"img-src 'self' data:",
 	"font-src 'self'",
-	"connect-src 'self' https://global.api.flixbus.com https://api.betterplace.org/de/api_v4/fundraising_events/58225.json",
+	"connect-src 'self' https://global.api.flixbus.com",
 	"frame-src https://bahnsparer.de",
 	"object-src 'none'",
 	"base-uri 'none'",
@@ -110,6 +110,7 @@ const registerDbTransport = () => {
 			headers: request.headers,
 			body: request.method === 'GET' || request.method === 'HEAD' || request.body === null
 				? undefined : request.body,
+			...(isVendoUrl(request.url) ? { credentials: 'omit' } : {}),
 			redirect: 'error',
 			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 		})
@@ -133,11 +134,13 @@ const registerCookieReset = () => {
 	ipcMain.handle(IPC_CLEAR_COOKIES, async event => {
 		assertTrustedIpcSender(event)
 		const jar = session.defaultSession.cookies
-		const cookies = await jar.get({ domain: DB_COOKIE_DOMAIN })
-		for (const cookie of cookies) {
-			const host = cookie.domain?.replace(/^\./, '') ?? DB_COOKIE_DOMAIN
-			const url = `${cookie.secure ? 'https' : 'http'}://${host}${cookie.path ?? '/'}`
-			await jar.remove(url, cookie.name)
+		for (const domain of DB_COOKIE_DOMAINS) {
+			const cookies = await jar.get({ domain })
+			for (const cookie of cookies) {
+				const host = cookie.domain?.replace(/^\./, '') ?? domain
+				const url = `${cookie.secure ? 'https' : 'http'}://${host}${cookie.path ?? '/'}`
+				await jar.remove(url, cookie.name)
+			}
 		}
 	})
 }

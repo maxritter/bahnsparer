@@ -7,10 +7,10 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        // Capacitor 8's published pair, and they move together: AGP 8.13
-        // requires Gradle 8.13 at minimum and the wrapper is on 8.14.3.
-        // @capacitor/background-runner 3 compiles itself against 8.13.0 too.
-        classpath 'com.android.tools.build:gradle:8.13.0'
+        // Capacitor 9's published pair, and they move together: AGP 9.4.1
+        // requires Gradle 9.8.2 and @capacitor/background-runner 4 compiles
+        // against 9.4.1 too.
+        classpath 'com.android.tools.build:gradle:9.4.1'
         classpath 'com.google.gms:google-services:4.4.4'
 
         // NOTE: Do not place your application dependencies here; they belong

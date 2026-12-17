@@ -86,66 +86,6 @@ describe('Electron app', () => {
 		})
 	})
 
-	it.skipIf(Boolean(PACKAGED_EXECUTABLE))('loads Christmas totals through the renderer policy and opens both donation links', async () => {
-		if (!desktop) throw new Error('campaign policy test requires the source launcher')
-		await desktop.evaluate(({ session, shell }) => {
-			const campaign = globalThis as typeof globalThis & {
-				__campaignRestoreOpen?: typeof shell.openExternal
-				__campaignOpened?: string[]
-				__campaignOffline?: boolean
-			}
-			campaign.__campaignRestoreOpen = shell.openExternal
-			campaign.__campaignOpened = []
-			shell.openExternal = async url => { campaign.__campaignOpened?.push(url) }
-			session.defaultSession.protocol.handle('https', request => {
-				if (request.url !== 'https://api.betterplace.org/de/api_v4/fundraising_events/58225.json') return new Response('blocked', { status: 451 })
-				return Response.json({ id: 58225, donated_amount_in_cents: 40_500, requested_amount_in_cents: null }, {
-					status: campaign.__campaignOffline ? 503 : 200,
-					headers: { 'Access-Control-Allow-Origin': '*' },
-				})
-			})
-		})
-		try {
-			await page.clock.setFixedTime(new Date('2026-11-14T21:00:00+01:00'))
-			await page.evaluate(() => {
-				const state = JSON.parse(localStorage.getItem('bahnsparer.state') ?? '{}')
-				localStorage.setItem('bahnsparer.state', JSON.stringify({ ...state, onboardedAt: Date.now() }))
-				localStorage.removeItem('bahnsparer.christmas-progress.58225')
-				localStorage.removeItem('bahnsparer.christmas-hidden.58225')
-			})
-			await page.reload()
-			await page.locator('.christmas-app-amount strong').waitFor()
-			expect(await page.locator('.christmas-app-progress').innerText()).toContain('405')
-			expect(await page.getByRole('progressbar', { name: 'Spendenfortschritt' }).count()).toBe(0)
-			await page.getByRole('link', { name: /Spendenaktion ansehen$/ }).click()
-			await page.getByRole('button', { name: 'Infos zur Weihnachtsaktion' }).click()
-			await page.getByRole('link', { name: /Zur Weihnachtsaktion/ }).click()
-			await desktop.evaluate(() => { (globalThis as typeof globalThis & { __campaignOffline?: boolean }).__campaignOffline = true })
-			await page.evaluate(() => localStorage.removeItem('bahnsparer.christmas-progress.58225'))
-			await page.reload()
-			await page.getByRole('link', { name: 'Spendenstand auf betterplace' }).click()
-			await expect.poll(() => desktop!.evaluate(() => (globalThis as typeof globalThis & { __campaignOpened?: string[] }).__campaignOpened)).toEqual([
-				'https://www.betterplace.org/spenden/bahnsparer',
-				'https://bahnsparer.de/weihnachten',
-				'https://www.betterplace.org/spenden/bahnsparer',
-			])
-		} finally {
-			await page.clock.setFixedTime(new Date())
-			await desktop.evaluate(({ session, shell }) => {
-				const campaign = globalThis as typeof globalThis & {
-					__campaignRestoreOpen?: typeof shell.openExternal
-					__campaignOpened?: string[]
-					__campaignOffline?: boolean
-				}
-				if (campaign.__campaignRestoreOpen) shell.openExternal = campaign.__campaignRestoreOpen
-				delete campaign.__campaignRestoreOpen
-				delete campaign.__campaignOpened
-				delete campaign.__campaignOffline
-				session.defaultSession.protocol.unhandle('https')
-			})
-		}
-	})
-
 	/*
 	 * DB's bot manager stores its verdict in `_abck` (Domain=.bahn.de, one year)
 	 * and Chromium keeps that jar on disk, so a blocked desktop app used to stay
@@ -165,18 +105,72 @@ describe('Electron app', () => {
 				secure: true,
 				expirationDate: Math.floor(Date.now() / 1000) + 31_536_000,
 			})
+			await session.defaultSession.cookies.set({
+				url: 'https://app.services-bahn.de/',
+				name: '_abck',
+				value: 'blocked-vendo-verdict',
+				domain: '.services-bahn.de',
+				path: '/',
+				secure: true,
+				expirationDate: Math.floor(Date.now() / 1000) + 31_536_000,
+			})
 		})
-		const seeded = await desktop.evaluate(({ session }) =>
-			session.defaultSession.cookies.get({ domain: 'bahn.de' }),
+		const seeded = await desktop.evaluate(async ({ session }) => [
+			...await session.defaultSession.cookies.get({ domain: 'bahn.de' }),
+			...await session.defaultSession.cookies.get({ domain: 'services-bahn.de' }),
+		])
+		expect(seeded.map(cookie => cookie.domain)).toEqual(
+			expect.arrayContaining(['.bahn.de', '.services-bahn.de']),
 		)
-		expect(seeded.map(cookie => cookie.name)).toContain('_abck')
 
 		await page.evaluate(() => window.bahnsparerDesktop?.clearCookies?.())
 
-		const remaining = await desktop.evaluate(({ session }) =>
-			session.defaultSession.cookies.get({ domain: 'bahn.de' }),
-		)
+		const remaining = await desktop.evaluate(async ({ session }) => [
+			...await session.defaultSession.cookies.get({ domain: 'bahn.de' }),
+			...await session.defaultSession.cookies.get({ domain: 'services-bahn.de' }),
+		])
 		expect(remaining).toEqual([])
+	})
+
+	it.skipIf(Boolean(PACKAGED_EXECUTABLE))('routes Vendo offer requests through Chromium without sending stored cookies', async () => {
+		if (!desktop) throw new Error('Vendo transport test requires the source launcher')
+		await desktop.evaluate(async ({ session }) => {
+			await session.defaultSession.cookies.set({
+				url: 'https://app.services-bahn.de/',
+				name: '_abck',
+				value: 'stale-vendo-verdict',
+				domain: '.services-bahn.de',
+				path: '/',
+				secure: true,
+				expirationDate: Math.floor(Date.now() / 1000) + 31_536_000,
+			})
+			session.defaultSession.protocol.handle('https', request => {
+				if (request.url !== 'https://app.services-bahn.de/mob/angebote/fahrplan') {
+					return new Response('unexpected', { status: 451 })
+				}
+				return Response.json({
+					receivedCookie: request.headers.get('cookie'),
+				}, { status: 200 })
+			})
+		})
+		try {
+			const response = await page.evaluate(() => window.bahnsparerDesktop?.request({
+				url: 'https://app.services-bahn.de/mob/angebote/fahrplan',
+				method: 'POST',
+				headers: {
+					Accept: 'application/x.db.vendo.mob.verbindungssuche.v9+json',
+					'Content-Type': 'application/x.db.vendo.mob.verbindungssuche.v9+json',
+				},
+				body: '{}',
+			}))
+			expect(response?.status).toBe(200)
+			expect(JSON.parse(response?.body ?? '{}')).toEqual({ receivedCookie: null })
+		} finally {
+			await desktop.evaluate(async ({ session }) => {
+				session.defaultSession.protocol.unhandle('https')
+				await session.defaultSession.cookies.remove('https://app.services-bahn.de/', '_abck')
+			})
+		}
 	})
 
 	it.skipIf(Boolean(PACKAGED_EXECUTABLE))('locks down the Electron main process and renderer', async () => {

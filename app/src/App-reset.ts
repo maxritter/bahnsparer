@@ -18,7 +18,6 @@ interface ResetContext {
 	db: DbAccountImport
 	search: SearchState
 	setStatus: (status: string) => void
-	resetCampaign: () => void
 }
 
 /** Marks the iCloud copy for deletion first, so a crash mid-reset still deletes it later. */
@@ -38,7 +37,7 @@ const markICloudDeletion = async (cloud: ICloudSync, stored: ICloudSyncState | n
 }
 
 /** Empties every in-memory collection and reseeds the search from the default settings. */
-const clearMemory = ({ store, search, db, resetCampaign }: ResetContext) => {
+const clearMemory = ({ store, search, db }: ResetContext) => {
 	const cleared = emptyAppState()
 	store.stateRef.current = cleared
 	store.watchesRef.current = []
@@ -50,7 +49,6 @@ const clearMemory = ({ store, search, db, resetCampaign }: ResetContext) => {
 	search.setFilters({ ...cleared.settings.defaults.filters })
 	search.setSort(cleared.settings.defaults.sort)
 	db.signOut()
-	resetCampaign()
 	return cleared
 }
 

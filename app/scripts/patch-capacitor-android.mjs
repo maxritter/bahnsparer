@@ -14,7 +14,7 @@ import { applyVendorPatches, runPatchCli, sourceLines } from './patch-capacitor-
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PACKAGE_NAME = '@capacitor/android'
-const PACKAGE_VERSION = '8.5.2'
+const PACKAGE_VERSION = '9.2.0'
 
 const targetsFor = appRoot => [
 	{

@@ -44,6 +44,7 @@ const servedRoute = (origin: Station, destination: Station): OperatorRoute | nul
 const UNSUPPORTED_TRAVELLERS: Partial<Record<TravellerType, string>> = {
 	JUGENDLICHER: 'Jugendliche',
 	SENIOR: 'Senioren',
+	KLEINKIND: 'Kleinkinder',
 	HUND: 'Hunde',
 }
 

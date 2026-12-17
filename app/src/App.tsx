@@ -3,7 +3,6 @@ import { NavBar, type Tab } from './components/NavBar.js'
 import { VouchersContext } from './components/VoucherContext.js'
 import { AppLanguageProvider } from './lib/i18n.js'
 import { AlertsTab } from './App-alerts-tab.js'
-import { useCampaign } from './App-campaign.js'
 import { useRunnerCapture } from './App-capture.js'
 import { useClients } from './App-clients.js'
 import { useAppCore } from './App-core.js'
@@ -41,11 +40,10 @@ export const App = () => {
 	const ui = useAppUi()
 	const { state, watches, journeys, store } = useAppCore()
 	const search = useSearchState()
-	const campaign = useCampaign()
 	const cloud = useICloudSync(store)
 	const { runICloudSync } = cloud
 	const review = useReviewRequests(store, {
-		tab: ui.tab, error: ui.error, tour: ui.tour, campaignOpen: campaign.campaignOpen,
+		tab: ui.tab, error: ui.error, tour: ui.tour,
 	})
 	const clients = useClients(state.settings)
 	const { lookupApi, vendoApi, operators } = clients
@@ -98,7 +96,7 @@ export const App = () => {
 		cloudAppFingerprint: cloud.cloudAppFingerprint,
 	})
 	const resetAllData = useResetAllData({
-		store, cloud, db, search, setStatus: ui.setStatus, resetCampaign: campaign.resetCampaign,
+		store, cloud, db, search, setStatus: ui.setStatus,
 	})
 	const { setTour } = ui
 	const completeTour = useCallback(() => {
@@ -110,7 +108,7 @@ export const App = () => {
 	useAutosave(state, ready, cloud.cloudAppFingerprint, runICloudSync)
 	useFilterRecompute(search, applyVisibleFilters)
 	useScrollTopOn(ui.tab)
-	useAppBackButton({ ui, campaign, view, search, completeTour })
+	useAppBackButton({ ui, view, search, completeTour })
 	useNotificationTaps(ready, watches, {
 		ui, view, journeys, openAlert: watchList.openAlert, queueReview: review.queueReview,
 	})
@@ -126,9 +124,8 @@ export const App = () => {
 	const runBackgroundTest = (): void => {
 		void checks.runBackgroundTest()
 	}
-	// The tour or a campaign dialog covers the app: hide it from Accessibility and input.
-	const appCovered = ui.tour || campaign.campaignOpen || campaign.confirmHideCampaign
-	const campaignOpener = campaign.visibleCampaignPhase === 'active' ? campaign.openCampaign : undefined
+	// The tour covers the app: hide it from Accessibility and input.
+	const appCovered = ui.tour
 	const changeTab = (next: Tab): void => {
 		view.setActiveJourneyId(null)
 		view.setJourneyFocusId(null)
@@ -139,9 +136,9 @@ export const App = () => {
 		<AppLanguageProvider locale={state.settings.language}>
 		<VouchersContext.Provider value={state.settings.defaults.vouchers}>
 		<div className="page">
-			<AppOverlays ui={ui} campaign={campaign} onCompleteTour={completeTour} />
+			<AppOverlays ui={ui} onCompleteTour={completeTour} />
 
-			<AppMasthead tour={ui.tour} campaign={campaign} onOpenCampaign={campaignOpener} />
+			<AppMasthead tour={ui.tour} />
 
 			<main
 				id="hauptinhalt"
@@ -231,7 +228,6 @@ export const App = () => {
 					db={db}
 					onBackgroundTest={runBackgroundTest}
 					onChange={searchActions.patchSettings}
-					onOpenCampaign={campaignOpener}
 					onResetAll={() => {
 						void resetAllData()
 					}}

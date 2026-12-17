@@ -38,16 +38,21 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-    # Capacitor's runtime, its CLI and the two native platform packages are
-    # released together and have to move together - a split bump leaves the CLI
-    # syncing a version of the plugin API the platform does not have. Grouped so
-    # they arrive as one reviewable change rather than six.
+    # Capacitor's runtime, its CLI, the two native platform packages and third-party
+    # Capacitor plugins have to move together - a split bump leaves the CLI syncing
+    # a version of the plugin API the platform does not have, or trips peer conflicts.
     groups:
       capacitor:
         patterns:
           - '@capacitor/*'
+          - '@capacitor-community/*'
+          - '@capgo/capacitor-*'
       dev-tooling:
         dependency-type: development
+        exclude-patterns:
+          - '@capacitor/*'
+          - '@capacitor-community/*'
+          - '@capgo/capacitor-*'
       # Everything left over, which today is React and React DOM. They are
       # released together and a split bump puts two React copies in one bundle,
       # so they have the same reason to travel together as the Capacitor set -
@@ -56,5 +61,7 @@ updates:
         dependency-type: production
         exclude-patterns:
           - '@capacitor/*'
+          - '@capacitor-community/*'
+          - '@capgo/capacitor-*'
     commit-message:
       prefix: deps

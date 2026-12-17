@@ -73,7 +73,7 @@ export { VersionSetting } from './SettingsViewGroups.js'
 export const SettingsView = ({
 	settings, permission, background, operators = [], ticketSellers = [], reservationProviders = [],
 	now = Date.now(), lastCheckedAt = null, backgroundTest,
-	onChange, onRequestPermission, onOpenBackgroundSettings, onResetAll, onReplayTour, onOpenGuide, onOpenCampaign, sync,
+	onChange, onRequestPermission, onOpenBackgroundSettings, onResetAll, onReplayTour, onOpenGuide, sync,
 }: {
 	settings: Settings
 	/** Competing operators, so the defaults can switch each one off. */
@@ -96,7 +96,6 @@ export const SettingsView = ({
 	onReplayTour: () => void
 	/** Opens the handbook, optionally at a section anchor. */
 	onOpenGuide: (anchor?: string) => void
-	onOpenCampaign?: (trigger: HTMLButtonElement) => void
 	/** Native data exchange controls; omitted until their platform adapter is ready. */
 	sync?: SyncSettingsProps
 }) => {
@@ -216,7 +215,7 @@ export const SettingsView = ({
 	return (
 		<div className="settings">
 			<div className="settings-column">
-				<ProfileTop onOpenCampaign={onOpenCampaign} distribution={distribution} desktop={desktop} share={share} />
+				<ProfileTop distribution={distribution} desktop={desktop} share={share} />
 				<SearchGroup settings={settings} activeProviders={activeProviders} allProviders={allProviders} onOpen={setPanel} />
 				<LookGroup settings={settings} themePreference={themePreference} onOpen={setPanel} />
 				<ProfileFooter />

@@ -1,7 +1,7 @@
 import type { Traveller, TravellerType } from '../lib/types.js'
 import { BikeIcon, PlusIcon } from './Icons.js'
 import {
-	BikeRow, canRemove, dogBlocked, payingCount, PersonChips, PersonFieldsRow, retyped, useChoiceMenu, type ChoiceMenu,
+	BikeRow, canRemove, nonPayingBlocked, payingCount, PersonChips, PersonFieldsRow, retyped, useChoiceMenu, type ChoiceMenu,
 } from './TravellerEditorParts.js'
 
 const MAX_TRAVELLERS = 6
@@ -46,7 +46,7 @@ const FieldsLayout = ({ travellers, paying, removable, patch, remove, changeType
 	)
 }
 
-const ChipsLayout = ({ travellers, removable, patch, remove, changeType, addPerson, menu, bikeCarriage, onBikeCarriage }: PersonEditing & {
+const ChipsLayout = ({ travellers, paying, removable, patch, remove, changeType, addPerson, menu, bikeCarriage, onBikeCarriage }: PersonEditing & {
 	menu: ChoiceMenu
 	bikeCarriage?: boolean
 	onBikeCarriage?: (next: boolean) => void
@@ -61,6 +61,7 @@ const ChipsLayout = ({ travellers, removable, patch, remove, changeType, addPers
 						key={index}
 						traveller={traveller}
 						index={index}
+						paying={paying}
 						menu={menu}
 						removable={removable(traveller)}
 						onPatch={part => patch(index, part)}
@@ -125,7 +126,7 @@ export const TravellerEditor = ({ travellers, bikeCarriage, onChange, onBikeCarr
 	const menu = useChoiceMenu()
 
 	const changeType = (index: number, traveller: Traveller, type: TravellerType): void => {
-		if (dogBlocked(traveller.type, type, paying)) {
+		if (nonPayingBlocked(traveller.type, type, paying)) {
 			return
 		}
 		patch(index, retyped(traveller, type))

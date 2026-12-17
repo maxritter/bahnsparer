@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 
+import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 
 import java.net.URLEncoder;
@@ -73,6 +74,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DbAccountAuthPlugin.class);
         registerPlugin(NativeThemePlugin.class);
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
     }
 
     @Override

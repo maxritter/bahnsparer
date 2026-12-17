@@ -5,7 +5,7 @@ import { applyVendorPatches, runPatchCli, sourceLines } from './patch-capacitor-
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PACKAGE_NAME = '@capacitor/background-runner'
-const PACKAGE_VERSION = '3.0.0'
+const PACKAGE_VERSION = '4.1.0'
 const PACKAGE_PATH = ['@capacitor', 'background-runner']
 const runnerSources = appRoot => join(appRoot, 'node_modules', ...PACKAGE_PATH,
 	'android', 'src', 'main', 'java', 'io', 'ionic', 'backgroundrunner', 'plugin')

@@ -37,7 +37,10 @@ interface RawDay {
 const isRoute = (route: OperatorRoute): route is GoVoltaRoute => route.providerId === GOVOLTA_ID
 
 const passengerCount = (options: FareOptions): number | null => {
-	if (options.bikeCarriage || options.travellers.some(traveller => traveller.type === 'HUND')) {
+	if (
+		options.bikeCarriage ||
+		options.travellers.some(traveller => traveller.type === 'HUND' || traveller.type === 'KLEINKIND')
+	) {
 		return null
 	}
 	return options.travellers.length > 0 ? options.travellers.length : null
@@ -101,6 +104,9 @@ const blockReason = (options: FareOptions): string => {
 	}
 	if (options.travellers.some(traveller => traveller.type === 'HUND')) {
 		return 'GoVolta liefert in diesem Formular keinen Hundepreis.'
+	}
+	if (options.travellers.some(traveller => traveller.type === 'KLEINKIND')) {
+		return 'GoVolta liefert in diesem Formular keinen Kleinkindpreis.'
 	}
 	return 'Diese Reisegruppe kann bei GoVolta nicht vollst\u00e4ndig bepreist werden.'
 }

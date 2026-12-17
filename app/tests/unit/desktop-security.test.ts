@@ -151,7 +151,6 @@ describe('safeExternalUrl', () => {
 		'https://govolta.nl/nl/package/amsterdam',
 		'https://regiojet.com/?departureDate=2026-10-13',
 		'https://bahnsparer.de/datenschutz',
-		'https://www.betterplace.org/spenden/bahnsparer',
 		'https://www.instagram.com/bahnsparer',
 		'https://www.linkedin.com/in/rittermax/',
 		'https://www.cd.cz/en/spojeni-a-jizdenka/',
@@ -181,10 +180,7 @@ describe('safeExternalUrl', () => {
 		'javascript:alert(1)',
 		'ssh://example.com/',
 		'https://user:pass@www.bahn.de/',
-		'https://www.betterplace.org/spenden/another-campaign',
-		'https://www.betterplace.org/spenden/bahnsparer/other',
-		'https://www.betterplace.org/spenden/bahnsparer?redirect=elsewhere',
-		'https://user:pass@www.betterplace.org/spenden/bahnsparer',
+		'https://www.betterplace.org/spenden/bahnsparer',
 	])('blocks an untrusted external destination: %s', url => {
 		expect(safeExternalUrl(url)).toBeNull()
 	})

@@ -51,10 +51,6 @@ export const useNativeResume = (
 
 /** What Android's hardware Back can close, in the order it closes them. */
 export interface BackTargets {
-	confirmHideCampaign: boolean
-	closeHideCampaign: () => void
-	campaignOpen: boolean
-	closeCampaign: () => void
 	tour: boolean
 	completeTour: () => void
 	companionOpen: boolean
@@ -70,11 +66,7 @@ export interface BackTargets {
 
 /** Closes the topmost dialog or companion; false when none is open. */
 const closeOverlay = (back: BackTargets): boolean => {
-	if (back.confirmHideCampaign) {
-		back.closeHideCampaign()
-	} else if (back.campaignOpen) {
-		back.closeCampaign()
-	} else if (back.tour) {
+	if (back.tour) {
 		back.completeTour()
 	} else if (back.companionOpen) {
 		if (!back.companionBack()) {
@@ -105,8 +97,8 @@ const unwindTabs = (back: BackTargets): void => {
 
 export const useBackButton = (back: BackTargets): void => {
 	const {
-		tab, flowStep, companionOpen, searchCollapsed, tour, campaignOpen, confirmHideCampaign,
-		completeTour, closeCampaign, closeHideCampaign, closeCompanion,
+		tab, flowStep, companionOpen, searchCollapsed, tour,
+		completeTour, closeCompanion,
 	} = back
 	useEffect(() => {
 		if (!native) {
@@ -118,25 +110,20 @@ export const useBackButton = (back: BackTargets): void => {
 			}
 		})
 		return removeOnCleanup(handle)
-	}, [tab, flowStep, companionOpen, searchCollapsed, tour, campaignOpen, confirmHideCampaign,
-		completeTour, closeCampaign, closeHideCampaign, closeCompanion])
+	}, [tab, flowStep, companionOpen, searchCollapsed, tour,
+		completeTour, closeCompanion])
 }
 
 interface AppBackState {
 	ui: Pick<AppUi, 'tab' | 'setTab' | 'tour'>
-	campaign: Pick<BackTargets, 'confirmHideCampaign' | 'closeHideCampaign' | 'campaignOpen' | 'closeCampaign'>
 	view: Pick<JourneyView, 'activeJourney' | 'companionBackRef' | 'closeCompanion'>
 	search: Pick<SearchState, 'flowStep' | 'setFlowStep' | 'searched' | 'editingSearch' | 'setEditingSearch'>
 	completeTour: () => void
 }
 
 /** Android's hardware Back, wired to the app's dialogs, companion, flow and tabs. */
-export const useAppBackButton = ({ ui, campaign, view, search, completeTour }: AppBackState): void => {
+export const useAppBackButton = ({ ui, view, search, completeTour }: AppBackState): void => {
 	useBackButton({
-		confirmHideCampaign: campaign.confirmHideCampaign,
-		closeHideCampaign: campaign.closeHideCampaign,
-		campaignOpen: campaign.campaignOpen,
-		closeCampaign: campaign.closeCampaign,
 		tour: ui.tour,
 		completeTour,
 		companionOpen: view.activeJourney !== null,

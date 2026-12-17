@@ -12,6 +12,12 @@ const dbAgent = new Agent({
 		: 'X25519:P-256:P-384',
 })
 
+/**
+ * True only for the web API offer endpoints whose HTTP/1.1 Node TLS path avoids
+ * Akamai's block on Chromium's default web offer requests. Vendo endpoints on
+ * `app.services-bahn.de` are rejected by that Node path with 452 OPS_BLOCKED
+ * and must go through Electron's Chromium network stack instead.
+ */
 export const isDbOfferUrl = rawUrl => {
 	try {
 		const url = new URL(rawUrl)
@@ -19,11 +25,25 @@ export const isDbOfferUrl = rawUrl => {
 			return false
 		}
 		return (
-			url.hostname === 'app.services-bahn.de' && url.pathname.startsWith('/mob/angebote/')
-		) || (
 			(url.hostname === 'int.bahn.de' || url.hostname === 'www.bahn.de') &&
 			url.pathname.startsWith('/web/api/angebote/')
 		)
+	} catch {
+		return false
+	}
+}
+
+/**
+ * True for DB Navigator Vendo endpoints. They authenticate via headers or
+ * Bearer tokens, never cookies, and sending stored Akamai `_abck` cookies
+ * causes 452 OPS_BLOCKED on subsequent requests.
+ */
+export const isVendoUrl = rawUrl => {
+	try {
+		const url = new URL(rawUrl)
+		return url.protocol === 'https:' &&
+			url.hostname === 'app.services-bahn.de' &&
+			url.pathname.startsWith('/mob/')
 	} catch {
 		return false
 	}

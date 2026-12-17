@@ -1,7 +1,6 @@
 import { APP_STORE_REVIEW_URL, PLAY_STORE_URL, markReviewOffered } from '../lib/app-review.js'
 import type { AppDistribution } from '../lib/app-distribution.js'
 import { shareApp, shareButtonLabel, socialShareLinks, type ShareOutcome } from '../lib/share.js'
-import { ChevronIcon, GiftIcon } from './Icons.js'
 import { DOT, storeInstall } from './SettingsViewValues.js'
 
 const offerReview = () => {
@@ -77,25 +76,12 @@ const ProfileSupport = ({ distribution, desktop, share }: {
 	</section>
 )
 
-/** The campaign entry while it runs; the support card otherwise. */
-export const ProfileTop = ({ onOpenCampaign, distribution, desktop, share }: {
-	onOpenCampaign?: (trigger: HTMLButtonElement) => void
+/** The profile's top support card. */
+export const ProfileTop = ({ distribution, desktop, share }: {
 	distribution: AppDistribution
 	desktop: boolean
 	share: ShareState
-}) => {
-	if (!onOpenCampaign) {
-		return <ProfileSupport distribution={distribution} desktop={desktop} share={share} />
-	}
-	return (
-		<button type="button" className="profile-campaign disclosure-row" aria-haspopup="dialog"
-			onClick={event => onOpenCampaign(event.currentTarget)}>
-			<GiftIcon />
-			<span>Weihnachtsaktion</span>
-			<ChevronIcon />
-		</button>
-	)
-}
+}) => <ProfileSupport distribution={distribution} desktop={desktop} share={share} />
 
 /** The independence statement lives once, here, with the credit. */
 export const ProfileFooter = () => (

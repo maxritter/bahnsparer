@@ -42,7 +42,7 @@ const PLUGIN_SOURCE = sourceFile([
 
 const roots: string[] = []
 
-const fixture = async (version = '3.0.0') => {
+const fixture = async (version = '4.1.0') => {
 	const appRoot = await mkdtemp(join(tmpdir(), 'bahnsparer-background-runner-'))
 	roots.push(appRoot)
 	const files = [
@@ -67,7 +67,7 @@ afterEach(async () => {
 })
 
 describe('Background Runner vendor patch', () => {
-	it('patches a clean 3.0.0 install and accepts the result in check mode', async () => {
+	it('patches a clean 4.1.0 install and accepts the result in check mode', async () => {
 		const appRoot = await fixture()
 
 		await patchBackgroundRunner({ appRoot, logger: silentLogger })
@@ -80,7 +80,7 @@ describe('Background Runner vendor patch', () => {
 	it('fails closed when the installed vendor version changes', async () => {
 		const appRoot = await fixture('3.1.0')
 
-		await expect(patchBackgroundRunner({ appRoot, logger: silentLogger })).rejects.toThrow('Expected @capacitor/background-runner 3.0.0')
+		await expect(patchBackgroundRunner({ appRoot, logger: silentLogger })).rejects.toThrow('Expected @capacitor/background-runner 4.1.0')
 		expect(await readFile(runnerPath(appRoot), 'utf8')).toBe(RUNNER_SOURCE)
 	})
 

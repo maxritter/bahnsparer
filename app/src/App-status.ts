@@ -146,13 +146,12 @@ export const datedWatch = (
 	return startsLater || weekdayCount !== 7 || span.until !== searchedUntil
 }
 
-/** Nothing on screen competes with a review prompt: off Suche, no error, no tour or campaign. */
-export const screenAllowsReview = ({ tab, error, tour, campaignOpen }: {
+/** Nothing on screen competes with a review prompt: off Suche, no error, no tour. */
+export const screenAllowsReview = ({ tab, error, tour }: {
 	tab: string
 	error: string | null
 	tour: boolean
-	campaignOpen: boolean
-}): boolean => tab !== 'search' && !error && !(tour || campaignOpen)
+}): boolean => tab !== 'search' && !error && !tour
 
 /** A one-day watch on exactly this route and travel day. */
 export const watchesOnlyDay = (watch: Watch, from: string, to: string, isoDay: string): boolean => {

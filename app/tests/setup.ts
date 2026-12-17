@@ -11,6 +11,30 @@ if (jsdomWindow) {
 		configurable: true,
 		value: jsdomWindow.localStorage,
 	})
+	// jsdom 31 ships a native matchMedia backed by a hardcoded 1024x768 viewport,
+	// which flips mobile unit/integration tests into the wide split-pane layout.
+	// Keep the phone baseline here; tests that check dark mode or wide layouts
+	// stub matchMedia explicitly or run in tests/browser/.
+	const defaultMatchMedia = (media: string): MediaQueryList => ({
+		matches: false,
+		media,
+		onchange: null,
+		addEventListener: () => undefined,
+		removeEventListener: () => undefined,
+		addListener: () => undefined,
+		removeListener: () => undefined,
+		dispatchEvent: () => false,
+	})
+	Object.defineProperty(globalThis, 'matchMedia', {
+		configurable: true,
+		writable: true,
+		value: defaultMatchMedia,
+	})
+	Object.defineProperty(jsdomWindow, 'matchMedia', {
+		configurable: true,
+		writable: true,
+		value: defaultMatchMedia,
+	})
 }
 
 /*
