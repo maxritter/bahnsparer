@@ -64,6 +64,7 @@ export const websiteSharedAppMessages = [
 	["Link kopiert", "Link copied"],
 	["Live ansehen", "View live"],
 	["Live-Begleitung", "Live journey guidance"],
+	["meist", "usually"],
 	["mit", "with"],
 	["Mit", "With"],
 	["Mit deinem Deutschlandticket", "With your Deutschlandticket"],

@@ -208,12 +208,14 @@ describe('the delay evidence a traveller decides by', () => {
 		score?: ConnectionScore | null
 		delays?: RawDelayTable | null
 		connection?: Partial<Connection>
+		note?: string
 	} = {}) => render(
 		<ul>
 			<ConnectionRow
 				connection={{ ...direct(), ...over.connection }}
 				expanded={over.expanded ?? false}
 				firstClass={false}
+				note={over.note}
 				delays={over.delays === undefined ? null : over.delays && createDelayTable(over.delays)}
 				score={over.score === undefined ? scored : over.score}
 				onToggle={vi.fn()}
@@ -235,13 +237,40 @@ describe('the delay evidence a traveller decides by', () => {
 		expect(screen.queryByText('Reisezeit')).toBeNull()
 	})
 
-	it('shows observed median and p90 clocks before opening the details', () => {
-		renderDirect({ delays: raw })
+	it('shows a quiet compact historical arrival line before opening the details', () => {
+		renderDirect({ delays: raw, note: '2,39 \u20ac mehr, daf\u00fcr 64 Punkte zuverl\u00e4ssiger.' })
 		const pair = screen.getByRole('group', { name: 'Historische Ankunft in Frankfurt (Main) Hbf' })
+		expect(pair.classList.contains('arrival-compact-summary')).toBe(true)
+		expect(pair.textContent).toBe('Historisch (ICE 519): meist 12:05 \u00b7 9 von 10 bis 12:20')
 		expect(within(pair).getByText('12:05')).toBeTruthy()
 		expect(within(pair).getByText('12:20')).toBeTruthy()
-		expect(pair.textContent).toContain('Jan\u2013Jul 2026')
+		expect(document.querySelector('.arrival-clocks')).toBeNull()
 		expect(screen.queryByRole('group', { name: /Messwerte zur Ankunft/ })).toBeNull()
+		// Comparison notes sit above the footer bar so Details and Wählen anchor the card bottom.
+		const note = document.querySelector('.connection-note') as HTMLElement
+		const footBar = document.querySelector('.connection-foot-bar') as HTMLElement
+		expect(note).toBeTruthy()
+		expect(footBar).toBeTruthy()
+		expect(note.compareDocumentPosition(footBar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+		const detailsButton = within(footBar).getByRole('button', { name: 'Details anzeigen' })
+		expect(detailsButton.textContent).toContain('Details')
+	})
+
+	it('names the recent window on the compact historical line when recent performance disagrees', () => {
+		renderDirect({
+			delays: {
+				...raw,
+				aktuell: {
+					tage: 30, bis: '2026-08-01', minBeobachtungen: 10,
+					felder: ['ankunftMedian', 'ankunftPuenktlich', 'beobachtungen'],
+					zuege: { '8000105': { ICE519: 'c.14.u' } },
+					basis: {},
+				},
+			},
+		})
+		const pair = screen.getByRole('group', { name: 'Historische Ankunft in Frankfurt (Main) Hbf' })
+		expect(pair.textContent).toContain('meist 12:12 (30 Tage bis 31. Jul.)')
+		expect(pair.textContent).toContain('9 von 10 bis 12:20 (Jan\u2013Jul 2026)')
 	})
 
 	it('names the measured stop when the journey continues beyond its coverage', () => {
@@ -252,7 +281,8 @@ describe('the delay evidence a traveller decides by', () => {
 		renderDirect({ delays: raw, connection: { legs: [...connection.legs, tail], changes: 1, arrival: tail.arrival } })
 		const pair = screen.getByRole('group', { name: 'Historische Ankunft in Frankfurt (Main) Hbf' })
 		expect(within(pair).getByText('12:05')).toBeTruthy()
-		expect(pair.textContent).toContain('Bei erreichtem Anschluss')
+		expect(pair.textContent).toContain('Frankfurt (Main) Hbf')
+		expect(pair.textContent).toContain('bei Anschluss')
 		expect(screen.queryByRole('group', { name: 'Historische Ankunft in Unbekannter Zielhalt' })).toBeNull()
 	})
 

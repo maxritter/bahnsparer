@@ -34,17 +34,19 @@ export const BestMarks = ({ eyebrow, marks, toggle }: { eyebrow: ReactNode, mark
 )
 
 /**
- * One chevron: in the foot to open, in the head to close (2026-09-05 audit,
- * 6b). The open card ends on its single action instead of a "Schliessen".
+ * One disclosure control: labelled "Details" with chevron on the collapsed
+ * footer bar, compact closing chevron in the head once open (2026-09-05 audit,
+ * 6b). Keeps the stable accessible name "Details anzeigen" / "Details schliessen".
  */
 export const DisclosureToggle = ({ expanded, onToggle }: { expanded: boolean, onToggle: () => void }) => (
 	<button
 		type="button"
-		className={`icon-button connection-disclosure${expanded ? ' is-open' : ''}`}
+		className={expanded ? 'icon-button connection-disclosure is-open' : 'connection-disclosure-text'}
 		aria-label={expanded ? 'Details schlie\u00dfen' : 'Details anzeigen'}
 		aria-expanded={expanded}
 		onClick={onToggle}
 	>
+		{!expanded && <span>Details</span>}
 		<ChevronIcon />
 	</button>
 )

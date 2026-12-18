@@ -5,7 +5,7 @@ import { monthLabel, shortDate } from '../lib/labels.js'
 import type { DelayRecord, DelayTable, RecentRecord } from '../lib/delay-table.js'
 import type { ConnectionScore, ReliabilityPart } from '../lib/score.js'
 import type { Leg } from '../lib/types.js'
-import { MinusIcon, PlusIcon } from './Icons.js'
+import { ClockIcon, MinusIcon, PlusIcon } from './Icons.js'
 
 const COUNT_FORMATTER = new Intl.NumberFormat('de-DE')
 
@@ -51,6 +51,46 @@ const recentLead = (recent: RecentRecord | null, delays: DelayTable): RecentLead
 		return null
 	}
 	return { row: recent, days: delays.recentDays, until: delays.recentUntil }
+}
+
+/**
+ * Compact one-line historical arrival summary for collapsed comparison rows.
+ * Keeps median and p90 comparable without tapping while staying visually
+ * subordinate to the scheduled timetable clock.
+ */
+export const ArrivalCompactSummary = ({ leg, record, recent, delays, changes, destination }: {
+	leg: Leg
+	record: DelayRecord
+	recent: RecentRecord | null
+	delays: DelayTable
+	changes: number
+	destination: string
+}) => {
+	const lead = recentLead(recent, delays)
+	const typical = lead?.row ?? record
+	const period = compactPeriodLabel(delays.from, delays.to)
+	const sameDestination = leg.to === destination
+	const qualifier = changes === 1 ? 'bei Anschluss' : changes > 1 ? 'bei Anschl\u00fcssen' : null
+	return (
+		<div className="arrival-compact-summary caption" role="group" aria-label={`Historische Ankunft in ${leg.to}`}>
+			<ClockIcon />
+			<span className="arrival-compact-text">
+				<span>Historisch</span>{' '}
+				<span>
+					({arrivalBasisLabel(record, leg)}
+					{record.basis !== 'regional' && !sameDestination && <> {'\u00b7'} {leg.to}</>}
+					{qualifier && <> {'\u00b7'} <span>{qualifier}</span></>}):
+				</span>{' '}
+				<span>meist</span>{' '}
+				<strong className="num">{arrivalClock(leg.arrival, typical.arrivalMedianMinutes)}</strong>
+				{lead && <> ({`${lead.days} Tage bis ${recentWindowEndLabel(lead.until)}`})</>}
+				{' \u00b7 '}
+				<span>9 von 10 bis</span>{' '}
+				<strong className="num">{arrivalClock(leg.arrival, record.arrivalP90Minutes)}</strong>
+				{lead && <> ({period})</>}
+			</span>
+		</div>
+	)
 }
 
 /** The same observed clock pair on the comparison row and in its details. */

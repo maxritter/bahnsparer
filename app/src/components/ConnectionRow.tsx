@@ -10,7 +10,7 @@ import type { Connection, Leg } from '../lib/types.js'
 import { marksInOrder, type BestMark } from '../lib/best-of.js'
 import { SeatIcon } from './Icons.js'
 import { ReliabilityInfo } from './ReliabilityInfo.js'
-import { ArrivalClocks, compactPeriodLabel } from './ConnectionRow-arrival.js'
+import { ArrivalCompactSummary, compactPeriodLabel } from './ConnectionRow-arrival.js'
 import { BestMarks, ConnectionDetail, DisclosureToggle } from './ConnectionRow-detail.js'
 import { ClassMeta, ConnectionPrice, ConnectionWarnings, TransferSummary } from './ConnectionRow-head.js'
 import { Delay, legProfiles, type LegProfile, type OnwardAfterMiss } from './ConnectionRow-itinerary.js'
@@ -318,20 +318,26 @@ export const ConnectionRow = ({
 			  * and making them expand the row first put a tap between the decision
 			  * and the act. Opened, the same action closes the details instead.
 			  */}
-			<div className={`connection-foot${arrival ? ' has-arrival-clocks' : ''}`}>
+			<div className="connection-foot is-stacked">
 				{kennzahlen}
 				{arrival && (
-					<ArrivalClocks leg={arrival.leg} record={arrival.record} recent={arrival.delays.recent(arrival.leg, 'to')} delays={arrival.delays} changes={connection.changes} />
+					<ArrivalCompactSummary
+						leg={arrival.leg}
+						record={arrival.record}
+						recent={arrival.delays.recent(arrival.leg, 'to')}
+						delays={arrival.delays}
+						changes={connection.changes}
+						destination={connection.legs[connection.legs.length - 1]?.to ?? arrival.leg.to}
+					/>
 				)}
+				{note && <p className="connection-note caption">{note}</p>}
 				{!expanded && (
-					<span className="connection-actions">
+					<div className="connection-foot-bar">
 						{toggle}
-						{action}
-					</span>
+						{action && <span className="connection-actions">{action}</span>}
+					</div>
 				)}
 			</div>
-
-			{note && <p className="connection-note caption">{note}</p>}
 
 			<ConnectionWarnings connection={connection} urgentCount={urgentCount} />
 

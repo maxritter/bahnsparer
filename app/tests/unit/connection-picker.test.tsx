@@ -1160,13 +1160,14 @@ describe('how often this train is actually on time', () => {
 	const shown = () => document.body.textContent ?? ''
 
 	it('shows one Kennzahl line on the row, each figure as itself', async () => {
-		// One figure per measurement, never a composite of several. The per-train
-		// punctuality that used to sit here moved one tap down: it describes one
-		// leg, and the score describes the journey.
+		// One figure per measurement, never a composite of several. The collapsed
+		// card keeps historical arrivals to one compact muted line; the full
+		// two-column arrival profile stays one tap down in the details.
 		await renderPicker(api(), { intervals: [interval([onTime()])] })
 		expect(shown()).toMatch(/\d+\s*% zuverl\u00e4ssig/)
 		expect(shown()).not.toMatch(/Komfort/)
-		expect(shown()).not.toMatch(/meist \d{2}:\d{2}/)
+		expect(shown()).toMatch(/Historisch \(ICE 1\): meist \d{2}:\d{2} \u00b7 9 von 10 bis \d{2}:\d{2}/)
+		expect(shown()).not.toContain('Meist angekommen')
 	})
 
 	it('groups the Kennzahlen and names the connection detail action', async () => {
