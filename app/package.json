@@ -106,7 +106,7 @@
 		"@capacitor/share": "^9.0.2",
 		"@capgo/capacitor-inappbrowser": "9.0.2",
 		"electron-updater": "^6.8.11",
-		"maplibre-gl": "6.21.0",
+		"maplibre-gl": "6.22.0",
 		"node-fetch": "3.3.2",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1"
