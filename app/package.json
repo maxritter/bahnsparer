@@ -104,7 +104,7 @@
 		"@capacitor/local-notifications": "^9.0.0",
 		"@capacitor/preferences": "^9.0.2",
 		"@capacitor/share": "^9.0.2",
-		"@capgo/capacitor-inappbrowser": "9.0.2",
+		"@capgo/capacitor-inappbrowser": "9.1.0",
 		"electron-updater": "^6.8.11",
 		"maplibre-gl": "6.21.0",
 		"node-fetch": "3.3.2",
