@@ -12,7 +12,7 @@ type OperatorDirection = CompletedLeg & { active: ReturnType<typeof activeOperat
 export const operatorDirectionsOf = (
 	completed: CompletedLeg[], searchOptions: FareOptions, { operators, search }: SearchContext,
 ): OperatorDirection[] => {
-	if (hasDeutschlandTicket(searchOptions.travellers)) {
+	if (searchOptions.deutschlandTicketOnly || hasDeutschlandTicket(searchOptions.travellers)) {
 		return []
 	}
 	return completed.map(direction => ({

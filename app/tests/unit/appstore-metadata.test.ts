@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { wantedFromDoc } from '../../scripts/appstore-metadata.mjs'
+
+const LISTING_DOC = resolve(import.meta.dirname, '../../../docs/app-store-listing.md')
 
 const buildDoc = (deKeywords: string, enKeywords = 'bahn,rail,ticket') => [
 	'## de-DE',
@@ -62,8 +64,26 @@ describe('appstore metadata validation', () => {
 		expect(wantedFromDoc(buildDoc(exactBytes))['de-DE'].keywords).toBe(exactBytes)
 	})
 
-	it('accepts docs/app-store-listing.md within all character and UTF-8 byte limits', () => {
-		const doc = readFileSync(resolve(import.meta.dirname, '../../../docs/app-store-listing.md'), 'utf8')
+	it('parses all locales and fields from a valid listing document', () => {
+		const wanted = wantedFromDoc(buildDoc('bahn,sparpreis,ice', 'bahn,rail,ticket'))
+		expect(wanted['de-DE']).toMatchObject({
+			name: 'Bahnsparer',
+			subtitle: 'Bahnpreise vergleichen',
+			promotionalText: 'Preise vergleichen.',
+			description: 'Beschreibung.',
+			keywords: 'bahn,sparpreis,ice',
+		})
+		expect(wanted['en-US']).toMatchObject({
+			name: 'Bahnsparer',
+			subtitle: 'German train fares',
+			promotionalText: 'Compare fares.',
+			description: 'Description.',
+			keywords: 'bahn,rail,ticket',
+		})
+	})
+
+	it.skipIf(!existsSync(LISTING_DOC))('accepts docs/app-store-listing.md within all character and UTF-8 byte limits', () => {
+		const doc = readFileSync(LISTING_DOC, 'utf8')
 		const wanted = wantedFromDoc(doc)
 		expect(Buffer.byteLength(wanted['de-DE'].keywords, 'utf8')).toBeLessThanOrEqual(100)
 		expect(Buffer.byteLength(wanted['en-US'].keywords, 'utf8')).toBeLessThanOrEqual(100)

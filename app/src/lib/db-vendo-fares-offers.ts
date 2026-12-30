@@ -1,15 +1,13 @@
 // Fare offers inside a Vendo recon answer. Split from db-vendo-fares.ts.
 
 import { bahncardSavingParts } from './db-api-bahncard-saving.js'
+import {
+	acceptsDeutschlandTicketText, isNonPassengerAddonOffer, requiresSecondClassTicket,
+} from './db-offer-rules.js'
 import { numberOf, objectOf, objectsOf, textOf, type JsonObject } from './db-vendo-fares-json.js'
 import { isFlixLeg } from './flix-db-fares.js'
 import type { FlixTicketQuote } from './flix-ticket-quote.js'
 import { fareQuoteItinerary, type Connection, type FareOffer, type FareOptions, type Leg } from './types.js'
-
-const NEEDS_SECOND_CLASS = /(nur mit einem fahrausweis der 2\.\s*klasse|vorliegen eines 2\.\s*klasse)/i
-const UPGRADE_NAME = /(upgrade|\u00fcbergang)/i
-const ACCEPTS_DEUTSCHLAND_TICKET = /g\u00fcltig(?:\s+nur)?\s+mit\s+(?:einem\s+)?deutschland-?ticket/i
-const REJECTS_DEUTSCHLAND_TICKET = /(?:nicht\s+g\u00fcltig|ausgeschlossen|kein(?:e[msrn]?)?)\s+[^.]{0,40}deutschland-?ticket/i
 
 const savingOf = (texts: string[]): number | null => {
 	for (const text of texts) {
@@ -25,7 +23,7 @@ const ticketOffer = (wrapper: JsonObject): FareOffer | null => {
 	const raw = objectOf(wrapper.reisePosition)
 	const name = textOf(raw?.name)
 	const price = numberOf(objectOf(raw?.preis)?.betrag)
-	if (!raw || !name || price === null) {
+	if (!raw || !name || price === null || isNonPassengerAddonOffer(name)) {
 		return null
 	}
 	const conditions = objectsOf(raw.konditionen)
@@ -33,11 +31,12 @@ const ticketOffer = (wrapper: JsonObject): FareOffer | null => {
 		.filter(Boolean)
 	const className = textOf(objectOf(wrapper.lupKategorien)?.klasse) ??
 		textOf(objectsOf(raw.nutzungsInformationen)[0]?.klasse)
+	const firstClass = className === 'KLASSE_1'
 	const searchable = [name, ...conditions].join(' ')
-	const requiresSecondClassTicket = NEEDS_SECOND_CLASS.test(searchable) || UPGRADE_NAME.test(name)
+	const upgradeOnly = requiresSecondClassTicket(firstClass, name, conditions)
 	return {
 		name,
-		firstClass: className === 'KLASSE_1',
+		firstClass,
 		price,
 		conditions,
 		regionalEvidence: {
@@ -55,9 +54,8 @@ const ticketOffer = (wrapper: JsonObject): FareOffer | null => {
 			})),
 		},
 		partial: objectsOf(wrapper.teilpreisInformationen).length > 0,
-		requiresSecondClassTicket,
-		acceptsDeutschlandTicketAsBase: requiresSecondClassTicket &&
-			ACCEPTS_DEUTSCHLAND_TICKET.test(searchable) && !REJECTS_DEUTSCHLAND_TICKET.test(searchable),
+		requiresSecondClassTicket: upgradeOnly,
+		acceptsDeutschlandTicketAsBase: upgradeOnly && acceptsDeutschlandTicketText(searchable),
 		bahncardSaving: savingOf([
 			...conditions,
 			...objectsOf(objectOf(raw.streichpreis)?.konditionen)

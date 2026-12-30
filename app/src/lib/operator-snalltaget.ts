@@ -311,6 +311,7 @@ export const createSnalltagetOperator = (options: SnalltagetOperatorOptions): Op
 	id: SNALLTAGET_OPERATOR_ID,
 	name: SNALLTAGET_NAME,
 	role: 'operator',
+	products: ['EC_IC', 'IR'],
 	surfaces: { dayList: Boolean(options.resolveExactBooking), calendar: true, background: true },
 	scanPolicy: { concurrency: 1, spacingMs: 1000 },
 	matchesLeg,

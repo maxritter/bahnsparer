@@ -216,6 +216,7 @@ const bookingLink = (route: OperatorRoute, isoDay: string, options: FareOptions)
 export const createLeoProvider = (transport: Transport): OperatorProvider => ({
 	id: LEO_ID,
 	name: 'Leo Express',
+	products: ['EC_IC'],
 	serves: leoRoute,
 
 	blocks (options: FareOptions): OperatorBlocker | null {

@@ -127,6 +127,7 @@ export const createNightjetProvider = (transport: Transport): OperatorProvider =
 	id: NIGHTJET_ID,
 	name: NIGHTJET_NAME,
 	role: 'operator',
+	products: ['EC_IC', 'IR'],
 	surfaces: { dayList: true, calendar: true, background: true },
 	scanPolicy: { concurrency: 1, spacingMs: 600 },
 	matchesLeg,

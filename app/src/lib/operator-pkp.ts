@@ -250,6 +250,7 @@ export const createPkpOperator = (options: PkpOperatorOptions): PkpOperatorProvi
 		id: PKP_OPERATOR_ID,
 		name: 'PKP Intercity',
 		role: 'journey-seller',
+		products: ['EC_IC', 'IR'],
 		surfaces: {
 			dayList: options.resolveExactBooking !== null && options.resolveExactBooking !== undefined,
 			calendar: true,

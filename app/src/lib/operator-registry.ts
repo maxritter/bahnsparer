@@ -30,7 +30,7 @@ import type { PkpExactBookingResolver } from './seller-pkp.js'
 import type { SnalltagetExactBookingResolver } from './seller-snalltaget.js'
 import type { ActiveOperator } from './operator-registry-scan.js'
 import {
-	cacheDays, operatorSupportsSurface,
+	cacheDays, operatorSupportsProducts, operatorSupportsSurface,
 	type OperatorProvider, type OperatorSurface,
 } from './operators.js'
 import type { FareOptions, Station, Transport } from './types.js'
@@ -146,13 +146,21 @@ export interface OperatorQuery {
 	surface?: OperatorSurface
 }
 
-/** Providers on this surface that the traveller has not switched off. */
+/** Providers on this surface matching the search's products and not switched off. */
 const considered = (
 	providers: readonly OperatorProvider[],
+	options: FareOptions,
 	hidden: readonly string[],
 	surface: OperatorSurface | undefined,
-): OperatorProvider[] => providers.filter(provider =>
-	(!surface || operatorSupportsSurface(provider, surface)) && !hidden.includes(provider.id))
+): OperatorProvider[] => {
+	if (options.deutschlandTicketOnly) {
+		return []
+	}
+	return providers.filter(provider =>
+		(!surface || operatorSupportsSurface(provider, surface)) &&
+		!hidden.includes(provider.id) &&
+		operatorSupportsProducts(provider, options.products))
+}
 
 /**
  * The providers that serve this route AND can price this party.
@@ -164,7 +172,7 @@ const considered = (
 export const activeOperators = (query: OperatorQuery): ActiveOperator[] => {
 	const { providers, origin, destination, options, hidden = [], surface } = query
 	const active: ActiveOperator[] = []
-	for (const provider of considered(providers, hidden, surface)) {
+	for (const provider of considered(providers, options, hidden, surface)) {
 		if (provider.blocks(options) !== null) {
 			continue
 		}
@@ -180,7 +188,7 @@ export const activeOperators = (query: OperatorQuery): ActiveOperator[] => {
 export const blockedOperators = (query: OperatorQuery): BlockedOperator[] => {
 	const { providers, origin, destination, options, hidden = [], surface } = query
 	const blocked: BlockedOperator[] = []
-	for (const provider of considered(providers, hidden, surface)) {
+	for (const provider of considered(providers, options, hidden, surface)) {
 		const blocker = provider.serves(origin, destination) ? provider.blocks(options) : null
 		if (blocker !== null) {
 			blocked.push({

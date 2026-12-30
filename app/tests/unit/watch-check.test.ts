@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { alertNotificationId, checkWatches, formatAlertBody, formatAlertTitle, resolveAlertNotification, watchableFilters, watchedDays, type FareAlert } from '../../src/lib/watch-check.js'
 import {
-	defaultFareOptions, emptyWatchState, hasActiveFilters, MAX_REPEAT_WEEKS, noFilters,
+	defaultFareOptions, emptyWatchState, hasActiveFilters, MAX_REPEAT_WEEKS, noFilters, REGIONAL_PRODUCTS,
 	type Connection, type DayFares, type Watch,
 } from '../../src/lib/types.js'
 import type { DbApi } from '../../src/lib/db-api.js'
@@ -1354,5 +1354,49 @@ describe('FlixTrain in the background check', () => {
 		expect(watches[0].altFares?.[day]?.price).toBe(19.99)
 		expect(watches[0].altFares?.[day]?.departure).toBe('2026-08-20T11:00:00+02:00')
 		expect(alerts.find(alert => alert.reason === 'operator')?.operatorPrice).toBe(19.99)
+	})
+
+	it.each([
+		['Nur ICE', { products: ['ICE'] as Watch['options']['products'] }],
+		['Nur Nahverkehr', { products: [...REGIONAL_PRODUCTS] }],
+		['Nur D-Ticket ohne Reisenden-Flag', { deutschlandTicketOnly: true }],
+	])('skips competing operators when the watch restricts to %s', async (_label, optionPatch) => {
+		const day = '2026-08-20'
+		const daySpy = vi.fn(async () => [{
+			id: 'flix-1',
+			providerId: 'flix',
+			operator: 'FlixTrain',
+			departure: '2026-08-20T11:00:00+02:00',
+			arrival: '2026-08-20T15:30:00+02:00',
+			durationMs: 4.5 * 3600_000,
+			price: 9.99,
+			changes: 0,
+			departureStation: 'Berlin Hbf',
+			arrivalStation: 'Koeln Hbf',
+			departureStopId: 'berlin',
+			arrivalStopId: 'koeln',
+		}])
+		const provider: OperatorProvider = {
+			id: 'flix',
+			name: 'FlixTrain',
+			products: ['EC_IC'],
+			serves: () => ({ providerId: 'flix' }),
+			blocks: () => null,
+			day: daySpy,
+			bookingLink: () => ({ href: 'https://www.flixtrain.de/', precision: 'route-day' }),
+		}
+		const restricted = watch({
+			origin: station('Berlin Hbf'),
+			destination: station('Koeln Hbf'),
+			dates: [day],
+			options: { ...defaultFareOptions(), ...optionPatch },
+		})
+
+		const { watches, alerts } = await checkWatches(apiReturning({}, 60), [restricted], {
+			spacingMs: 0, daysPerRun: 1, now: NOW, operators: [provider],
+		})
+		expect(daySpy).not.toHaveBeenCalled()
+		expect(watches[0].altFares).toEqual({})
+		expect(alerts.filter(alert => alert.reason === 'operator')).toEqual([])
 	})
 })

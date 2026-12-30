@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { createDbApi, toShortLid } from '../../src/lib/db-api.js'
+import { fareLadderOf, parseOffer } from '../../src/lib/db-api-offers.js'
 import { createVendoFareApi } from '../../src/lib/db-vendo-fares.js'
 import { defaultFareOptions, type Transport } from '../../src/lib/types.js'
 
@@ -334,5 +335,57 @@ describe('journeysAt paging', () => {
 		const client = createDbApi({ transport: transportFor(requests), retries: 0 })
 		await client.journeysAt('from', 'to', '2026-09-29T21:00:00', defaultFareOptions(), { laterPages: 1 })
 		expect(requests).toHaveLength(2)
+	})
+})
+
+describe('db-api-offers add-on filtering and upgrade detection', () => {
+	it.each([
+		'Fahrradkarte',
+		'Fahrradkarte Nahverkehr',
+		'Fahrradtageskarte',
+		'Fahrradtageskarte NRW',
+		'Fahrrad-Einzelfahrt',
+		'Fahrradmitnahme',
+		'Tageskarte Fahrrad',
+		'Zusatzkarte',
+		'VRR ZusatzTicket',
+		'Hundekarte',
+		'Hundeticket',
+		'Einzelfahrkarte Hund',
+		'Fahrrad',
+		'Hund',
+	])('rejects non-passenger add-on offer "%s"', name => {
+		expect(parseOffer({ name, klasse: 'KLASSE_2', preis: { betrag: 3.5, waehrung: 'EUR' }, teilpreis: false }))
+			.toBeNull()
+	})
+
+	it('keeps real passenger tickets and second-class Uebergang tariff-boundary tickets while filtering add-ons', () => {
+		const offers = fareLadderOf([{
+			reiseAngebote: [
+				{ name: 'Fahrradkarte Nahverkehr', klasse: 'KLASSE_2', preis: { betrag: 3.5, waehrung: 'EUR' }, teilpreis: false },
+				{ name: 'VRS Zusatzkarte', klasse: 'KLASSE_2', preis: { betrag: 4.1, waehrung: 'EUR' }, teilpreis: false },
+				{ name: 'Hundeticket', klasse: 'KLASSE_2', preis: { betrag: 2.5, waehrung: 'EUR' }, teilpreis: false },
+				{ name: 'Einfache Fahrt \u00dcbergang', klasse: 'KLASSE_2', preis: { betrag: 14.2, waehrung: 'EUR' }, teilpreis: false },
+				{ name: 'Super Sparpreis', klasse: 'KLASSE_2', preis: { betrag: 17.99, waehrung: 'EUR' }, teilpreis: false },
+				{
+					name: '1.Klasse-\u00dcbergang Nahverkehr',
+					klasse: 'KLASSE_1',
+					preis: { betrag: 7.5, waehrung: 'EUR' },
+					teilpreis: false,
+					konditionsAnzeigen: [{ textKurz: 'Vorliegen eines 2.Klasse Tickets n\u00f6tig' }],
+				},
+			],
+		}], defaultFareOptions())
+
+		expect(offers.map(offer => ({
+			name: offer.name,
+			firstClass: offer.firstClass,
+			price: offer.price,
+			requiresSecondClassTicket: offer.requiresSecondClassTicket,
+		}))).toEqual([
+			{ name: 'Einfache Fahrt \u00dcbergang', firstClass: false, price: 14.2, requiresSecondClassTicket: false },
+			{ name: 'Super Sparpreis', firstClass: false, price: 17.99, requiresSecondClassTicket: false },
+			{ name: '1.Klasse-\u00dcbergang Nahverkehr', firstClass: true, price: 7.5, requiresSecondClassTicket: true },
+		])
 	})
 })

@@ -105,6 +105,7 @@ export const createCdOperator = (options: CdOperatorOptions): CdOperatorProvider
 		id: CD_OPERATOR_ID,
 		name: CD_NAME,
 		role: 'journey-seller',
+		products: ['EC_IC', 'IR'],
 		surfaces: {
 			dayList: Boolean(options.resolveFareEvidence) && Boolean(options.resolveExactBooking),
 			calendar: true,
