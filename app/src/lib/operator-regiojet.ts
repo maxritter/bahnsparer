@@ -168,6 +168,7 @@ const tripFrom = (
 		arrivalStation: route.to.name,
 		departureStopId: route.from.id,
 		arrivalStopId: route.to.id,
+		seatIncluded: true,
 	}
 }
 

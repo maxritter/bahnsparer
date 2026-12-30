@@ -6,6 +6,7 @@
 // the same shapes.
 
 import { migrateSearchSort, type SearchSort } from './filters.js'
+import { isDiscountCard } from './labels.js'
 import { migrateVouchers, type DbVoucher } from './voucher.js'
 import {
 	ALL_PRODUCTS, defaultFareOptions, noFilters,
@@ -166,6 +167,7 @@ const migrateDefaultTravellers = (
 	}
 	return storedTravellers.map(traveller => ({
 		...traveller,
+		bahncard: isDiscountCard(traveller.bahncard) ? traveller.bahncard : null,
 		deutschlandTicket: traveller.deutschlandTicket === true ||
 			(legacyDeutschlandTicket && traveller.deutschlandTicket === undefined),
 	}))

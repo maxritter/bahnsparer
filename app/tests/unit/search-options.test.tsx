@@ -5,8 +5,9 @@ import userEvent from '@testing-library/user-event'
 import { SearchOptions, TRANSFER_MINUTES, VIA_DWELL_MINUTES } from '../../src/components/SearchOptions.js'
 import type { DbApi } from '../../src/lib/db-api.js'
 import {
-	BAHNCARD_LABELS, BAHNCARD_ORDER, PRODUCT_LABELS, SELECTABLE_TRAVELLERS, travellerName,
+	BAHNCARD_LABELS, BAHNCARD_ORDER, INTERNATIONAL_CARD_ORDER, PRODUCT_LABELS, SELECTABLE_TRAVELLERS, travellerName,
 } from '../../src/lib/labels.js'
+import { bahnCardSummary } from '../../src/components/SearchFormSummary.js'
 import {
 	ALL_PRODUCTS, defaultFareOptions, LONG_DISTANCE_PRODUCTS, MAX_VIA_STOPS, REGIONAL_PRODUCTS,
 	type BahnCard, type FareOptions, type Station, type Traveller, type TravellerType,
@@ -438,6 +439,15 @@ describe('Reisende', () => {
 		// The chip names the card and only an unusual class; three chips stay on one line.
 		expect(chips(2)[1].textContent?.trim()).toBe(BAHNCARD_LABELS[card].replace(', 2. Kl.', ''))
 		expect(chips(1)[1].textContent?.trim()).toBe('ohne BahnCard')
+	})
+
+	it.each(INTERNATIONAL_CARD_ORDER)('international card %s writes bahncard cleanly and summarizes clearly', async card => {
+		const user = userEvent.setup()
+		render(<Harness initial={{ travellers: [adult()] }} />)
+		await chooseCard(user, 1, card)
+		expect(state().travellers[0].bahncard).toBe(card)
+		expect(chips(1)[1].textContent?.trim()).toBe(BAHNCARD_LABELS[card].replace(', 2. Kl.', ''))
+		expect(bahnCardSummary(state().travellers)).not.toContain('_')
 	})
 
 	it('ohne BahnCard writes null', async () => {

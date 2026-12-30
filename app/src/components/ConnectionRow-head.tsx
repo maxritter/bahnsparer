@@ -136,6 +136,9 @@ export const ConnectionWarnings = ({ connection, urgentCount }: { connection: Co
 		{connection.cancelled && (
 			<p className="notice is-warn is-compact"><AlertIcon /> Teile dieser Verbindung fallen aus.</p>
 		)}
+		{connection.legs.some(leg => leg.reservationRequired) && (
+			<p className="notice is-warn is-compact"><AlertIcon /> Reservierungspflicht</p>
+		)}
 		{/*
 		  * Only HOCH reaches the row, and only as ONE line.
 		  *

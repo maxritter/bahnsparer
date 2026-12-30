@@ -50,6 +50,7 @@ const operatorDaySummary = (best: OperatorTrip | null) => best === null ? emptyO
 	operators: [best.operator],
 	departureStation: best.departureStation,
 	arrivalStation: best.arrivalStation,
+	...(best.seatIncluded || best.providerId === 'flix' ? { seatIncluded: true } : {}),
 }
 
 /** A corridor price is never end to end: the feeder is not in it. */

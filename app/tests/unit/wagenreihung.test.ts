@@ -211,4 +211,28 @@ describe('createWagenreihungApi', () => {
 		expect(spy).toHaveBeenCalledTimes(1)
 		expect(seen).toHaveLength(1)
 	})
+
+	it('parses sequence deviation, exact bike-slot capacity and known ICE train series', async () => {
+		const deviated = {
+			...structuredClone(RAW),
+			sequenceStatus: 'DIFFERS_FROM_SCHEDULE',
+		}
+		const { transport } = transportOf(200, deviated)
+		const sequence = await createWagenreihungApi({ transport }).sequence(REQUEST)
+
+		expect(sequence?.differsFromSchedule).toBe(true)
+		expect(sequence?.trainSeries).toBe('ICE 4')
+		expect(sequence?.wagons[0].bikeSlots).toBe(8)
+		expect(sequence?.wagons[1].bikeSlots).toBeUndefined()
+	})
+
+	it('omits trainSeries for unrecognised group codes rather than guessing', async () => {
+		const unknown = structuredClone(RAW)
+		unknown.groups[0].name = 'RE9999'
+		const { transport } = transportOf(200, unknown)
+		const sequence = await createWagenreihungApi({ transport }).sequence(REQUEST)
+
+		expect(sequence?.trainSeries).toBeUndefined()
+		expect(sequence?.differsFromSchedule).toBeUndefined()
+	})
 })

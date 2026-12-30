@@ -54,6 +54,8 @@ export interface RawReservationFee {
 
 export interface RawSeatOffer {
 	reservierungVerfuegbar?: boolean
+	reservierungspflicht?: boolean
+	reservierungInklusive?: boolean
 	verbindungAusreserviert?: boolean
 	angebot?: RawReservationFee | null
 }
@@ -124,6 +126,7 @@ export interface RawHalt {
 	ezGleis?: string
 	abfahrt?: RawTime
 	ankunft?: RawTime
+	risNotizen?: RawNote[]
 }
 
 export interface RawAttribute {
@@ -161,6 +164,7 @@ export interface RawJourney {
 	/** DB's own severity for the whole journey, present only when something is up. */
 	ereignisZusammenfassung?: { prioritaet?: string } | null
 	hasTeilpreis?: boolean
+	isReservierungAusserhalbVorverkaufszeitraum?: boolean
 	serviceDays?: Array<{ planningPeriodEnd?: string, regular?: string, irregular?: string }>
 	reiseAngebote?: RawOffer[]
 	/** Present on the fahrplan endpoint, absent on tagesbestpreis. */

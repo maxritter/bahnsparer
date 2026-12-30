@@ -38,4 +38,31 @@ describe('the carriage-order card', () => {
 		const keyWarnings = errors.mock.calls.filter(call => String(call[0]).includes('same key'))
 		expect(keyWarnings).toEqual([])
 	})
+
+	it('shows changed coach order, train series and exact bike-slot count when present', () => {
+		const sequence: CoachSequence = {
+			platform: '8',
+			plannedPlatform: '8',
+			platformChanged: false,
+			differsFromSchedule: true,
+			trainSeries: 'ICE 4',
+			wagons: [{
+				number: 1,
+				sector: 'G',
+				start: 0,
+				end: 28,
+				firstClass: false,
+				economyClass: true,
+				kind: 'controlcar',
+				amenities: ['bike'],
+				bikeSlots: 8,
+				closed: false,
+			}],
+		}
+
+		const { container } = render(<WagonCard sequence={sequence} line="ICE 604" firstClass={false} />)
+		expect(container.textContent).toContain('Ge\u00e4nderte Wagenreihung')
+		expect(container.textContent).toContain('ICE 4')
+		expect(container.textContent).toContain('8 Stellpl\u00e4tze')
+	})
 })

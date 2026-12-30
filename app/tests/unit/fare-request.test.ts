@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fareRequestBody } from '../../src/lib/db-api.js'
+import { requestBody as vendoRequestBody } from '../../src/lib/db-vendo-fares-request.js'
 import {
 	ALL_PRODUCTS, defaultFareOptions,
 	type BahnCard, type FareOptions, type Traveller, type TravellerType,
@@ -119,11 +120,24 @@ describe('the travel party on the request', () => {
 		['BCB25_1', 'BAHNCARDBUSINESS25', 'KLASSE_1'],
 		['BCB50_2', 'BAHNCARDBUSINESS50', 'KLASSE_2'],
 		['BCB50_1', 'BAHNCARDBUSINESS50', 'KLASSE_1'],
-	])('sends %s as the DB discount %s in %s', (bahncard, art, klasse) => {
+		['VC_AT', 'A-VORTEILSCARD', 'KLASSENLOS'],
+		['KTO_AT', 'KLIMATICKET_OE', 'KLASSE_2'],
+		['HT_CH', 'CH-HALBTAXABO_OHNE_RAILPLUS', 'KLASSENLOS'],
+		['GA_CH_2', 'CH-GENERAL-ABONNEMENT', 'KLASSE_2'],
+		['GA_CH_1', 'CH-GENERAL-ABONNEMENT', 'KLASSE_1'],
+		['NS40_NL', 'NL-40_OHNE_RAILPLUS', 'KLASSENLOS'],
+		['NS100_NL', 'NL-100', 'KLASSENLOS'],
+	])('sends %s as the DB discount %s in %s (Web and Vendo)', (bahncard, art, klasse) => {
 		const [group] = body({ travellers: [traveller({ bahncard })] }).reisende as Array<{
 			ermaessigungen: Array<{ art: string, klasse: string }>
 		}>
 		expect(group.ermaessigungen).toEqual([{ art, klasse }])
+
+		const vendo = JSON.parse(vendoRequestBody(
+			'A=1@O=Koeln@', 'A=1@O=Hamburg@', '2026-09-01T08:00:00',
+			{ ...defaultFareOptions(), travellers: [traveller({ bahncard })] },
+		)) as { reisendenProfil: { reisende: Array<{ ermaessigungen: string[] }> } }
+		expect(vendo.reisendenProfil.reisende[0].ermaessigungen).toEqual([`${art} ${klasse}`])
 	})
 
 	it('keeps the card class apart from the journey class', () => {

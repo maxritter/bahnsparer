@@ -72,6 +72,25 @@ describe('FareLadder', () => {
 		expect(screen.getByText(/Mit Probe BahnCard 25/).textContent).toContain('19,90 \u20ac')
 		expect(screen.queryByText(/DB-Details/)).toBeNull()
 	})
+
+	it('surfaces included seat, mandatory reservation and sold-out reservation flags cleanly', () => {
+		render(<FareLadder
+			state={{
+				kind: 'ready',
+				value: [
+					fareOffer({ name: 'Flexpreis', price: 180, firstClass: true, reservationIncluded: true }),
+					fareOffer({ name: 'Sparpreis', price: 79.99, reservationRequired: true }),
+					fareOffer({ name: 'Super Sparpreis', price: 59.99, reservationSoldOut: true }),
+				],
+			}}
+			hasBahnCard={false}
+			firstClass={false}
+		/>)
+
+		expect(screen.getByText('Sitzplatz inkl.')).toBeTruthy()
+		expect(screen.getByText('Reservierungspflicht')).toBeTruthy()
+		expect(screen.getByText(/Ausreserviert/)).toBeTruthy()
+	})
 })
 
 describe('SplitPanel', () => {
@@ -146,5 +165,28 @@ describe('OperatorPanel', () => {
 		expect(screen.getByText(/FlixTrain ausgelassen/)).toBeTruthy()
 		expect(screen.getByRole('link', { name: /beim Anbieter buchen/ }).getAttribute('href'))
 			.toBe('https://example.invalid/book')
+	})
+
+	it('shows Sitzplatz inkl. when the operator fare includes a seat reservation', () => {
+		render(<OperatorPanel
+			state={{
+				kind: 'ready',
+				value: {
+					kind: 'cheaper',
+					operator: {
+						...emptyOperatorDay(), price: 16.38,
+						departure: '2027-01-14T08:00:00+01:00',
+						arrival: '2027-01-14T12:30:00+01:00',
+						durationMs: 4.5 * 3600_000, changes: 0,
+						operators: ['FlixTrain'], departureStation: 'Berlin Hbf',
+						seatIncluded: true,
+					},
+					operatorPrice: 16.38, dbPrice: 49.99, saving: 33.61, caveats: [],
+				},
+			}}
+			bookHref={() => 'https://example.invalid/flix'}
+		/>)
+
+		expect(screen.getByText(/Sitzplatz inkl\./)).toBeTruthy()
 	})
 })

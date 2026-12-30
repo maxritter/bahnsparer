@@ -145,6 +145,7 @@ const OperatorTimes = ({ operator, departure, arrival }: {
 		{hasDepartureStation(operator) && (
 			<>{' \u2013 ab '}{operator.departureStation}</>
 		)}
+		{operator.seatIncluded && <>{' \u00b7 '}Sitzplatz inkl.</>}
 	</p>
 )
 

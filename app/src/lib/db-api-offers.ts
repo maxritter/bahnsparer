@@ -63,6 +63,20 @@ const bahncardSavingIn = (text: string): number | null => {
 const needsSecondClassTicket = (name: string, conditions: string[]): boolean =>
 	conditions.some(text => NEEDS_SECOND_CLASS.test(text)) || UPGRADE_NAME.test(name)
 
+const seatFlagsOf = (seats: RawSeatOffer[] | undefined): Pick<
+	FareOffer,
+	'reservationRequired' | 'reservationIncluded' | 'reservationSoldOut'
+> => {
+	if (!seats || seats.length === 0) {
+		return {}
+	}
+	return {
+		...(seats.some(seat => seat.reservierungspflicht === true) ? { reservationRequired: true } : {}),
+		...(seats.some(seat => seat.reservierungInklusive === true) ? { reservationIncluded: true } : {}),
+		...(seats.every(seat => seat.verbindungAusreserviert === true) ? { reservationSoldOut: true } : {}),
+	}
+}
+
 export const parseOffer = (offer: RawOffer): FareOffer | null => {
 	const price = offer.preis?.betrag
 	if (typeof price !== 'number' || !offer.name) {
@@ -83,6 +97,7 @@ export const parseOffer = (offer: RawOffer): FareOffer | null => {
 		// The last condition that states a saving wins, as DB lists them.
 		bahncardSaving: texts.reduce<number | null>((saving, text) => bahncardSavingIn(text) ?? saving, null),
 		isBahnCardOffer: isBahnCardProduct(offer.name),
+		...seatFlagsOf(offer.hinfahrt?.sitzplatzAngebote),
 	}
 }
 

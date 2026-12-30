@@ -87,6 +87,12 @@ const LadderTicket = ({ offer }: { offer: FareOffer }) => (
 				{offer.bahncardRequirement && (
 					<span className="caption ladder-requirement">mit {offer.bahncardRequirement}</span>
 				)}
+				{offer.reservationIncluded && (
+					<span className="caption ladder-tag is-included">Sitzplatz inkl.</span>
+				)}
+				{offer.reservationRequired && !offer.reservationIncluded && !offer.reservationSoldOut && (
+					<span className="caption ladder-tag is-warn">Reservierungspflicht</span>
+				)}
 			</span>
 			<span className="num ladder-price">{formatEuro(offer.price)} {'\u20ac'}</span>
 		</div>
@@ -100,6 +106,12 @@ const LadderTicket = ({ offer }: { offer: FareOffer }) => (
 			<p className="notice is-warn">
 				<AlertIcon />
 				Aufpreis zur 1. Klasse; Ticket der 2. Klasse zus&auml;tzlich n&ouml;tig.
+			</p>
+		)}
+		{offer.reservationSoldOut && (
+			<p className="notice is-warn">
+				<AlertIcon />
+				Ausreserviert: f&uuml;r diese Verbindung sind keine Sitzpl&auml;tze mehr reservierbar.
 			</p>
 		)}
 		{offer.conditions.length > 0 && (

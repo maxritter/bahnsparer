@@ -109,6 +109,8 @@ export interface OperatorTrip {
 	arrivalStopId: string
 	/** The operator's actual product name, e.g. Business or Premium. */
 	className?: string
+	/** True when this operator's quoted fare already includes a standard seat reservation. */
+	seatIncluded?: boolean
 	/** Exact one-use checkout prepared while this fare was still verifiable. */
 	booking?: OperatorBookingLink & { precision: 'fare' }
 	/** Exact physical legs when the provider returned enough identity for tracking and deduplication. */

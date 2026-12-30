@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import {
-	BAHNCARD_LABELS, BAHNCARD_ORDER, CAN_HOLD_BAHNCARD, SELECTABLE_TRAVELLERS, travellerName,
+	BAHNCARD_LABELS, BAHNCARD_ORDER, CAN_HOLD_BAHNCARD, INTERNATIONAL_CARD_ORDER, SELECTABLE_TRAVELLERS, travellerName,
 } from '../lib/labels.js'
 import { canHoldDeutschlandTicket, type BahnCard, type Traveller, type TravellerType } from '../lib/types.js'
 import { BikeIcon, ChevronIcon, CloseIcon, TrashIcon } from './Icons.js'
@@ -165,6 +165,9 @@ export const PersonFieldsRow = ({ traveller, index, paying, removable, onPatch, 
 					<select aria-label={`BahnCard f\u00fcr Person ${person}`} value={traveller.bahncard ?? ''} onChange={event => onPatch({ bahncard: event.target.value === '' ? null : event.target.value as BahnCard })}>
 						<option value="">Keine</option>
 						{BAHNCARD_ORDER.map(card => <option key={card} value={card}>{BAHNCARD_LABELS[card].replace('BahnCard ', '').replace('BC Business ', 'Business ')}</option>)}
+						<optgroup label="Weitere Bahnkarten (AT / CH / NL)">
+							{INTERNATIONAL_CARD_ORDER.map(card => <option key={card} value={card}>{BAHNCARD_LABELS[card]}</option>)}
+						</optgroup>
 					</select>
 				</label>}
 			</div>
@@ -263,6 +266,23 @@ const CardChoice = ({ traveller, index, menu, onPatch }: PersonProps & { menu: C
 							{card ? BAHNCARD_LABELS[card] : 'ohne BahnCard'}
 						</button>
 					))}
+					<div className="choice-menu-section" role="group" aria-label="Weitere Bahnkarten (AT, CH, NL)">
+						<span className="choice-menu-heading" aria-hidden="true">AT / CH / NL</span>
+						{INTERNATIONAL_CARD_ORDER.map(card => (
+							<button
+								type="button"
+								role="option"
+								key={card}
+								aria-selected={traveller.bahncard === card}
+								onClick={() => {
+									onPatch({ bahncard: card })
+									menu.close(true)
+								}}
+							>
+								{BAHNCARD_LABELS[card]}
+							</button>
+						))}
+					</div>
 				</div>
 			)}
 		</span>

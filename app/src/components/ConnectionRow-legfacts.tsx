@@ -54,6 +54,7 @@ export const LegFacts = ({ leg, firstClass }: { leg: Leg, firstClass: boolean })
 	const chips = [
 		productChip && <span key="product" className="fact-chip">{productChip}</span>,
 		isSprinter && <span key="sprinter" className="fact-chip">Sprinter</span>,
+		leg.reservationRequired && <span key="reservation" className="fact-chip is-warn">Reservierungspflicht</span>,
 		legLoad > 0 && <span key="load" className="fact-chip">Auslastung {OCCUPANCY_LABELS[legLoad]}</span>,
 		...onboardAmenities.map(amenity => <span key={`amenity-${amenity}`} className="fact-chip">{amenity}</span>),
 		leg.operator && <span key="operator" className="fact-chip">{leg.operator}</span>,

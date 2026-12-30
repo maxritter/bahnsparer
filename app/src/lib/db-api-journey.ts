@@ -85,6 +85,9 @@ export const parseJourney = (
 		),
 		hasPartialPrice: partial || journey?.hasTeilpreis === true,
 		cancelled: legs.some(leg => leg.cancelled),
+		...(journey?.isReservierungAusserhalbVorverkaufszeitraum === true
+			? { reservationOutsidePresale: true }
+			: {}),
 		lastBookableDay: journey?.serviceDays?.[0]?.planningPeriodEnd,
 		// `irregular` names the exact days; `regular` only ever said "nicht
 		// taeglich", which tells a traveller nothing they can act on.
