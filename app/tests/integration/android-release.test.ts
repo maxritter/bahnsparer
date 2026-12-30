@@ -4,9 +4,12 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import {
+	PLAY_REVIEW_PLUGIN_CLASSPATH,
+	findForbiddenDirectApkClasses,
 	findMissingRuntimeClasses,
 	findNativeClassReferences,
 	hasCompletedActivityStart,
+	hasPlayReviewSupport,
 	hasStartupFailure,
 	parseDefinedClasses,
 	parseDexdumpClasses,
@@ -21,7 +24,9 @@ import {
 	supportsExitInfoClear,
 } from '../../scripts/verify-android-release.mjs'
 
+const rootAndroidBuildGradlePath = resolve(process.cwd(), 'android/build.gradle')
 const buildGradlePath = resolve(process.cwd(), 'android/app/build.gradle')
+const localAndroidBuildScriptPath = resolve(process.cwd(), 'scripts/build-android-release-local.zsh')
 const releaseWorkflowPath = resolve(process.cwd(), '../.github/workflows/release-android.yml')
 const centralReleaseWorkflowPath = resolve(process.cwd(), '../.github/workflows/release.yml')
 const iosReleaseWorkflowPath = resolve(process.cwd(), '../.github/workflows/release-ios.yml')
@@ -116,6 +121,65 @@ describe('Mobile release packaging', () => {
 		]) {
 			expect(proguardRules).toContain(`-keep class ${packagePrefix}.** { *; }`)
 		}
+	})
+
+	it('keeps direct Android APKs free of Google Play Services while preserving Play In-App Review for Play AABs', async () => {
+		const [rootGradle, appGradle, localAndroidBuild] = await Promise.all([
+			readFile(rootAndroidBuildGradlePath, 'utf8'),
+			readFile(buildGradlePath, 'utf8'),
+			readFile(localAndroidBuildScriptPath, 'utf8'),
+		])
+
+		expect(rootGradle).not.toContain('com.google.gms:google-services')
+		expect(appGradle).not.toContain('com.google.gms.google-services')
+		expect(appGradle).toContain("project.findProperty('playStore') ?: 'false'")
+		expect(appGradle).toContain("':capacitor-community-in-app-review'")
+		expect(appGradle).toContain("exclude group: 'com.google.android.gms'")
+		expect(appGradle).toContain("exclude group: 'com.google.android.play'")
+		expect(appGradle).toContain("task.inputs.property('playStoreBuild', playStoreBuild)")
+		expect(appGradle).toContain("it.pkg != '@capacitor-community/in-app-review'")
+
+		const assembleInvocation = localAndroidBuild.slice(
+			localAndroidBuild.indexOf('./gradlew :app:assembleRelease'),
+			localAndroidBuild.indexOf('./gradlew :app:bundleRelease'),
+		)
+		const bundleInvocation = localAndroidBuild.slice(
+			localAndroidBuild.indexOf('./gradlew :app:bundleRelease'),
+			localAndroidBuild.indexOf('AAB='),
+		)
+		expect(assembleInvocation).not.toContain('-PplayStore=true')
+		expect(bundleInvocation).toContain('-PplayStore=true')
+		expect(localAndroidBuild).toContain('--expect-play-review true')
+
+		expect(
+			findForbiddenDirectApkClasses([
+				'de.bahnsparer.app.MainActivity',
+				'com.getcapacitor.Bridge',
+				'org.chromium.net.CronetEngine',
+			]),
+		).toEqual([])
+		expect(
+			findForbiddenDirectApkClasses([
+				'de.bahnsparer.app.MainActivity',
+				'com.google.android.gms.tasks.Task',
+				'com.google.android.play.core.review.ReviewManager',
+				PLAY_REVIEW_PLUGIN_CLASSPATH,
+			]),
+		).toEqual([
+			PLAY_REVIEW_PLUGIN_CLASSPATH,
+			'com.google.android.gms.tasks.Task',
+			'com.google.android.play.core.review.ReviewManager',
+		])
+		expect(
+			hasPlayReviewSupport(
+				new Set([
+					PLAY_REVIEW_PLUGIN_CLASSPATH,
+					'com.google.android.play.core.common.PlayCoreDialogWrapperActivity',
+				]),
+			),
+		).toBe(true)
+		expect(hasPlayReviewSupport(new Set(['de.bahnsparer.app.MainActivity']))).toBe(false)
+		expect(hasPlayReviewSupport(new Set([PLAY_REVIEW_PLUGIN_CLASSPATH]))).toBe(false)
 	})
 
 	privateIt('does not upload R8 mapping output from the release workflow', async () => {

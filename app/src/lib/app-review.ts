@@ -3,6 +3,7 @@
  * it. The platform owns the dialog; this module owns only the quiet, local
  * eligibility rules and never learns whether somebody rated the app.
  */
+import { Capacitor } from '@capacitor/core'
 import { InAppReview } from '@capacitor-community/in-app-review'
 import { appDistribution, type AppDistribution } from './app-distribution.js'
 import { readRaw, removeRaw, writeRaw } from './storage.js'
@@ -107,6 +108,10 @@ const hasExperience = (state: ReviewState, onboardedAt: number | null, now: numb
 
 const isStoreInstall = (channel: AppDistribution): boolean => channel === 'android-play' || channel === 'ios-appstore'
 
+/** Direct Android APKs omit the Play-only native review bridge; skip cleanly when absent. */
+const hasNativeReviewPlugin = (): boolean =>
+	!Capacitor.isNativePlatform() || Capacitor.isPluginAvailable('InAppReview')
+
 /** No earlier attempt, or the last one lies further back than the cooldown. */
 const cooledDown = (promptedAt: number | null, now: number): boolean =>
 	promptedAt === null || now - promptedAt >= REVIEW_COOLDOWN_DAYS * DAY_MS
@@ -135,7 +140,7 @@ const attemptReviewAtPeak = async (
 ): Promise<'requested' | 'skipped'> => {
 	try {
 		const state = parseState(await readRaw(REVIEW_KEY))
-		if (!hasExperience(state, onboardedAt, now)) {
+		if (!hasExperience(state, onboardedAt, now) || !hasNativeReviewPlugin()) {
 			return 'skipped'
 		}
 		const currentVersion = await unpromptedStoreVersion(state)

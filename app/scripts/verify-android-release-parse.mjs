@@ -4,11 +4,17 @@
 import { setTimeout as wait } from 'node:timers/promises'
 
 export const PACKAGE_NAME = 'de.bahnsparer.app'
+export const PLAY_REVIEW_PLUGIN_CLASSPATH = 'com.getcapacitor.community.inappreview.InAppReviewPlugin'
 const RUNTIME_PREFIXES = [
 	'com.capacitorjs.plugins.',
 	'com.getcapacitor.',
 	'de.bahnsparer.app.',
 	'io.ionic.',
+]
+const FORBIDDEN_DIRECT_APK_PREFIXES = [
+	'com.google.android.gms.',
+	'com.google.android.play.',
+	'com.getcapacitor.community.inappreview.',
 ]
 
 /** Parse class names from `apkanalyzer dex packages --defined-only`. */
@@ -191,6 +197,23 @@ export function findMissingRuntimeClasses(referenceClasses, releaseClasses) {
 		.filter((className) => RUNTIME_PREFIXES.some((prefix) => className.startsWith(prefix)))
 		.filter((className) => !releaseClasses.has(className))
 		.sort()
+}
+
+/** Return Google Play Services, Play Core or Play Review classes found in a direct APK. */
+export function findForbiddenDirectApkClasses(classes) {
+	return [...classes]
+		.filter((className) =>
+			FORBIDDEN_DIRECT_APK_PREFIXES.some((prefix) => className.startsWith(prefix)),
+		)
+		.sort()
+}
+
+/** True when a Play Store artifact retains the native In-App Review plugin and Play Core review bridge. */
+export function hasPlayReviewSupport(classes) {
+	return (
+		classes.has(PLAY_REVIEW_PLUGIN_CLASSPATH) &&
+		[...classes].some((className) => className.startsWith('com.google.android.play.core.'))
+	)
 }
 
 /**

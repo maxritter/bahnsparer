@@ -19,6 +19,10 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 // last, so a hardcoded 1 makes the second release impossible.
 def releaseVersionCode = (project.findProperty('versionCode') ?: '1').toString() as Integer
 def releaseVersionName = (project.findProperty('versionName') ?: '1.0').toString()
+// Direct APKs (the default for local builds, F-Droid, IzzyOnDroid and direct
+// downloads) omit Google Play In-App Review so zero GMS / Play Core classes
+// enter the APK. Pass -PplayStore=true for the Google Play AAB release.
+def playStoreBuild = (project.findProperty('playStore') ?: 'false').toString().toBoolean()
 
 def keystorePropertiesFile = rootProject.file('keystore.properties')
 def keystoreProperties = new Properties()
@@ -67,6 +71,7 @@ android {
         buildConfigField "String", "DB_AUTH_AUTHORIZATION_PATH", '"/auth/realms/db/protocol/openid-connect/auth"'
         buildConfigField "String", "DB_AUTH_CALLBACK_PATH", '"/login/success"'
         buildConfigField "String", "DB_AUTH_CALLBACK_CANCEL_PATH", '"/login/back"'
+        buildConfigField "boolean", "PLAY_STORE_BUILD", "${playStoreBuild}"
         aaptOptions {
             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -133,11 +138,36 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
+if (!playStoreBuild) {
+    // `cap sync android` always regenerates capacitor.build.gradle with every
+    // installed Capacitor plugin. Strip the Play-only In-App Review plugin and
+    // block Google Play Services / Play Core transitives here so direct APKs
+    // stay 100% GMS-free even after a bare `npx cap sync android`.
+    configurations.implementation.dependencies.removeAll { dependency ->
+        dependency instanceof ProjectDependency && dependency.path == ':capacitor-community-in-app-review'
     }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+    configurations.configureEach {
+        exclude group: 'com.google.android.gms'
+        exclude group: 'com.google.android.play'
+    }
+}
+
+// Keep src/main/assets/capacitor.plugins.json untouched on disk so `cap sync`
+// stays idempotent, while stripping the Play-only plugin entry from the merged
+// assets of direct-APK builds so Capacitor's PluginManager never tries to load
+// a class that was excluded from the APK.
+tasks.matching { it.name.startsWith('merge') && it.name.endsWith('Assets') }.configureEach { task ->
+    task.inputs.property('playStoreBuild', playStoreBuild)
+    task.doLast {
+        if (playStoreBuild) {
+            return
+        }
+        def pluginsFile = new File(task.outputDir.get().asFile, 'capacitor.plugins.json')
+        if (!pluginsFile.exists()) {
+            return
+        }
+        def plugins = new groovy.json.JsonSlurper().parse(pluginsFile)
+        def filtered = plugins.findAll { it.pkg != '@capacitor-community/in-app-review' }
+        pluginsFile.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(filtered)) + '\n'
+    }
 }

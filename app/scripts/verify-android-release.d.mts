@@ -1,8 +1,11 @@
 // The script's importable surface: the pure parsers it re-exports.
 export {
+	PLAY_REVIEW_PLUGIN_CLASSPATH,
+	findForbiddenDirectApkClasses,
 	findMissingRuntimeClasses,
 	findNativeClassReferences,
 	hasCompletedActivityStart,
+	hasPlayReviewSupport,
 	hasStartupFailure,
 	parseDefinedClasses,
 	parseDexdumpClasses,

@@ -1,6 +1,9 @@
 /** The release application id every package check targets by default. */
 export declare const PACKAGE_NAME: string
 
+/** Capacitor plugin class that bridges Google Play In-App Review in Play builds. */
+export declare const PLAY_REVIEW_PLUGIN_CLASSPATH: string
+
 /** Parse class names from `apkanalyzer dex packages --defined-only`. */
 export declare function parseDefinedClasses(output: string): Set<string>
 
@@ -53,6 +56,12 @@ export declare function findMissingRuntimeClasses(
 	referenceClasses: Iterable<string>,
 	releaseClasses: Set<string>,
 ): string[]
+
+/** Return Google Play Services, Play Core or Play Review classes found in a direct APK, sorted. */
+export declare function findForbiddenDirectApkClasses(classes: Iterable<string>): string[]
+
+/** True when a Play Store artifact retains the native In-App Review plugin and Play Review SDK. */
+export declare function hasPlayReviewSupport(classes: Set<string>): boolean
 
 /** Read PT_LOAD alignment values from a little- or big-endian ELF binary. */
 export declare function readElfLoadAlignments(binary: Buffer): number[]

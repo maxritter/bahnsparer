@@ -51,14 +51,28 @@ NODE
 	cd "$APP_DIRECTORY"
 	npm run sync
 )
+# Build the direct APK without Google Play Services (the default FOSS build),
+# then build the Play Store AAB with -PplayStore=true for native In-App Review.
 (
 	cd "$ANDROID_DIRECTORY"
-	./gradlew :app:assembleRelease :app:bundleRelease --no-daemon \
+	./gradlew :app:assembleRelease --no-daemon \
 		-PversionName="$VERSION" \
 		-PversionCode="$BUILD_NUMBER"
 )
 
-APK="$ANDROID_DIRECTORY/app/build/outputs/apk/release/app-release.apk"
+RAW_APK="$ANDROID_DIRECTORY/app/build/outputs/apk/release/app-release.apk"
+[[ -s "$RAW_APK" ]] || { print -u2 'Android direct APK output is missing'; exit 1; }
+APK="$LOCAL_RELEASE_TEMP_DIRECTORY/app-release.apk"
+cp "$RAW_APK" "$APK"
+
+(
+	cd "$ANDROID_DIRECTORY"
+	./gradlew :app:bundleRelease --no-daemon \
+		-PplayStore=true \
+		-PversionName="$VERSION" \
+		-PversionCode="$BUILD_NUMBER"
+)
+
 AAB="$ANDROID_DIRECTORY/app/build/outputs/bundle/release/app-release.aab"
 [[ -s "$APK" && -s "$AAB" ]] || { print -u2 'Android release outputs are incomplete'; exit 1; }
 
@@ -86,7 +100,8 @@ node "$APP_DIRECTORY/scripts/verify-android-release.mjs" classes \
 	--objdump "$OBJDUMP" \
 	--runtime-aar "$APP_DIRECTORY/node_modules/@capacitor/background-runner/android/src/main/libs/android-js-engine-release.aar" \
 	--release-apk "$APK" \
-	--release-aab "$AAB"
+	--release-aab "$AAB" \
+	--expect-play-review true
 
 if unzip -Z1 "$APK" | grep -Eq '\.(map|ts|tsx|java|kt|jks|keystore)$|(^|/)\.env($|\.)|keystore\.properties|google-services\.json'; then
 	print -u2 'Android package contains source or credential material'

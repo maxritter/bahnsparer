@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { requestReview, distribution, currentVersion } = vi.hoisted(() => ({
+const { requestReview, distribution, currentVersion, nativePlatform, reviewPluginAvailable } = vi.hoisted(() => ({
 	requestReview: vi.fn(async () => undefined),
 	distribution: { value: 'android-play' as string },
 	currentVersion: { value: '1.18.0' as string | null },
+	nativePlatform: { value: false },
+	reviewPluginAvailable: { value: true },
 }))
 
 vi.mock('@capacitor-community/in-app-review', () => ({
@@ -16,7 +18,10 @@ vi.mock('../../src/lib/app-version.js', () => ({
 	marketingVersion: vi.fn(async () => currentVersion.value),
 }))
 vi.mock('@capacitor/core', () => ({
-	Capacitor: { isNativePlatform: () => false },
+	Capacitor: {
+		isNativePlatform: () => nativePlatform.value,
+		isPluginAvailable: (name: string) => name === 'InAppReview' && reviewPluginAvailable.value,
+	},
 }))
 vi.mock('@capacitor/preferences', () => ({
 	Preferences: {
@@ -73,6 +78,8 @@ beforeEach(() => {
 	requestReview.mockClear()
 	distribution.value = 'android-play'
 	currentVersion.value = '1.18.0'
+	nativePlatform.value = false
+	reviewPluginAvailable.value = true
 })
 
 /*
@@ -162,6 +169,25 @@ describe('the automatic review invitation at a good moment', () => {
 		seed({ completedFlows: MIN_COMPLETED_FLOWS })
 		expect(await requestReviewAtPeak(ONBOARDED, NOW)).toBe('requested')
 		expect(stored()?.promptedAt).toBe(NOW)
+	})
+
+	it('skips cleanly when the native InAppReview plugin is not linked (direct APK)', async () => {
+		nativePlatform.value = true
+		reviewPluginAvailable.value = false
+		distribution.value = 'android-play'
+		seed({ completedFlows: MIN_COMPLETED_FLOWS })
+		expect(await requestReviewAtPeak(ONBOARDED, NOW)).toBe('skipped')
+		expect(requestReview).not.toHaveBeenCalled()
+		expect(stored()?.promptedAt).toBeNull()
+	})
+
+	it('calls the native InAppReview plugin on Play builds where it is linked', async () => {
+		nativePlatform.value = true
+		reviewPluginAvailable.value = true
+		distribution.value = 'android-play'
+		seed({ completedFlows: MIN_COMPLETED_FLOWS })
+		expect(await requestReviewAtPeak(ONBOARDED, NOW)).toBe('requested')
+		expect(requestReview).toHaveBeenCalledTimes(1)
 	})
 })
 

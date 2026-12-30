@@ -9,8 +9,11 @@ import { archiveEntries, archiveEntry, run } from './verify-android-release-arch
 import { nativeLibrariesFromRuntimeAar, verifyNativeLibraries } from './verify-android-release-native.mjs'
 import {
 	PACKAGE_NAME,
+	PLAY_REVIEW_PLUGIN_CLASSPATH,
+	findForbiddenDirectApkClasses,
 	findMissingRuntimeClasses,
 	hasCompletedActivityStart,
+	hasPlayReviewSupport,
 	hasStartupFailure,
 	parseDefinedClasses,
 	parseDexdumpClasses,
@@ -22,9 +25,12 @@ import {
 } from './verify-android-release-parse.mjs'
 
 export {
+	PLAY_REVIEW_PLUGIN_CLASSPATH,
+	findForbiddenDirectApkClasses,
 	findMissingRuntimeClasses,
 	findNativeClassReferences,
 	hasCompletedActivityStart,
+	hasPlayReviewSupport,
 	hasStartupFailure,
 	parseDefinedClasses,
 	parseDexdumpClasses,
@@ -119,11 +125,44 @@ function declaredPluginClasspaths(archivePath, isAab) {
 }
 
 function verifyDeclaredPluginClasspaths(archivePath, classes, artifactName, isAab) {
-	const missing = declaredPluginClasspaths(archivePath, isAab).filter(
-		(classpath) => !classes.has(classpath),
-	)
+	const declared = declaredPluginClasspaths(archivePath, isAab)
+	const missing = declared.filter((classpath) => !classes.has(classpath))
 	if (missing.length > 0) {
 		throw new Error(`${artifactName} declares missing Capacitor plugins:\n${missing.join('\n')}`)
+	}
+	return declared
+}
+
+function verifyDirectApkFreeOfPlayServices(archivePath, classes, declaredClasspaths, apkanalyzer) {
+	const forbiddenClasses = findForbiddenDirectApkClasses(classes)
+	if (forbiddenClasses.length > 0) {
+		throw new Error(
+			`${RELEASE_APK} must not bundle Google Play Services or Play Review classes:\n${forbiddenClasses.join('\n')}`,
+		)
+	}
+	if (declaredClasspaths.includes(PLAY_REVIEW_PLUGIN_CLASSPATH)) {
+		throw new Error(
+			`${RELEASE_APK} capacitor.plugins.json must not declare ${PLAY_REVIEW_PLUGIN_CLASSPATH}`,
+		)
+	}
+	const manifestXml = run(apkanalyzer, ['manifest', 'print', archivePath])
+	if (/com\.google\.android\.(?:gms|play)\b/.test(manifestXml)) {
+		throw new Error(
+			`${RELEASE_APK} AndroidManifest.xml must not reference com.google.android.gms or com.google.android.play`,
+		)
+	}
+}
+
+function verifyPlayAabIncludesReview(classes, declaredClasspaths) {
+	if (!declaredClasspaths.includes(PLAY_REVIEW_PLUGIN_CLASSPATH)) {
+		throw new Error(
+			`${RELEASE_AAB} capacitor.plugins.json is missing ${PLAY_REVIEW_PLUGIN_CLASSPATH}`,
+		)
+	}
+	if (!hasPlayReviewSupport(classes)) {
+		throw new Error(
+			`${RELEASE_AAB} is missing Play In-App Review classes (${PLAY_REVIEW_PLUGIN_CLASSPATH} / com.google.android.play.core.*)`,
+		)
 	}
 }
 
@@ -242,6 +281,7 @@ function verifyClasses(options) {
 	const objdump = requiredOption(options, 'objdump')
 	const runtimeAar = requiredOption(options, 'runtime-aar')
 	const referenceApk = options.get('reference-apk')
+	const expectPlayReview = options.get('expect-play-review') === 'true'
 	const releaseApk = requiredOption(options, 'release-apk')
 	const releaseAab = requiredOption(options, 'release-aab')
 	const runtimeClasses = classesFromRuntimeAar(runtimeAar)
@@ -254,13 +294,28 @@ function verifyClasses(options) {
 
 	verifyRuntimeClassParity(referenceClasses, releaseApkClasses, RELEASE_APK)
 	verifyRuntimeClassParity(referenceClasses, releaseAabClasses, RELEASE_AAB)
-	verifyDeclaredPluginClasspaths(releaseApk, releaseApkClasses, RELEASE_APK, false)
-	verifyDeclaredPluginClasspaths(releaseAab, releaseAabClasses, RELEASE_AAB, true)
+	const apkDeclaredPlugins = verifyDeclaredPluginClasspaths(
+		releaseApk,
+		releaseApkClasses,
+		RELEASE_APK,
+		false,
+	)
+	const aabDeclaredPlugins = verifyDeclaredPluginClasspaths(
+		releaseAab,
+		releaseAabClasses,
+		RELEASE_AAB,
+		true,
+	)
+	verifyDirectApkFreeOfPlayServices(releaseApk, releaseApkClasses, apkDeclaredPlugins, apkanalyzer)
+	if (expectPlayReview) {
+		verifyPlayAabIncludesReview(releaseAabClasses, aabDeclaredPlugins)
+	}
 	verifyNativeLibraries(releaseApk, RELEASE_APK, requiredLibraries, objdump)
 	verifyNativeLibraries(releaseAab, RELEASE_AAB, requiredLibraries, objdump)
 	const classMode = referenceApk ? 'debug runtime parity' : 'runtime AAR contract'
+	const playReviewSummary = expectPlayReview ? '; Play Review present in AAB' : ''
 	process.stdout.write(
-		`${classMode} ok: ${referenceClasses.size} reference classes; declared plugins present; all four ABIs aligned in APK and AAB\n`,
+		`${classMode} ok: ${referenceClasses.size} reference classes; declared plugins present; direct APK GMS/Play-free${playReviewSummary}; all four ABIs aligned in APK and AAB\n`,
 	)
 }
 
