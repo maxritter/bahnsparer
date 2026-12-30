@@ -149,6 +149,8 @@ const SENTENCES: ReadonlyArray<readonly [RegExp, (match: RegExpExecArray) => str
 			`Arrival of ${feeder} at ${station} not recorded${continuedClause(taken, booked)}.`],
 	[/^(.+) nach (.+) nicht mehr anheften$/, ([, from, to]) => `Unpin ${from} to ${to}`],
 	[/^(.+) nach (.+) anheften$/, ([, from, to]) => `Pin ${from} to ${to}`],
+	[/^(.+) nach (.+) aus Favoriten entfernen$/, ([, from, to]) => `Remove ${from} to ${to} from favourites`],
+	[/^(.+) nach (.+) als Favorit speichern$/, ([, from, to]) => `Save ${from} to ${to} as favourite`],
 ]
 
 const translateSentence = (composed: string): string => {

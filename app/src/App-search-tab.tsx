@@ -5,7 +5,7 @@ import { TripFlow, type FlowLeg } from './components/TripFlow.js'
 import { TripSteps } from './components/TripSteps.js'
 import type { DbApi } from './lib/db-api.js'
 import type { VendoApi } from './lib/db-vendo.js'
-import { removeRecentRoutes, restoreRecentRoutes, togglePinned } from './lib/history.js'
+import { removeRecentRoutes, restoreRecentRoutes, togglePinned, toggleRouteFavorite } from './lib/history.js'
 import type { TrackedJourney } from './lib/journeys.js'
 import type { createOperators } from './lib/operator-registry.js'
 import { optionsFromSettings } from './lib/settings.js'
@@ -84,6 +84,10 @@ const SearchFormPanel = ({ state, store, search, rail, actions, lookupApi, vendo
 		onSubmit={resolved => onSearch(resolved)}
 		onPickRoute={actions.pickRoute}
 		onTogglePin={id => store.setState(previous => ({ ...previous, routes: togglePinned(previous.routes, id) }))}
+		onToggleFavoriteRoute={(origin, destination) => store.setState(previous => ({
+			...previous,
+			routes: toggleRouteFavorite(previous.routes, origin, destination, Date.now()),
+		}))}
 		onRemoveRecent={ids => store.setState(previous => ({ ...previous, routes: removeRecentRoutes(previous.routes, ids) }))}
 		onRestoreRecent={routes => store.setState(previous => ({ ...previous, routes: restoreRecentRoutes(previous.routes, routes) }))}
 		earliestDay={search.earliestDay}

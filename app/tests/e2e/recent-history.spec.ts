@@ -55,12 +55,42 @@ test('history removal persists, undo restores it, and clearing preserves pinned 
 	await confirm.getByRole('button', { name: 'Letzte Suchen l\u00f6schen', exact: true }).click()
 	await expect(sheet.getByText('Keine letzten Suchen.', { exact: true })).toBeVisible()
 	await sheet.getByRole('button', { name: 'Fertig', exact: true }).click()
-	await expect(page.getByRole('group', { name: 'Angeheftete Strecken' })).toContainText('Berlin Hbf')
+	await expect(page.getByRole('group', { name: 'Favorisierte Strecken' })).toContainText('Berlin Hbf')
 	await page.getByRole('button', { name: 'R\u00fcckg\u00e4ngig', exact: true }).click()
 	await expect(page.getByRole('group', { name: 'Zuletzt gesuchte Strecken' })).toContainText('Leipzig Hbf')
 	await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bahnsparer.state') ?? '{}').routes?.length)).toBe(2)
 	await page.reload()
 	await expect(page.getByRole('group', { name: 'Zuletzt gesuchte Strecken' })).toContainText('Leipzig Hbf')
+})
+
+test('starring a recent search hides the onboarding hint and persists the favourite across reloads', async ({ page }) => {
+	await openHistoryApp(page, true)
+	await expect(page.getByText('Tippe den Stern, um Strecken als Favoriten zu speichern.')).toBeVisible()
+	const star = page.getByRole('button', { name: 'Hamburg Hbf nach K\u00f6ln Hbf als Favorit speichern' })
+	await expect(star).toHaveAttribute('aria-pressed', 'false')
+	await star.click()
+
+	await expect(page.getByText('Tippe den Stern, um Strecken als Favoriten zu speichern.')).toHaveCount(0)
+	await expect(page.getByRole('group', { name: 'Favorisierte Strecken' })).toContainText('Hamburg Hbf')
+	await expect(page.getByRole('button', { name: 'Hamburg Hbf nach K\u00f6ln Hbf aus Favoriten entfernen' }))
+		.toHaveAttribute('aria-pressed', 'true')
+	await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bahnsparer.state') ?? '{}').routes?.some((route: { origin: { name: string }, pinned: boolean }) => route.origin.name === 'Hamburg Hbf' && route.pinned))).toBe(true)
+	await page.reload()
+	await expect(page.getByRole('group', { name: 'Favorisierte Strecken' })).toContainText('Hamburg Hbf')
+})
+
+test('saving a currently entered route directly from Suche creates a persistent favourite', async ({ page }) => {
+	await openHistoryApp(page, true)
+	await page.getByRole('button', { name: 'Hamburg Hbf \u2192 K\u00f6ln Hbf', exact: true }).click()
+	await expect(page.locator('button.route-favorite-action')).toBeVisible()
+	await page.locator('button.route-favorite-action').click()
+
+	await expect(page.locator('button.route-favorite-action')).toHaveCount(0)
+	await expect(page.getByRole('group', { name: 'Favorisierte Strecken' })).toContainText('Hamburg Hbf')
+	await expect(page.getByRole('button', { name: 'Hamburg Hbf nach K\u00f6ln Hbf aus Favoriten entfernen' })).toBeFocused()
+	await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bahnsparer.state') ?? '{}').routes?.some((route: { origin: { name: string }, pinned: boolean }) => route.origin.name === 'Hamburg Hbf' && route.pinned))).toBe(true)
+	await page.reload()
+	await expect(page.getByRole('group', { name: 'Favorisierte Strecken' })).toContainText('Hamburg Hbf')
 })
 
 test('deleting the only recent search leaves a usable empty state and restores keyboard focus', async ({ page }) => {

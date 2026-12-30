@@ -1,24 +1,26 @@
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { formatEuro } from '../lib/filters.js'
 import { ageLabel } from '../lib/labels.js'
-import type { RouteEntry } from '../lib/history.js'
+import { matchesRoutePair, routeId, type RouteEntry } from '../lib/history.js'
+import type { Station } from '../lib/types.js'
 import { StarIcon } from './Icons.js'
 import { Sheet } from './Sheet.js'
 import { ConfirmationDialog } from './ConfirmationDialog.js'
 
 /**
- * Saved and recent routes, grouped as the 2026-08 design names them:
- * "Angeheftet" first, "Zuletzt" underneath.
+ * Saved favourites and recent routes: "Favoriten" first, "Zuletzt gesucht"
+ * underneath.
  *
  * Re-typing two station names on a phone is the friction that stops someone
  * checking a price at all, and this app is meant to be opened for fifteen
  * seconds.
  *
- * The star used to be invisible work. Pinning sorts a route first and exempts
- * it from the twelve-route cap - both true, both impossible to see with three
- * routes saved, so the control read as decoration. The pinned group's own
- * heading is the smallest change that makes the effect legible: tap the star,
- * the route moves under "Angeheftet" and stays there.
+ * Users who had not starred a route yet used to see only bare outline stars
+ * under "Zuletzt" with no mention of favourites, and no way to save the route
+ * currently entered in the search form. Clear "Favoriten" / "Zuletzt gesucht"
+ * headings, a quiet hint until the first favourite is saved, a tactile 48 px
+ * star target on every row and a one-tap save action for the entered route make
+ * favourites unmistakable without disturbing the search card's hierarchy.
  *
  * The stored fare carries its age for the same reason. "ab 27,99 EUR" with no
  * date is not a fare, it is a number - and after a week it is a number that
@@ -30,7 +32,7 @@ const Chip = ({ route, now, onPick, onTogglePin }: {
 	onPick: (route: RouteEntry) => void
 	onTogglePin: (id: string) => void
 }) => (
-	<span className={`route-chip${route.pinned ? ' is-pinned' : ''}`}>
+	<span className={`route-chip${route.pinned ? ' is-pinned' : ''}`} data-route-id={route.id}>
 		<button type="button" className="route-chip-main" onClick={() => onPick(route)}>
 			<span className="route-chip-names">
 				{route.origin.name} {'\u2192'} {route.destination.name}
@@ -50,9 +52,9 @@ const Chip = ({ route, now, onPick, onTogglePin }: {
 			type="button"
 			className="icon-button route-chip-pin"
 			aria-label={route.pinned
-				? `${route.origin.name} nach ${route.destination.name} nicht mehr anheften`
-				: `${route.origin.name} nach ${route.destination.name} anheften`}
-			title={route.pinned ? 'Nicht mehr anheften' : 'Anheften'}
+				? `${route.origin.name} nach ${route.destination.name} aus Favoriten entfernen`
+				: `${route.origin.name} nach ${route.destination.name} als Favorit speichern`}
+			title={route.pinned ? 'Aus Favoriten entfernen' : 'Als Favorit speichern'}
 			aria-pressed={route.pinned}
 			onClick={() => onTogglePin(route.id)}
 		>
@@ -68,8 +70,8 @@ type ChipActions = Pick<Parameters<typeof Chip>[0], 'onPick' | 'onTogglePin'>
 
 const PinnedGroup = ({ pinned, now, onPick, onTogglePin }: ChipActions & { pinned: RouteEntry[], now: number }) => (
 	<div className="route-group">
-		<p className="caption">Angeheftet</p>
-		<fieldset className="route-chips" aria-label="Angeheftete Strecken">
+		<p className="caption">Favoriten</p>
+		<fieldset className="route-chips" aria-label="Favorisierte Strecken">
 			{pinned.map(route => (
 				<Chip key={route.id} route={route} now={now} onPick={onPick} onTogglePin={onTogglePin} />
 			))}
@@ -77,10 +79,11 @@ const PinnedGroup = ({ pinned, now, onPick, onTogglePin }: ChipActions & { pinne
 	</div>
 )
 
-const RecentGroup = ({ recent, now, showAll, editRef, onToggleShowAll, onEdit, onPick, onTogglePin }: ChipActions & {
+const RecentGroup = ({ recent, now, showAll, showFavoriteHint, editRef, onToggleShowAll, onEdit, onPick, onTogglePin }: ChipActions & {
 	recent: RouteEntry[]
 	now: number
 	showAll: boolean
+	showFavoriteHint: boolean
 	editRef: RefObject<HTMLButtonElement | null>
 	onToggleShowAll: () => void
 	onEdit: () => void
@@ -93,9 +96,14 @@ const RecentGroup = ({ recent, now, showAll, editRef, onToggleShowAll, onEdit, o
 	return (
 		<div className="route-group">
 			<div className="route-group-head">
-				<p className="caption">Zuletzt</p>
+				<p className="caption">Zuletzt gesucht</p>
 				<button ref={editRef} type="button" className="is-quiet" onClick={onEdit}>Bearbeiten</button>
 			</div>
+			{showFavoriteHint && (
+				<p className="caption route-favorite-hint">
+					Tippe den Stern, um Strecken als Favoriten zu speichern.
+				</p>
+			)}
 			<fieldset className="route-chips" aria-label="Zuletzt gesuchte Strecken">
 				{shownRecent.map(route => (
 					<Chip key={route.id} route={route} now={now} onPick={onPick} onTogglePin={onTogglePin} />
@@ -159,12 +167,12 @@ const HistorySheet = ({ open, recent, feedback, onClose, onRemove }: {
 		<>
 			<Sheet open={open} title="Letzte Suchen" close="done" onClose={onClose} className="route-history-sheet"
 				footer={<button type="button" className="is-quiet" disabled={!recent.length} onClick={() => setConfirmClear(true)}>{'Alle letzten Suchen l\u00f6schen'}</button>}>
-				<p className="caption">Angeheftete Strecken bleiben erhalten.</p>
+				<p className="caption">Favoriten bleiben erhalten.</p>
 				<HistoryList recent={recent} onRemove={onRemove} />
 				{feedback}
 			</Sheet>
 			<ConfirmationDialog open={confirmClear} title={'Letzte Suchen l\u00f6schen?'}
-				description={'Alle zuletzt gesuchten Strecken werden entfernt. Angeheftete Strecken bleiben erhalten.'}
+				description={'Alle zuletzt gesuchten Strecken werden entfernt. Favoriten bleiben erhalten.'}
 				confirmLabel={'Letzte Suchen l\u00f6schen'} danger
 				onClose={() => setConfirmClear(false)}
 				onConfirm={clearAll} />
@@ -176,6 +184,16 @@ const HistorySheet = ({ open, recent, feedback, onClose, onRemove }: {
 const focusStationField = (root: HTMLElement | null): void => {
 	root?.parentElement?.parentElement
 		?.querySelector<HTMLInputElement>('input[role="combobox"]')?.focus()
+}
+
+/** Focus the star button of a newly saved favourite so keyboard users keep their place. */
+const focusPinnedRoute = (root: HTMLElement | null, id: string): void => {
+	if (!root) {
+		return
+	}
+	const chip = [...root.querySelectorAll<HTMLElement>('.route-chip')]
+		.find(element => element.dataset.routeId === id)
+	chip?.querySelector<HTMLButtonElement>('.route-chip-pin')?.focus()
 }
 
 /** Focus after an undo: the first history row while editing, else "Bearbeiten". */
@@ -217,10 +235,14 @@ const useRecentRemoval = ({ editing, rootRef, editRef, onRemoveRecent, onRestore
 	return { removed, status, undoRef, remove, undo }
 }
 
-export const RouteChips = ({ routes, onPick, onTogglePin, onRemoveRecent, onRestoreRecent }: {
+export const RouteChips = ({
+	routes, currentRoute = null, onPick, onTogglePin, onToggleFavoriteRoute, onRemoveRecent, onRestoreRecent,
+}: {
 	routes: RouteEntry[]
+	currentRoute?: { origin: Station, destination: Station } | null
 	onPick: (route: RouteEntry) => void
 	onTogglePin: (id: string) => void
+	onToggleFavoriteRoute?: (origin: Station, destination: Station) => void
 	onRemoveRecent: (ids: string[]) => void
 	onRestoreRecent: (routes: RouteEntry[]) => void
 }) => {
@@ -236,6 +258,21 @@ export const RouteChips = ({ routes, onPick, onTogglePin, onRemoveRecent, onRest
 	const now = Date.now()
 	const pinned = routes.filter(route => route.pinned)
 	const recent = routes.filter(route => !route.pinned)
+	const saveableRoute = currentRoute && onToggleFavoriteRoute && currentRoute.origin.id !== currentRoute.destination.id
+		? currentRoute
+		: null
+	const existingCurrent = saveableRoute
+		? routes.find(route => matchesRoutePair(route, saveableRoute.origin, saveableRoute.destination))
+		: undefined
+	const currentId = saveableRoute ? (existingCurrent?.id ?? routeId(saveableRoute.origin, saveableRoute.destination)) : null
+	const showSaveCurrent = Boolean(saveableRoute && currentId && !pinned.some(route => matchesRoutePair(route, saveableRoute.origin, saveableRoute.destination)))
+	const saveCurrent = (): void => {
+		if (!saveableRoute || !onToggleFavoriteRoute || !currentId) {
+			return
+		}
+		onToggleFavoriteRoute(saveableRoute.origin, saveableRoute.destination)
+		requestAnimationFrame(() => focusPinnedRoute(rootRef.current, currentId))
+	}
 	const close = (): void => {
 		setEditing(false)
 		if (recent.length === 0) {
@@ -243,18 +280,31 @@ export const RouteChips = ({ routes, onPick, onTogglePin, onRemoveRecent, onRest
 		}
 	}
 	const feedback = <HistoryFeedback status={status} canUndo={hasRemoved} undoRef={editing ? undoRef : undefined} onUndo={undo} />
-	if (!routes.length && !editing && !removed) {
+	if (!routes.length && !editing && !removed && !showSaveCurrent) {
 		return null
 	}
 
 	return (
 		<div ref={rootRef}>
+			{showSaveCurrent && saveableRoute && (
+				<button
+					type="button"
+					className="route-favorite-action"
+					aria-pressed={false}
+					aria-label={`${saveableRoute.origin.name} nach ${saveableRoute.destination.name} als Favorit speichern`}
+					onClick={saveCurrent}
+				>
+					<StarIcon />
+					<span>Strecke als Favorit speichern</span>
+				</button>
+			)}
 			{pinned.length > 0 && <PinnedGroup pinned={pinned} now={now} onPick={onPick} onTogglePin={onTogglePin} />}
 			{recent.length > 0 && (
 				<RecentGroup
 					recent={recent}
 					now={now}
 					showAll={showAll}
+					showFavoriteHint={pinned.length === 0}
 					editRef={editRef}
 					onToggleShowAll={() => setShowAll(current => !current)}
 					onEdit={() => setEditing(true)}

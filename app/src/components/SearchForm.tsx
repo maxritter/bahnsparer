@@ -64,6 +64,7 @@ export interface SearchFormProps {
 	onSubmit: (resolved?: { origin: Station, destination: Station }) => void
 	onPickRoute: (route: RouteEntry) => void
 	onTogglePin: (id: string) => void
+	onToggleFavoriteRoute?: (origin: Station, destination: Station) => void
 	onRemoveRecent: (ids: string[]) => void
 	onRestoreRecent: (routes: RouteEntry[]) => void
 }
@@ -215,8 +216,15 @@ export const SearchForm = (props: SearchFormProps) => {
 		</form>
 
 		<div className="search-routes">
-			<RouteChips routes={props.routes} onPick={props.onPickRoute} onTogglePin={props.onTogglePin}
-				onRemoveRecent={props.onRemoveRecent} onRestoreRecent={props.onRestoreRecent} />
+			<RouteChips
+				routes={props.routes}
+				currentRoute={props.origin && props.destination ? { origin: props.origin, destination: props.destination } : null}
+				onPick={props.onPickRoute}
+				onTogglePin={props.onTogglePin}
+				onToggleFavoriteRoute={props.onToggleFavoriteRoute}
+				onRemoveRecent={props.onRemoveRecent}
+				onRestoreRecent={props.onRestoreRecent}
+			/>
 		</div>
 		</div>
 

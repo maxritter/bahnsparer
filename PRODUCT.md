@@ -69,8 +69,9 @@ and source; the pages hold no live data and no prediction.
   starts with up to 14 days. Its Tag step switches between calendar and list,
   applies connection and weekday filters locally to loaded days without another
   request, and explicitly loads additional selected days, up to 31 in that
-  comparison. Calendar pages never exceed 14 real days. The first search form
-  is unchanged.
+  comparison. Calendar pages never exceed 14 real days. Frequent routes can be
+  saved directly from the search screen or starred from recent searches under
+  `Favoriten` and stay preserved when recent searches are cleared.
 - Profile uses matching Farbschema, Tagesansicht and Sprache rows. The default
   day view applies to new flexible searches; changing an open comparison's
   view stays local to that search. System theme continues to follow the device.

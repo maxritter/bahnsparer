@@ -92,6 +92,37 @@ export const togglePinned = (routes: RouteEntry[], id: string): RouteEntry[] =>
 	routes.map(route => (route.id === id ? { ...route, pinned: !route.pinned } : route))
 		.sort(byPinnedThenRecent)
 
+/** Matches a saved route by canonical id or by identical station pair. */
+export const matchesRoutePair = (route: RouteEntry, origin: Station, destination: Station): boolean =>
+	route.id === routeId(origin, destination)
+	|| (route.origin.id === origin.id && route.destination.id === destination.id)
+
+/**
+ * Toggles the favourite flag for a station pair directly from the search form,
+ * creating a pinned entry when the route has not been searched yet.
+ */
+export const toggleRouteFavorite = (
+	routes: RouteEntry[],
+	origin: Station,
+	destination: Station,
+	at: number,
+): RouteEntry[] => {
+	const existing = routes.find(route => matchesRoutePair(route, origin, destination))
+	if (existing) {
+		return togglePinned(routes, existing.id)
+	}
+	const entry: RouteEntry = {
+		id: routeId(origin, destination),
+		origin,
+		destination,
+		lastUsedAt: at,
+		pinned: true,
+	}
+	const next = [entry, ...routes]
+	next.sort(byPinnedThenRecent)
+	return keepRecent(next)
+}
+
 export const removeRecentRoutes = (routes: RouteEntry[], ids: readonly string[]): RouteEntry[] => {
 	const removed = new Set(ids)
 	return routes.filter(route => route.pinned || !removed.has(route.id))

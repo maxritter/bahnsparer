@@ -2391,8 +2391,9 @@ input[type="checkbox"] {
 	min-width: 0;
 	flex-direction: column;
 	align-items: flex-start;
+	justify-content: center;
 	gap: 0;
-	min-height: 44px;
+	min-height: 48px;
 	padding: var(--space-1) var(--space-3);
 	font-size: var(--text-xs);
 	border: 0;
@@ -2409,12 +2410,67 @@ input[type="checkbox"] {
 	font-weight: 700;
 }
 .route-chip-pin {
-	min-width: 44px;
+	flex: none;
+	min-width: 48px;
+	min-height: 48px;
+	border: 0;
 	border-left: 1px solid var(--line);
 	border-radius: 0;
+	background: var(--surface-sunken);
+	color: var(--ink-muted);
+}
+.route-chip-pin:hover:enabled {
+	color: var(--ink);
+	border-color: var(--line);
+	background: color-mix(in srgb, var(--accent) 14%, var(--surface-sunken));
 }
 .route-chip.is-pinned .route-chip-pin {
 	color: var(--fare);
+	border-left-color: color-mix(in srgb, var(--brand) 30%, var(--line));
+	background: color-mix(in srgb, var(--fare) 12%, var(--surface));
+}
+.route-chip.is-pinned .route-chip-pin:hover:enabled {
+	color: var(--fare);
+	border-left-color: color-mix(in srgb, var(--brand) 30%, var(--line));
+	background: color-mix(in srgb, var(--fare) 18%, var(--surface));
+}
+
+.route-favorite-hint {
+	margin: 0 0 var(--space-2);
+}
+
+.route-favorite-action {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	width: 100%;
+	min-height: 48px;
+	padding: var(--space-2) var(--space-3);
+	font-size: var(--text-xs);
+	font-weight: 600;
+	color: var(--ink);
+	background: var(--surface);
+	border: 1px dashed var(--line);
+	border-radius: var(--radius-sm);
+	white-space: normal;
+	text-align: left;
+}
+.route-favorite-action svg {
+	width: 18px;
+	height: 18px;
+	flex: none;
+	color: var(--ink-muted);
+}
+.route-favorite-action:hover:enabled {
+	border-color: var(--brand);
+	background: var(--surface-sunken);
+}
+.route-favorite-action:hover:enabled svg {
+	color: var(--fare);
+}
+.route-favorite-action + .route-group {
+	margin-top: var(--space-3);
 }
 
 /* Scan progress: one line and a bar, with a calendar only for a range search. */
@@ -10678,9 +10734,9 @@ input[type="checkbox"] {
 .train-map-loading-preview > .route-map { width: min(80%, 320px); }
 
 /* Recent-search editing. */
-.route-group-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.route-group-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-1); }
 .route-group-head .caption { margin: 0; font-weight: 600; }
-.route-group-head button { min-height: 48px; }
+.route-group-head button { margin-left: auto; min-height: 48px; }
 .history-list { margin: 0; padding: 0; list-style: none; }
 .history-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-3); border-bottom: 1px solid var(--line); }
 .history-row strong { min-width: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
