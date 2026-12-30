@@ -57,9 +57,11 @@ const DayNotices = ({ firstClassGaps, dticketHint }: { firstClassGaps: boolean, 
  * Every day that could be answered has been, none has a fare under the filters,
  * and without them at least one day would have: the filters are the reason.
  */
-const filteredEverythingAway = (cells: CalendarCell[], firstClass: boolean): boolean => {
-	const open = cells.filter(cell => !cell.past && !cell.skipped && !cell.blocked)
-	return open.every(cell => cell.pending !== true && typeof cell.price !== 'number')
+const filteredEverythingAway = (cells: CalendarCell[], firstClass: boolean, minDay?: string): boolean => {
+	const open = cells.filter(cell =>
+		!cell.past && !cell.skipped && !cell.blocked && (minDay === undefined || cell.isoDay >= minDay))
+	return open.length > 0
+		&& open.every(cell => cell.pending !== true && typeof cell.price !== 'number')
 		&& open.some(cell => cell.intervals !== undefined && cheapestUnderFilters(cell.intervals, noFilters(), firstClass) !== null)
 }
 
@@ -124,6 +126,7 @@ export const DayResults = ({ origin, destination, direction, range, cells, day, 
 	}, [day])
 	const page = useMemo(() => comparisonPage(cells, range, anchor), [cells, range, anchor])
 	const shownCells = view === 'calendar' ? page.cells : cells
+	const allEffective = useMemo(() => effectiveCells(cells, operatorFares), [cells, operatorFares])
 	const effective = useMemo(() => effectiveCells(shownCells, operatorFares), [shownCells, operatorFares])
 	const complete = completeComparisonCells(effective, minDay)
 	const stats = priceStats(complete)
@@ -166,7 +169,7 @@ export const DayResults = ({ origin, destination, direction, range, cells, day, 
 				actions={<DayViewSwitch view={view} label={label} onOpen={() => setPanel('view')} />}
 			/>
 			{filters && onFilters && <DayFilters filters={filters} operators={operators} onFilters={onFilters} />}
-			{filters && !loadStatus?.busy && activeFilterEntries(filters, operators).length > 0 && filteredEverythingAway(cells, options.firstClass) && (
+			{filters && !loadStatus?.busy && activeFilterEntries(filters, operators, { calendarOnly: true }).length > 0 && filteredEverythingAway(allEffective, options.firstClass, minDay) && (
 				<p className="caption day-filter-empty" role="status">Keine Verbindung im Zeitraum passt zu den gew&auml;hlten Filtern.</p>
 			)}
 			{loadStatus?.busy && <p className="caption day-load-status" role="status">

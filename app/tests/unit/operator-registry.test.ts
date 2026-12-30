@@ -18,6 +18,8 @@ import { PKP_OPERATOR_ID } from '../../src/lib/operator-pkp.js'
 import { SNALLTAGET_OPERATOR_ID } from '../../src/lib/operator-snalltaget.js'
 import { WESTBAHN_ID } from '../../src/lib/operator-westbahn.js'
 import { defaultFareOptions, noFilters } from '../../src/lib/types.js'
+import { withOperatorFares } from '../../src/App-search.js'
+import { visibleOperatorFares } from '../../src/App-search-state.js'
 import { makeLeg, makeOperatorTrip } from '../support/factories.js'
 import type {
 	Connection, FareInterval, FareOptions, Leg, Station, Transport,
@@ -350,6 +352,28 @@ describe('the transfer limit on provider trips', () => {
 		expect(await cheapestPerProvider(active, '2026-08-20', directOnly)).toEqual([])
 		expect(await scanOperatorDays(active, ['2026-08-20'], directOnly, { onDay, defaultPolicy: quick })).toEqual({})
 		expect(onDay).not.toHaveBeenCalled()
+	})
+	it('retains all scanned provider trips per day so local Tag filters can surface a later eligible trip', async () => {
+		const early = trip({
+			id: 'early', price: 15,
+			departure: '2026-08-20T07:00:00+02:00', arrival: '2026-08-20T11:00:00+02:00',
+		})
+		const late = trip({
+			id: 'late', price: 24,
+			departure: '2026-08-20T14:00:00+02:00', arrival: '2026-08-20T18:00:00+02:00',
+		})
+		const active = activeWith([early, late], defaultFareOptions())
+		let candidates = { outbound: {}, inbound: {} }
+		await scanOperatorDays(active, ['2026-08-20'], defaultFareOptions(), {
+			defaultPolicy: quick,
+			onDayTrips: (isoDay, trips) => {
+				candidates = withOperatorFares('outbound', isoDay, trips)(candidates)
+			},
+		})
+		expect(visibleOperatorFares(candidates, noFilters()).outbound['2026-08-20']?.id).toBe('early')
+		expect(
+			visibleOperatorFares(candidates, { ...noFilters(), departureAfterMinutes: 12 * 60 }).outbound['2026-08-20']?.id,
+		).toBe('late')
 	})
 })
 

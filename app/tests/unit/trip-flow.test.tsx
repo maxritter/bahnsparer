@@ -1220,4 +1220,104 @@ describe('the Tag step filter row', () => {
 			expect(method).not.toHaveBeenCalled()
 		}
 	})
+
+	it('revalidates pickedDay when filters make the selected day unavailable, while preserving cached and fareUnavailable days', async () => {
+		const user = userEvent.setup()
+		const early = connection({
+			departure: '2026-08-20T07:00:00+02:00', arrival: '2026-08-20T10:00:00+02:00', price: 30,
+		})
+		const late = connection({
+			departure: '2026-08-21T16:00:00+02:00', arrival: '2026-08-21T19:00:00+02:00', price: 25,
+		})
+		const initialCells: CalendarCell[] = [
+			cell('2026-08-20', [early]),
+			cell('2026-08-21', [late]),
+			...['22', '23', '24', '25', '26'].map(day => ({ isoDay: `2026-08-${day}`, past: false, price: null })),
+		]
+		const { rerender } = await renderFlow([flowLeg({ cells: initialCells })])
+
+		// Pick 2026-08-21 explicitly.
+		const grid = document.querySelector('table.fare-grid') as HTMLElement
+		await user.click(within(grid).getByRole('button', { name: /21\.\s*Aug/ }))
+		expect(forward().textContent).toContain('21. Aug.')
+
+		// Filter out 2026-08-21 (afternoon train) while 2026-08-20 still has a fare.
+		const onlyFirstLeft: CalendarCell[] = [
+			cell('2026-08-20', [early]),
+			{ ...cell('2026-08-21', [late]), price: null },
+			...initialCells.slice(2),
+		]
+		await act(async () => {
+			rerender(<Flow legs={[flowLeg({ cells: onlyFirstLeft })]} filters={{ ...noFilters(), departureBeforeMinutes: 12 * 60 }} />)
+		})
+		expect(forward().textContent).toContain('20. Aug.')
+		expect(forward().disabled).toBe(false)
+
+		// Filter out ALL days -> forward button disables and prompts for a day.
+		const noneLeft: CalendarCell[] = initialCells.map(item => ({ ...item, price: null }))
+		await act(async () => {
+			rerender(<Flow legs={[flowLeg({ cells: noneLeft })]} filters={{ ...noFilters(), departureBeforeMinutes: 5 * 60 }} />)
+		})
+		expect(forward().disabled).toBe(true)
+		expect(forward().textContent).toBe('W\u00e4hle einen Reisetag')
+
+		// Cached and fareUnavailable days remain selectable without a numeric price.
+		const preserved: CalendarCell[] = [
+			{ isoDay: '2026-08-20', past: false, price: null, fromCache: true },
+			{ isoDay: '2026-08-21', past: false, price: null, fareUnavailable: true },
+			...initialCells.slice(2),
+		]
+		await act(async () => {
+			rerender(<Flow legs={[flowLeg({ cells: preserved })]} filters={noFilters()} />)
+		})
+		await user.click(within(document.querySelector('table.fare-grid') as HTMLElement).getByRole('button', { name: /21\.\s*Aug/ }))
+		expect(forward().disabled).toBe(false)
+		expect(forward().textContent).toContain('21. Aug.')
+	})
+
+	it('invalidates a chosen 3rd-party provider trip when active filters exclude its departure or duration', async () => {
+		const user = userEvent.setup()
+		const earlyProviderTrip: OperatorTrip = {
+			id: 'flix-early', providerId: 'flixtrain', operator: 'FlixTrain',
+			departure: '2026-08-20T06:00:00+02:00', arrival: '2026-08-20T11:00:00+02:00',
+			departureStation: 'Koeln Hbf', arrivalStation: 'Hamburg Hbf',
+			departureStopId: 'a', arrivalStopId: 'b',
+			durationMs: 5 * 3600_000, price: 11, changes: 0,
+			booking: { href: 'https://www.flixtrain.de/', precision: 'fare' },
+		}
+		const provider: OperatorProvider = {
+			id: 'flixtrain', name: 'FlixTrain',
+			serves: () => ({ providerId: 'flixtrain', from: { id: 'a', name: 'A' }, to: { id: 'b', name: 'B' } }),
+			blocks: () => null,
+			day: async () => [earlyProviderTrip],
+			bookingLink: () => ({ href: 'https://www.flixtrain.de/', precision: 'route-day' }),
+		}
+		const afternoonDb = connection({
+			departure: '2026-08-20T14:00:00+02:00', arrival: '2026-08-20T17:00:00+02:00',
+			durationMs: 3 * 3600_000, price: 42,
+		})
+		const legs = [flowLeg({ cells: week([afternoonDb]) })]
+		const { rerender } = render(<Flow legs={legs} filters={noFilters()} operators={[provider]} />)
+		await act(async () => { await Promise.all([loadDelayTable(), loadScoreModel()]) })
+		await user.click(forward())
+
+		const flix = await screen.findByText('FlixTrain')
+		await user.click(flix.closest('li')?.querySelector('button') as HTMLElement)
+		await user.click(forward())
+		const booked = () => screen.getByRole('region', { name: 'Deine Fahrt' })
+		expect(within(booked()).getAllByText('11,00 \u20ac').length).toBeGreaterThan(0)
+
+		// Apply a departureAfter filter that excludes the 06:00 FlixTrain trip.
+		await act(async () => {
+			rerender(
+				<Flow
+					legs={legs}
+					filters={{ ...noFilters(), departureAfterMinutes: 10 * 60 }}
+					operators={[provider]}
+				/>,
+			)
+		})
+		expect(within(booked()).queryAllByText('11,00 \u20ac')).toHaveLength(0)
+		expect(within(booked()).getAllByText('42,00 \u20ac').length).toBeGreaterThan(0)
+	})
 })

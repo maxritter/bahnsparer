@@ -368,6 +368,12 @@ describe('activeFilterChips', () => {
 	it('names every field when all are set', () => {
 		expect(activeFilterChips(EVERY_FILTER, [FLIX])).toHaveLength(12)
 	})
+
+	it('excludes delay-table-only fields in calendarOnly mode', () => {
+		const chips = activeFilterChips(EVERY_FILTER, [FLIX], { calendarOnly: true })
+		expect(chips).toHaveLength(10)
+		expect(chips.some(chip => chip.includes('p\u00fcnktlich') || chip.includes('Zuverl\u00e4ssigkeit'))).toBe(false)
+	})
 })
 
 describe('the symmetric time windows in the filter sheet', () => {

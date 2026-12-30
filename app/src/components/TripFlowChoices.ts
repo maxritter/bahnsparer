@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { OperatorTrip } from '../lib/operators.js'
 import type { Connection } from '../lib/types.js'
-import { legDays, withoutKey, withoutLeg } from './TripFlowDays.js'
+import { legDays, validPickedDay, withoutKey, withoutLeg } from './TripFlowDays.js'
 import { useFilterRevalidation, useProviderExclusion, type ChoiceRules } from './TripFlowRevalidate.js'
 import type { FlowLeg, LegKey } from './TripFlowTypes.js'
 
@@ -64,6 +64,35 @@ export const useTripChoices = (legs: FlowLeg[], rules: ChoiceRules) => {
 		setChosen(previous => withoutLeg(previous, key))
 		setChosenTrip(previous => withoutLeg(previous, key))
 	}
+
+	useEffect(() => {
+		const invalid = legs.filter(leg =>
+			pickedDay[leg.key] !== undefined && validPickedDay(leg, pickedDay) === undefined)
+		if (invalid.length === 0) {
+			return
+		}
+		setPickedDay(current => {
+			let next = current
+			for (const leg of invalid) {
+				next = withoutKey(next, leg.key)
+			}
+			return next
+		})
+		setChosen(current => {
+			let next = current
+			for (const leg of invalid) {
+				next = withoutLeg(next, leg.key)
+			}
+			return next
+		})
+		setChosenTrip(current => {
+			let next = current
+			for (const leg of invalid) {
+				next = withoutLeg(next, leg.key)
+			}
+			return next
+		})
+	}, [legs, pickedDay])
 
 	useFilterRevalidation({ legs, rules, dayOf, outboundDay, inboundDay, setChosen })
 	useProviderExclusion({ legs, rules, dayOf, outboundDay, inboundDay, chosenTrip, setChosen, setChosenTrip })

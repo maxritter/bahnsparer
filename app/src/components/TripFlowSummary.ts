@@ -1,4 +1,4 @@
-import { cheapestUnderFilters } from '../lib/filters.js'
+import { cheapestUnderFilters, operatorTripMatchesFilters } from '../lib/filters.js'
 import { connectionMatchesHiddenOperator } from '../lib/operator-registry.js'
 import type { OperatorProvider, OperatorTrip } from '../lib/operators.js'
 import type { CalendarCell, Connection, FareFilters, FareInterval } from '../lib/types.js'
@@ -44,13 +44,19 @@ const summaryLegOf = (leg: FlowLeg, context: SummaryContext): SummaryLeg => {
 	 * every search naming one station - this is the leg's own pair.
 	 */
 	const booked = connection?.endpoints ?? { origin: leg.origin, destination: leg.destination }
+	const pickedTrip = context.chosenTrip[leg.key]
+	const operatorTrip = pickedTrip &&
+		!filters.hiddenOperators.includes(pickedTrip.providerId) &&
+		operatorTripMatchesFilters(pickedTrip, filters)
+		? pickedTrip
+		: undefined
 	return {
 		key: leg.key,
 		origin: booked.origin,
 		destination: booked.destination,
 		isoDay: isoDay ?? '',
 		connection,
-		operatorTrip: context.chosenTrip[leg.key],
+		operatorTrip,
 		dayPrice: best?.price ?? cachedDayPrice(cell, filters),
 	}
 }

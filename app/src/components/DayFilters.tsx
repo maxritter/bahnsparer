@@ -5,6 +5,13 @@ import { useFilterDraft } from './ConnectionPickerFilterDraft.js'
 import { ActiveFilterChips, FilterSheets } from './ConnectionPickerSections.js'
 import { SlidersIcon } from './Icons.js'
 
+/** Resets only the filters the Tag step owns, preserving delay-table limits for Zug. */
+const resetCalendarFilters = (current: FareFilters): FareFilters => ({
+	...noFilters(),
+	minScore: current.minScore,
+	minPunctualPercent: current.minPunctualPercent,
+})
+
 /**
  * The Tag step's filter row: the Zug step's trigger and removable chips above
  * the calendar. Applying changes the shared filters, so the calendar and the
@@ -16,7 +23,7 @@ export const DayFilters = ({ filters, operators, onFilters }: {
 	onFilters: (next: FareFilters) => void
 }) => {
 	const draft = useFilterDraft(filters, onFilters)
-	const entries = activeFilterEntries(filters, operators)
+	const entries = activeFilterEntries(filters, operators, { calendarOnly: true })
 	return (
 		<div className="day-filters">
 			<button
@@ -35,7 +42,7 @@ export const DayFilters = ({ filters, operators, onFilters }: {
 					entries={entries}
 					cheapestNow={null}
 					onFilters={onFilters}
-					onReset={() => onFilters(noFilters())}
+					onReset={() => onFilters(resetCalendarFilters(filters))}
 				/>
 			)}
 			<FilterSheets
@@ -47,7 +54,7 @@ export const DayFilters = ({ filters, operators, onFilters }: {
 				applyLabel="Anwenden"
 				onChange={draft.setDraftFilters}
 				onValidityChange={draft.setDraftFiltersValid}
-				onReset={() => draft.setDraftFilters(noFilters())}
+				onReset={() => draft.setDraftFilters(resetCalendarFilters(draft.draftFilters ?? filters))}
 				onClose={draft.closeFilters}
 				onApply={draft.applyFilters}
 				onKeepDraft={draft.keepDraft}

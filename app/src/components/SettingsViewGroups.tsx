@@ -160,9 +160,23 @@ const ResetConfirm = ({ sync, onConfirm, onCancel }: {
  * an app whose whole claim is "everything stays on this device" does not
  * get to hide the control that empties it.
  */
+const dataRowValue = (sync: SyncSettingsProps | undefined, voucherCount: number): string => {
+	const vouchers = voucherCount > 0 ? voucherCountValue(voucherCount) : null
+	if (!sync) {
+		return vouchers ?? 'Gutscheine verwalten'
+	}
+	const dbStatus = sync.db.phase === 'error'
+		? (dbConnected(sync.db) ? `${dbStatusLine(sync.db)}${DOT}Aktualisierung fehlgeschlagen` : 'Anmeldung fehlgeschlagen')
+		: dbStatusLine(sync.db)
+	if (dbConnected(sync.db) || sync.db.phase === 'error') {
+		return vouchers ? `${dbStatus}${DOT}${vouchers}` : dbStatus
+	}
+	return vouchers ?? dbStatus
+}
+
 export const DataGroup = ({ sync, voucherCount, onOpen, onResetAll }: {
 	sync?: SyncSettingsProps
-	/** Stored vouchers; the mobile row names them instead of the connection once there are some. */
+	/** Stored vouchers, shown on desktop when present and combined with connected/error DB status on mobile. */
 	voucherCount: number
 	onOpen: OpenPanel
 	onResetAll: () => void
@@ -172,7 +186,7 @@ export const DataGroup = ({ sync, voucherCount, onOpen, onResetAll }: {
 		<Group title="Daten" area="data">
 			<Row
 				label={sync ? <>DB-Konto &amp; Gutscheine</> : 'DB-Gutscheine'}
-				value={sync ? (voucherCount > 0 ? voucherCountValue(voucherCount) : dbStatusLine(sync.db)) : 'Gutscheine verwalten'}
+				value={dataRowValue(sync, voucherCount)}
 				trailing={sync && !dbConnected(sync.db) ? <span className="caption setting-cue">Verbinden</span> : undefined}
 				opens
 				onClick={() => onOpen('data')}

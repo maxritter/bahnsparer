@@ -4059,16 +4059,20 @@ input[type="checkbox"] {
 	align-items: center;
 	justify-content: center;
 	gap: var(--space-2);
-	height: 44px;
 	min-width: 76px;
 	min-height: 44px;
-	padding: 0 var(--space-3);
+	padding: var(--space-1) var(--space-3);
 	font: inherit;
 	font-weight: 700;
 	color: var(--ink);
 	border: 1px solid var(--line);
 	border-radius: var(--radius-md);
 	background: var(--surface);
+}
+@media (pointer: coarse) {
+	.filter-open {
+		min-height: 48px;
+	}
 }
 .filter-open svg {
 	width: 18px;
@@ -6149,6 +6153,11 @@ input[type="checkbox"] {
 	background: transparent;
 	border: 1px solid var(--ink);
 	font-weight: 600;
+}
+@media (pointer: coarse) {
+	.watch-switch-activate {
+		min-height: 48px;
+	}
 }
 .watch-switch-activate:disabled {
 	color: var(--ink-muted);

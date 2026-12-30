@@ -72,17 +72,25 @@ export const cheapestPrice = (cells: CalendarCell[]): number | null => {
 export const extendHorizon = (reported: string) => (current: string | null): string =>
 	current !== null && current > reported ? current : reported
 
-type OperatorFares = Record<Leg, Record<string, OperatorTrip>>
+export type OperatorFareCandidates = Record<Leg, Record<string, OperatorTrip[]>>
 
-/** The state updater that records one provider fare for one day of one leg. */
-export const withOperatorFare = (leg: Leg, isoDay: string, trip: OperatorTrip) =>
-	(previous: OperatorFares): OperatorFares => ({
-		...previous,
-		[leg]: {
-			...previous[leg],
-			[isoDay]: trip,
-		},
-	})
+/** Appends scanned provider candidates for one day of one leg so local Tag filtering can re-pick winners. */
+export const withOperatorFares = (leg: Leg, isoDay: string, trips: readonly OperatorTrip[]) =>
+	(previous: OperatorFareCandidates): OperatorFareCandidates => {
+		const current = previous[leg][isoDay] ?? []
+		const seen = new Set(current.map(trip => `${trip.providerId}:${trip.id}`))
+		const added = trips.filter(trip => !seen.has(`${trip.providerId}:${trip.id}`))
+		if (added.length === 0) {
+			return previous
+		}
+		return {
+			...previous,
+			[leg]: {
+				...previous[leg],
+				[isoDay]: [...current, ...added],
+			},
+		}
+	}
 
 /** A complete DB fare wins ties. A partial or absent DB fare cannot hide a complete provider-only journey. */
 export const dbFareWins = (db: CalendarCell | undefined, trip: OperatorTrip): boolean =>

@@ -4,6 +4,7 @@
 // importing from one place.
 
 import { addDays } from './calendar.js'
+import { euroCents } from './filters-format.js'
 import { MONTHS_SHORT } from './labels.js'
 import { alertsOn } from './watch-check.js'
 import type { BookingGuidance } from './booking-guidance.js'
@@ -106,11 +107,11 @@ const limitNoteFor = (threshold: number | null, price: number): string | null =>
 	if (threshold === null) {
 		return null
 	}
-	const under = Math.round((threshold - price) * 100) / 100
-	if (under > 0) {
-		return `${under.toFixed(2).replace('.', ',')} \u20ac unter deinem Limit.`
+	const underCents = euroCents(threshold) - euroCents(price)
+	if (underCents > 0) {
+		return `${(underCents / 100).toFixed(2).replace('.', ',')} \u20ac unter deinem Limit.`
 	}
-	return under === 0 ? 'genau dein Limit.' : null
+	return underCents === 0 ? 'genau dein Limit.' : null
 }
 
 export const alertFound = (watch: WatchConfig, row: WatchDayRow): AlertFound | null => {

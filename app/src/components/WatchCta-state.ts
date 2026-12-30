@@ -12,6 +12,8 @@ export interface NamedDayWatchState {
 	setEditing: Dispatch<SetStateAction<boolean>>
 	/** Lays the alarm for one day at its current limit; a missing limit does nothing. */
 	add: (day: WatchDay) => Promise<void>
+	/** Lays or updates every target day under one continuous busy lock. */
+	addMany: (targets: WatchDay[]) => Promise<boolean>
 }
 
 /** The limits, progress and laid alarms one `NamedDayWatch` keeps for its days. */
@@ -44,5 +46,30 @@ export const useNamedDayWatchState = (
 		}
 	}
 
-	return { limits, setLimit, busy, setBusy, added, setAdded, editing, setEditing, add }
+	const addMany = async (targets: WatchDay[]): Promise<boolean> => {
+		if (busy !== null || targets.length === 0) {
+			return false
+		}
+		const entries: Array<{ day: WatchDay, threshold: number }> = []
+		for (const day of targets) {
+			const threshold = limitFor(limits, day.leg)
+			if (threshold === null) {
+				return false
+			}
+			entries.push({ day, threshold })
+		}
+		setBusy(entries[0].day.leg)
+		try {
+			for (const { day, threshold } of entries) {
+				setBusy(day.leg)
+				await onWatch(day, threshold)
+				setAdded(current => new Set(current).add(day.leg))
+			}
+			return true
+		} finally {
+			setBusy(null)
+		}
+	}
+
+	return { limits, setLimit, busy, setBusy, added, setAdded, editing, setEditing, add, addMany }
 }

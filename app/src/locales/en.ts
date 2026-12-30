@@ -1202,4 +1202,11 @@ export const englishAppMessages = [
 	['Stellpl\u00e4tze', 'spaces'],
 	['H\u00e4lt nur zum Einsteigen', 'Boarding only'],
 	['H\u00e4lt nur zum Aussteigen', 'Alighting only'],
+	['Anwenden', 'Apply'],
+	['Zuverl\u00e4ssigkeit ab', 'Reliability at least'],
+	['Zuverl\u00e4ssigkeit mind.', 'Reliability at least'],
+	['Melde dich auf bahn.de an.', 'Sign in to bahn.de.'],
+	['Genau dein Limit', 'Exactly your limit'],
+	['Aktualisierung fehlgeschlagen', 'Update failed'],
+	['Anmeldung fehlgeschlagen', 'Sign-in failed'],
 ] as const

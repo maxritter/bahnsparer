@@ -44,7 +44,7 @@ export interface DayComparisonInput {
 	horizon: string | null
 	applyCell: (cell: CalendarCell, firstClass: boolean) => CalendarCell
 	onCache: (key: string, cells: CalendarCell[], at: number) => void
-	onProvider: (leg: ComparisonLeg, day: string, trip: OperatorTrip) => void
+	onProvider: (leg: ComparisonLeg, day: string, trips: readonly OperatorTrip[]) => void
 }
 
 export interface RunningLoad { aborted: boolean, leg: ComparisonLeg, days: string[], id: number }

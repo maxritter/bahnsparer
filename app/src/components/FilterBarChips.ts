@@ -9,6 +9,13 @@ export interface ActiveFilterEntry {
 	without: FareFilters
 }
 
+export interface ActiveFilterOptions {
+	/** Tag's calendar has no delay table, so punctuality and reliability stay hidden there. */
+	calendarOnly?: boolean
+}
+
+const DELAY_TABLE_KEYS: ReadonlySet<keyof FareFilters> = new Set(['minPunctualPercent', 'minScore'])
+
 /** Minutes as the bar words them: below an hour in minutes, otherwise in hours. */
 export const durationText = (minutes: number): string =>
 	minutes < 60 ? `${minutes} min` : `${minutes / 60} h`
@@ -124,9 +131,12 @@ const isChip = (candidate: ChipCandidate | null): candidate is ChipCandidate => 
 export const activeFilterEntries = (
 	filters: FareFilters,
 	operators: OperatorProvider[] = [],
+	{ calendarOnly = false }: ActiveFilterOptions = {},
 ): ActiveFilterEntry[] => [
 	...TIME_WINDOWS.map(window => timeWindowChip(filters, window)),
-	...NUMBER_LIMITS.map(limit => numberLimitChip(filters, limit)),
+	...NUMBER_LIMITS
+		.filter(limit => !calendarOnly || !DELAY_TABLE_KEYS.has(limit.key))
+		.map(limit => numberLimitChip(filters, limit)),
 	overnightChip(filters),
 	flagChip(filters.excludeBus, 'excludeBus', 'ohne Bus und SEV'),
 	flagChip(filters.excludeDisrupted, 'excludeDisrupted', 'schwere St\u00f6rungen ausgeblendet'),
@@ -139,4 +149,5 @@ export const activeFilterEntries = (
 export const activeFilterChips = (
 	filters: FareFilters,
 	operators: OperatorProvider[] = [],
-): string[] => activeFilterEntries(filters, operators).map(entry => entry.label)
+	options?: ActiveFilterOptions,
+): string[] => activeFilterEntries(filters, operators, options).map(entry => entry.label)

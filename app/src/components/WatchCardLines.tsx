@@ -1,4 +1,4 @@
-import { formatEuro } from '../lib/filters.js'
+import { euroCents, formatEuro } from '../lib/filters.js'
 import { shortDate } from '../lib/labels.js'
 import { lastMove, rateLabel, watchDayRows, watchSeries } from '../lib/watch-view.js'
 import type { Watch } from '../lib/types.js'
@@ -58,7 +58,7 @@ const LinesPrice = ({ observation, provider }: { observation: Observation | unde
 
 /** The limit, as a calm cue once the shown price is at or under it. */
 const LimitCue = ({ threshold, price }: { threshold: number, price: number | undefined }) => (
-	price !== undefined && price <= threshold
+	price !== undefined && euroCents(price) <= euroCents(threshold)
 		? <span className="watch-row-limit is-reached">Limit {formatEuro(threshold)}&nbsp;&euro;{' erreicht'}</span>
 		: <>Limit {formatEuro(threshold)}&nbsp;&euro;</>
 )

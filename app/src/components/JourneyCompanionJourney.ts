@@ -90,11 +90,11 @@ export const showsReminderControl = (native: boolean, facts: FinalFacts, alarmDu
  * Without notifications and without a DB time yet, the arrival tile already says
  * "DB-Zeit folgt vor der Abfahrt", so the note would only repeat it.
  */
-export const showsAutoNoteFor = (phase: JourneyProgress['phase'], facts: FinalFacts, native: boolean): boolean => {
+export const showsAutoNoteFor = (phase: JourneyProgress['phase'], facts: FinalFacts, canNotify: boolean): boolean => {
 	if (phase !== 'before' || facts.finalCancelled || !facts.finalArrival) {
 		return false
 	}
-	if (!native && facts.destinationDelay === null) {
+	if (!canNotify && facts.destinationDelay === null) {
 		return false
 	}
 	return facts.destinationDelay === null || facts.destinationDelay <= 0

@@ -88,6 +88,7 @@ export const JourneysTab = (props: JourneysTabProps) => {
 							deutschlandTicketForAll={allTravellersHaveDeutschlandTicket(activeJourney.options?.travellers ?? [])}
 							title="Live-Begleitung"
 							native={native}
+							notificationsBlocked={native && ui.permission !== 'granted'}
 							inline
 							reservations={activeJourney.legs.map(one => one.reservation ?? null)}
 							onClose={view.closeCompanion}

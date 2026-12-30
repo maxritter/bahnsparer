@@ -1,9 +1,9 @@
 import { activeOperators, scanOperatorDays } from './lib/operator-registry.js'
 import { operatorTripMatchesFilters } from './lib/filters.js'
-import { operatorTripEndpointMatch } from './lib/operators.js'
+import { cheapestTrip, operatorTripEndpointMatch } from './lib/operators.js'
 import { hasDeutschlandTicket, type CalendarCell, type FareOptions } from './lib/types.js'
 import { userErrorMessage } from './lib/user-error.js'
-import { dbFareWins, noPriceStatus, providerFareStatus, withOperatorFare } from './App-search.js'
+import { dbFareWins, noPriceStatus, providerFareStatus, withOperatorFares } from './App-search.js'
 import type { CompletedLeg, SearchContext } from './App-search-runner.js'
 
 type OperatorDirection = CompletedLeg & { active: ReturnType<typeof activeOperators> }
@@ -47,17 +47,21 @@ const scanOperatorDirection = async (pass: OperatorPass, direction: OperatorDire
 	try {
 		await scanOperatorDays(direction.active, days, pass.searchOptions, {
 			signal,
-			accept: trip => operatorTripEndpointMatch(
-				trip, direction.from, direction.to,
-			).comparable && operatorTripMatchesFilters(trip, pass.context.search.filtersRef.current),
-			onDay: (isoDay, trip) => {
-				// A complete DB fare wins ties. A partial or absent DB fare
-				// cannot hide a complete provider-only journey.
-				if (signal.aborted || dbFareWins(cells.get(isoDay), trip)) {
+			accept: trip => operatorTripEndpointMatch(trip, direction.from, direction.to).comparable,
+			onDayTrips: (isoDay, trips) => {
+				if (signal.aborted) {
 					return
 				}
-				providerDays.add(`${direction.key}:${isoDay}`)
-				pass.context.search.setOperatorFares(withOperatorFare(direction.key, isoDay, trip))
+				pass.context.search.setOperatorFares(withOperatorFares(direction.key, isoDay, trips))
+				const activeFilters = pass.context.search.filtersRef.current
+				const best = cheapestTrip(trips.filter(trip =>
+					!activeFilters.hiddenOperators.includes(trip.providerId) &&
+					operatorTripMatchesFilters(trip, activeFilters)))
+				// A complete DB fare wins ties. A partial or absent DB fare
+				// cannot hide a complete provider-only journey.
+				if (best && !dbFareWins(cells.get(isoDay), best)) {
+					providerDays.add(`${direction.key}:${isoDay}`)
+				}
 			},
 		})
 	} catch {

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { WatchList, type WatchFocus } from '../../src/components/WatchList.js'
 import { filterChips } from '../../src/components/WatchCardLabels.js'
@@ -680,5 +680,30 @@ describe('a tapped alert', () => {
 		expect(screen.getByText('vorher 17,99 €')).toBeTruthy()
 		expect(screen.getAllByRole('link', { name: /Bei bahn\.de öffnen/ })).toHaveLength(1)
 		expect(screen.getByText(/Der Preis ist unverbindlich/)).toBeTruthy()
+	})
+
+	it('compares rounded cents consistently for FX fares at cent boundaries', () => {
+		const fxObservation = (price: number): DayObservation => ({
+			...point(NOW - 3600_000, price),
+			provider: {
+				id: 'cd',
+				name: '\u010cD',
+				originalPrice: { amount: 520, currency: 'CZK' },
+				approximation: { source: 'ECB', observedOn: '2026-08-18', unitsPerEuro: 24.878 },
+			},
+		})
+		renderList({ dates: ['2026-08-20'], threshold: 20.9 }, null, '2026-08-18', {
+			state: { observations: { '2026-08-20': [fxObservation(20.9018)] } },
+		})
+		expect(screen.getByText(/Limit 20,90\s€ erreicht/)).toBeTruthy()
+		expect(screen.getByText('Genau dein Limit')).toBeTruthy()
+		expect(screen.queryByText(/0,00\s€/)).toBeNull()
+		cleanup()
+
+		renderList({ dates: ['2026-08-20'], threshold: 20.9 }, null, '2026-08-18', {
+			state: { observations: { '2026-08-20': [fxObservation(20.906)] } },
+		})
+		expect(screen.queryByText(/Limit 20,90\s€ erreicht/)).toBeNull()
+		expect(screen.getByText(/Noch 0,01\s€ \u00fcber deinem Limit/)).toBeTruthy()
 	})
 })
