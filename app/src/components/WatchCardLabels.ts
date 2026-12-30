@@ -3,6 +3,8 @@ import { formatTimeOfDay, OCCUPANCY_LABELS } from '../lib/filters.js'
 import { BAHNCARD_LABELS, PRODUCT_LABELS, shortDate, travellerSummary, WEEKDAYS_SHORT } from '../lib/labels.js'
 import { watchedDays } from '../lib/watch-check.js'
 import { ALL_PRODUCTS, type FareFilters, type Watch, type WatchConfig } from '../lib/types.js'
+import type { OperatorProvider } from '../lib/operators.js'
+import { durationText } from './FilterBarChips.js'
 import { windowLabel } from './SearchWhen.js'
 
 const byDay = (a: string, b: string): number => a.localeCompare(b)
@@ -110,12 +112,13 @@ const OVERNIGHT_CHIPS: Partial<Record<FareFilters['overnight'], string>> = {
  * "hoechstens 30 min Umstieg" or "nur Nachtzuege" was silently narrower than
  * its own card claimed, which is the same bug one level quieter.
  */
-export const filterChips = (filters: FareFilters): string[] => [
+export const filterChips = (filters: FareFilters, operators: OperatorProvider[] = []): string[] => [
 	timeChip(filters.departureAfterMinutes, time => `ab ${time} Uhr`),
 	timeChip(filters.departureBeforeMinutes, time => `Abfahrt bis ${time} Uhr`),
 	timeChip(filters.arrivalAfterMinutes, time => `Ankunft ab ${time} Uhr`),
 	timeChip(filters.arrivalBeforeMinutes, time => `an bis ${time} Uhr`),
 	filters.maxDurationHours !== null && `h\u00f6chstens ${filters.maxDurationHours} h`,
+	filters.maxExtraDurationMinutes !== null && `Umweg bis ${durationText(filters.maxExtraDurationMinutes)}`,
 	filters.maxTransferWaitMinutes !== null && `max. ${filters.maxTransferWaitMinutes} min Wartezeit`,
 	filters.excludeBus && 'ohne Bus',
 	// The word, not the level: "Auslastung bis 2" was a number out of a scale
@@ -124,6 +127,7 @@ export const filterChips = (filters: FareFilters): string[] => [
 		`h\u00f6chstens ${OCCUPANCY_LABELS[filters.maxOccupancy] ?? filters.maxOccupancy} Auslastung`,
 	filters.excludeDisrupted && 'schwere St\u00f6rungen ausgeblendet',
 	OVERNIGHT_CHIPS[filters.overnight] ?? null,
+	...operators.filter(provider => filters.hiddenOperators.includes(provider.id)).map(provider => `ohne ${provider.name}`),
 ].filter(isLabel)
 
 /** The lowest fare a watch has ever recorded, for a watch that is over. */

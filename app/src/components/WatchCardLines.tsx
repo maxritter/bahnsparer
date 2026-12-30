@@ -56,12 +56,19 @@ const LinesPrice = ({ observation, provider }: { observation: Observation | unde
 		: <span className="caption watch-row-none">Noch kein Preis</span>
 )
 
-const LinesSource = ({ provider, threshold }: { provider: Provider, threshold: number | null }) => {
-	if (provider) {
-		return <> {'\u00b7'} {provider.name}{provider.originalPrice && <> {'\u00b7'} {nativeMoney(provider.originalPrice)}</>}</>
-	}
-	return threshold === null ? null : <> {'\u00b7'} Limit {formatEuro(threshold)}&nbsp;&euro;</>
-}
+/** The limit, as a calm cue once the shown price is at or under it. */
+const LimitCue = ({ threshold, price }: { threshold: number, price: number | undefined }) => (
+	price !== undefined && price <= threshold
+		? <span className="watch-row-limit is-reached">Limit {formatEuro(threshold)}&nbsp;&euro;{' erreicht'}</span>
+		: <>Limit {formatEuro(threshold)}&nbsp;&euro;</>
+)
+
+const LinesSource = ({ provider, threshold, price }: { provider: Provider, threshold: number | null, price: number | undefined }) => (
+	<>
+		{provider && <> {'\u00b7'} {provider.name}{provider.originalPrice && <> {'\u00b7'} {nativeMoney(provider.originalPrice)}</>}</>}
+		{threshold !== null && <> {'\u00b7'} <LimitCue threshold={threshold} price={price} /></>}
+	</>
+)
 
 const LinesDelta = ({ move, provider, observation, today }: {
 	move: Move
@@ -113,7 +120,7 @@ export const WatchLines = ({ watch, today, now = Date.now(), compact = false }: 
 			<span className="watch-row-line">
 				<span className="caption">
 					{span}
-					<LinesSource provider={provider} threshold={watch.threshold} />
+					<LinesSource provider={provider} threshold={watch.threshold} price={observation?.price} />
 				</span>
 				<LinesDelta move={lastMove(watchSeries(watch, today))} provider={provider} observation={observation} today={today} />
 			</span>

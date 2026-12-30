@@ -255,15 +255,18 @@ export const DayFooter = ({ watched, offerWatch, onWatch, shopLink }: {
  * when it is closed without applying.
  */
 export const FilterSheets = ({
-	draft, operators, valid, count, askDiscard,
+	draft, operators, valid, count, askDiscard, calendarOnly = false, applyLabel,
 	onChange, onValidityChange, onReset, onClose, onApply, onKeepDraft, onDiscard,
 }: {
 	draft: FareFilters | null
 	operators: OperatorProvider[]
 	valid: boolean
-	/** How many connections the draft would show. */
-	count: number
+	/** How many connections the draft would show; absent when `applyLabel` words the button. */
+	count?: number
 	askDiscard: boolean
+	/** The Tag step's sheet: no quality fields, and the footer says `applyLabel` instead of a count. */
+	calendarOnly?: boolean
+	applyLabel?: string
 	onChange: (next: FareFilters) => void
 	onValidityChange: (valid: boolean) => void
 	onReset: () => void
@@ -272,7 +275,7 @@ export const FilterSheets = ({
 	onKeepDraft: () => void
 	onDiscard: () => void
 }) => {
-	const showLabel = `${connectionCount(count)} zeigen`
+	const showLabel = applyLabel ?? `${connectionCount(count ?? 0)} zeigen`
 	return (
 		<>
 			<Sheet
@@ -304,6 +307,7 @@ export const FilterSheets = ({
 						operators={operators}
 						onChange={onChange}
 						onValidityChange={onValidityChange}
+						calendarOnly={calendarOnly}
 					/>
 				)}
 			</Sheet>

@@ -6,7 +6,9 @@ import { DayResults } from '../../src/components/DayResults.js'
 import { ALL_WEEKDAYS, daysInRange } from '../../src/lib/calendar.js'
 import { maskComparisonCells } from '../../src/lib/day-view.js'
 import type { DayViewPreference } from '../../src/lib/settings.js'
-import { defaultFareOptions, type CalendarCell } from '../../src/lib/types.js'
+import { visibleCell } from '../../src/App-visible-cells.js'
+import { defaultFareOptions, noFilters, type CalendarCell, type FareFilters } from '../../src/lib/types.js'
+import { makeConnection, makeFareInterval } from '../support/factories.js'
 
 const original = (until = '2026-10-14'): CalendarCell[] => daysInRange('2026-10-01', until).map(isoDay => ({
 	isoDay, past: false, resolved: true, price: 29.99, changes: 0, durationMs: 14_400_000,
@@ -25,6 +27,27 @@ const Harness = ({ onLoad = vi.fn(async () => undefined), until = '2026-10-14', 
 		range={{ from: '2026-10-01', until }} cells={maskComparisonCells(values, weekdays)} day={day}
 		options={defaultFareOptions()} alternative={null} operators={[]} view={view} onView={setView}
 		weekdays={weekdays} onWeekdays={setWeekdays} onPickDay={setDay} onLoad={onLoad} />
+}
+
+/** A loaded day with a pricey morning train and a cheap afternoon one, as the app keeps it. */
+const loadedDay = (isoDay: string): CalendarCell => ({
+	isoDay, past: false, resolved: true,
+	intervals: [makeFareInterval({ price: 30, isBest: true, connections: [
+		makeConnection({ price: 60, departure: `${isoDay}T06:00:00Z`, arrival: `${isoDay}T10:00:00Z` }),
+		makeConnection({ price: 30, departure: `${isoDay}T14:00:00Z`, arrival: `${isoDay}T18:00:00Z` }),
+	] })],
+})
+
+/** The app's wiring: the shared filters recompute the cells it already holds. */
+const FilterHarness = ({ initial, onLoad }: { initial: FareFilters, onLoad: () => Promise<void> }) => {
+	const [filters, setFilters] = useState(initial)
+	const raw = daysInRange('2026-10-01', '2026-10-14').map(loadedDay)
+	const cells = raw.map(cell => visibleCell([], cell, filters, false))
+	return <DayResults origin="Berlin Hbf" destination="M\u00fcnchen Hbf" direction={null}
+		range={{ from: '2026-10-01', until: '2026-10-14' }} cells={cells} day="2026-10-10"
+		options={defaultFareOptions()} alternative={null} operators={[]} view="list" onView={() => undefined}
+		weekdays={ALL_WEEKDAYS} onWeekdays={() => undefined} onPickDay={() => undefined} onLoad={onLoad}
+		filters={filters} onFilters={setFilters} />
 }
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-09-11T12:00:00Z')) })
@@ -79,5 +102,29 @@ describe('day result controls', () => {
 		expect(screen.getByText('Laden fehlgeschlagen')).not.toBeNull()
 		expect(screen.getByText('Nicht geladen')).not.toBeNull()
 		expect(screen.getByText('Kein Preis')).not.toBeNull()
+	})
+})
+
+describe('filters in the day list', () => {
+	const morningOnly = { ...noFilters(), departureBeforeMinutes: 12 * 60 }
+
+	it('recomputes the loaded days when a chip goes, without requesting anything', async () => {
+		const user = userEvent.setup()
+		const load = vi.fn(async () => undefined)
+		const { container } = render(<FilterHarness initial={morningOnly} onLoad={load} />)
+		expect(screen.getByRole('button', { name: 'Filter (1)' })).not.toBeNull()
+		expect(container.querySelector('.fare-list-row')?.textContent).toContain('60')
+		await user.click(screen.getByRole('button', { name: 'Abfahrt bis 12:00 entfernen' }))
+		expect(container.querySelector('.fare-list-row')?.textContent).toContain('30')
+		expect(screen.queryByRole('button', { name: /^Filter \(/ })).toBeNull()
+		expect(load).not.toHaveBeenCalled()
+	})
+
+	it('says so when no loaded day matches, and offers no quality fields in the sheet', async () => {
+		const user = userEvent.setup()
+		render(<FilterHarness initial={{ ...noFilters(), departureBeforeMinutes: 5 * 60 }} onLoad={vi.fn(async () => undefined)} />)
+		expect(screen.getByText('Keine Verbindung im Zeitraum passt zu den gew\u00e4hlten Filtern.')).not.toBeNull()
+		await user.click(screen.getByRole('button', { name: 'Filter (1)' }))
+		expect(within(screen.getByRole('dialog', { name: 'Filter' })).queryByText(/Zuverl\u00e4ssigkeit mind|P\u00fcnktlichkeit je Zug/)).toBeNull()
 	})
 })

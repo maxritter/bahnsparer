@@ -216,6 +216,8 @@ export const TripFlow = (props: TripFlowProps) => {
 						dayLoadStatus: props.dayLoadStatus,
 						dayLoadBusy: props.dayLoadBusy ?? false,
 						dayHorizon: props.dayHorizon ?? null,
+						filters,
+						onFilters: props.onFilters,
 					}}
 					trains={{
 						leg: currentLeg,

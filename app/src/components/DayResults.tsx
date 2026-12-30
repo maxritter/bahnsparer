@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DayHead } from './DayHead.js'
+import { DayFilters } from './DayFilters.js'
+import { activeFilterEntries } from './FilterBar.js'
 import { StatsStrip } from './StatsStrip.js'
 import { ChevronIcon, GridIcon, ListIcon, PlusIcon } from './Icons.js'
 import { windowLabel } from './SearchWhen.js'
@@ -7,7 +9,8 @@ import { DayCalendar, DayExtensionSheet, DayList, DayViewSheet, effectiveCells, 
 import { priceStats, todayInBerlin } from '../lib/calendar.js'
 import { comparisonExtensions, comparisonPage, completeComparisonCells, missingComparisonDays, type ComparisonExtension, type ComparisonRange } from '../lib/day-view.js'
 import type { DayViewPreference } from '../lib/settings.js'
-import type { CalendarCell, FareOptions } from '../lib/types.js'
+import { cheapestUnderFilters } from '../lib/filters.js'
+import { noFilters, type CalendarCell, type FareFilters, type FareOptions } from '../lib/types.js'
 import type { OperatorProvider, OperatorTrip } from '../lib/operators.js'
 import type { ComparisonLoadStatus } from './useDayComparison.js'
 
@@ -50,6 +53,16 @@ const DayNotices = ({ firstClassGaps, dticketHint }: { firstClassGaps: boolean, 
 	</>
 )
 
+/**
+ * Every day that could be answered has been, none has a fare under the filters,
+ * and without them at least one day would have: the filters are the reason.
+ */
+const filteredEverythingAway = (cells: CalendarCell[], firstClass: boolean): boolean => {
+	const open = cells.filter(cell => !cell.past && !cell.skipped && !cell.blocked)
+	return open.every(cell => cell.pending !== true && typeof cell.price !== 'number')
+		&& open.some(cell => cell.intervals !== undefined && cheapestUnderFilters(cell.intervals, noFilters(), firstClass) !== null)
+}
+
 const cheapestDaysOf = (cells: CalendarCell[], cheapest: number): string[] =>
 	cells.filter(cell => cell.price === cheapest).map(cell => cell.isoDay)
 
@@ -73,7 +86,7 @@ const useDayExtension = ({ cells, range, weekdays, horizon, minDay }: {
 
 export const DayResults = ({ origin, destination, direction, range, cells, day, minDay, options, alternative,
 	operators, operatorFares = {}, view, onView, weekdays, onWeekdays, onPickDay, onLoad,
-	horizon = null, busy = false, loadStatus, watchOffer,
+	horizon = null, busy = false, loadStatus, watchOffer, filters, onFilters,
 }: {
 	origin: string
 	destination: string
@@ -96,6 +109,9 @@ export const DayResults = ({ origin, destination, direction, range, cells, day, 
 	busy?: boolean
 	loadStatus?: ComparisonLoadStatus
 	watchOffer?: ReactNode
+	/** The Zug step's filters, set here too; both absent where nothing can be filtered. */
+	filters?: FareFilters
+	onFilters?: (next: FareFilters) => void
 }) => {
 	const [panel, setPanel] = useState<'view' | 'extend' | null>(null)
 	const [anchor, setAnchor] = useState(day ?? range.from)
@@ -149,6 +165,10 @@ export const DayResults = ({ origin, destination, direction, range, cells, day, 
 				options={options} alternative={alternative}
 				actions={<DayViewSwitch view={view} label={label} onOpen={() => setPanel('view')} />}
 			/>
+			{filters && onFilters && <DayFilters filters={filters} operators={operators} onFilters={onFilters} />}
+			{filters && !loadStatus?.busy && activeFilterEntries(filters, operators).length > 0 && filteredEverythingAway(cells, options.firstClass) && (
+				<p className="caption day-filter-empty" role="status">Keine Verbindung im Zeitraum passt zu den gew&auml;hlten Filtern.</p>
+			)}
 			{loadStatus?.busy && <p className="caption day-load-status" role="status">
 				{loadProgressText(loadStatus)}
 			</p>}
