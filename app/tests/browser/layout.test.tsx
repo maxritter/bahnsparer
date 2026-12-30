@@ -10,6 +10,7 @@ import { FareGrid } from '../../src/components/FareGrid.js'
 import { JourneyList } from '../../src/components/JourneyList.js'
 import { Onboarding } from '../../src/components/Onboarding.js'
 import { JourneyOverview, WatchOverview } from '../../src/components/ProductOverview.js'
+import { RouteChips } from '../../src/components/RouteChips.js'
 import { StationInput } from '../../src/components/StationInput.js'
 import { TripSummary, type SummaryLeg } from '../../src/components/TripSummary.js'
 import { WatchCard } from '../../src/components/WatchCard.js'
@@ -1546,5 +1547,46 @@ describe('narrow-screen layout guard', () => {
 		expect(layoutOverflows(surface)).toEqual([])
 		await userEvent.click(trigger)
 		expect(layoutOverflows(screen.getByRole('dialog', { name: 'Filter' }))).toEqual([])
+	})
+
+	it.each([
+		{ textSize: 'normal', nativeSize: '16px' },
+		{ textSize: '200 %', nativeSize: '32px' },
+	])('keeps route favourites, the zero-favourites hint and 48 px star targets inside 320 px at $textSize text', async ({
+		nativeSize,
+	}) => {
+		document.documentElement.style.setProperty('--native-text-size', nativeSize)
+		const now = Date.parse('2026-11-14T10:00:00+01:00')
+		const berlin: Station = { id: 'A=1@O=Berlin Hbf@', extId: '8011160', name: 'Berlin Hbf' }
+		const munich: Station = { id: 'A=1@O=M\u00fcnchen Hbf@', extId: '8000261', name: 'M\u00fcnchen Hbf' }
+		const view = render(
+			<div className="search-routes" data-testid="route-favorites-surface" style={{ padding: '0 16px' }}>
+				<RouteChips
+					routes={[{
+						id: 'hamburg>koeln',
+						origin: { id: 'hamburg', extId: '', name: 'Hamburg Hbf' },
+						destination: { id: 'koeln', extId: '', name: 'K\u00f6ln Hbf' },
+						lastUsedAt: now - 3_600_000,
+						pinned: false,
+						lastCheapest: 39.99,
+					}]}
+					currentRoute={{ origin: berlin, destination: munich }}
+					onPick={() => undefined}
+					onTogglePin={() => undefined}
+					onToggleFavoriteRoute={() => undefined}
+					onRemoveRecent={() => undefined}
+					onRestoreRecent={() => undefined}
+				/>
+			</div>,
+		)
+		const surface = view.getByTestId('route-favorites-surface')
+		const saveCurrent = screen.getByRole('button', { name: 'Berlin Hbf nach M\u00fcnchen Hbf als Favorit speichern' })
+		const star = screen.getByRole('button', { name: 'Hamburg Hbf nach K\u00f6ln Hbf als Favorit speichern' })
+		expect(screen.getByText('Zuletzt gesucht')).toBeTruthy()
+		expect(screen.getByText('Tippe den Stern, um Strecken als Favoriten zu speichern.')).toBeTruthy()
+		expect(saveCurrent.getBoundingClientRect().height).toBeGreaterThanOrEqual(47.5)
+		expect(star.getBoundingClientRect().width).toBeGreaterThanOrEqual(47.5)
+		expect(star.getBoundingClientRect().height).toBeGreaterThanOrEqual(47.5)
+		expect(layoutOverflows(surface)).toEqual([])
 	})
 })

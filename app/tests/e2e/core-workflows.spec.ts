@@ -864,7 +864,7 @@ test('the current verified BahnCard campaign reaches the live fare recommendatio
 		.toHaveAttribute('href', 'https://www.bahn.de/angebot/bahncard/bahncard25/bahncard25aktion')
 })
 
-test('Angeheftet restores the saved outbound and return dates', async ({ page }) => {
+test('Favoriten restores the saved outbound and return dates', async ({ page }) => {
 	const outbound = '2026-09-10'
 	const inbound = '2026-09-15'
 	await openApp(page, { routes: [{
@@ -879,7 +879,7 @@ test('Angeheftet restores the saved outbound and return dates', async ({ page })
 		},
 	}] })
 
-	const pinned = page.getByRole('group', { name: 'Angeheftete Strecken' })
+	const pinned = page.getByRole('group', { name: 'Favorisierte Strecken' })
 	await pinned.getByRole('button', { name: 'Berlin Hbf \u2192 M\u00fcnchen Hbf' }).click()
 
 	await expect(page.getByRole('button', { name: 'Fester Tag' })).toHaveAttribute('aria-pressed', 'true')

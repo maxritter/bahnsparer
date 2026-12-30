@@ -1210,12 +1210,12 @@ test('primary screens and manual add dialogs', async ({ page }, testInfo) => {
 		await page.setViewportSize({ width: 1024, height: 1366 })
 	}
 
-	// The Angeheftet/Zuletzt groups sit below the form card: pinned first,
-	// recents capped at three with the rest behind "+1 weitere".
+	// The Favoriten/Zuletzt gesucht groups sit below the form card: favourites
+	// first, recents capped at three with the rest behind "+1 weitere".
 	const routeGroups = page.locator('.route-group')
 	await expect(routeGroups).toHaveCount(2)
-	await expect(routeGroups.nth(0).getByText('Angeheftet')).toBeVisible()
-	await expect(routeGroups.nth(1).getByText('Zuletzt')).toBeVisible()
+	await expect(routeGroups.nth(0).getByText('Favoriten')).toBeVisible()
+	await expect(routeGroups.nth(1).getByText('Zuletzt gesucht')).toBeVisible()
 	await expect(page.getByRole('button', { name: '+1 weitere' })).toBeVisible()
 	await routeGroups.first().evaluate(element => element.scrollIntoView({ block: 'start' }))
 	await expectSafeScreenshot(page, 'suche-routen.png')

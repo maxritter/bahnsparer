@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
 	MAX_CACHED_ROUTES, MAX_RECENT_ROUTES,
 	cacheKey, pruneCache, readCache, rememberRoute, removeRecentRoutes, restoreRecentRoutes, toCachedDay,
-	togglePinned, writeCache,
+	togglePinned, toggleRouteFavorite, writeCache,
 } from '../../src/lib/history.js'
 import { defaultFareOptions, type Station } from '../../src/lib/types.js'
 
@@ -77,6 +77,36 @@ describe('rememberRoute', () => {
 		// A caller without date context must not erase a date a newer app saved.
 		routes = rememberRoute(routes, MUC, BER, 2)
 		expect(routes[0].lastSearch).toEqual(lastSearch)
+	})
+})
+
+describe('toggleRouteFavorite', () => {
+	it('creates a favourite directly when the entered route has not been searched yet', () => {
+		const routes = toggleRouteFavorite([], MUC, BER, 42)
+		expect(routes).toHaveLength(1)
+		expect(routes[0]).toMatchObject({
+			origin: MUC,
+			destination: BER,
+			lastUsedAt: 42,
+			pinned: true,
+		})
+	})
+
+	it('pins and unpins an existing recent route while preserving its fare and dates', () => {
+		const lastSearch = {
+			outbound: { kind: 'day' as const, day: '2026-09-10' },
+			inbound: null,
+		}
+		const initial = rememberRoute([], MUC, BER, 10, { lastCheapest: 29.9, lastSearch })
+		const pinned = toggleRouteFavorite(initial, MUC, BER, 20)
+		expect(pinned).toHaveLength(1)
+		expect(pinned[0].pinned).toBe(true)
+		expect(pinned[0].lastCheapest).toBe(29.9)
+		expect(pinned[0].lastSearch).toEqual(lastSearch)
+
+		const unpinned = toggleRouteFavorite(pinned, MUC, BER, 30)
+		expect(unpinned[0].pinned).toBe(false)
+		expect(unpinned[0].lastCheapest).toBe(29.9)
 	})
 })
 
