@@ -1,4 +1,4 @@
-import type { FlixDay, FlixTrip } from './flix-api.js'
+import type { FlixCapacity, FlixDay, FlixTrip } from './flix-api.js'
 import { isFlixTrainBrand } from './flix-train-match.js'
 
 interface RawStation {
@@ -19,6 +19,7 @@ interface RawLeg {
 	departure?: RawEndpoint
 	arrival?: RawEndpoint
 	train_number?: string | number | null
+	amenities?: unknown
 }
 
 interface RawBrand {
@@ -34,6 +35,16 @@ interface RawResult {
 	price?: {
 		total?: number
 		total_with_platform_fee?: number
+	}
+	available?: {
+		seats?: unknown
+		bike_slots?: unknown
+	}
+	remaining?: {
+		capacity?: unknown
+	}
+	restrictions?: {
+		bikes_allowed?: unknown
 	}
 	legs?: RawLeg[]
 }
@@ -122,21 +133,58 @@ const timedResult = (result: RawResult): Timed | null => {
 	return { departure, arrival, durationMs }
 }
 
+const nonNegativeInt = (value: unknown): number | undefined =>
+	typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined
+
+const CAPACITY_VALUES = new Set<FlixCapacity>(['low', 'medium', 'high'])
+
+const capacityOf = (value: unknown): FlixCapacity | undefined => {
+	if (typeof value !== 'string') {
+		return undefined
+	}
+	const normalized = value.trim().toLowerCase() as FlixCapacity
+	return CAPACITY_VALUES.has(normalized) ? normalized : undefined
+}
+
+const amenitiesOf = (legs: RawLeg[]): string[] | undefined => {
+	const seen = new Set<string>()
+	const codes: string[] = []
+	for (const leg of legs) {
+		if (!Array.isArray(leg.amenities)) {
+			continue
+		}
+		for (const item of leg.amenities) {
+			if (typeof item !== 'string') {
+				continue
+			}
+			const code = item.trim()
+			if (code && !seen.has(code)) {
+				seen.add(code)
+				codes.push(code)
+			}
+		}
+	}
+	return codes.length > 0 ? codes : undefined
+}
+
+const isOwnFlixTrainLeg = (leg: RawLeg | undefined, context: SearchContext): boolean => {
+	const brand = leg?.brand_id ? context.brands[leg.brand_id] : undefined
+	return Boolean(brand?.name && brand.type === 'core' && isFlixTrainBrand(brand.name) && leg?.is_marketplace === false)
+}
+
 const matchesEndpoint = (outer?: RawEndpoint, leg?: RawEndpoint): boolean =>
 	!!outer?.station_id && outer.station_id === leg?.station_id &&
 	parseInstant(outer.date) === parseInstant(leg.date)
 
 const directFlixIdentity = (result: RawResult, context: SearchContext): FlixTrip['flixTrain'] => {
 	const leg = result.legs?.length === 1 ? result.legs[0] : undefined
-	const brand = leg?.brand_id ? context.brands[leg.brand_id] : undefined
-	if (!brand?.name || brand.type !== 'core' || !isFlixTrainBrand(brand.name) ||
-		leg?.is_marketplace !== false || !matchesEndpoint(result.departure, leg.departure) ||
-		!matchesEndpoint(result.arrival, leg.arrival) ||
+	if (!isOwnFlixTrainLeg(leg, context) || !matchesEndpoint(result.departure, leg?.departure) ||
+		!matchesEndpoint(result.arrival, leg?.arrival) ||
 		context.stations[result.departure?.station_id ?? '']?.is_train !== true ||
 		context.stations[result.arrival?.station_id ?? '']?.is_train !== true) {
 		return undefined
 	}
-	const trainNumber = leg.train_number == null ? null : String(leg.train_number)
+	const trainNumber = leg?.train_number == null ? null : String(leg.train_number)
 	return trainNumber === null || /^\d+$/.test(trainNumber) ? { trainNumber } : undefined
 }
 
@@ -151,6 +199,14 @@ const parseTrip = (result: RawResult, context: SearchContext): FlixTrip | null =
 	}
 	const legs = result.legs ?? []
 	const flixTrain = directFlixIdentity(result, context)
+	const availableSeats = nonNegativeInt(result.available?.seats)
+	const availableBikeSlots = nonNegativeInt(result.available?.bike_slots)
+	const capacity = capacityOf(result.remaining?.capacity)
+	const bikesAllowed = typeof result.restrictions?.bikes_allowed === 'boolean'
+		? result.restrictions.bikes_allowed
+		: undefined
+	const amenities = amenitiesOf(legs)
+	const seatIncluded = legs.length > 0 && legs.every(leg => isOwnFlixTrainLeg(leg, context)) ? true : undefined
 	return {
 		id: result.uid ?? `${timed.departure}:${priced.price}`,
 		...timed,
@@ -161,6 +217,12 @@ const parseTrip = (result: RawResult, context: SearchContext): FlixTrip | null =
 		departureStopId: result.departure?.station_id ?? '',
 		arrivalStopId: result.arrival?.station_id ?? '',
 		operators: operatorsOf(context.brands, legs),
+		...(availableSeats !== undefined && { availableSeats }),
+		...(availableBikeSlots !== undefined && { availableBikeSlots }),
+		...(capacity !== undefined && { capacity }),
+		...(bikesAllowed !== undefined && { bikesAllowed }),
+		...(amenities !== undefined && { amenities }),
+		...(seatIncluded && { seatIncluded }),
 		...(flixTrain && { flixTrain }),
 	}
 }

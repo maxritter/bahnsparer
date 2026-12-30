@@ -1175,4 +1175,7 @@ export const englishAppMessages = [
 	['\u00d6BB Nightjet bietet hier keinen vollst\u00e4ndigen 1.-Klasse-Vergleich.', '\u00d6BB Nightjet does not provide a complete first-class comparison here.'],
 	['\u00d6BB Nightjet liefert in dieser Abfrage keinen vollst\u00e4ndigen Fahrradpreis.', '\u00d6BB Nightjet does not include a complete bicycle fare in this search.'],
 	['\u00d6BB Nightjet kann hier nur eine erwachsene Person ohne Fahrrad vollst\u00e4ndig bepreisen.', '\u00d6BB Nightjet can only price a single adult without a bicycle here.'],
+	['Komfort Check-in', 'Komfort Check-in'],
+	['WLAN', 'Wi-Fi'],
+	['Die nachgewiesene Preisabfrage unterst\u00fctzt derzeit nur Erwachsene sowie begleitete Kinder bis 14 Jahre.', 'The verified fare query currently supports adults and accompanied children up to age 14 only.'],
 ] as const

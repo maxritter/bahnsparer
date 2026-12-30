@@ -1215,13 +1215,13 @@ describe('FlixTrain in the background check', () => {
 
 	it('refuses the comparison for a party it cannot express, without asking', async () => {
 		const flixApi = flixReturning(20)
-		const family = served({
+		const unsupported = served({
 			options: {
 				...defaultFareOptions(),
-				travellers: [{ type: 'ERWACHSENER' as const, bahncard: null }, { type: 'KIND' as const, bahncard: null }],
+				travellers: [{ type: 'ERWACHSENER' as const, bahncard: null }, { type: 'HUND' as const, bahncard: null }],
 			},
 		})
-		const { alerts } = await checkWatches(apiReturning({}, 60), [family], { spacingMs: 0, operators: flixApi })
+		const { alerts } = await checkWatches(apiReturning({}, 60), [unsupported], { spacingMs: 0, operators: flixApi })
 
 		expect(flixApi[0].day).not.toHaveBeenCalled()
 		expect(alerts.filter(alert => alert.reason === 'operator')).toHaveLength(0)
