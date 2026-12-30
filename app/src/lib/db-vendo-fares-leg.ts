@@ -79,8 +79,11 @@ export const lastOf = <T>(items: T[]): T | undefined => items.at(-1)
 
 const AMENITIES: Record<string, string> = {
 	BR: 'Bordrestaurant',
+	CK: 'Komfort Check-in',
 	FB: 'Fahrrad',
 	FR: 'Fahrrad',
+	IT: 'Sprinter',
+	WV: 'WLAN',
 }
 
 /** Vendo product names that differ from the web API's; every other name is the same. */

@@ -1168,4 +1168,7 @@ export const englishAppMessages = [
 	['Stand Fr,', 'As of Fri,'], ['Stand Sa,', 'As of Sat,'], ['Stand So,', 'As of Sun,'],
 	['Die Zugliste f\u00fcr diese Fahrt konnte nicht geladen werden. Suche die Strecke unter Suche.', 'The train list for this journey could not be loaded. Search for the route under Search.'],
 	['Die drei Bilder im Einstieg sind Illustrationen. Die Spenden gehen \u00fcber betterplace an Christkindl e.V. Bahnsparer erh\u00e4lt keinen Anteil.', 'The three pictures above are illustrations. Donations go to Christkindl e.V. through betterplace. Bahnsparer receives no share.'],
+	['Komfort Check-in', 'Komfort Check-in'],
+	['WLAN', 'Wi-Fi'],
+	['Die nachgewiesene Preisabfrage unterst\u00fctzt derzeit nur Erwachsene sowie begleitete Kinder bis 14 Jahre.', 'The verified fare query currently supports adults and accompanied children up to age 14 only.'],
 ] as const

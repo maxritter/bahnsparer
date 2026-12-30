@@ -8,11 +8,13 @@
 import type { Meter } from './throttle.js'
 import type { DbApi } from './db-api.js'
 import { requestJson, retryRateLimited, type JsonClient } from './db-api-call.js'
+import { sameJourney, quoteRank } from './db-api-flix-quote.js'
 import { objectOf, objectsOf, numberOf, textOf, type JsonObject } from './db-vendo-fares-json.js'
 import { connectionOf, lastOf, locationOf, messageTexts } from './db-vendo-fares-journey.js'
-import { fareOffersOf } from './db-vendo-fares-offers.js'
+import { fareOffersOf, vendoFlixFareOffersOf, vendoFlixTicketQuotesOf } from './db-vendo-fares-offers.js'
 import { headersFor, reconBody, requestBody } from './db-vendo-fares-request.js'
 import { followLaterPages } from './journey-pages.js'
+import type { FlixTicketQuote } from './flix-ticket-quote.js'
 import type { Connection, DayFares, FareInterval, FareOffer, FareOptions, Transport, TransportResponse } from './types.js'
 import { fareQuoteItinerary } from './types.js'
 import { hasFlixLeg, withoutUnconfirmedFlixHeadlines } from './flix-db-fares.js'
@@ -66,8 +68,11 @@ const withPagingContext = (body: string, later: string): string => {
 const fareLadderOf = (data: unknown, options: FareOptions): FareOffer[] => {
 	const root = objectOf(data)
 	const connection = connectionOf(root, options.firstClass)
-	if (connection && (connection.cancelled || hasFlixLeg(connection))) {
+	if (connection?.cancelled) {
 		return []
+	}
+	if (connection && hasFlixLeg(connection)) {
+		return vendoFlixFareOffersOf(root, connection, options)
 	}
 	const itinerary = fareQuoteItinerary(connection)
 	return fareOffersOf(root?.angebote).map(offer => ({
@@ -79,6 +84,33 @@ const fareLadderOf = (data: unknown, options: FareOptions): FareOffer[] => {
 			...offer.regionalEvidence, itinerary, partyKey: JSON.stringify(options.travellers),
 		} : undefined,
 	}))
+}
+
+const quoteMatchesClass = (quote: FlixTicketQuote, firstClass: boolean): boolean =>
+	firstClass
+		? quote.parts.some(part => part.firstClass)
+		: !quote.mixedClass && quote.parts.every(part => !part.firstClass)
+
+const vendoFlixQuoteOf = (
+	data: unknown,
+	at: string,
+	options: FareOptions,
+	expected?: Connection,
+): FlixTicketQuote | null => {
+	if (options.travellers.length === 0) {
+		return null
+	}
+	const root = objectOf(data)
+	const connection = connectionOf(root, options.firstClass)
+	if (!connection || connection.cancelled || !hasFlixLeg(connection) ||
+		connection.departure.slice(0, 10) !== at.slice(0, 10) ||
+		(expected !== undefined && !sameJourney(expected, connection))) {
+		return null
+	}
+	const quotes = vendoFlixTicketQuotesOf(root, connection)
+		.filter(quote => quote.parts.some(part => part.issuer === 'FlixTrain') && quoteMatchesClass(quote, options.firstClass))
+		.sort((left, right) => quoteRank(left) - quoteRank(right) || left.price - right.price)
+	return quotes[0] ?? null
 }
 
 interface VendoFareApiOptions {
@@ -148,6 +180,19 @@ export const createVendoFareApi = ({
 				reconBody(refreshToken, options),
 			)
 			return fareLadderOf(data, options)
+		},
+
+		async flixTicketQuote (refreshToken, isoDateTime, options, expected) {
+			if (options.travellers.length === 0) {
+				return null
+			}
+			const data = await call(
+				'/angebote/recon',
+				JOURNEY_MEDIA,
+				'POST',
+				reconBody(refreshToken, options),
+			)
+			return vendoFlixQuoteOf(data, isoDateTime, options, expected)
 		},
 
 		async reservationPrice () {

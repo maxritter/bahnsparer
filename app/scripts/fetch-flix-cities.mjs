@@ -43,17 +43,9 @@ for (const a of ALPHABET) {
 
 const round4 = n => Math.round(n * 1e4) / 1e4
 const found = new Map()
-let added = 0
-for (const q of queries) {
-	let rows
-	try {
-		rows = get(`${ENDPOINT}?q=${encodeURIComponent(q)}&lang=de&country=de`)
-	} catch (error) {
-		console.error(`  ! ${q}: ${error.message}`)
-		continue
-	}
+const recordRows = rows => {
 	if (!Array.isArray(rows)) {
-		continue
+		return
 	}
 	for (const row of rows) {
 		if (row?.has_train_station !== true) {
@@ -70,21 +62,45 @@ for (const q of queries) {
 			// 4 decimals is ~11 m, far finer than the 15 km the gate matches on,
 			// and the runner ships this whole table on every event.
 			found.set(row.id, { id: row.id, name: row.name, lat: round4(loc.lat), lon: round4(loc.lon) })
-			added++
 		}
 	}
 }
 
-const cities = [...found.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'))
+for (const q of queries) {
+	let rows
+	try {
+		rows = get(`${ENDPOINT}?q=${encodeURIComponent(q)}&lang=de&country=de`)
+	} catch (error) {
+		console.error(`  ! ${q}: ${error.message}`)
+		continue
+	}
+	recordRows(rows)
+}
 
 let previous = []
 try {
 	const old = readFileSync(OUT, 'utf8')
-	previous = [...old.matchAll(/name: '((?:[^'\\]|\\.)*)'/g)].map(m => m[1])
+	previous = [...old.matchAll(/name: '((?:[^'\\]|\\.)*)'/g)].map(m => unescapeName(m[1]))
 } catch { /* first run */ }
 
+// Re-check previously shipped cities missed by the 2-letter prefix cap so
+// real train stops (e.g. Rastatt, Salzgitter) are not dropped when other
+// cities outrank them in a prefix query.
+const seenNames = new Set([...found.values()].map(c => c.name))
+for (const name of previous) {
+	if (seenNames.has(name)) {
+		continue
+	}
+	try {
+		recordRows(get(`${ENDPOINT}?q=${encodeURIComponent(name)}&lang=de&country=de`))
+	} catch (error) {
+		console.error(`  ! ${name}: ${error.message}`)
+	}
+}
+
+const cities = [...found.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'))
 const names = new Set(cities.map(c => c.name))
-const lost = previous.filter(name => !names.has(unescapeName(name)))
+const lost = previous.filter(name => !names.has(name))
 
 function unescapeName (value) {
 	return value.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))

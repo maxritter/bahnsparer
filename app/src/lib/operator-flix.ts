@@ -4,7 +4,9 @@
 // specifics. Everything provider-shaped lives here, so another operator is a
 // sibling file plus one line in `operator-registry.ts`.
 
-import { createFlixApi, flixShopLink, type FlixApi, type FlixParty, type FlixTrip } from './flix-api.js'
+import {
+	createFlixApi, flixShopLink, type FlixApi, type FlixCapacity, type FlixParty, type FlixTrip,
+} from './flix-api.js'
 import { resolveCorridor, type FlixCorridor } from './flix-route.js'
 import { isFlixLeg } from './flix-db-fares.js'
 import { FLIX_ID } from './flix-train-match.js'
@@ -15,6 +17,16 @@ import type { FareOptions, Station, Transport } from './types.js'
 
 export { FLIX_ID }
 
+/** Flix trip metadata attached at zero extra requests from `v4/search`. */
+export interface FlixOperatorTrip extends OperatorTrip {
+	availableSeats?: number
+	availableBikeSlots?: number
+	capacity?: FlixCapacity
+	bikesAllowed?: boolean
+	amenities?: string[]
+	seatIncluded?: boolean
+}
+
 interface FlixRoute extends OperatorRoute {
 	readonly corridor: FlixCorridor
 }
@@ -22,18 +34,37 @@ interface FlixRoute extends OperatorRoute {
 const FIRST_CLASS: OperatorBlocker = 'first-class'
 const ROUTE_DAY = 'route-day'
 
+/**
+ * Verified FlixTrain age bands (2026-12-30, flixtrain.de + flixtrain.de/agb):
+ * - `ERWACHSENER` -> `adult`
+ * - `KIND` (6-14) and `KLEINKIND` (0-5) -> `children` ("0 bis 14 Jahre" /
+ *   "Kinder unter 15 Jahren"), ONLY when accompanied by at least one adult
+ *   (AGB 3.2.1-3.2.2 restrict unaccompanied minors and under-6 travellers).
+ * - `JUGENDLICHER` (15-26 crosses 18+ supervision rules), `SENIOR` (separate
+ *   unverified `senior` API product key), and `HUND` (carrier-size dependent
+ *   per AGB 14.2-14.3) stay fail-closed.
+ */
 export const flixParty = (options: FareOptions): { party: FlixParty } | { blocker: OperatorBlocker } => {
 	if (options.firstClass) {
 		return { blocker: FIRST_CLASS }
 	}
 	let adults = 0
+	let children = 0
 	for (const traveller of options.travellers) {
-		if (traveller.type !== 'ERWACHSENER') {
-			return { blocker: 'party' }
+		if (traveller.type === 'ERWACHSENER') {
+			adults++
+			continue
 		}
-		adults++
+		if (traveller.type === 'KIND' || traveller.type === 'KLEINKIND') {
+			children++
+			continue
+		}
+		return { blocker: 'party' }
 	}
-	return adults > 0 ? { party: { adults } } : { blocker: 'party' }
+	if (adults === 0) {
+		return { blocker: 'party' }
+	}
+	return { party: children > 0 ? { adults, children } : { adults } }
 }
 
 const isFlixRoute = (route: OperatorRoute): route is FlixRoute =>
@@ -61,9 +92,9 @@ const blocks = (options: FareOptions): OperatorBlocker | null => {
 const blockReason = (_options: FareOptions, blocker: OperatorBlocker): string =>
 	blocker === FIRST_CLASS
 		? 'Flix liefert hier keinen vollst\u00e4ndig vergleichbaren Preis f\u00fcr die 1. Klasse.'
-		: 'Die nachgewiesene Preisabfrage unterst\u00fctzt derzeit nur Erwachsene.'
+		: 'Die nachgewiesene Preisabfrage unterst\u00fctzt derzeit nur Erwachsene sowie begleitete Kinder bis 14 Jahre.'
 
-const operatorTrip = (trip: FlixTrip): OperatorTrip => ({
+const operatorTrip = (trip: FlixTrip): FlixOperatorTrip => ({
 	id: trip.id,
 	providerId: FLIX_ID,
 	operator: trip.operators.length > 0 ? trip.operators.join(' + ') : 'FlixTrain',
@@ -76,6 +107,12 @@ const operatorTrip = (trip: FlixTrip): OperatorTrip => ({
 	arrivalStation: trip.arrivalStation,
 	departureStopId: trip.departureStopId,
 	arrivalStopId: trip.arrivalStopId,
+	...(trip.availableSeats !== undefined && { availableSeats: trip.availableSeats }),
+	...(trip.availableBikeSlots !== undefined && { availableBikeSlots: trip.availableBikeSlots }),
+	...(trip.capacity !== undefined && { capacity: trip.capacity }),
+	...(trip.bikesAllowed !== undefined && { bikesAllowed: trip.bikesAllowed }),
+	...(trip.amenities !== undefined && { amenities: trip.amenities }),
+	...(trip.seatIncluded && { seatIncluded: true }),
 	...(trip.flixTrain && { flixTrain: trip.flixTrain }),
 })
 
@@ -93,10 +130,10 @@ const bookingLink = (
 	if (!isFlixRoute(route)) {
 		return { href: '', precision: ROUTE_DAY }
 	}
-	const party = flixParty(options)
-	const adults = 'party' in party ? party.party.adults : 1
+	const resolved = flixParty(options)
+	const party: FlixParty = 'party' in resolved ? resolved.party : { adults: 1 }
 	return {
-		href: flixShopLink({ from: route.corridor.from.id, to: route.corridor.to.id }, isoDay, { adults }, tripStops(trip)),
+		href: flixShopLink({ from: route.corridor.from.id, to: route.corridor.to.id }, isoDay, party, tripStops(trip)),
 		precision: ROUTE_DAY,
 	}
 }

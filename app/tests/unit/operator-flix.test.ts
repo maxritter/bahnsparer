@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createFlixProvider, FLIX_ID } from '../../src/lib/operator-flix.js'
+import { createFlixProvider, FLIX_ID, type FlixOperatorTrip } from '../../src/lib/operator-flix.js'
 import { createFlixApi } from '../../src/lib/flix-api.js'
 import { defaultFareOptions, type Station, type Transport } from '../../src/lib/types.js'
 
@@ -101,17 +101,61 @@ describe('parties Flix cannot be asked about', () => {
 
 	/*
 	 * Flix's `products` returns ZERO results for an unrecognised passenger key
-	 * rather than ignoring it, so a party this adapter cannot express is refused
+	 * rather than ignoring it, so any unverified/ambiguous party is refused
 	 * instead of quietly priced as adults.
 	 */
-	it('blocks a party that is not adults only', () => {
+	it('blocks unverified or unaccompanied passenger combinations', () => {
 		const { provider } = providerOf()
-		for (const type of ['SENIOR', 'JUGENDLICHER', 'KIND', 'HUND'] as const) {
+		for (const travellers of [
+			[{ type: 'SENIOR' as const, bahncard: null, deutschlandTicket: false }],
+			[{ type: 'JUGENDLICHER' as const, bahncard: null, deutschlandTicket: false }],
+			[{ type: 'KIND' as const, bahncard: null, deutschlandTicket: false }],
+			[{ type: 'KLEINKIND' as const, bahncard: null, deutschlandTicket: false }],
+			[{ type: 'HUND' as const, bahncard: null, deutschlandTicket: false }],
+			[
+				{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: false },
+				{ type: 'JUGENDLICHER' as const, bahncard: null, deutschlandTicket: false },
+			],
+			[
+				{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: false },
+				{ type: 'SENIOR' as const, bahncard: null, deutschlandTicket: false },
+			],
+			[
+				{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: false },
+				{ type: 'HUND' as const, bahncard: null, deutschlandTicket: false },
+			],
+			[
+				{ type: 'KIND' as const, bahncard: null, deutschlandTicket: false },
+				{ type: 'KLEINKIND' as const, bahncard: null, deutschlandTicket: false },
+			],
+			[],
+		]) {
 			expect(provider.blocks({
 				...defaultFareOptions(),
-				travellers: [{ type, bahncard: null, deutschlandTicket: false }],
+				travellers,
 			})).toBe('party')
 		}
+	})
+
+	it('allows adults with accompanied children (0-14: KIND and KLEINKIND) and sends exact Flix products', async () => {
+		const { provider, urls, route } = routeOf()
+		const family = {
+			...defaultFareOptions(),
+			travellers: [
+				{ type: 'ERWACHSENER' as const, bahncard: null, deutschlandTicket: false },
+				{ type: 'KIND' as const, bahncard: null, deutschlandTicket: false },
+				{ type: 'KLEINKIND' as const, bahncard: null, deutschlandTicket: false },
+			],
+		}
+		expect(provider.blocks(family)).toBeNull()
+		const trips = await provider.day(route!, '2026-08-22', family)
+		expect(trips.length).toBeGreaterThan(0)
+		expect(urls).toHaveLength(1)
+		expect(decodeURIComponent(urls[0])).toContain('products={"adult":1,"children":2}')
+
+		const url = new URL(provider.bookingLink(route!, '2026-08-22', family, trips[0]).href)
+		expect(url.searchParams.get('adult')).toBe('1')
+		expect(url.searchParams.get('children')).toBe('2')
 	})
 
 	it('does not block an ordinary adult party, BahnCard or not', () => {
@@ -184,13 +228,25 @@ describe('what a Flix trip becomes in the list', () => {
 
 	it('marks only verified own-brand direct trains for the DB join', async () => {
 		const { provider, route } = routeOf()
-		const trips = await provider.day(route!, '2026-08-22', defaultFareOptions())
+		const trips = await provider.day(route!, '2026-08-22', defaultFareOptions()) as FlixOperatorTrip[]
 		const ownDirect = trips.filter(trip => trip.changes === 0 && trip.operator === 'FlixTrain')
 		const other = trips.filter(trip => trip.changes > 0 || trip.operator !== 'FlixTrain')
 		expect(ownDirect.length).toBeGreaterThan(0)
 		expect(other.length).toBeGreaterThan(0)
-		for (const trip of ownDirect) expect(trip.flixTrain).toEqual({ trainNumber: null })
-		for (const trip of other) expect(trip.flixTrain).toBeUndefined()
+		for (const trip of ownDirect) {
+			expect(trip.flixTrain).toEqual({ trainNumber: null })
+			expect(trip.seatIncluded).toBe(true)
+			expect(trip.availableSeats).toBeGreaterThan(0)
+			expect(trip.availableBikeSlots).toBe(0)
+			expect(trip.capacity).toBe('high')
+			expect(trip.bikesAllowed).toBe(true)
+			expect(trip.amenities).toEqual(['WIFI', 'POWER_SOCKETS'])
+		}
+		for (const trip of other) {
+			expect(trip.flixTrain).toBeUndefined()
+			expect(trip.seatIncluded).toBeUndefined()
+			expect(trip.amenities).toEqual(['WIFI', 'POWER_SOCKETS', 'AIR_CONDITION'])
+		}
 	})
 
 	it('asks Flix about the day it was given', async () => {

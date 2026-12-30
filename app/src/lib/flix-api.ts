@@ -45,18 +45,21 @@ export interface FlixCity {
 /**
  * The party, in the only shape this module will send.
  *
- * Adults only, deliberately. Flix accepts a `children` key and prices it - but
- * at the same fare as an adult on the measured route, and its age band is
- * undocumented and unverified. Guessing that band would price a DB `KIND`
- * against a Flix passenger who may be a different person entirely, so an
- * unmappable party is refused by `flixParty` instead.
- *
- * SHORTCUT: adults only. Widen when Flix's own passenger-type metadata has been
- * read and each band matched to a DB `TravellerType` by measurement.
+ * Verified live on 2026-12-30 against flixtrain.de (`exploration-map-children-age-hint`:
+ * "0 bis 14 Jahre"), flixtrain.de/agb (14.3 "Kinder unter 15 Jahren", 3.2.1-3.2.2
+ * accompaniment rules for minors), shop.flixbus.de (`&adult=1&children=1` parsed
+ * into `products: { adult: 1, children: 1 }`), and v4/search (Berlin->Koeln and
+ * Leipzig->Koeln Kombiticket). DB `KIND` (6-14) and `KLEINKIND` (0-5) are strict
+ * subsets of Flix `children` (0-14) when accompanied by at least one adult.
+ * Unverified/ambiguous groups (unaccompanied minors, youth 15-26 crossing 18+
+ * supervision rules, senior, dogs) stay fail-closed in `flixParty`.
  */
 export interface FlixParty {
 	adults: number
+	children?: number
 }
+
+export type FlixCapacity = 'low' | 'medium' | 'high'
 
 /** One bookable train itinerary sold by Flix. */
 export interface FlixTrip {
@@ -93,6 +96,18 @@ export interface FlixTrip {
 	 * assuming.
 	 */
 	operators: string[]
+	/** Remaining seats reported by Flix (`available.seats`), when present. */
+	availableSeats?: number
+	/** Remaining bicycle slots reported by Flix (`available.bike_slots`), when present. */
+	availableBikeSlots?: number
+	/** Remaining capacity tier reported by Flix (`remaining.capacity`), when present. */
+	capacity?: FlixCapacity
+	/** Whether bicycles are allowed on this trip (`restrictions.bikes_allowed`), when present. */
+	bikesAllowed?: boolean
+	/** Deduplicated onboard amenity codes declared across legs (e.g. `WIFI`, `POWER_SOCKETS`). */
+	amenities?: string[]
+	/** Standard seat is guaranteed and included in the fare on own-brand FlixTrain rides. */
+	seatIncluded?: boolean
 	/** Own-brand direct train, with its railway number when supplied. */
 	flixTrain?: { trainNumber: string | null }
 }
@@ -146,8 +161,13 @@ export const flixDate = (isoDay: string): string =>
  * The `products` query value Flix expects: a JSON object, URL-encoded.
  * Hand-encoded rather than via `URLSearchParams`, which the runner lacks.
  */
-export const flixProducts = (party: FlixParty): string =>
-	encodeURIComponent(JSON.stringify({ adult: party.adults }))
+export const flixProducts = (party: FlixParty): string => {
+	const products: Record<string, number> = { adult: party.adults }
+	if (party.children && party.children > 0) {
+		products.children = party.children
+	}
+	return encodeURIComponent(JSON.stringify(products))
+}
 
 /**
  * The Flix shop, opened on this exact search.
@@ -177,6 +197,7 @@ export const flixShopLink = (
 	`&arrivalCity=${encodeURIComponent(cities.to)}` +
 	`&rideDate=${encodeURIComponent(flixDate(isoDay))}` +
 	`&adult=${encodeURIComponent(String(party.adults))}` +
+	(party.children && party.children > 0 ? `&children=${encodeURIComponent(String(party.children))}` : '') +
 	(stops?.from && stops.to
 		? `&departureStop=${encodeURIComponent(stops.from)}&arrivalStop=${encodeURIComponent(stops.to)}`
 		: '')

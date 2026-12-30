@@ -132,7 +132,29 @@ describe('selected mixed ticket purchase', () => {
 		if (mode === 'missing ICE') input.api.journeysAt.mockResolvedValue([])
 		if (mode === 'wrong train') input.api.journeysAt.mockResolvedValue([{ ...onward, legs: [{ ...ice, number: '177' }] }])
 		if (mode === 'unavailable fare') input.api.fareLadder.mockResolvedValue([{ ...fee, regionalEvidence: { ...fee.regionalEvidence!, explicitlyUnavailable: true } }])
-		if (mode === 'wrong party') input.options = { ...options, travellers: [...options.travellers, { type: 'KIND', bahncard: null }] }
+		if (mode === 'wrong party') input.options = { ...options, travellers: [...options.travellers, { type: 'HUND', bahncard: null }] }
 		expect((await loadFlixBooking(input)).independent).toBeNull()
+	})
+
+	it('prices a family party (adult + child) across FlixTrain and DB', async () => {
+		const input = setup()
+		input.options = {
+			...options,
+			travellers: [
+				{ type: 'ERWACHSENER', bahncard: null },
+				{ type: 'KIND', bahncard: null },
+			],
+		}
+		input.api.fareLadder.mockResolvedValue([{
+			...fee,
+			regionalEvidence: { ...fee.regionalEvidence!, partyKey: JSON.stringify(input.options.travellers) },
+		}])
+		vi.mocked(input.provider.day).mockResolvedValue([{ ...trip, price: 85.37 }])
+		const quote = await loadFlixBooking(input)
+		expect(quote.independent).toMatchObject({
+			price: 103.36,
+			flix: { price: 85.37 },
+			db: { price: 17.99 },
+		})
 	})
 })
