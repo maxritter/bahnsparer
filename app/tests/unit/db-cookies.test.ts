@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Capacitor } from '@capacitor/core'
 import { clearDbCookies, createBlockRecovery } from '../../src/lib/db-cookies.js'
 
 describe('createBlockRecovery', () => {
@@ -53,6 +54,7 @@ describe('createBlockRecovery', () => {
 describe('clearDbCookies', () => {
 	afterEach(() => {
 		delete window.bahnsparerDesktop
+		vi.restoreAllMocks()
 	})
 
 	it('clears through the Electron bridge when the desktop app provides one', async () => {
@@ -61,6 +63,28 @@ describe('clearDbCookies', () => {
 
 		await expect(clearDbCookies()).resolves.toBe(true)
 		expect(clearCookies).toHaveBeenCalledOnce()
+	})
+
+	it('clears both WebView cookies and the Cronet session on Android', async () => {
+		vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true)
+		vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android')
+		const clearNativeCookies = vi.fn().mockResolvedValue(undefined)
+		const resetAndroidSession = vi.fn().mockResolvedValue(true)
+
+		await expect(clearDbCookies({ clearNativeCookies, resetAndroidSession })).resolves.toBe(true)
+		expect(clearNativeCookies).toHaveBeenCalledOnce()
+		expect(resetAndroidSession).toHaveBeenCalledOnce()
+	})
+
+	it('clears only Capacitor cookies on iOS without calling the Android Cronet reset', async () => {
+		vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true)
+		vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios')
+		const clearNativeCookies = vi.fn().mockResolvedValue(undefined)
+		const resetAndroidSession = vi.fn().mockResolvedValue(false)
+
+		await expect(clearDbCookies({ clearNativeCookies, resetAndroidSession })).resolves.toBe(true)
+		expect(clearNativeCookies).toHaveBeenCalledOnce()
+		expect(resetAndroidSession).not.toHaveBeenCalled()
 	})
 
 	it('reports nothing cleared in a plain browser, which owns no native jar', async () => {

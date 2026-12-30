@@ -143,19 +143,25 @@ describe('vendo request contract', () => {
 })
 
 describe('vendo error paths', () => {
-	it('throws BlockedError on a 403 or 452 OPS_BLOCKED', async () => {
+	it('throws BlockedError on a 403 OPS_BLOCKED or any 452 response', async () => {
 		const api403 = createVendoApi({ transport: canned('{"code":"OPS_BLOCKED"}', 403) })
 		await expect(api403.departures('8011160')).rejects.toThrow(/OPS_BLOCKED/)
 		const api452 = createVendoApi({ transport: canned('{"code":"OPS_BLOCKED"}', 452) })
 		await expect(api452.departures('8011160')).rejects.toThrow(/OPS_BLOCKED/)
+		const apiBare452 = createVendoApi({ transport: canned('<html>Access Denied</html>', 452) })
+		await expect(apiBare452.departures('8011160')).rejects.toMatchObject({ name: 'BlockedError' })
 	})
 
-	it.each([403, 452])('clears a stored %i OPS_BLOCKED block once and retries before giving up', async status => {
+	it.each([
+		[403, '{"code":"OPS_BLOCKED"}'],
+		[452, '{"code":"OPS_BLOCKED"}'],
+		[452, ''],
+	])('clears a stored %i block once and retries before giving up', async (status, body) => {
 		let calls = 0
 		const transport: Transport = async () => {
 			calls++
 			return calls === 1
-				? { status, body: '{"code":"OPS_BLOCKED"}' }
+				? { status, body }
 				: { status: 200, body: '{"bahnhofstafelAbfahrtPositionen":[]}' }
 		}
 		let cleared = 0

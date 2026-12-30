@@ -8,7 +8,7 @@ import type { createOperators } from './lib/operator-registry.js'
 import type { OperatorTrip } from './lib/operators.js'
 import type { AppState } from './lib/storage.js'
 import type { CalendarCell, FareFilters } from './lib/types.js'
-import { onBlocked, transport } from './App-platform.js'
+import { onBlocked, onVendoBlocked, transport } from './App-platform.js'
 import { cacheableDays, withOperatorFares } from './App-search.js'
 import type { OperatorFares, SearchedQuery, SearchState } from './App-search-state.js'
 
@@ -59,7 +59,7 @@ interface ComparisonOptions {
 /** The search's per-day comparison and the cells, fares and spreads it leaves visible. */
 export const useSearchComparison = ({ search, operators, cache, setAppState, applyVisibleCell }: ComparisonOptions) => {
 	const { searched, outbound, inbound, horizon, filters, shownOperatorFares } = search
-	const comparisonApi = useMemo(() => createDbApi({ transport, retries: 0, onBlocked }), [])
+	const comparisonApi = useMemo(() => createDbApi({ transport, retries: 0, onBlocked, onVendoBlocked }), [])
 	const comparison = useDayComparison({
 		query: searched, directions: { outbound, inbound },
 		setDirection: { outbound: search.setOutbound, inbound: search.setInbound },

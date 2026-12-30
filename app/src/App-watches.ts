@@ -10,7 +10,7 @@ import { userErrorMessage } from './lib/user-error.js'
 import { checkWatches, watchableFilters, watchedDays } from './lib/watch-check.js'
 import { PRICE_CHECK_FAILED } from './App-checks.js'
 import type { AppStore } from './App-core.js'
-import { newId, onBlocked, transport } from './App-platform.js'
+import { newId, onBlocked, onVendoBlocked, transport } from './App-platform.js'
 import { copyLabel } from './App-search.js'
 import { watchAddedStatus } from './App-status.js'
 import type { AppUi } from './App-ui.js'
@@ -38,7 +38,7 @@ const checkTodayWatches = async (context: WatchStore, next: Watch[], todayWatche
 	const { store, setError } = context
 	try {
 		const result = await checkWatches(
-			createDbApi({ transport, retries: 0, onBlocked }),
+			createDbApi({ transport, retries: 0, onBlocked, onVendoBlocked }),
 			todayWatches,
 			{ operators: context.operators, pool: foregroundPool() },
 		)

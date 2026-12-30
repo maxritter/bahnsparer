@@ -16,10 +16,12 @@
 
 import type { Transport } from './types.js'
 
-// Generated offer URLs use their canonical HTTPS forms. Keep the matcher usable
-// in the runner, whose Android JavaScript engine has no URL constructor.
+// Generated offer and Vendo URLs use their canonical HTTPS forms. Keep the
+// matcher usable in the runner, whose Android JavaScript engine has no URL
+// constructor.
 export const isAndroidDbTransportUrl = (url: string): boolean =>
-	/^https:\/\/(?:app\.services-bahn\.de\/mob\/angebote\/|(?:int|www)\.bahn\.de\/web\/api\/angebote\/)/.test(url)
+	/^https:\/\/(?:app\.services-bahn\.de\/mob\/|(?:int|www)\.bahn\.de\/web\/api\/angebote\/)/.test(url)
+	&& !/(?:\/|%2f)(?:\.|%2e){2}(?:\/|%2f|$)/i.test(url)
 
 /** Production. Plain fetch, which is native in both Capacitor contexts. */
 export const directTransport: Transport = async ({ url, method, headers, body }) => {

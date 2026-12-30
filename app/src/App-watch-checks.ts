@@ -10,7 +10,7 @@ import {
 	backgroundCheckOutcome, backgroundTestReport, foregroundCheckOutcome, type CheckOutcome,
 } from './App-checks.js'
 import type { AppStore } from './App-core.js'
-import { native, onBlocked, transport } from './App-platform.js'
+import { native, onBlocked, onVendoBlocked, transport } from './App-platform.js'
 import type { AppUi } from './App-ui.js'
 
 const checkInBackground = async (reloadFromRunner: () => Promise<void>): Promise<CheckOutcome> => {
@@ -20,7 +20,7 @@ const checkInBackground = async (reloadFromRunner: () => Promise<void>): Promise
 }
 
 const checkInForeground = async (store: AppStore, watches: Watch[]): Promise<CheckOutcome> => {
-	const api = createDbApi({ transport, retries: 0, onBlocked })
+	const api = createDbApi({ transport, retries: 0, onBlocked, onVendoBlocked })
 	const result = await checkWatches(api, watches, { pool: foregroundPool() })
 	await showAlerts(result.alerts, store.stateRef.current.settings.language)
 	store.watchesRef.current = result.watches

@@ -7,7 +7,7 @@
 // Bahnsparer proxy or account.
 import type { Meter } from './throttle.js'
 import type { DbApi } from './db-api.js'
-import { requestJson, retryRateLimited, type JsonClient } from './db-api-call.js'
+import { requestJson, retryOnceUnblocked, retryRateLimited, type JsonClient } from './db-api-call.js'
 import { sameJourney, quoteRank } from './db-api-flix-quote.js'
 import { objectOf, objectsOf, numberOf, textOf, type JsonObject } from './db-vendo-fares-json.js'
 import { connectionOf, lastOf, locationOf, messageTexts } from './db-vendo-fares-journey.js'
@@ -35,7 +35,8 @@ const sharedId = (input: string): string | null => {
 
 type VendoCall = (path: string, media: string, method?: string, body?: string | null) => Promise<unknown>
 
-const vendoBlocked = (response: TransportResponse): boolean => response.body.includes('OPS_BLOCKED')
+const vendoBlocked = (response: TransportResponse): boolean =>
+	response.status === 452 || response.body.includes('OPS_BLOCKED')
 
 const intervalOf = (raw: JsonObject, firstClass: boolean): FareInterval => ({
 	from: textOf(raw.intervallAb) ?? '',
@@ -91,6 +92,20 @@ const quoteMatchesClass = (quote: FlixTicketQuote, firstClass: boolean): boolean
 		? quote.parts.some(part => part.firstClass)
 		: !quote.mixedClass && quote.parts.every(part => !part.firstClass)
 
+const matchesFlixQuoteTarget = (
+	connection: Connection | null,
+	at: string,
+	expected: Connection | undefined,
+): connection is Connection => {
+	if (!connection || connection.cancelled || !hasFlixLeg(connection)) {
+		return false
+	}
+	if (connection.departure.slice(0, 10) !== at.slice(0, 10)) {
+		return false
+	}
+	return expected === undefined || sameJourney(expected, connection)
+}
+
 const vendoFlixQuoteOf = (
 	data: unknown,
 	at: string,
@@ -102,9 +117,7 @@ const vendoFlixQuoteOf = (
 	}
 	const root = objectOf(data)
 	const connection = connectionOf(root, options.firstClass)
-	if (!connection || connection.cancelled || !hasFlixLeg(connection) ||
-		connection.departure.slice(0, 10) !== at.slice(0, 10) ||
-		(expected !== undefined && !sameJourney(expected, connection))) {
+	if (!matchesFlixQuoteTarget(connection, at, expected)) {
 		return null
 	}
 	const quotes = vendoFlixTicketQuotesOf(root, connection)
@@ -117,6 +130,10 @@ interface VendoFareApiOptions {
 	transport: Transport
 	meter?: Meter
 	retries?: number
+	/** Same stored-block recovery `createDbApi` takes; clears Cronet/WebView cookies once. */
+	onBlocked?: () => Promise<boolean>
+	/** Called after a real Vendo HTTP request returns a parsed 200/201 response. */
+	onSuccess?: () => void
 }
 
 /** Create the runner-safe DB-Navigator fare client used after a web-API block. */
@@ -124,10 +141,19 @@ export const createVendoFareApi = ({
 	transport,
 	meter,
 	retries = 3,
+	onBlocked,
+	onSuccess,
 }: VendoFareApiOptions): DbApi => {
 	const client: JsonClient = { transport, meter, isBlocked: vendoBlocked }
-	const call: VendoCall = (path, media, method = 'GET', body = null) => retryRateLimited(
-		() => requestJson(client, { url: `${VENDO_BASE}${path}`, method, headers: headersFor(media), body }),
+	const callOnce = async (
+		path: string, media: string, method = 'GET', body: string | null = null,
+	): Promise<unknown> => {
+		const data = await requestJson(client, { url: `${VENDO_BASE}${path}`, method, headers: headersFor(media), body })
+		onSuccess?.()
+		return data
+	}
+	const call: VendoCall = (path, media, method, body) => retryRateLimited(
+		() => retryOnceUnblocked(() => callOnce(path, media, method, body), onBlocked),
 		retries,
 		800,
 	)

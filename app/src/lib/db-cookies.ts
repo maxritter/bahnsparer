@@ -21,6 +21,7 @@
 // keychain. Clearing the jar therefore loses nothing.
 
 import { Capacitor, CapacitorCookies } from '@capacitor/core'
+import { resetAndroidDbTransportSession } from './android-db-transport.js'
 import { desktopBridge } from './desktop.js'
 
 /**
@@ -34,10 +35,17 @@ import { desktopBridge } from './desktop.js'
  * cookie by writing an expired one for that URL, and a cookie written for
  * `https://int.bahn.de` is host-scoped, so the `Domain=.bahn.de` cookie that
  * carries the verdict survives it. `clearAllCookies` goes through
- * `CookieManager.removeAllCookies` and does remove it. Electron is precise
- * instead, because that transport is ours and its jar is queryable by domain.
+ * `CookieManager.removeAllCookies` and does remove it. Android's Cronet stack
+ * also keeps its own in-memory CookieMonster, so Android resets that session
+ * alongside WebView's jar. Electron is precise instead, because that transport
+ * is ours and its jar is queryable by domain.
  */
-export const clearDbCookies = async (): Promise<boolean> => {
+interface ClearDbCookiesDeps {
+	clearNativeCookies?: () => Promise<void>
+	resetAndroidSession?: () => Promise<boolean>
+}
+
+export const clearDbCookies = async (deps: ClearDbCookiesDeps = {}): Promise<boolean> => {
 	const desktop = desktopBridge()
 	if (desktop?.clearCookies) {
 		await desktop.clearCookies()
@@ -46,8 +54,14 @@ export const clearDbCookies = async (): Promise<boolean> => {
 	if (!Capacitor.isNativePlatform()) {
 		return false
 	}
-	await CapacitorCookies.clearAllCookies()
-	return true
+	const clearNativeCookies = deps.clearNativeCookies ?? (() => CapacitorCookies.clearAllCookies())
+	const resetAndroidSession = deps.resetAndroidSession ?? resetAndroidDbTransportSession
+	const tasks: Array<Promise<unknown>> = [clearNativeCookies()]
+	if (Capacitor.getPlatform() === 'android') {
+		tasks.push(resetAndroidSession())
+	}
+	const results = await Promise.allSettled(tasks)
+	return results.some(result => result.status === 'fulfilled')
 }
 
 /**

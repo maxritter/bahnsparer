@@ -3348,7 +3348,11 @@ for (const iceOnly of [false, true]) {
 		await expect(row).toHaveCount(1, { timeout: 30_000 })
 		await expect(row.locator('.connection-price')).toHaveText('0,00 \u20ac')
 		await expect(row).toContainText('mit D-Ticket')
-		await expect.poll(() => requests.some(request => request.nurDeutschlandTicketVerbindungen === true)).toBe(true)
+		await expect.poll(() => requests.some(request =>
+			request.nurDeutschlandTicketVerbindungen === true ||
+			(request.fahrverguenstigungen as { nurDeutschlandTicketVerbindungen?: boolean } | undefined)
+				?.nurDeutschlandTicketVerbindungen === true,
+		)).toBe(true)
 		await page.screenshot({ path: testInfo.outputPath('released-ice.png'), fullPage: true })
 		const choose = row.getByRole('button', { name: 'W\u00e4hlen', exact: true })
 		if (await choose.count()) await choose.click()

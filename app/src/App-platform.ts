@@ -52,9 +52,10 @@ export const sellerRegistry = createSellerQuoteRegistry(transport, {
 })
 // DB's bot manager stores a block in a cookie this device keeps for up to a
 // year, so a blocked app stayed blocked through every relaunch. ONE recovery
-// for the whole session, shared by every client, exactly like the request
-// budget above it - see db-cookies.ts.
+// per API family for the whole session: `int.bahn.de`'s guaranteed 403 on
+// Android must not spend Vendo's own Cronet cookie reset.
 export const onBlocked = createBlockRecovery()
+export const onVendoBlocked = createBlockRecovery()
 export const platform: SyncPlatform = syncPlatformFor(native, Capacitor.getPlatform())
 export const nativePlatform = platform === 'web' ? undefined : platform
 

@@ -19,7 +19,14 @@
 
 import { Capacitor } from '@capacitor/core'
 import type { Meter } from './throttle.js'
-import { requestJson, retryOnceUnblocked, retryRateLimited, type JsonClient } from './db-api-call.js'
+import {
+	clearWebRecoveryCooldown,
+	requestJson,
+	retryOnceUnblocked,
+	retryRateLimited,
+	withWebRecoveryCooldown,
+	type JsonClient,
+} from './db-api-call.js'
 import {
 	noticesOf,
 	parseBoardRow,
@@ -243,7 +250,7 @@ const fetchRun = async (call: VendoCall, zuglaufId: string): Promise<TrainRun> =
 }
 
 const vendoBlocked = (response: TransportResponse): boolean =>
-	(response.status === 403 || response.status === 452) && response.body.includes('OPS_BLOCKED')
+	response.status === 452 || (response.status === 403 && response.body.includes('OPS_BLOCKED'))
 
 export const createVendoApi = ({ transport, meter, retries = 3, onBlocked }: {
 	transport: Transport
@@ -253,8 +260,17 @@ export const createVendoApi = ({ transport, meter, retries = 3, onBlocked }: {
 	onBlocked?: () => Promise<boolean>
 }): VendoApi => {
 	const client: JsonClient = { transport, meter, isBlocked: vendoBlocked }
-	const callOnce = (path: string, media: string, method = 'GET', body: string | null = null): Promise<unknown> =>
-		requestJson(client, { url: `${VENDO_BASE}${path}`, method, headers: vendoHeaders(media, body !== null), body })
+	const onVendoCallBlocked = withWebRecoveryCooldown(onBlocked)
+	const callOnce = async (
+		path: string, media: string, method = 'GET', body: string | null = null,
+	): Promise<unknown> => {
+		const data = await requestJson(
+			client,
+			{ url: `${VENDO_BASE}${path}`, method, headers: vendoHeaders(media, body !== null), body },
+		)
+		clearWebRecoveryCooldown()
+		return data
+	}
 
 	// A bounded retry for a TRANSIENT 429 (2s, 4s, 8s), harder than db-api.ts's
 	// 800ms base because Vendo's bucket clears slower than int.bahn.de's. It does
@@ -267,7 +283,7 @@ export const createVendoApi = ({ transport, meter, retries = 3, onBlocked }: {
 	// One retry after a cleared cookie jar, for the same reason db-api.ts has it:
 	// a stored bot-manager verdict is not transient and outlives every relaunch.
 	const call: VendoCall = (path, media, method, body) => retryRateLimited(
-		() => retryOnceUnblocked(() => callOnce(path, media, method, body), onBlocked),
+		() => retryOnceUnblocked(() => callOnce(path, media, method, body), onVendoCallBlocked),
 		retries,
 		2000,
 	)

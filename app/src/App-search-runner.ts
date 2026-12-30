@@ -8,7 +8,7 @@ import type { AppState } from './lib/storage.js'
 import { foregroundPool } from './lib/throttle.js'
 import type { CalendarCell, FareFilters, FareOptions, Station } from './lib/types.js'
 import { userErrorMessage } from './lib/user-error.js'
-import { onBlocked, transport } from './App-platform.js'
+import { onBlocked, onVendoBlocked, transport } from './App-platform.js'
 import {
 	cacheableDays, cheapestPrice, extendHorizon, scanDoneStatus,
 	searchedLeg, visibleProgress, windowDay, withScannedCell,
@@ -275,7 +275,7 @@ const scanAndReport = async (run: ScanRun): Promise<void> => {
 	await waitForSearchFeedbackPaint()
 	// The shared pool must see the first 429. Retrying inside the API client
 	// would hide three extra requests from its aggregate pacing and backoff.
-	const api = createDbApi({ transport, retries: 0, onBlocked })
+	const api = createDbApi({ transport, retries: 0, onBlocked, onVendoBlocked })
 	/*
 	 * The session's ONE request budget, not a fresh pool per search.
 	 *

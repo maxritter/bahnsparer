@@ -4,7 +4,7 @@ import { createVendoApi } from './lib/db-vendo.js'
 import { createOperators } from './lib/operator-registry.js'
 import type { Settings } from './lib/settings.js'
 import { createWagenreihungApi } from './lib/wagenreihung.js'
-import { checkoutInfrastructure, onBlocked, reservationRegistry, sellerRegistry, transport } from './App-platform.js'
+import { checkoutInfrastructure, onBlocked, onVendoBlocked, reservationRegistry, sellerRegistry, transport } from './App-platform.js'
 
 /** The network clients the app keeps for its lifetime, and the registries the settings narrow. */
 export const useClients = (settings: Settings) => {
@@ -20,11 +20,11 @@ export const useClients = (settings: Settings) => {
 	}), [settings.hiddenTicketSellers])
 	// One api instance for the station lookahead, so React does not rebuild the
 	// client on every keystroke.
-	const lookupApi = useMemo(() => createDbApi({ transport, onBlocked }), [])
+	const lookupApi = useMemo(() => createDbApi({ transport, onBlocked, onVendoBlocked }), [])
 	// Vendo supplies station suggestions and journey data used by the concrete
 	// trip flows. Native fetch reaches it directly; the dev relay allows all
 	// three DB hosts the app uses.
-	const vendoApi = useMemo(() => createVendoApi({ transport, onBlocked }), [])
+	const vendoApi = useMemo(() => createVendoApi({ transport, onBlocked: onVendoBlocked }), [])
 	// Carriage order, on the third DB host. One instance so its per-departure
 	// cache survives the companion being opened and closed again.
 	const wagenreihungApi = useMemo(() => createWagenreihungApi({ transport }), [])

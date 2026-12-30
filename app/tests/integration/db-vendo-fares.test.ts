@@ -304,4 +304,43 @@ describe('DB Navigator fare fallback', () => {
 			isBahnCardOffer: false,
 		})
 	})
+
+	it('clears cookies once via onBlocked and retries when Vendo returns 452 OPS_BLOCKED', async () => {
+		let calls = 0
+		let cleared = 0
+		const transport = vi.fn<Transport>(async () => {
+			calls++
+			return calls === 1
+				? { status: 452, body: '{"status":"ERROR","code":"OPS_BLOCKED"}' }
+				: { status: 200, body: '{"tagesbestPreisIntervalle":[]}' }
+		})
+		const api = createVendoFareApi({
+			transport,
+			retries: 0,
+			onBlocked: async () => { cleared++; return true },
+		})
+
+		await expect(api.bestPriceForDay('a', 'b', '2026-09-05', defaultFareOptions()))
+			.resolves.toMatchObject({ isoDay: '2026-09-05', intervals: [] })
+		expect(cleared).toBe(1)
+		expect(calls).toBe(2)
+	})
+
+	it('surfaces BlockedError without looping when Vendo remains blocked after onBlocked', async () => {
+		let cleared = 0
+		const transport = vi.fn<Transport>(async () => ({
+			status: 452,
+			body: '{"status":"ERROR","code":"OPS_BLOCKED"}',
+		}))
+		const api = createVendoFareApi({
+			transport,
+			retries: 0,
+			onBlocked: async () => { cleared++; return true },
+		})
+
+		await expect(api.bestPriceForDay('a', 'b', '2026-09-05', defaultFareOptions()))
+			.rejects.toMatchObject({ name: 'BlockedError' })
+		expect(cleared).toBe(1)
+		expect(transport).toHaveBeenCalledTimes(2)
+	})
 })

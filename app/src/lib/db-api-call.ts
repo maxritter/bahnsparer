@@ -101,6 +101,32 @@ export const retryOnceUnblocked = async <T>(
 	}
 }
 
+const WEB_RECOVERY_COOLDOWN_MS = 10_000
+let lastWebRecoveryAt = 0
+
+/** Record that `int.bahn.de` just cleared the device cookie jar / Cronet session. */
+export const noteWebRecovery = (now = Date.now()): void => {
+	lastWebRecoveryAt = now
+}
+
+/** Clear the web-recovery cooldown once a real Vendo response succeeds (or in tests). */
+export const clearWebRecoveryCooldown = (): void => {
+	lastWebRecoveryAt = 0
+}
+
+/** True right after `int.bahn.de` already cleared the shared jar and before Vendo answers. */
+export const isWebRecoveryCoolingDown = (now = Date.now()): boolean =>
+	lastWebRecoveryAt > 0 && now - lastWebRecoveryAt < WEB_RECOVERY_COOLDOWN_MS
+
+/** Wrap a Vendo recovery callback so it skips redundant clears during the web-recovery cooldown. */
+export const withWebRecoveryCooldown = (
+	onBlocked: (() => Promise<boolean>) | undefined,
+): (() => Promise<boolean>) | undefined => (
+	onBlocked
+		? async (): Promise<boolean> => (isWebRecoveryCoolingDown() ? false : await onBlocked())
+		: undefined
+)
+
 /** Retries a 429 up to `retries` times, waiting `baseMs`, then twice that, and so on. */
 export const retryRateLimited = async <T>(task: () => Promise<T>, retries: number, baseMs: number): Promise<T> => {
 	for (let attempt = 0; ; attempt++) {

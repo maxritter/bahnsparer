@@ -10,7 +10,16 @@
 import type { Meter } from './throttle.js'
 import { createVendoFareApi } from './db-vendo-fares.js'
 import { BlockedError } from './db-errors.js'
-import { isNamedError, requestJson, retryOnceUnblocked, retryRateLimited, type JsonClient } from './db-api-call.js'
+import {
+	clearWebRecoveryCooldown,
+	isNamedError,
+	noteWebRecovery,
+	requestJson,
+	retryOnceUnblocked,
+	retryRateLimited,
+	withWebRecoveryCooldown,
+	type JsonClient,
+} from './db-api-call.js'
 import { jsonHeaders, type JourneyRequestExtras } from './db-api-request.js'
 import { createWebDbApi, type DbCall } from './db-api-web.js'
 import type { FlixTicketQuote } from './flix-ticket-quote.js'
@@ -62,15 +71,35 @@ export interface DbApi {
 	journeyFromShare (sharedText: string, options: FareOptions): Promise<Connection | null>
 }
 
-/** The two API families, and whether this client has switched to Vendo for good. */
+/** How long a session stays on Vendo after `int.bahn.de` rejects this client. */
+export const VENDO_LATCH_TTL_MS = 30 * 60 * 1000
+
+let vendoLatchedUntil = 0
+
+const isVendoLatched = (now = Date.now()): boolean => now < vendoLatchedUntil
+
+const latchVendo = (now = Date.now()): void => {
+	vendoLatchedUntil = now + VENDO_LATCH_TTL_MS
+}
+
+/** Test hook: clear the session-wide Vendo fallback latch and web-recovery cooldown. */
+export const resetVendoSession = (): void => {
+	vendoLatchedUntil = 0
+	clearWebRecoveryCooldown()
+}
+
+/** The two API families. */
 interface Backends {
 	web: DbApi
 	vendo: DbApi
-	useVendo: boolean
 }
 
-const withVendoFallback = async <T>(backends: Backends, request: (backend: DbApi) => Promise<T>): Promise<T> => {
-	if (backends.useVendo) {
+const withVendoFallback = async <T>(
+	backends: Backends,
+	request: (backend: DbApi) => Promise<T>,
+	latch = true,
+): Promise<T> => {
+	if (isVendoLatched()) {
 		return await request(backends.vendo)
 	}
 	try {
@@ -79,10 +108,14 @@ const withVendoFallback = async <T>(backends: Backends, request: (backend: DbApi
 		if (!isNamedError(error, 'BlockedError')) {
 			throw error
 		}
-		// The cookie recovery already retried the web host once. Switching
-		// API families here is therefore a fallback, not another blind retry.
-		backends.useVendo = true
-		return await request(backends.vendo)
+		// The cookie recovery already retried the web host once. Verify the
+		// Vendo request succeeds before latching the session so a Vendo outage
+		// or a no-network fallback (reservationPrice) never strands later calls.
+		const result = await request(backends.vendo)
+		if (latch) {
+			latchVendo()
+		}
+		return result
 	}
 }
 
@@ -93,18 +126,28 @@ const withVendoFallback = async <T>(backends: Backends, request: (backend: DbApi
 const lookupStations = async (
 	backends: Backends, query: string, options: { limit?: number } | undefined,
 ): Promise<Station[]> => {
+	const startedOnVendo = isVendoLatched()
+	let triedVendo = startedOnVendo
 	try {
-		return await withVendoFallback(backends, backend => backend.locations(query, options))
+		return await withVendoFallback(backends, backend => {
+			if (backend === backends.vendo) {
+				triedVendo = true
+			}
+			return backend.locations(query, options)
+		})
 	} catch (error) {
 		if (isNamedError(error, 'RateLimitError')) {
 			throw error
 		}
-		const other = backends.useVendo ? backends.web : backends.vendo
+		if (!startedOnVendo && triedVendo) {
+			throw error
+		}
+		const other = startedOnVendo ? backends.web : backends.vendo
 		return await other.locations(query, options)
 	}
 }
 
-export const createDbApi = ({ transport, meter, retries = 3, onBlocked, rejectionsMayHideBlock = false }: {
+export const createDbApi = ({ transport, meter, retries = 3, onBlocked, onVendoBlocked, rejectionsMayHideBlock = false }: {
 	transport: Transport
 	meter?: Meter
 	retries?: number
@@ -115,6 +158,11 @@ export const createDbApi = ({ transport, meter, retries = 3, onBlocked, rejectio
 	 * and would die on the import - see `db-cookies.ts` for what it does.
 	 */
 	onBlocked?: () => Promise<boolean>
+	/**
+	 * Optional separate recovery latch for Vendo so an initial `int.bahn.de` 403
+	 * on Android does not consume Vendo's own one-shot Cronet cookie reset.
+	 */
+	onVendoBlocked?: () => Promise<boolean>
 	/**
 	 * The Background Runner's Android fetch rejects every HTTP error status with
 	 * nothing but the URL ("KOTLIN FETCH ERROR: FileNotFoundException"), so an
@@ -136,19 +184,35 @@ export const createDbApi = ({ transport, meter, retries = 3, onBlocked, rejectio
 	const callOnce = (url: string, method = 'GET', body: string | null = null): Promise<unknown> =>
 		requestJson(client, { url, method, headers: jsonHeaders(), body })
 
+	const onWebBlocked = onBlocked
+		? async (): Promise<boolean> => {
+			const cleared = await onBlocked()
+			if (cleared) {
+				noteWebRecovery()
+			}
+			return cleared
+		}
+		: undefined
+	const onVendoCallBlocked = withWebRecoveryCooldown(onVendoBlocked ?? onBlocked)
+
 	// Covers one-off calls such as locations(), which do not go through runPool.
 	// A cleared block is retried once without spending a 429 attempt - see
 	// `retryOnceUnblocked`.
 	const call: DbCall = (url, method, body) => retryRateLimited(
-		() => retryOnceUnblocked(() => callOnce(url, method, body), onBlocked),
+		() => retryOnceUnblocked(() => callOnce(url, method, body), onWebBlocked),
 		retries,
 		800,
 	)
 
 	const backends: Backends = {
 		web: createWebDbApi(call, transport),
-		vendo: createVendoFareApi({ transport, meter, retries }),
-		useVendo: false,
+		vendo: createVendoFareApi({
+			transport,
+			meter,
+			retries,
+			onBlocked: onVendoCallBlocked,
+			onSuccess: clearWebRecoveryCooldown,
+		}),
 	}
 	const api: DbApi = {
 		locations: (query, options) => lookupStations(backends, query, options),
@@ -165,7 +229,9 @@ export const createDbApi = ({ transport, meter, retries = 3, onBlocked, rejectio
 			backends, backend => backend.flixTicketQuote?.(token, at, options, expected) ?? Promise.resolve(null),
 		),
 		reservationPrice: (connection, options) => withVendoFallback(
-			backends, backend => backend.reservationPrice?.(connection, options) ?? Promise.resolve(null),
+			backends,
+			backend => backend.reservationPrice?.(connection, options) ?? Promise.resolve(null),
+			false,
 		),
 		journeyFromShare: (sharedText, options) => withVendoFallback(
 			backends, backend => backend.journeyFromShare(sharedText, options),

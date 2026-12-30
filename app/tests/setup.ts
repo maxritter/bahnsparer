@@ -44,6 +44,10 @@ if (jsdomWindow) {
  * which is also the isolation a shared budget needs to be tested honestly.
  */
 import { beforeEach } from 'vitest'
+import { resetVendoSession } from '../src/lib/db-api.js'
 import { resetForegroundPool } from '../src/lib/throttle.js'
 
-beforeEach(() => { resetForegroundPool() })
+beforeEach(() => {
+	resetForegroundPool()
+	resetVendoSession()
+})
