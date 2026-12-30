@@ -13,6 +13,7 @@ import { createCdOperator, CD_OPERATOR_ID } from './operator-cd.js'
 import { createFlixProvider, FLIX_ID } from './operator-flix.js'
 import { createGoVoltaProvider, GOVOLTA_ID } from './operator-govolta.js'
 import { createLeoProvider, LEO_ID } from './operator-leo.js'
+import { createNightjetProvider, NIGHTJET_ID } from './operator-nightjet.js'
 import { createRegioJetProvider, REGIOJET_ID } from './operator-regiojet.js'
 import { createMavOperator, MAV_OPERATOR_ID } from './operator-mav.js'
 import { createPkpOperator, PKP_OPERATOR_ID } from './operator-pkp.js'
@@ -61,6 +62,7 @@ export const OPERATOR_SETTINGS_CATALOG = [
 	{ id: LEO_ID, name: 'Leo Express', role: 'operator' },
 	{ id: REGIOJET_ID, name: 'RegioJet', role: 'operator' },
 	{ id: GOVOLTA_ID, name: 'GoVolta', role: 'operator' },
+	{ id: NIGHTJET_ID, name: '\u00d6BB Nightjet', role: 'operator' },
 	{ id: EUROPEAN_SLEEPER_OPERATOR_ID, name: 'European Sleeper', role: 'operator' },
 	{ id: SNALLTAGET_OPERATOR_ID, name: 'Sn\u00e4llt\u00e5get', role: 'operator' },
 	{ id: MAV_OPERATOR_ID, name: 'M\u00c1V', role: JOURNEY_SELLER },
@@ -87,6 +89,7 @@ export const createOperators = (
 	cacheDays(createLeoProvider(transport)),
 	cacheDays(createRegioJetProvider(transport)),
 	cacheDays(createGoVoltaProvider(transport)),
+	cacheDays(createNightjetProvider(transport)),
 	createEuropeanSleeperOperator({
 		transport,
 		resolveExactBooking: europeanSleeperBooking,

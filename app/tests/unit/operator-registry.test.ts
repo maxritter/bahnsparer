@@ -9,6 +9,7 @@ import { cacheDays, cheapestTrip, type OperatorProvider, type OperatorTrip } fro
 import { FLIX_ID } from '../../src/lib/operator-flix.js'
 import { GOVOLTA_ID } from '../../src/lib/operator-govolta.js'
 import { LEO_ID } from '../../src/lib/operator-leo.js'
+import { NIGHTJET_ID } from '../../src/lib/operator-nightjet.js'
 import { REGIOJET_ID } from '../../src/lib/operator-regiojet.js'
 import { CD_OPERATOR_ID } from '../../src/lib/operator-cd.js'
 import { EUROPEAN_SLEEPER_OPERATOR_ID } from '../../src/lib/operator-european-sleeper.js'
@@ -369,7 +370,7 @@ describe('the shipped registry', () => {
 	it('ships every measured provider, each on the routes its own shop sells', () => {
 		const providers = createOperators(transport)
 		expect(providers.map(item => item.id)).toEqual([
-			FLIX_ID, WESTBAHN_ID, LEO_ID, REGIOJET_ID, GOVOLTA_ID,
+			FLIX_ID, WESTBAHN_ID, LEO_ID, REGIOJET_ID, GOVOLTA_ID, NIGHTJET_ID,
 			EUROPEAN_SLEEPER_OPERATOR_ID, SNALLTAGET_OPERATOR_ID,
 			MAV_OPERATOR_ID, PKP_OPERATOR_ID, CD_OPERATOR_ID,
 		])
@@ -418,7 +419,7 @@ describe('the shipped registry', () => {
 			mavBooking: exact,
 		})
 		expect(providers.filter(provider => provider.surfaces?.dayList).map(provider => provider.id))
-			.toEqual([REGIOJET_ID, EUROPEAN_SLEEPER_OPERATOR_ID, SNALLTAGET_OPERATOR_ID, MAV_OPERATOR_ID])
+			.toEqual([REGIOJET_ID, NIGHTJET_ID, EUROPEAN_SLEEPER_OPERATOR_ID, SNALLTAGET_OPERATOR_ID, MAV_OPERATOR_ID])
 	})
 })
 

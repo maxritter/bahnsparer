@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { refreshCd } from './stations/cd.mjs'
 import { refreshMav } from './stations/mav.mjs'
+import { refreshNightjet } from './stations/nightjet.mjs'
 import { refreshRegioJet } from './stations/regiojet.mjs'
 import { fetchWithPolicy } from './lib/fetch-policy.mjs'
 
@@ -274,18 +275,20 @@ const refreshGoVolta = async () => {
 	return stations.length
 }
 
-const [westbahn, leo, govolta, mav, regiojet] = await Promise.all([
+const [westbahn, leo, govolta, mav, regiojet, nightjet] = await Promise.all([
 	refreshWestbahn(),
 	refreshLeo(),
 	refreshGoVolta(),
 	refreshMav(),
 	refreshRegioJet(),
+	refreshNightjet(),
 ])
 console.log(`Westbahn: ${westbahn} stations`)
 console.log(`Leo Express: ${leo} train stations`)
 console.log(`GoVolta: ${govolta} stations`)
 console.log(`MAV: ${mav} international stations`)
 console.log(`RegioJet: ${regiojet.stations} train stations, ${regiojet.pairs} direct city pairs`)
+console.log(`Nightjet: ${nightjet.stations} stations, ${nightjet.trains} trains`)
 
 // Last, and on its own: the CD sweep walks its own search prefix by prefix and
 // then crosswalks every Czech name against DB one request at a time, so it runs

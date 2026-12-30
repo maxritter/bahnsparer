@@ -1168,4 +1168,11 @@ export const englishAppMessages = [
 	['Stand Fr,', 'As of Fri,'], ['Stand Sa,', 'As of Sat,'], ['Stand So,', 'As of Sun,'],
 	['Die Zugliste f\u00fcr diese Fahrt konnte nicht geladen werden. Suche die Strecke unter Suche.', 'The train list for this journey could not be loaded. Search for the route under Search.'],
 	['Die drei Bilder im Einstieg sind Illustrationen. Die Spenden gehen \u00fcber betterplace an Christkindl e.V. Bahnsparer erh\u00e4lt keinen Anteil.', 'The three pictures above are illustrations. Donations go to Christkindl e.V. through betterplace. Bahnsparer receives no share.'],
+	// OeBB Nightjet accommodation labels and party blockers.
+	['Sitzwagen', 'Seat'],
+	['Liegewagen', 'Couchette'],
+	['Schlafwagen', 'Sleeper'],
+	['\u00d6BB Nightjet bietet hier keinen vollst\u00e4ndigen 1.-Klasse-Vergleich.', '\u00d6BB Nightjet does not provide a complete first-class comparison here.'],
+	['\u00d6BB Nightjet liefert in dieser Abfrage keinen vollst\u00e4ndigen Fahrradpreis.', '\u00d6BB Nightjet does not include a complete bicycle fare in this search.'],
+	['\u00d6BB Nightjet kann hier nur eine erwachsene Person ohne Fahrrad vollst\u00e4ndig bepreisen.', '\u00d6BB Nightjet can only price a single adult without a bicycle here.'],
 ] as const
