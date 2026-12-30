@@ -7,47 +7,22 @@ import type {
 } from './db-api-raw.js'
 import { parseJourney } from './db-api-journey.js'
 import { CARRIER_CHAIN, chainOffer, flixJourney, unavailable } from './db-api-offers-chain.js'
+import {
+	acceptsDeutschlandTicketText, isNonPassengerAddonOffer, requiresSecondClassTicket,
+} from './db-offer-rules.js'
 import { requestedBahnCardLabel } from './fare-bahncard.js'
 import { fareQuoteItinerary, type Connection, type FareOffer, type FareOptions, type Leg } from './types.js'
 
 /** BahnCard products DB advertises next to the ticket fares. */
 export const isBahnCardProduct = (name: string): boolean => /bahncard/i.test(name)
 
-/**
- * DB's own words for "this first-class fare is an upgrade, not a ticket".
- *
- * Measured against int.bahn.de on 2026-08-18, one day, four tariff areas. Each
- * upgrade fare states the requirement in `konditionsAnzeigen[].textKurz`, and
- * none of the full fares on the same connections did:
- *
- *   NRW      NRWupgrade1.KlasseFahrt      "Gültig nur mit einem Fahrausweis der 2. Klasse"
- *   Bayern   1.Klasse-Übergang Nahverkehr "Vorliegen eines 2.Klasse Tickets nötig"
- *   BW       bwEINFACH, Übergang 1. Kl.   "Vorliegen eines 2.Klasse Tickets nötig"
- *   Nds/HB   Einfache Fahrt Übergang      "Vorliegen eines 2.Klasse Tickets nötig"
- */
-const NEEDS_SECOND_CLASS = /(nur mit einem fahrausweis der 2\.\s*klasse|vorliegen eines 2\.\s*klasse)/i
-
-/**
- * The same four fares carry it in their NAME as well, and no full fare in the
- * measured set did - "Super Sparpreis", "Sparpreis", "Flexpreis", "Normalpreis",
- * "bwEINFACH", "Einfache Fahrt", "Baden-Württemberg-Ticket", "Bayern-Ticket
- * Nacht". Kept beside the condition rather than instead of it: a tariff area
- * that words its condition differently would otherwise be priced as a full
- * first-class ticket, which is the failure this exists to stop.
- */
-const UPGRADE_NAME = /(upgrade|\u00fcbergang)/i
-const ACCEPTS_DEUTSCHLAND_TICKET = /g\u00fcltig(?:\s+nur)?\s+mit\s+(?:einem\s+)?deutschland-?ticket/i
-const REJECTS_DEUTSCHLAND_TICKET = /(?:nicht\s+g\u00fcltig|ausgeschlossen|kein(?:e[msrn]?)?)\s+[^.]{0,40}deutschland-?ticket/i
-
 const conditionFullText = (condition: RawCondition): string =>
 	[condition.textKurz, condition.textLang, condition.anzeigeUeberschrift]
 		.filter((text): text is string => typeof text === 'string')
 		.join(' ')
 
-const acceptsDeutschlandTicket = (condition: RawCondition): boolean => {
-	const fullText = conditionFullText(condition)
-	return ACCEPTS_DEUTSCHLAND_TICKET.test(fullText) && !REJECTS_DEUTSCHLAND_TICKET.test(fullText)
-}
+const acceptsDeutschlandTicket = (condition: RawCondition): boolean =>
+	acceptsDeutschlandTicketText(conditionFullText(condition))
 
 const conditionText = (condition: RawCondition): string =>
 	(condition.textKurz ?? condition.anzeigeUeberschrift ?? '').trim()
@@ -56,12 +31,6 @@ const bahncardSavingIn = (text: string): number | null => {
 	const saving = bahncardSavingParts(text)
 	return saving ? Number(`${saving.euros.replace('.', '')}.${saving.cents}`) : null
 }
-
-// Only ever asked of a first-class fare: second class has nothing to
-// upgrade from, and "Übergang" in a second-class name means a tariff
-// boundary rather than a class change.
-const needsSecondClassTicket = (name: string, conditions: string[]): boolean =>
-	conditions.some(text => NEEDS_SECOND_CLASS.test(text)) || UPGRADE_NAME.test(name)
 
 const seatFlagsOf = (seats: RawSeatOffer[] | undefined): Pick<
 	FareOffer,
@@ -79,7 +48,7 @@ const seatFlagsOf = (seats: RawSeatOffer[] | undefined): Pick<
 
 export const parseOffer = (offer: RawOffer): FareOffer | null => {
 	const price = offer.preis?.betrag
-	if (typeof price !== 'number' || !offer.name) {
+	if (typeof price !== 'number' || !offer.name || isNonPassengerAddonOffer(offer.name)) {
 		return null
 	}
 	const rawConditions = offer.konditionsAnzeigen ?? []
@@ -92,7 +61,7 @@ export const parseOffer = (offer: RawOffer): FareOffer | null => {
 		price,
 		conditions,
 		partial: offer.teilpreis === true,
-		requiresSecondClassTicket: firstClass && needsSecondClassTicket(offer.name, conditions),
+		requiresSecondClassTicket: requiresSecondClassTicket(firstClass, offer.name, conditions),
 		acceptsDeutschlandTicketAsBase: rawConditions.some(acceptsDeutschlandTicket),
 		// The last condition that states a saving wins, as DB lists them.
 		bahncardSaving: texts.reduce<number | null>((saving, text) => bahncardSavingIn(text) ?? saving, null),

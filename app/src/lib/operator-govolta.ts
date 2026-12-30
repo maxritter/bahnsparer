@@ -405,6 +405,7 @@ export const createGoVoltaProvider = (transport: Transport): OperatorProvider =>
 	return {
 		id: GOVOLTA_ID,
 		name: 'GoVolta',
+		products: ['EC_IC'],
 		serves: goVoltaRoute,
 
 		blocks (options: FareOptions): OperatorBlocker | null {

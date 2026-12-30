@@ -17,8 +17,11 @@ import { MAV_OPERATOR_ID } from '../../src/lib/operator-mav.js'
 import { PKP_OPERATOR_ID } from '../../src/lib/operator-pkp.js'
 import { SNALLTAGET_OPERATOR_ID } from '../../src/lib/operator-snalltaget.js'
 import { WESTBAHN_ID } from '../../src/lib/operator-westbahn.js'
-import { defaultFareOptions, noFilters } from '../../src/lib/types.js'
+import {
+	ALL_PRODUCTS, defaultFareOptions, LONG_DISTANCE_PRODUCTS, noFilters, REGIONAL_PRODUCTS,
+} from '../../src/lib/types.js'
 import { withOperatorFares } from '../../src/App-search.js'
+import { operatorDirectionsOf } from '../../src/App-search-operators.js'
 import { visibleOperatorFares } from '../../src/App-search-state.js'
 import { makeLeg, makeOperatorTrip } from '../support/factories.js'
 import type {
@@ -444,6 +447,61 @@ describe('the shipped registry', () => {
 		})
 		expect(providers.filter(provider => provider.surfaces?.dayList).map(provider => provider.id))
 			.toEqual([REGIOJET_ID, NIGHTJET_ID, EUROPEAN_SLEEPER_OPERATOR_ID, SNALLTAGET_OPERATOR_ID, MAV_OPERATOR_ID])
+	})
+
+	it('respects options.products and deutschlandTicketOnly across every competing operator', async () => {
+		const exact = async () => null
+		const providers = createOperators(transport, {
+			europeanSleeperBooking: exact,
+			snalltagetBooking: exact,
+			mavBooking: exact,
+			pkpBooking: exact,
+			cdFareEvidence: async () => null,
+			cdBooking: exact,
+		})
+		const allServing = providers.map(item => ({
+			...item,
+			serves: () => ({ providerId: item.id }),
+			blocks: () => null,
+		}))
+
+		expect(activeOperators(onRoute(allServing, { ...defaultFareOptions(), products: ['ICE'] }))).toEqual([])
+		expect(activeOperators(onRoute(allServing, { ...defaultFareOptions(), products: [] }))).toEqual([])
+		expect(activeOperators(onRoute(allServing, { ...defaultFareOptions(), products: [...REGIONAL_PRODUCTS] }))).toEqual([])
+		expect(activeOperators(onRoute(allServing, { ...defaultFareOptions(), deutschlandTicketOnly: true }))).toEqual([])
+		expect(activeOperators(onRoute(allServing, { ...defaultFareOptions(), products: [...ALL_PRODUCTS] })).map(entry => entry.provider.id))
+			.toEqual(providers.map(item => item.id))
+		expect(activeOperators(onRoute(allServing, { ...defaultFareOptions(), products: [...LONG_DISTANCE_PRODUCTS] })).map(entry => entry.provider.id))
+			.toEqual(providers.map(item => item.id))
+		expect(activeOperators(onRoute(allServing, { ...defaultFareOptions(), products: ['IR'] })).map(entry => entry.provider.id))
+			.toEqual([
+				NIGHTJET_ID, EUROPEAN_SLEEPER_OPERATOR_ID, SNALLTAGET_OPERATOR_ID,
+				MAV_OPERATOR_ID, PKP_OPERATOR_ID, CD_OPERATOR_ID,
+			])
+
+		const blocked = allServing.map(item => ({ ...item, blocks: () => 'party' as const }))
+		expect(blockedOperators(onRoute(blocked, { ...defaultFareOptions(), products: ['ICE'] }))).toEqual([])
+		expect(blockedOperators(onRoute(blocked, { ...defaultFareOptions(), products: [...REGIONAL_PRODUCTS] }))).toEqual([])
+		expect(blockedOperators(onRoute(blocked, { ...defaultFareOptions(), deutschlandTicketOnly: true }))).toEqual([])
+		expect(blockedReason(onRoute(blocked, { ...defaultFareOptions(), products: ['ICE'] }))).toBeNull()
+
+		const flix = provider(FLIX_ID)
+		const activeFlix = activeOperators(onRoute([flix], defaultFareOptions()))
+		expect(activeFlix).toHaveLength(1)
+		expect(await allTrips(activeFlix, '2026-08-20', { ...defaultFareOptions(), products: ['ICE'] })).toEqual([])
+		expect(await cheapestPerProvider(activeFlix, '2026-08-20', { ...defaultFareOptions(), products: [...REGIONAL_PRODUCTS] })).toEqual([])
+		expect(await scanOperatorDays(activeFlix, ['2026-08-20'], { ...defaultFareOptions(), deutschlandTicketOnly: true })).toEqual({})
+		expect(flix.day).not.toHaveBeenCalled()
+
+		const context = {
+			operators: [flix],
+			search: { filters: noFilters() },
+		} as Parameters<typeof operatorDirectionsOf>[2]
+		const leg = { key: 'outbound' as const, from: BERLIN, to: KOELN, cells: [] }
+		expect(operatorDirectionsOf([leg], defaultFareOptions(), context)).toHaveLength(1)
+		expect(operatorDirectionsOf([leg], { ...defaultFareOptions(), deutschlandTicketOnly: true }, context)).toEqual([])
+		expect(operatorDirectionsOf([leg], { ...defaultFareOptions(), products: ['ICE'] }, context)).toEqual([])
+		expect(operatorDirectionsOf([leg], { ...defaultFareOptions(), products: [...REGIONAL_PRODUCTS] }, context)).toEqual([])
 	})
 })
 

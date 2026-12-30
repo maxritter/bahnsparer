@@ -179,6 +179,7 @@ const bookingLink = (route: OperatorRoute, isoDay: string): OperatorBookingLink 
 export const createWestbahnProvider = (transport: Transport): OperatorProvider => ({
 	id: WESTBAHN_ID,
 	name: WESTBAHN_NAME,
+	products: ['EC_IC'],
 	serves: servedRoute,
 	blocks (options: FareOptions): OperatorBlocker | null {
 		return party(options) ? null : 'party'

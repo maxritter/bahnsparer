@@ -20,8 +20,16 @@
 // A second provider is added by writing one object and appending it to
 // `OPERATORS`. No caller changes.
 
-import type { FareOptions, Leg, Station } from './types.js'
+import type { FareOptions, Leg, ProductKey, Station } from './types.js'
 import type { SellerItinerary } from './seller-match.js'
+
+/**
+ * Default DB transport categories under which a competing operator may appear.
+ * Competing operators run intercity, EuroCity or night trains rather than DB
+ * ICEs or German local transit, so restricting a search to `ICE` only or to
+ * `REGIONAL_PRODUCTS` excludes them.
+ */
+export const DEFAULT_OPERATOR_PRODUCTS: readonly ProductKey[] = ['EC_IC']
 
 /** Why a provider cannot answer for this search at all. */
 export type OperatorBlocker = 'party' | 'first-class'
@@ -177,6 +185,8 @@ export interface OperatorProvider {
 	readonly name: string
 	/** Whether this source runs trains itself or discovers complete journeys sold by a railway shop. */
 	readonly role?: OperatorProviderRole
+	/** DB transport categories whose selection permits this provider. Defaults to `['EC_IC']`. */
+	readonly products?: readonly ProductKey[]
 	/** Expensive discovery sources begin on the opened day and opt into scans only after measurement. */
 	readonly surfaces?: Readonly<Record<OperatorSurface, boolean>>
 	/** Per-host pacing for repeated calendar/background price reads. */
@@ -215,6 +225,15 @@ export const operatorSupportsSurface = (
 	provider: OperatorProvider,
 	surface: OperatorSurface,
 ): boolean => provider.surfaces?.[surface] ?? true
+
+export const operatorSupportsProducts = (
+	provider: OperatorProvider,
+	products: readonly ProductKey[],
+): boolean => {
+	const selected: readonly ProductKey[] = products.length > 0 ? products : ['ICE']
+	const supported = provider.products ?? DEFAULT_OPERATOR_PRODUCTS
+	return supported.some(product => selected.includes(product))
+}
 
 /**
  * The cheapest trip of a day, or null when the provider had none.

@@ -1,6 +1,6 @@
 import { runPool } from './throttle.js'
 import {
-	cheapestTrip,
+	cheapestTrip, operatorSupportsProducts,
 	type OperatorProvider, type OperatorRoute, type OperatorSurface, type OperatorTrip,
 } from './operators.js'
 import type { FareOptions } from './types.js'
@@ -31,6 +31,11 @@ const withinTransferLimit = (trip: OperatorTrip, options: FareOptions): boolean 
 
 const allowedTrips = (trips: OperatorTrip[], options: FareOptions): OperatorTrip[] =>
 	trips.filter(trip => withinTransferLimit(trip, options))
+
+const eligibleOperators = (active: ActiveOperator[], options: FareOptions): ActiveOperator[] =>
+	options.deutschlandTicketOnly
+		? []
+		: active.filter(({ provider }) => operatorSupportsProducts(provider, options.products))
 
 const surfaceLoader = (provider: OperatorProvider, surface: OperatorSurface): DayLoader =>
 	surface === 'dayList' || !provider.scanDay
@@ -64,7 +69,7 @@ export const cheapestPerProvider = async (
 	options: FareOptions,
 	surface: OperatorSurface = 'dayList',
 ): Promise<OperatorTrip[]> => {
-	const results = await Promise.all(active.map(async ({ provider, route }) => {
+	const results = await Promise.all(eligibleOperators(active, options).map(async ({ provider, route }) => {
 		try {
 			const load = surfaceLoader(provider, surface)
 			return { trip: cheapestTrip(allowedTrips(await load(route, isoDay, options), options)), error: null }
@@ -85,7 +90,7 @@ export const allTrips = async (
 	isoDay: string,
 	options: FareOptions,
 ): Promise<OperatorTrip[]> => {
-	const results = await Promise.all(active.map(async ({ provider, route }) => {
+	const results = await Promise.all(eligibleOperators(active, options).map(async ({ provider, route }) => {
 		try {
 			return { trips: allowedTrips(await provider.day(route, isoDay, options), options), error: null }
 		} catch (error) {
@@ -184,7 +189,7 @@ export const scanOperatorDays = async (
 	}: OperatorDayScanOptions = {},
 ): Promise<Record<string, OperatorTrip>> => {
 	const bestByDay: Record<string, OperatorTrip> = {}
-	await Promise.all(active.map(async ({ provider, route }) => {
+	await Promise.all(eligibleOperators(active, options).map(async ({ provider, route }) => {
 		const scan: ProviderScan = {
 			providerId: provider.id,
 			route,

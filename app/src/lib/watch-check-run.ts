@@ -31,7 +31,7 @@ const routeLabel = (watch: Watch): string => `${watch.origin.name} \u2192 ${watc
 
 /** The competing operators this watch prices beside DB. */
 const watchOperators = (watch: Watch, operators: OperatorProvider[]): ActiveOperator[] => {
-	if (hasDeutschlandTicket(watch.options.travellers)) {
+	if (watch.options.deutschlandTicketOnly || hasDeutschlandTicket(watch.options.travellers)) {
 		return []
 	}
 	// The watch's own filters decide this too, so a traveller who switched a

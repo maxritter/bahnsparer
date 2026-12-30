@@ -262,6 +262,7 @@ export const createEuropeanSleeperOperator = (
 	id: EUROPEAN_SLEEPER_OPERATOR_ID,
 	name: 'European Sleeper',
 	role: 'operator',
+	products: ['EC_IC', 'IR'],
 	surfaces: {
 		dayList: options.resolveExactBooking !== null && options.resolveExactBooking !== undefined,
 		calendar: true,

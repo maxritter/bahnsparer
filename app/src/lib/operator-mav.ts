@@ -153,6 +153,7 @@ export const createMavOperator = (options: MavOperatorOptions): OperatorProvider
 	id: MAV_OPERATOR_ID,
 	name: 'M\u00c1V',
 	role: 'journey-seller',
+	products: ['EC_IC', 'IR'],
 	surfaces: {
 		dayList: options.resolveExactBooking !== null && options.resolveExactBooking !== undefined,
 		calendar: true,

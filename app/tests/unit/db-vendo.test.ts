@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createVendoApi } from '../../src/lib/db-vendo.js'
+import { fareOffersOf } from '../../src/lib/db-vendo-fares-offers.js'
 import type { Transport, TransportRequest } from '../../src/lib/types.js'
 
 /** A transport that answers every request with one canned body. */
@@ -201,5 +202,48 @@ describe('vendo error paths', () => {
 			const err = await promise
 			expect((err as Error).name).toBe('RateLimitError')
 		} finally { vi.useRealTimers() }
+	})
+})
+
+describe('vendo fareOffersOf add-on filtering and upgrade gating', () => {
+	const offerNode = (
+		name: string,
+		betrag: number,
+		klasse: 'KLASSE_1' | 'KLASSE_2' = 'KLASSE_2',
+		konditionen: Array<{ textKurz: string }> = [],
+	) => ({
+		reisePosition: { name, preis: { betrag, waehrung: 'EUR' }, konditionen },
+		teilpreisInformationen: [],
+		lupKategorien: { klasse },
+	})
+
+	it('filters out non-passenger add-ons and never marks second-class Uebergang tickets as class upgrades', () => {
+		const offers = fareOffersOf({
+			positions: [
+				offerNode('Fahrradkarte', 3.5),
+				offerNode('Fahrradtageskarte Nahverkehr', 6.5),
+				offerNode('Fahrrad-Einzelfahrt', 4),
+				offerNode('Fahrradmitnahme', 5),
+				offerNode('Zusatzkarte', 3.8),
+				offerNode('Hundekarte', 2.5),
+				offerNode('Hundeticket', 2.9),
+				offerNode('Einfache Fahrt \u00dcbergang', 14.2, 'KLASSE_2'),
+				offerNode('Einzelfahrkarte', 15.8, 'KLASSE_2'),
+				offerNode('1.Klasse-\u00dcbergang Nahverkehr', 7.5, 'KLASSE_1', [
+					{ textKurz: 'Vorliegen eines 2.Klasse Tickets n\u00f6tig' },
+				]),
+			],
+		})
+
+		expect(offers.map(offer => ({
+			name: offer.name,
+			firstClass: offer.firstClass,
+			price: offer.price,
+			requiresSecondClassTicket: offer.requiresSecondClassTicket,
+		}))).toEqual([
+			{ name: 'Einfache Fahrt \u00dcbergang', firstClass: false, price: 14.2, requiresSecondClassTicket: false },
+			{ name: 'Einzelfahrkarte', firstClass: false, price: 15.8, requiresSecondClassTicket: false },
+			{ name: '1.Klasse-\u00dcbergang Nahverkehr', firstClass: true, price: 7.5, requiresSecondClassTicket: true },
+		])
 	})
 })

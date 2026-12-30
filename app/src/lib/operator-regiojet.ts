@@ -366,6 +366,7 @@ export const createRegioJetProvider = (transport: Transport): OperatorProvider =
 	id: REGIOJET_ID,
 	name: 'RegioJet',
 	role: 'operator',
+	products: ['EC_IC'],
 	surfaces: { dayList: true, calendar: true, background: true },
 	scanPolicy: { concurrency: 1, spacingMs: 1000 },
 	matchesLeg,

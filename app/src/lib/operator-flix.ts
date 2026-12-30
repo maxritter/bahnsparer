@@ -151,6 +151,7 @@ export const createFlixProvider = (transport: Transport, api: FlixApi = createFl
 	// The fallback label only. Every trip carries the brand actually running it,
 	// because half of them are not FlixTrain.
 	name: 'FlixTrain',
+	products: ['EC_IC'],
 	matchesLeg: isFlixLeg,
 	serves,
 	blocks,
