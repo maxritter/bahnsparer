@@ -25,7 +25,6 @@ if (check && (!existsSync(resolve(ROOT, 'site')) || !existsSync(resolve(ROOT, 'b
 
 const editorial = [
 	'fare-patterns',
-	'local-first-architecture',
 	'punctuality-history',
 	'split-tickets',
 ]
@@ -33,6 +32,7 @@ const editorial = [
 const fixedAssets = [
 	{ path: 'site/public/og.jpg', width: 1200, height: 630, maxBytes: 150_000 },
 	{ path: 'brand/generated/play-feature-graphic-2.png', width: 1024, height: 500, maxBytes: 700_000 },
+	{ path: 'brand/generated/play-feature-graphic-en.png', width: 1024, height: 500, maxBytes: 700_000 },
 ]
 
 const appScreens = [

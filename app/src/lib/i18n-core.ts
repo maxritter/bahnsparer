@@ -69,6 +69,9 @@ const localizeGermanDates = (value: string): string => {
 		.replace(new RegExp(String.raw`\b(${shortWeekdays}), (\d{1,2})\. (${shortMonths})\.`, 'g'),
 			(_, weekday: string, day: string, month: string) =>
 				`${ENGLISH_WEEKDAYS_SHORT[weekday]}, ${day} ${ENGLISH_MONTHS_SHORT[month]}`)
+		.replace(new RegExp(String.raw`\b(\d{1,2})\. (${shortMonths})\.`, 'g'),
+			(_, day: string, month: string) =>
+				`${day} ${ENGLISH_MONTHS_SHORT[month]}`)
 		.replace(new RegExp(String.raw`\b(${longWeekdays}), (\d{1,2})\. (${longMonths})\b`, 'g'),
 			(_, weekday: string, day: string, month: string) =>
 				`${ENGLISH_WEEKDAYS_LONG[weekday]}, ${day} ${ENGLISH_MONTHS_LONG[month]}`)

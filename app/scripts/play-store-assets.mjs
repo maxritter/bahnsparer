@@ -20,13 +20,18 @@ const REPO = resolve(APP, '..')
 const REPO_PREFIX = `${REPO}/`
 const LANGUAGES = ['de-DE', 'en-US']
 
-// Each locale supplies its own real app UI. Shared identity art stays shared.
+// Each locale supplies its own real app UI and localized feature graphic. Shared identity icon stays shared.
 const setsFor = language => ({
 	icon: [join(REPO, 'site', 'public', 'icon-512.png')],
 	phoneScreenshots: storeImagePaths(REPO, 'android-phone', language),
 	sevenInchScreenshots: storeImagePaths(REPO, 'android-tablet', language),
 	tenInchScreenshots: storeImagePaths(REPO, 'android-tablet', language),
-	featureGraphic: [join(REPO, 'brand', 'generated', 'play-feature-graphic-2.png')],
+	featureGraphic: [join(
+		REPO,
+		'brand',
+		'generated',
+		language === 'en-US' ? 'play-feature-graphic-en.png' : 'play-feature-graphic-2.png',
+	)],
 })
 
 const imageUrl = (editId, language, imageType, upload = false) =>

@@ -32,7 +32,7 @@ export const readLocalConfig = async () => {
 		desktopDockerImage:
 			'electronuserland/builder:wine-chrome@sha256:e042935889a044728987d7e6bad7cffef13cc6bf64828e7678d8735f99ca0846',
 		linuxRuntimeBaseImage:
-			'mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5',
+			'mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199',
 	}
 }
 

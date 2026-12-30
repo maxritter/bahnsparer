@@ -2891,6 +2891,7 @@ test('the travel day opens the live companion by itself', async ({ page }, testI
 	await expect(embeddedLeg).toBeVisible()
 	expect(await embeddedLeg.evaluate(element => getComputedStyle(element).borderTopWidth)).toBe('0px')
 	expect(await embeddedLeg.evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+	await expect(embedded.getByText(/Live-Zeiten erscheinen etwa eine Stunde vor der Abfahrt/)).toBeVisible()
 	await embedded.evaluate(element => element.scrollIntoView({ block: 'start' }))
 	await expectSafeScreenshot(page, 'fahrt-bevorstehend.png')
 

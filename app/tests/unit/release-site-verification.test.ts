@@ -26,6 +26,7 @@ describe('release website verification', () => {
 		'site/src/routes/index.tsx',
 		'site/package.json',
 		'site/src/data/rail-data.json',
+		'site/src/data/press-coverage.ts',
 		'app/src/styles.css',
 		'design/system/tokens.json',
 	])('keeps the full site gates when %s changes after the source check', path => {

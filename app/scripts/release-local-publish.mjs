@@ -1,7 +1,7 @@
 // The publishing phases of release-local.mjs: the public GitHub release, the
 // website metadata, the source tag and release, and the anonymous read-back.
 
-import { copyFile, mkdir, readFile, rm } from 'node:fs/promises'
+import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { siteVerificationCommands } from './release-site-verification.mjs'
 import { APP, REPOSITORY, SITE, readJson, run, sha256File } from './release-local-shell.mjs'
@@ -90,9 +90,15 @@ const verifyPublicChecksums = async (sums, releaseTag, readbackDirectory) => {
 
 export const verifyPublicRelease = async ({ version, releaseTag, artifactsDirectory }) => {
 	const sums = (await readFile(join(artifactsDirectory, SHA256SUMS), 'utf8')).trim().split('\n')
-	const readbackDirectory = join(artifactsDirectory, 'readback')
-	await rm(readbackDirectory, { recursive: true, force: true })
-	await mkdir(readbackDirectory, { recursive: true })
+	const readbackDirectory = await mkdtemp(join(artifactsDirectory, '.readback-'))
+	try {
+		await checkPublicFiles({ version, releaseTag, artifactsDirectory, readbackDirectory, sums })
+	} finally {
+		await rm(readbackDirectory, { recursive: true, force: true })
+	}
+}
+
+const checkPublicFiles = async ({ version, releaseTag, artifactsDirectory, readbackDirectory, sums }) => {
 	for (const file of [RELEASE_JSON, ANDROID_RELEASE_JSON, SHA256SUMS]) {
 		const target = join(readbackDirectory, file)
 		downloadPublicFile(releaseTag, file, target)

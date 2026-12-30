@@ -243,7 +243,9 @@ def main() -> None:
     )
     parser.add_argument("--output", type=Path, default=ROOT / "docs/model-facts.json")
     parser.add_argument(
-        "--site-output", type=Path, default=ROOT / "site/src/data/model-facts.json"
+        "--site-output",
+        type=Path,
+        default=ROOT / "site/src/data/model-facts.json",
     )
     args = parser.parse_args()
 

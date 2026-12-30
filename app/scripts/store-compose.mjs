@@ -65,8 +65,8 @@ const ENGLISH_CAPTIONS = [
 const PRESETS = [
 	{ id: 'ios-6.9', storeshots: 'ios-phone', w: 1320, h: 2868, mock: 330, dev: 262, capTop: 44, kick: 8.5, head: 26, gap: 30 },
 	{ id: 'android-phone', storeshots: 'android-phone', w: 1080, h: 1920, mock: 330, dev: 262, capTop: 34, kick: 8.5, head: 26, gap: 24 },
-	{ id: 'ipad-13', storeshots: 'ipad-13', w: 2064, h: 2752, mock: 413, dev: 212, capTop: 40, kick: 8.5, head: 23, gap: 26 },
-	{ id: 'android-tablet', storeshots: 'android-tablet', w: 1600, h: 2560, mock: 413, dev: 212, capTop: 40, kick: 8.5, head: 23, gap: 26 },
+	{ id: 'ipad-13', storeshots: 'ipad-13', w: 2064, h: 2752, mock: 413, dev: 235, capTop: 28, kick: 8.5, head: 25, gap: 18 },
+	{ id: 'android-tablet', storeshots: 'android-tablet', w: 1600, h: 2560, mock: 413, dev: 235, capTop: 28, kick: 8.5, head: 25, gap: 18 },
 ]
 
 const page1 = (preset, slot, shotB64) => {
