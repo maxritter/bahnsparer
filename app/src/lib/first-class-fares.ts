@@ -86,6 +86,8 @@ const verifyConnections = async (
 ): Promise<Map<string, Connection>> => {
 	const hasCard = options.travellers.some(traveller => isGermanBahnCard(traveller.bahncard))
 	const hasDeutschlandTicket = options.travellers.some(traveller => traveller.deutschlandTicket === true)
+	const allowChildOnly = options.travellers.length > 0 &&
+		options.travellers.every(traveller => traveller.type === 'KIND' || traveller.type === 'KLEINKIND')
 	const verified = new Map<string, Connection>()
 	for (const connection of connections) {
 		const key = connectionIdentity(connection)
@@ -100,6 +102,7 @@ const verifyConnections = async (
 		}
 		const { complete, quotedPrice } = await resolveVerifiedPrice(
 			connection.price, offers, hasCard, hasDeutschlandTicket, () => query(connection, false),
+			{ allowChildOnly },
 		)
 		if (complete !== null) {
 			verified.set(key, { ...unknown, price: complete, fareQuotedPrice: quotedPrice ?? undefined })

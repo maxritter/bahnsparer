@@ -20,6 +20,8 @@ export interface RouteEntry {
 	lastUsedAt: number
 	/** Pinned entries are never evicted and sort first. */
 	pinned: boolean
+	/** True when saved directly as a favourite without having been searched yet. */
+	savedOnly?: boolean
 	/** Cheapest fare last seen for this route, purely as a hint. */
 	lastCheapest?: number | null
 	/** Last dates searched for this route. Missing on entries saved by older builds. */
@@ -72,7 +74,7 @@ export const rememberRoute = (
 	{ lastCheapest, lastSearch }: RememberedRouteDetails = {},
 ): RouteEntry[] => {
 	const id = routeId(origin, destination)
-	const existing = routes.find(route => route.id === id)
+	const existing = routes.find(route => matchesRoutePair(route, origin, destination))
 	const entry: RouteEntry = {
 		id,
 		origin,
@@ -82,14 +84,24 @@ export const rememberRoute = (
 		lastCheapest: unlessUndefined(lastCheapest, existing?.lastCheapest),
 		lastSearch: lastSearch ?? existing?.lastSearch,
 	}
-	const rest = routes.filter(route => route.id !== id)
+	const rest = routes.filter(route => !matchesRoutePair(route, origin, destination))
 	const next = [entry, ...rest]
 	next.sort(byPinnedThenRecent)
 	return keepRecent(next)
 }
 
 export const togglePinned = (routes: RouteEntry[], id: string): RouteEntry[] =>
-	routes.map(route => (route.id === id ? { ...route, pinned: !route.pinned } : route))
+	routes
+		.flatMap(route => {
+			if (route.id !== id) {
+				return [route]
+			}
+			// Removing an unsearched favourite deletes it rather than inventing a recent search.
+			if (route.pinned && route.savedOnly) {
+				return []
+			}
+			return [{ ...route, pinned: !route.pinned }]
+		})
 		.sort(byPinnedThenRecent)
 
 /** Matches a saved route by canonical id or by identical station pair. */
@@ -117,6 +129,7 @@ export const toggleRouteFavorite = (
 		destination,
 		lastUsedAt: at,
 		pinned: true,
+		savedOnly: true,
 	}
 	const next = [entry, ...routes]
 	next.sort(byPinnedThenRecent)

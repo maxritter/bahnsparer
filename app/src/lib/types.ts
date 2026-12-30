@@ -465,6 +465,10 @@ export interface Stopover {
 	departure: string | null
 	/** Arrival at this stop, ISO. Absent at the first stop. */
 	arrival: string | null
+	/** True when DB marks this intermediate stop as cancelled. */
+	cancelled?: boolean
+	/** True when DB forbids alighting at this stop (e.g. "Haelt nur zum Einsteigen"). */
+	alightingDisabled?: boolean
 }
 
 export interface Connection {
@@ -502,6 +506,12 @@ export interface Connection {
 	 * caller assumed before this existed.
 	 */
 	firstClass?: boolean
+	/**
+	 * Raw DB class tag for the quoted price (`KLASSE_1`, `KLASSE_2`, `KLASSENMIX`,
+	 * or `null` when unknown), kept apart from `firstClass` so strict comparisons
+	 * never confuse a mixed-class or unknown quote with a verified single-class fare.
+	 */
+	quotedClass?: 'KLASSE_1' | 'KLASSE_2' | 'KLASSENMIX' | null
 	/**
 	 * The two stations this connection was priced between, when they are not the
 	 * ones the leg names.
@@ -843,6 +853,8 @@ export interface AltFare {
 	price: number
 	/** The brand actually running it, which is not always the provider's name. */
 	operator: string
+	/** Provider id in `operator-registry.ts`, when recorded. */
+	providerId?: string
 	departure: string
 	durationMs: number
 	changes: number

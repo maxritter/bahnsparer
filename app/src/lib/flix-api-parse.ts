@@ -207,6 +207,7 @@ const parseTrip = (result: RawResult, context: SearchContext): FlixTrip | null =
 		: undefined
 	const amenities = amenitiesOf(legs)
 	const seatIncluded = legs.length > 0 && legs.every(leg => isOwnFlixTrainLeg(leg, context)) ? true : undefined
+	const includesRegionalPartner = legs.some(leg => !isOwnFlixTrainLeg(leg, context)) ? true : undefined
 	return {
 		id: result.uid ?? `${timed.departure}:${priced.price}`,
 		...timed,
@@ -224,6 +225,7 @@ const parseTrip = (result: RawResult, context: SearchContext): FlixTrip | null =
 		...(amenities !== undefined && { amenities }),
 		...(seatIncluded && { seatIncluded }),
 		...(flixTrain && { flixTrain }),
+		...(includesRegionalPartner && { includesRegionalPartner }),
 	}
 }
 

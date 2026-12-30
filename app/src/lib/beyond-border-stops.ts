@@ -191,7 +191,7 @@ export const firstForeignStopAfter = (
 		return null
 	}
 	const exitIndex = stops.findIndex(stop => stopMatchesDestination(stop, targetEvas))
-	if (exitIndex < 0) {
+	if (exitIndex < 0 || stops[exitIndex].cancelled) {
 		return null
 	}
 	for (const stop of stops.slice(exitIndex + 1)) {

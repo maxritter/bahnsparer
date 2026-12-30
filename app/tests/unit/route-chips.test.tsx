@@ -103,7 +103,7 @@ describe('the route groups', () => {
 		render(<Example />)
 		const save = screen.getByRole('button', { name: 'Berlin Hbf nach M\u00fcnchen Hbf als Favorit speichern' })
 		expect(save.textContent).toContain('Strecke als Favorit speichern')
-		expect(save.getAttribute('aria-pressed')).toBe('false')
+		expect(save.getAttribute('aria-pressed')).toBeNull()
 		await user.click(save)
 
 		expect(within(screen.getByRole('group', { name: 'Favorisierte Strecken' }))

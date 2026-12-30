@@ -125,6 +125,8 @@ export interface OperatorTrip {
 	itinerary?: SellerItinerary
 	/** Confirmed own-brand, direct FlixTrain ride from the Flix result. */
 	flixTrain?: { trainNumber: string | null }
+	/** DB transport categories required by every segment of this itinerary, when known. */
+	products?: readonly ProductKey[]
 }
 
 export type OperatorProviderRole = 'operator' | 'journey-seller'

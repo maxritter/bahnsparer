@@ -3,11 +3,14 @@
 
 import { lastOf, legOf, locationOf, noticesOf, occupancyOf, realtimeOf } from './db-vendo-fares-leg.js'
 import { numberOf, objectOf, objectsOf, textOf } from './db-vendo-fares-json.js'
-import { bookingFirstClass } from './db-api-raw.js'
+import { bookingFirstClass, quotedClassOf } from './db-api-raw.js'
 import { withoutUnconfirmedFlixPrice } from './flix-db-fares.js'
 import type { Connection, Stopover } from './types.js'
 
 export { lastOf, locationOf } from './db-vendo-fares-leg.js'
+
+const STOP_CANCELLED_TEXT = /f\u00e4llt aus/i
+const STOP_EXIT_DISABLED_TEXT = /(?:nur zum einsteigen|ausstieg nicht m\u00f6glich)/i
 
 const stopoverOf = (value: unknown): Stopover | null => {
 	const halt = objectOf(value)
@@ -15,12 +18,20 @@ const stopoverOf = (value: unknown): Stopover | null => {
 		return null
 	}
 	const station = locationOf(halt.ort)
+	const realtimeNotices = noticesOf(halt.echtzeitNotizen)
+	const attrNotices = noticesOf(halt.attributNotizen)
+	const cancelled = objectOf(halt.ersatzhaltNotiz)?.typ === 'GECANCELT' ||
+		realtimeNotices.some(note => STOP_CANCELLED_TEXT.test(note.text))
+	const alightingDisabled = [...realtimeNotices, ...attrNotices].some(note =>
+		STOP_EXIT_DISABLED_TEXT.test(note.text))
 	return {
 		id: station.id,
 		extId: station.extId,
 		name: station.name,
 		departure: textOf(halt.abgangsDatum),
 		arrival: textOf(halt.ankunftsDatum),
+		...(cancelled ? { cancelled: true } : {}),
+		...(alightingDisabled ? { alightingDisabled: true } : {}),
 	}
 }
 
@@ -68,6 +79,7 @@ export const connectionOf = (
 		changes: numberOf(journey.umstiegeAnzahl) ?? Math.max(0, legs.filter(leg => leg.product !== 'WALK').length - 1),
 		price,
 		firstClass: bookingFirstClass(total?.klasse, requestedFirstClass),
+		quotedClass: quotedClassOf(total?.klasse),
 		legs,
 		stopovers: sections.flatMap(section => objectsOf(section.halte)
 			.map(stopoverOf).filter((stop): stop is Stopover => stop !== null)),

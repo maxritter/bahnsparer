@@ -74,19 +74,42 @@ const rotatingSlice = (allDays: string[], cursor: number, count: number): { star
 	return { start, slice }
 }
 
-const watchStores = (watch: Watch, validDays: Set<string>, today: string): WatchStores => {
+const pruneExcludedAltFares = (
+	altFares: WatchStores['altFares'],
+	active: ActiveOperator[],
+): WatchStores['altFares'] => {
+	if (active.length === 0) {
+		return {}
+	}
+	const activeIds = new Set(active.map(entry => entry.provider.id))
+	const kept: WatchStores['altFares'] = {}
+	for (const [isoDay, fare] of Object.entries(altFares)) {
+		if (!fare.providerId || activeIds.has(fare.providerId)) {
+			kept[isoDay] = fare
+		}
+	}
+	return kept
+}
+
+const watchStores = (
+	watch: Watch,
+	validDays: Set<string>,
+	today: string,
+	active: ActiveOperator[],
+): WatchStores => {
 	const firstClassVerifiedFrom = pruneStaleDays(watch.firstClassVerifiedFrom ?? {}, validDays)
 	// Legacy first-class amounts may be bare regional supplements. Keep the
 	// observation history, but never compare fresh whole-ticket fares with
 	// unverified legacy amounts or reuse their notification suppression.
 	const trustedPriceDays = watch.options.firstClass ? new Set(Object.keys(firstClassVerifiedFrom)) : validDays
+	const hasActiveOperators = active.length > 0
 	return {
 		firstClassVerifiedFrom,
 		knownPrices: pruneStaleDays(watch.knownPrices, trustedPriceDays),
 		notifiedPrices: pruneStaleDays(watch.notifiedPrices, trustedPriceDays),
 		notifiedRises: pruneStaleDays(watch.notifiedRises ?? {}, trustedPriceDays),
-		notifiedFlix: pruneStaleDays(watch.notifiedFlix ?? {}, validDays),
-		altFares: pruneStaleDays(watch.altFares ?? {}, validDays),
+		notifiedFlix: hasActiveOperators ? pruneStaleDays(watch.notifiedFlix ?? {}, validDays) : {},
+		altFares: pruneExcludedAltFares(pruneStaleDays(watch.altFares ?? {}, validDays), active),
 		// Per-day freshness was added after watches were already stored, so absence
 		// is unknown rather than permission to borrow the watch-wide check time.
 		lastSeenAt: pruneStaleDays(watch.lastSeenAt ?? {}, validDays),
@@ -185,7 +208,7 @@ export const checkWatch = async (watch: Watch, run: WatchRun): Promise<WatchOutc
 	const allDays = watchedDays(watch, today)
 	const active = watchOperators(watch, run.operators)
 	const { start, slice } = rotatingSlice(allDays, watch.cursor, pacedDaysPerRun(watch, active, run.daysPerRun))
-	const stores = watchStores(watch, new Set(allDays), today)
+	const stores = watchStores(watch, new Set(allDays), today, active)
 
 	const results = await runPool(
 		slice.map(isoDay => () => priceDay(watch, isoDay, run)),

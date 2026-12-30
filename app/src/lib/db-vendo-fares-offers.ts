@@ -19,16 +19,19 @@ const savingOf = (texts: string[]): number | null => {
 	return null
 }
 
-const ticketOffer = (wrapper: JsonObject): FareOffer | null => {
+const ticketOffer = (wrapper: JsonObject, extraConditions: readonly string[] = []): FareOffer | null => {
 	const raw = objectOf(wrapper.reisePosition)
 	const name = textOf(raw?.name)
 	const price = numberOf(objectOf(raw?.preis)?.betrag)
 	if (!raw || !name || price === null || isNonPassengerAddonOffer(name)) {
 		return null
 	}
-	const conditions = objectsOf(raw.konditionen)
-		.map(condition => textOf(condition.textKurz) ?? textOf(condition.details) ?? '')
-		.filter(Boolean)
+	const conditions = [
+		...objectsOf(raw.konditionen)
+			.map(condition => textOf(condition.textKurz) ?? textOf(condition.details) ?? '')
+			.filter(Boolean),
+		...extraConditions,
+	]
 	const className = textOf(objectOf(wrapper.lupKategorien)?.klasse) ??
 		textOf(objectsOf(raw.nutzungsInformationen)[0]?.klasse)
 	const firstClass = className === 'KLASSE_1'
@@ -88,10 +91,15 @@ const bahncardOffer = (value: unknown): FareOffer | null => {
 }
 
 /** The ticket and BahnCard offers one node of the answer carries itself. */
-const offersAt = (raw: JsonObject): FareOffer[] => [
-	objectOf(raw.reisePosition)?.name ? ticketOffer(raw) : null,
+const offersAt = (raw: JsonObject, inheritedConditions: readonly string[] = []): FareOffer[] => [
+	objectOf(raw.reisePosition)?.name ? ticketOffer(raw, inheritedConditions) : null,
 	raw.bahncardInfo ? bahncardOffer(raw.bahncardInfo) : null,
 ].filter((offer): offer is FareOffer => offer !== null)
+
+const verbundConditionTexts = (raw: JsonObject): string[] =>
+	objectsOf(raw.verbundKonditionen)
+		.map(condition => (textOf(condition.bezeichnung) ?? textOf(condition.textKurz) ?? textOf(condition.textLang) ?? '').trim())
+		.filter(Boolean)
 
 const isUnverifiedChain = (node: JsonObject): boolean => {
 	const category = textOf(node.klammerTyp) ?? textOf(node.typ)
@@ -103,10 +111,10 @@ const isUnverifiedChain = (node: JsonObject): boolean => {
 }
 
 /** Every offer anywhere in the answer, depth first, in document order. */
-const collectOffers = (node: unknown, offers: FareOffer[]): void => {
+const collectOffers = (node: unknown, offers: FareOffer[], inheritedConditions: readonly string[] = []): void => {
 	if (Array.isArray(node)) {
 		for (const child of node) {
-			collectOffers(child, offers)
+			collectOffers(child, offers, inheritedConditions)
 		}
 		return
 	}
@@ -114,9 +122,11 @@ const collectOffers = (node: unknown, offers: FareOffer[]): void => {
 	if (!raw || isUnverifiedChain(raw)) {
 		return
 	}
-	offers.push(...offersAt(raw))
+	const ownVerbund = verbundConditionTexts(raw)
+	const nextConditions = ownVerbund.length > 0 ? [...inheritedConditions, ...ownVerbund] : inheritedConditions
+	offers.push(...offersAt(raw, nextConditions))
 	for (const child of Object.values(raw)) {
-		collectOffers(child, offers)
+		collectOffers(child, offers, nextConditions)
 	}
 }
 

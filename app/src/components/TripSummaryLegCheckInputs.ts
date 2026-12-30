@@ -170,8 +170,11 @@ export const useLegCheckInputs = ({ leg, roundTrip, context, operators, hiddenOp
 	)
 	const canSplit = splittable(connection)
 	const canBeyondBorder = useMemo(
-		() => canCheckBeyondBorder(connection, leg.destination, effectiveOptions, { roundTrip }),
-		[connection, leg.destination, effectiveOptions, roundTrip],
+		() => !leg.operatorTrip && canCheckBeyondBorder(connection, leg.destination, effectiveOptions, {
+			roundTrip,
+			origin: leg.origin,
+		}),
+		[leg.operatorTrip, connection, leg.origin, leg.destination, effectiveOptions, roundTrip],
 	)
 	// The whole Deutschlandticket check hangs on the boxes in Reisende: a party
 	// without a single ticked D-Ticket gets no panel, no purchase arithmetic and

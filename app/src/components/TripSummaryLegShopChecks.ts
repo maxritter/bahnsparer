@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
-import { findBeyondBorderFare, type BeyondBorderResult } from '../lib/beyond-border.js'
+import { useEffect, useMemo, useState } from 'react'
+import {
+	findBeyondBorderFare, reconcileBeyondBorderResult, type BeyondBorderResult,
+} from '../lib/beyond-border.js'
 import { runSellerAudit, type SellerAuditOutcome } from '../lib/seller-audit.js'
 import { connectionShopLink } from '../lib/shop-link.js'
 import { createSplitSellerResolver } from '../lib/split-seller.js'
@@ -102,9 +104,9 @@ export const useSplitCheck = (props: SavingsProps) => {
 
 /** Ticket ueber Grenze: the same train booked to the first foreign stop. */
 export const useBeyondBorderCheck = (props: SavingsProps) => {
-	const { leg, roundTrip, api, vendoApi, pool, once, context, inputs } = props
+	const { leg, roundTrip, api, vendoApi, pool, once, context, inputs, dticket } = props
 	const { connection, effectiveOptions } = context
-	const [beyondBorder, setBeyondBorder] = useState<Async<BeyondBorderResult>>({ kind: 'idle' })
+	const [rawBeyondBorder, setBeyondBorder] = useState<Async<BeyondBorderResult>>({ kind: 'idle' })
 	const vouchers = useVouchers()
 
 	const checkBeyondBorder = async (dbPrice: number | null = connection?.price ?? null): Promise<void> => {
@@ -130,5 +132,19 @@ export const useBeyondBorderCheck = (props: SavingsProps) => {
 			)
 		})
 	}
+
+	// Reconcile against the latest confirmed Deutschlandticket price so a later
+	// D-Ticket retry (or an in-flight border response) never leaves a stale saving.
+	const latestReference = dticket.kind === 'ready' ? dticket.value.price : undefined
+	const beyondBorder = useMemo<Async<BeyondBorderResult>>(() => {
+		if (rawBeyondBorder.kind !== 'ready' || latestReference === undefined) {
+			return rawBeyondBorder
+		}
+		return {
+			kind: 'ready',
+			value: reconcileBeyondBorderResult(rawBeyondBorder.value, latestReference, vouchers),
+		}
+	}, [rawBeyondBorder, latestReference, vouchers])
+
 	return { beyondBorder, checkBeyondBorder }
 }

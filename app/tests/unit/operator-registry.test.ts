@@ -475,9 +475,24 @@ describe('the shipped registry', () => {
 			.toEqual(providers.map(item => item.id))
 		expect(activeOperators(onRoute(allServing, { ...defaultFareOptions(), products: ['IR'] })).map(entry => entry.provider.id))
 			.toEqual([
-				NIGHTJET_ID, EUROPEAN_SLEEPER_OPERATOR_ID, SNALLTAGET_OPERATOR_ID,
+				FLIX_ID, NIGHTJET_ID, EUROPEAN_SLEEPER_OPERATOR_ID, SNALLTAGET_OPERATOR_ID,
 				MAV_OPERATOR_ID, PKP_OPERATOR_ID, CD_OPERATOR_ID,
 			])
+		expect(activeOperators(onRoute(allServing, { ...defaultFareOptions(), products: ['EC_IC'] })).map(entry => entry.provider.id))
+			.not.toContain(FLIX_ID)
+
+		const mixedFlixProvider = provider(FLIX_ID, {
+			products: ['IR'],
+			day: vi.fn(async () => [
+				trip({ providerId: FLIX_ID, price: 27.98, id: 'kombi', operator: 'DB Regio + FlixTrain', changes: 1, products: ['IR', 'REGIONAL'] }),
+				trip({ providerId: FLIX_ID, price: 34.99, id: 'direct', operator: 'FlixTrain', changes: 0, products: ['IR'] }),
+			]),
+		})
+		const mixedActive = activeOperators(onRoute([mixedFlixProvider], { ...defaultFareOptions(), products: [...LONG_DISTANCE_PRODUCTS] }))
+		expect((await allTrips(mixedActive, '2026-08-20', { ...defaultFareOptions(), products: [...LONG_DISTANCE_PRODUCTS] })).map(t => t.id))
+			.toEqual(['direct'])
+		expect((await allTrips(mixedActive, '2026-08-20', defaultFareOptions())).map(t => t.id))
+			.toEqual(['kombi', 'direct'])
 
 		const blocked = allServing.map(item => ({ ...item, blocks: () => 'party' as const }))
 		expect(blockedOperators(onRoute(blocked, { ...defaultFareOptions(), products: ['ICE'] }))).toEqual([])

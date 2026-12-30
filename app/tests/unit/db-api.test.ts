@@ -345,6 +345,9 @@ describe('db-api-offers add-on filtering and upgrade detection', () => {
 		'Fahrradtageskarte',
 		'Fahrradtageskarte NRW',
 		'Fahrrad-Einzelfahrt',
+		'Fahrrad-Kurzstreckenkarte Bayern',
+		'bwFahrrad',
+		'BaSTi (R)-Ticket',
 		'Fahrradmitnahme',
 		'Tageskarte Fahrrad',
 		'Zusatzkarte',
@@ -366,7 +369,9 @@ describe('db-api-offers add-on filtering and upgrade detection', () => {
 				{ name: 'VRS Zusatzkarte', klasse: 'KLASSE_2', preis: { betrag: 4.1, waehrung: 'EUR' }, teilpreis: false },
 				{ name: 'Hundeticket', klasse: 'KLASSE_2', preis: { betrag: 2.5, waehrung: 'EUR' }, teilpreis: false },
 				{ name: 'Einfache Fahrt \u00dcbergang', klasse: 'KLASSE_2', preis: { betrag: 14.2, waehrung: 'EUR' }, teilpreis: false },
+				{ name: 'Einzelfahrt mit Fahrradmitnahme', klasse: 'KLASSE_2', preis: { betrag: 19.5, waehrung: 'EUR' }, teilpreis: false },
 				{ name: 'Super Sparpreis', klasse: 'KLASSE_2', preis: { betrag: 17.99, waehrung: 'EUR' }, teilpreis: false },
+				{ name: 'Zuschlag Erw./Kind', klasse: 'KLASSE_1', preis: { betrag: 4.7, waehrung: 'EUR' }, teilpreis: false },
 				{
 					name: '1.Klasse-\u00dcbergang Nahverkehr',
 					klasse: 'KLASSE_1',
@@ -384,7 +389,9 @@ describe('db-api-offers add-on filtering and upgrade detection', () => {
 			requiresSecondClassTicket: offer.requiresSecondClassTicket,
 		}))).toEqual([
 			{ name: 'Einfache Fahrt \u00dcbergang', firstClass: false, price: 14.2, requiresSecondClassTicket: false },
+			{ name: 'Einzelfahrt mit Fahrradmitnahme', firstClass: false, price: 19.5, requiresSecondClassTicket: false },
 			{ name: 'Super Sparpreis', firstClass: false, price: 17.99, requiresSecondClassTicket: false },
+			{ name: 'Zuschlag Erw./Kind', firstClass: true, price: 4.7, requiresSecondClassTicket: true },
 			{ name: '1.Klasse-\u00dcbergang Nahverkehr', firstClass: true, price: 7.5, requiresSecondClassTicket: true },
 		])
 	})

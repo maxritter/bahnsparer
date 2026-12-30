@@ -13,7 +13,7 @@ import { addDays, markCheapest, weekdayIndex } from './calendar.js'
 import { watchedDays } from './watch-check.js'
 import { latestObservation, windowLowSeries, type WindowLowPoint } from './watch-history.js'
 import { bookingGuidance, type BookingGuidance } from './booking-guidance.js'
-import type { AltFare, CalendarCell, DayObservation, Watch } from './types.js'
+import { hasDeutschlandTicket, type AltFare, type CalendarCell, type DayObservation, type Watch } from './types.js'
 
 export {
 	alertFound,
@@ -73,18 +73,32 @@ const markCheapestRow = (rows: WatchDayRow[]): void => {
  * what to price - so the table lists exactly the days that are checked, never a
  * day the run skips.
  */
+/** Whether this watch's options allow competing-operator alternatives at all. */
+const allowsAltFares = (watch: Watch): boolean => {
+	if (watch.options.deutschlandTicketOnly || hasDeutschlandTicket(watch.options.travellers)) {
+		return false
+	}
+	const products = watch.options.products.length > 0 ? watch.options.products : ['ICE']
+	return products.includes('EC_IC') || products.includes('IR')
+}
+
 export const watchDayRows = (watch: Watch, today: string, now = Date.now()): WatchDayRow[] => {
 	const observations = watch.observations ?? {}
-	const altFares = watch.altFares ?? {}
+	const hidden = watch.filters?.hiddenOperators ?? []
+	const altFares = allowsAltFares(watch) ? (watch.altFares ?? {}) : {}
 	const rows: WatchDayRow[] = watchedDays(watch, today).map(isoDay => {
 		const points = observations[isoDay] ?? []
 		const observation = latestObservation(observations, isoDay)
+		const storedAlt = altFares[isoDay] ?? null
+		const altFare = storedAlt && (!storedAlt.providerId || !hidden.includes(storedAlt.providerId))
+			? storedAlt
+			: null
 		return {
 			isoDay,
 			observation,
 			previousPrice: points.at(-2)?.price ?? null,
 			cheapest: false,
-			altFare: altFares[isoDay] ?? null,
+			altFare,
 			guidance: bookingGuidance(watch, isoDay, now),
 		}
 	})

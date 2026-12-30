@@ -1,19 +1,33 @@
+import { isChildOnlyOffer } from './db-offer-rules.js'
 import type { FareOffer } from './types.js'
 
 const hasValidPrice = (offer: FareOffer): boolean => Number.isFinite(offer.price) && offer.price >= 0
 
 const isWholeOffer = (offer: FareOffer): boolean => !offer.partial && !offer.isBahnCardOffer
 
-const isUsableOffer = (offer: FareOffer, firstClass: boolean, hasCard: boolean): boolean => {
+const isUsableOffer = (
+	offer: FareOffer,
+	firstClass: boolean,
+	hasCard: boolean,
+	allowChildOnly: boolean,
+): boolean => {
 	if (offer.firstClass !== firstClass || !isWholeOffer(offer) || offer.regionalEvidence?.explicitlyUnavailable) {
+		return false
+	}
+	if (!allowChildOnly && isChildOnlyOffer(offer.name, offer.conditions)) {
 		return false
 	}
 	const cardMatches = hasCard || offer.bahncardSaving === null
 	return cardMatches && hasValidPrice(offer)
 }
 
-const usableOffers = (offers: FareOffer[], firstClass: boolean, hasCard: boolean): FareOffer[] =>
-	offers.filter(offer => isUsableOffer(offer, firstClass, hasCard))
+const usableOffers = (
+	offers: FareOffer[],
+	firstClass: boolean,
+	hasCard: boolean,
+	allowChildOnly: boolean,
+): FareOffer[] =>
+	offers.filter(offer => isUsableOffer(offer, firstClass, hasCard, allowChildOnly))
 
 export const lowestNumber = (values: number[]): number | null =>
 	values.reduce<number | null>((best, value) => (best === null ? value : Math.min(best, value)), null)
@@ -39,8 +53,9 @@ export const resolveVerifiedPrice = async (
 	hasCard: boolean,
 	hasDeutschlandTicket: boolean,
 	secondClassOffers: () => Promise<FareOffer[] | null>,
+	{ allowChildOnly = false }: { allowChildOnly?: boolean } = {},
 ): Promise<VerifiedPrice> => {
-	const fares = usableOffers(offers, true, hasCard)
+	const fares = usableOffers(offers, true, hasCard, allowChildOnly)
 	const complete = lowestCompletePrice(fares)
 	const quotedPrice = complete ?? listedPrice
 	const upgrade = lowestUpgradeOffer(fares.filter(offer => offer.requiresSecondClassTicket))
@@ -50,8 +65,11 @@ export const resolveVerifiedPrice = async (
 
 	// Existing travel passes need confirmed coverage, which the ordinary
 	// day quote cannot establish. The opened-day D-Ticket path owns that.
-	const included = usableOffers(offers, false, hasCard).filter(offer => !offer.requiresSecondClassTicket)
-	const baseOffers = included.length ? included : usableOffers(await secondClassOffers() ?? [], false, hasCard)
+	const included = usableOffers(offers, false, hasCard, allowChildOnly)
+		.filter(offer => !offer.requiresSecondClassTicket)
+	const baseOffers = included.length
+		? included
+		: usableOffers(await secondClassOffers() ?? [], false, hasCard, allowChildOnly)
 	const base = lowestCompletePrice(baseOffers)
 	if (base === null) {
 		return { complete, quotedPrice }

@@ -250,4 +250,48 @@ describe('TripSummary beyond-border Sparcheck UI', () => {
 		})
 		expect(vendoApi.trainRun).not.toHaveBeenCalled()
 	})
+
+	it('suppresses the check when a competing operator trip is selected even if a DB comparison connection exists (M1)', async () => {
+		const api = makeDbApi({
+			journeysAt: vi.fn(async () => [beyondConnection(44.99)]),
+			fareLadder: vi.fn(async () => []),
+		})
+		const vendoApi = makeVendoApi({ trainRun: vi.fn(async () => salzburgRun) })
+		const operatorLeg: SummaryLeg = {
+			...oneWayLeg,
+			operatorTrip: {
+				id: 'flix-1',
+				providerId: 'flix',
+				operator: 'FlixTrain',
+				departure: '2027-01-14T09:00:00+01:00',
+				arrival: '2027-01-14T13:00:00+01:00',
+				durationMs: 4 * 3600_000,
+				price: 12.99,
+				changes: 0,
+				departureStation: 'Frankfurt(Main)Hbf',
+				arrivalStation: 'M\u00fcnchen Hbf',
+				departureStopId: 'fra',
+				arrivalStopId: 'muc',
+			},
+		}
+
+		render(
+			<TripSummary
+				legs={[operatorLeg]}
+				api={api}
+				vendoApi={vendoApi}
+				operators={[]}
+				hiddenOperators={[]}
+				options={makeFareOptions()}
+				ownsDeutschlandTicket={false}
+				nights={null}
+				onEdit={() => {}}
+			/>,
+		)
+
+		await waitFor(() => {
+			expect(screen.queryByText('Ticket \u00fcber Grenze')).toBeNull()
+		})
+		expect(vendoApi.trainRun).not.toHaveBeenCalled()
+	})
 })

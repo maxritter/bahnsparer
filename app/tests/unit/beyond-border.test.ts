@@ -4,7 +4,9 @@ import {
 	canCheckBeyondBorder,
 	findBeyondBorderFare,
 	matchesBeyondBorderConnection,
+	reconcileBeyondBorderResult,
 } from '../../src/lib/beyond-border.js'
+import { connectionOf } from '../../src/lib/db-vendo-fares-journey.js'
 import {
 	borderContinuationFor,
 	firstForeignStopAfter,
@@ -328,6 +330,7 @@ describe('findBeyondBorderFare', () => {
 			arrival: '2027-01-21T12:47:00',
 			changes: 1,
 			price: 39.99,
+			firstClass: false,
 			legs: [
 				booked.legs[0],
 				makeLeg({
@@ -378,6 +381,7 @@ describe('findBeyondBorderFare', () => {
 			arrival: '2027-01-14T14:05:00',
 			changes: 1,
 			price: 49.99,
+			firstClass: false,
 			legs: [
 				booked.legs[0],
 				makeLeg({
@@ -503,5 +507,180 @@ describe('findBeyondBorderFare', () => {
 		expect(parsed?.firstClass).toBe(true)
 		expect(href).toContain('d=true')
 		expect(href).toContain('dltv=false')
+	})
+
+	it('rejects a cancelled domestic exit stop in both trainRun and raw Vendo stopovers (H1)', async () => {
+		const cancelledExitStops: RunStop[] = [
+			runStop({ name: 'Frankfurt(Main)Hbf', evaNr: '8000105' }),
+			runStop({ name: 'M\u00fcnchen Hbf', evaNr: '8000261', cancelled: true }),
+			runStop({ name: 'Salzburg Hbf', evaNr: '8100002', locationId: SALZBURG.id }),
+		]
+		expect(firstForeignStopAfter(cancelledExitStops, '8000261')).toBeNull()
+
+		const rawVendoCancelled = connectionOf({
+			verbindung: {
+				umstiegeAnzahl: 0,
+				verbindungsAbschnitte: [{
+					typ: 'FAHRZEUG',
+					produktGattung: 'ICE',
+					kurztext: 'ICE',
+					mitteltext: 'ICE 117',
+					zugNummer: '117',
+					abgangsDatum: '2027-01-14T08:11:00+01:00',
+					ankunftsDatum: '2027-01-14T13:59:00+01:00',
+					abgangsOrt: { name: 'Frankfurt(Main)Hbf', evaNr: '8000105', locationId: FRANKFURT.id },
+					ankunftsOrt: { name: 'Salzburg Hbf', evaNr: '8100002', locationId: SALZBURG.id },
+					halte: [
+						{ ort: { name: 'Frankfurt(Main)Hbf', evaNr: '8000105', locationId: FRANKFURT.id }, abgangsDatum: '2027-01-14T08:11:00+01:00' },
+						{
+							ort: { name: 'M\u00fcnchen Hbf', evaNr: '8000261', locationId: MUENCHEN.id },
+							ankunftsDatum: '2027-01-14T12:10:00+01:00',
+							abgangsDatum: '2027-01-14T12:16:00+01:00',
+							ersatzhaltNotiz: { typ: 'GECANCELT' },
+						},
+						{ ort: { name: 'Salzburg Hbf', evaNr: '8100002', locationId: SALZBURG.id }, ankunftsDatum: '2027-01-14T13:59:00+01:00' },
+					],
+				}],
+			},
+			angebote: { preise: { istTeilpreis: false, gesamt: { klasse: 'KLASSE_2', ab: { betrag: 25 } } } },
+		}, false)
+		expect(rawVendoCancelled).not.toBeNull()
+		expect(matchesBeyondBorderConnection(bookedIce117(), rawVendoCancelled!, SALZBURG, MUENCHEN, options)).toBeNull()
+	})
+
+	it('never falls back to full domestic price when referencePrice is confirmed 0 EUR (H2)', async () => {
+		const vendoApi = makeVendoApi()
+		const api = makeDbApi()
+		const result = await findBeyondBorderFare({
+			api,
+			vendoApi,
+			connection: bookedIce117({ price: 40 }),
+			origin: FRANKFURT,
+			destination: MUENCHEN,
+			options,
+			referencePrice: 0,
+		})
+		expect(result).toEqual({ option: null, checkedStop: null })
+		expect(vendoApi.trainRun).not.toHaveBeenCalled()
+		expect(api.journeysAt).not.toHaveBeenCalled()
+	})
+
+	it('rejects KLASSENMIX quotes and unverified regional first-class supplements (H3)', async () => {
+		const firstClassOptions = makeFareOptions({ firstClass: true })
+		const mixed = beyondIce117({ price: 30, firstClass: true, quotedClass: 'KLASSENMIX' })
+		expect(matchesBeyondBorderConnection(bookedIce117({ firstClass: true }), mixed, SALZBURG, MUENCHEN, firstClassOptions))
+			.toBeNull()
+
+		const regionalBooked = makeConnection({
+			departure: '2027-01-14T08:11:00',
+			arrival: '2027-01-14T10:10:00',
+			price: 40,
+			firstClass: true,
+			legs: [makeLeg({
+				line: 'RE 5', product: 'REGIONAL', category: 'RE', number: '5',
+				from: 'M\u00fcnchen Hbf', to: 'Freilassing',
+				fromExtId: '8000261', toExtId: '8000108',
+				departure: '2027-01-14T08:11:00', arrival: '2027-01-14T10:10:00',
+				journeyId: '2|#VN#1#LS#8100002#',
+			})],
+		})
+		const regionalSupplement = makeConnection({
+			departure: '2027-01-14T08:11:00',
+			arrival: '2027-01-14T10:25:00',
+			price: 3,
+			firstClass: true,
+			quotedClass: 'KLASSE_1',
+			legs: [makeLeg({
+				line: 'RE 5', product: 'REGIONAL', category: 'RE', number: '5',
+				from: 'M\u00fcnchen Hbf', to: 'Salzburg Hbf',
+				fromExtId: '8000261', toExtId: '8100002',
+				departure: '2027-01-14T08:11:00', arrival: '2027-01-14T10:25:00',
+			})],
+			stopovers: [{ id: FREILASSING.id, extId: '8000108', name: 'Freilassing', departure: '2027-01-14T10:12:00', arrival: '2027-01-14T10:10:00' }],
+		})
+		const vendoApi = makeVendoApi({
+			trainRun: vi.fn(async () => ({
+				line: 'RE 5', number: '5', category: 'RE', destination: 'Salzburg Hbf',
+				stops: [
+					runStop({ name: 'Freilassing', evaNr: '8000108' }),
+					runStop({ name: 'Salzburg Hbf', evaNr: '8100002', locationId: SALZBURG.id }),
+				],
+				notices: [], polyline: [],
+			})),
+		})
+		const api = makeDbApi({
+			journeysAt: vi.fn(async () => [regionalSupplement]),
+			fareLadder: vi.fn(async (_token, _at, query) => query.firstClass
+				? [{
+					name: '1.Klasse-\u00dcbergang Nahverkehr',
+					firstClass: true,
+					price: 3,
+					conditions: ['Vorliegen eines 2.Klasse Tickets n\u00f6tig'],
+					partial: false,
+					requiresSecondClassTicket: true,
+					bahncardSaving: null,
+					isBahnCardOffer: false,
+				}]
+				: []),
+		})
+		const res = await findBeyondBorderFare({
+			api, vendoApi, connection: regionalBooked, origin: MUENCHEN, destination: FREILASSING, options: firstClassOptions,
+		})
+		expect(api.fareLadder).toHaveBeenCalled()
+		expect(res?.option).toBeNull()
+	})
+
+	it('rejects foreign origins and bus-only journeys (M4) and matches offsetless/offset timestamps abroad (M3)', () => {
+		const foreignOrigin = makeStation(SALZBURG)
+		const fromAbroad = bookedIce117({
+			legs: [makeLeg({ ...bookedIce117().legs[0], fromExtId: '8100002' })],
+		})
+		expect(canCheckBeyondBorder(fromAbroad, MUENCHEN, options, { origin: foreignOrigin })).toBe(false)
+
+		const busOnly = bookedIce117({
+			legs: [makeLeg({ ...bookedIce117().legs[0], product: 'BUS', category: 'Bus', line: 'Bus 117' })],
+		})
+		expect(canCheckBeyondBorder(busOnly, MUENCHEN, options, { origin: FRANKFURT })).toBe(false)
+
+		const previousTz = process.env.TZ
+		process.env.TZ = 'America/New_York'
+		try {
+			const vendoCandidate = beyondIce117({
+				departure: '2027-01-14T08:11:00+01:00',
+				legs: [makeLeg({ ...beyondIce117().legs[0], departure: '2027-01-14T08:11:00+01:00' })],
+				stopovers: [{ id: MUENCHEN.id, extId: '8000261', name: 'M\u00fcnchen Hbf', departure: '2027-01-14T12:16:00+01:00', arrival: '2027-01-14T12:10:00+01:00' }],
+			})
+			expect(matchesBeyondBorderConnection(bookedIce117(), vendoCandidate, SALZBURG, MUENCHEN, options))
+				.toEqual({ sameTrainContinues: true })
+		} finally {
+			if (previousTz === undefined) delete process.env.TZ
+			else process.env.TZ = previousTz
+		}
+	})
+
+	it('ranks voucher-aware candidates by net saving (L1) and reconciles after D-Ticket retry (M2)', async () => {
+		const run: TrainRun = {
+			line: 'ICE 117', number: '117', category: 'ICE', destination: 'Graz Hbf',
+			stops: [
+				runStop({ name: 'M\u00fcnchen Hbf', evaNr: '8000261' }),
+				runStop({ name: 'Salzburg Hbf', evaNr: '8100002', locationId: SALZBURG.id }),
+			],
+			notices: [], polyline: [],
+		}
+		const vendoApi = makeVendoApi({ trainRun: vi.fn(async () => run) })
+		const api = makeDbApi({
+			journeysAt: vi.fn(async () => [beyondIce117({ price: 25 }), beyondIce117({ price: 31 })]),
+		})
+		const result = await findBeyondBorderFare({
+			api, vendoApi, connection: bookedIce117({ price: 40 }),
+			origin: FRANKFURT, destination: MUENCHEN, options,
+			vouchers: [{ amount: 10, minimum: 30 }],
+		})
+		expect(result?.option?.price).toBe(31)
+		expect(result?.option?.saving).toBe(9)
+
+		const reconciled = reconcileBeyondBorderResult(result!, 30, [{ amount: 10, minimum: 30 }])
+		expect(reconciled.option).toBeNull()
+		expect(reconciled.checkedStop).toEqual(SALZBURG)
 	})
 })

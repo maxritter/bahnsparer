@@ -9,6 +9,12 @@ export const bookingFirstClass = (quotedClass: unknown, requested: boolean): boo
 	return requested
 }
 
+/** Preserves the raw quoted DB class so strict comparisons can reject KLASSENMIX or unknown values. */
+export const quotedClassOf = (quotedClass: unknown): 'KLASSE_1' | 'KLASSE_2' | 'KLASSENMIX' | null =>
+	quotedClass === 'KLASSE_1' || quotedClass === 'KLASSE_2' || quotedClass === 'KLASSENMIX'
+		? quotedClass
+		: null
+
 export interface RawLocation {
 	id: string
 	extId: string
@@ -126,6 +132,7 @@ export interface RawHalt {
 	ezGleis?: string
 	abfahrt?: RawTime
 	ankunft?: RawTime
+	cancelled?: boolean
 	risNotizen?: RawNote[]
 }
 

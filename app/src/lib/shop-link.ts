@@ -91,13 +91,20 @@ export interface ShopStation {
 
 export { parseShopLink, type ParsedShopLink } from './shop-link-parse.js'
 
+const OFFSETLESS_WALL_CLOCK = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?::(\d{2}))?(?:\.\d+)?$/
+
 /**
  * `YYYY-MM-DDTHH:MM:SS` in Berlin wall-clock time.
  *
- * bahn.de reads `hd` as local German time. Handing it a UTC instant lands the
- * traveller one or two hours off the connection they tapped.
+ * bahn.de reads `hd` as local German time. Offsetless DB timetable strings are
+ * already Berlin wall-clock and must not be re-parsed in the device's own time
+ * zone; offset-qualified instants are converted to Berlin time.
  */
 export const berlinWallClock = (iso: string): string => {
+	const local = OFFSETLESS_WALL_CLOCK.exec(iso.trim())
+	if (local) {
+		return `${local[1]}:${local[2] ?? '00'}`
+	}
 	const instant = new Date(iso)
 	return new Date(instant.getTime() + berlinOffsetMs(instant)).toISOString().slice(0, 19)
 }

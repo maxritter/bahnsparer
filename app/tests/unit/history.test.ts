@@ -81,7 +81,7 @@ describe('rememberRoute', () => {
 })
 
 describe('toggleRouteFavorite', () => {
-	it('creates a favourite directly when the entered route has not been searched yet', () => {
+	it('creates a favourite directly when the entered route has not been searched yet and removes it cleanly when unpinned', () => {
 		const routes = toggleRouteFavorite([], MUC, BER, 42)
 		expect(routes).toHaveLength(1)
 		expect(routes[0]).toMatchObject({
@@ -89,7 +89,9 @@ describe('toggleRouteFavorite', () => {
 			destination: BER,
 			lastUsedAt: 42,
 			pinned: true,
+			savedOnly: true,
 		})
+		expect(togglePinned(routes, routes[0].id)).toEqual([])
 	})
 
 	it('pins and unpins an existing recent route while preserving its fare and dates', () => {

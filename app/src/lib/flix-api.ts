@@ -110,6 +110,8 @@ export interface FlixTrip {
 	seatIncluded?: boolean
 	/** Own-brand direct train, with its railway number when supplied. */
 	flixTrain?: { trainNumber: string | null }
+	/** True when at least one segment is operated by a regional/partner railway rather than FlixTrain itself. */
+	includesRegionalPartner?: boolean
 }
 
 /** One day at FlixTrain. An empty `trips` means no train service that day. */

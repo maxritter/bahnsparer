@@ -29,8 +29,16 @@ type DayLoader = (route: OperatorRoute, isoDay: string, options: FareOptions) =>
 const withinTransferLimit = (trip: OperatorTrip, options: FareOptions): boolean =>
 	options.maxTransfers === null || trip.changes <= options.maxTransfers
 
+const withinProductSelection = (trip: OperatorTrip, options: FareOptions): boolean => {
+	if (!trip.products || trip.products.length === 0) {
+		return true
+	}
+	const selected = options.products.length > 0 ? options.products : ['ICE']
+	return trip.products.every(product => selected.includes(product))
+}
+
 const allowedTrips = (trips: OperatorTrip[], options: FareOptions): OperatorTrip[] =>
-	trips.filter(trip => withinTransferLimit(trip, options))
+	trips.filter(trip => withinTransferLimit(trip, options) && withinProductSelection(trip, options))
 
 const eligibleOperators = (active: ActiveOperator[], options: FareOptions): ActiveOperator[] =>
 	options.deutschlandTicketOnly

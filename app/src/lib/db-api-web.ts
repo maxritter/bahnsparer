@@ -7,7 +7,7 @@ import type { DbApi } from './db-api.js'
 import { flixTicketQuoteOf } from './db-api-flix-quote.js'
 import { messagesOf, parseJourney } from './db-api-journey.js'
 import { fareLadderOf, reservationFee } from './db-api-offers.js'
-import { bookingFirstClass, type RawConnection, type RawInterval, type RawJourney, type RawLocation, type RawMessage } from './db-api-raw.js'
+import { bookingFirstClass, quotedClassOf, type RawConnection, type RawInterval, type RawJourney, type RawLocation, type RawMessage } from './db-api-raw.js'
 import {
 	BESTPRICE_ENDPOINT,
 	fareRequestBody,
@@ -55,6 +55,7 @@ const dayConnectionOf = (raw: RawConnection, options: FareOptions): Connection |
 	// link then has to open the class the fare was quoted for.
 	bookingFirstClass(raw.klasse, options.firstClass),
 	raw.teilpreis === true,
+	quotedClassOf(raw.klasse),
 )
 
 const intervalOf = (interval: RawInterval, options: FareOptions): FareInterval => ({
@@ -88,7 +89,13 @@ const journeyOf = (journey: RawJourney, options: FareOptions): Connection | null
 	if (options.deutschlandTicketOnly && journey.angebotsPreisKlasse === 'KLASSENMIX') {
 		return null
 	}
-	return parseJourney(journey, amountOf(journey.angebotsPreis), bookingFirstClass(journey.angebotsPreisKlasse, options.firstClass))
+	return parseJourney(
+		journey,
+		amountOf(journey.angebotsPreis),
+		bookingFirstClass(journey.angebotsPreisKlasse, options.firstClass),
+		false,
+		quotedClassOf(journey.angebotsPreisKlasse),
+	)
 }
 
 const journeysOf = (journeys: RawJourney[] | undefined, options: FareOptions): Connection[] =>

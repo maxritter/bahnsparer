@@ -54,6 +54,19 @@ describe('berlinWallClock', () => {
 	it('keeps the wall-clock time when the input already carries an offset', () => {
 		expect(berlinWallClock('2026-08-25T09:19:00+02:00')).toBe('2026-08-25T09:19:00')
 	})
+
+	it('keeps offsetless DB timetable timestamps unchanged in any device timezone', () => {
+		const previousTz = process.env.TZ
+		try {
+			for (const tz of ['UTC', 'America/New_York', 'Europe/Berlin']) {
+				process.env.TZ = tz
+				expect(berlinWallClock('2026-08-06T08:36:00')).toBe('2026-08-06T08:36:00')
+			}
+		} finally {
+			if (previousTz === undefined) delete process.env.TZ
+			else process.env.TZ = previousTz
+		}
+	})
 })
 
 describe('connectionShopLink', () => {

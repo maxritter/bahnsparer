@@ -1,5 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import type { DbApi } from '../../src/lib/db-api.js'
+import { fareOffersOf } from '../../src/lib/db-vendo-fares-offers.js'
+import { resolveVerifiedPrice } from '../../src/lib/first-class-fares-offers.js'
 import { fareForTravelDay } from '../../src/lib/travel-day.js'
 import { cachedFareLadder, invalidateFareLadder } from '../../src/lib/first-class-fares.js'
 import { defaultFareOptions, type Connection, type DayFares, type FareOffer } from '../../src/lib/types.js'
@@ -117,5 +122,20 @@ describe('first-class day prices', () => {
 		await fareForTravelDay(client, { from: 'Hagen', to: 'Koeln', isoDay: day.isoDay }, options, NOW)
 		await fareForTravelDay(client, { from: 'Hagen', to: 'Koeln', isoDay: day.isoDay }, defaultFareOptions(), NOW)
 		expect(client.fareLadder).not.toHaveBeenCalled()
+	})
+
+	it('classifies recorded RMV Zuschlag Erw./Kind as a supplement and pairs it with the adult base fare (H4)', async () => {
+		const hessen = JSON.parse(readFileSync(
+			join(dirname(fileURLToPath(import.meta.url)), '../fixtures/regional/hessen-recon.json'),
+			'utf8',
+		))
+		const offers = fareOffersOf(hessen)
+		const zuschlag = offers.find(item => item.name === 'Zuschlag Erw./Kind')
+		expect(zuschlag?.firstClass).toBe(true)
+		expect(zuschlag?.requiresSecondClassTicket).toBe(true)
+
+		const verified = await resolveVerifiedPrice(4.7, offers, false, false, async () => offers)
+		// 4.70 RMV first-class supplement + 11.50 adult base fare (never 6.85 child fare).
+		expect(verified).toEqual({ complete: 16.2, quotedPrice: 4.7 })
 	})
 })

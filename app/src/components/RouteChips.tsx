@@ -186,14 +186,24 @@ const focusStationField = (root: HTMLElement | null): void => {
 		?.querySelector<HTMLInputElement>('input[role="combobox"]')?.focus()
 }
 
-/** Focus the star button of a newly saved favourite so keyboard users keep their place. */
-const focusPinnedRoute = (root: HTMLElement | null, id: string): void => {
+/** Focus the star button of a moved route, falling back gracefully if collapsed or removed. */
+const focusRouteStar = (root: HTMLElement | null, id: string): void => {
 	if (!root) {
 		return
 	}
 	const chip = [...root.querySelectorAll<HTMLElement>('.route-chip')]
 		.find(element => element.dataset.routeId === id)
-	chip?.querySelector<HTMLButtonElement>('.route-chip-pin')?.focus()
+	const star = chip?.querySelector<HTMLButtonElement>('.route-chip-pin')
+	if (star) {
+		star.focus()
+		return
+	}
+	const fallback = root.querySelector<HTMLButtonElement>('.chip-button, .route-favorite-action')
+	if (fallback) {
+		fallback.focus()
+		return
+	}
+	focusStationField(root)
 }
 
 /** Focus after an undo: the first history row while editing, else "Bearbeiten". */
@@ -266,12 +276,16 @@ export const RouteChips = ({
 		: undefined
 	const currentId = saveableRoute ? (existingCurrent?.id ?? routeId(saveableRoute.origin, saveableRoute.destination)) : null
 	const showSaveCurrent = Boolean(saveableRoute && currentId && !pinned.some(route => matchesRoutePair(route, saveableRoute.origin, saveableRoute.destination)))
+	const handleTogglePin = (id: string): void => {
+		onTogglePin(id)
+		requestAnimationFrame(() => focusRouteStar(rootRef.current, id))
+	}
 	const saveCurrent = (): void => {
 		if (!saveableRoute || !onToggleFavoriteRoute || !currentId) {
 			return
 		}
 		onToggleFavoriteRoute(saveableRoute.origin, saveableRoute.destination)
-		requestAnimationFrame(() => focusPinnedRoute(rootRef.current, currentId))
+		requestAnimationFrame(() => focusRouteStar(rootRef.current, currentId))
 	}
 	const close = (): void => {
 		setEditing(false)
@@ -290,7 +304,6 @@ export const RouteChips = ({
 				<button
 					type="button"
 					className="route-favorite-action"
-					aria-pressed={false}
 					aria-label={`${saveableRoute.origin.name} nach ${saveableRoute.destination.name} als Favorit speichern`}
 					onClick={saveCurrent}
 				>
@@ -298,7 +311,7 @@ export const RouteChips = ({
 					<span>Strecke als Favorit speichern</span>
 				</button>
 			)}
-			{pinned.length > 0 && <PinnedGroup pinned={pinned} now={now} onPick={onPick} onTogglePin={onTogglePin} />}
+			{pinned.length > 0 && <PinnedGroup pinned={pinned} now={now} onPick={onPick} onTogglePin={handleTogglePin} />}
 			{recent.length > 0 && (
 				<RecentGroup
 					recent={recent}
@@ -309,7 +322,7 @@ export const RouteChips = ({
 					onToggleShowAll={() => setShowAll(current => !current)}
 					onEdit={() => setEditing(true)}
 					onPick={onPick}
-					onTogglePin={onTogglePin}
+					onTogglePin={handleTogglePin}
 				/>
 			)}
 			{!editing && hasRemoved ? feedback : null}

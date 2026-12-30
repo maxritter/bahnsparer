@@ -3,8 +3,28 @@
 
 import { lastOf, occupancyOf, parseLeg, realtimeOf } from './db-api-leg.js'
 import { withoutUnconfirmedFlixPrice } from './flix-db-fares.js'
-import type { RawJourney, RawMessage, RawNote } from './db-api-raw.js'
-import type { Connection, Notice } from './types.js'
+import type { RawHalt, RawJourney, RawMessage, RawNote } from './db-api-raw.js'
+import type { Connection, Notice, Stopover } from './types.js'
+
+const STOP_CANCELLED_TEXT = /f\u00e4llt aus/i
+const STOP_EXIT_DISABLED_TEXT = /(?:nur zum einsteigen|ausstieg nicht m\u00f6glich)/i
+
+const stopoverOf = (halt: RawHalt): Stopover => {
+	const notes = halt.risNotizen ?? []
+	const cancelled = halt.cancelled === true || notes.some(note =>
+		note.key === 'text.realtime.stop.cancelled' || STOP_CANCELLED_TEXT.test(note.value ?? ''))
+	const alightingDisabled = notes.some(note =>
+		note.key === 'text.realtime.stop.exit.disabled' || STOP_EXIT_DISABLED_TEXT.test(note.value ?? ''))
+	return {
+		id: halt.id ?? '',
+		extId: halt.extId ?? '',
+		name: halt.name ?? '',
+		departure: halt.abfahrt?.sollzeit ?? null,
+		arrival: halt.ankunft?.sollzeit ?? null,
+		...(cancelled ? { cancelled: true } : {}),
+		...(alightingDisabled ? { alightingDisabled: true } : {}),
+	}
+}
 
 export const PRIORITIES: Record<string, Notice['priority']> = {
 	HOCH: 'HOCH',
@@ -39,6 +59,7 @@ export const parseJourney = (
 	firstClass: boolean,
 	/** The caller's own evidence that `price` covers only part of the route. */
 	partial = false,
+	quotedClass?: Connection['quotedClass'],
 ): Connection | null => {
 	const sections = journey?.verbindungsAbschnitte
 	if (!sections?.length) {
@@ -67,6 +88,7 @@ export const parseJourney = (
 		changes: journey?.umstiegsAnzahl ?? Math.max(0, sections.length - 1),
 		price,
 		firstClass,
+		...(quotedClass !== undefined ? { quotedClass } : {}),
 		refreshToken: journey?.ctxRecon,
 		occupancy: occupancyOf(journey?.auslastungsmeldungen),
 		departureRealtime: realtimeOf(first.startHalt?.abfahrt),
@@ -92,13 +114,7 @@ export const parseJourney = (
 		// `irregular` names the exact days; `regular` only ever said "nicht
 		// taeglich", which tells a traveller nothing they can act on.
 		runsOn: journey?.serviceDays?.[0]?.irregular ?? journey?.serviceDays?.[0]?.regular ?? null,
-		stopovers: sections.flatMap(section => (section.halte ?? []).map(halt => ({
-			id: halt.id ?? '',
-			extId: halt.extId ?? '',
-			name: halt.name ?? '',
-			departure: halt.abfahrt?.sollzeit ?? null,
-			arrival: halt.ankunft?.sollzeit ?? null,
-		}))),
+		stopovers: sections.flatMap(section => (section.halte ?? []).map(stopoverOf)),
 		legs,
 	})
 }

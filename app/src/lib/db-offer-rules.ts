@@ -14,7 +14,7 @@
  *   BW       bwEINFACH, Uebergang 1. Kl.   "Vorliegen eines 2.Klasse Tickets noetig"
  *   Nds/HB   Einfache Fahrt Uebergang      "Vorliegen eines 2.Klasse Tickets noetig"
  */
-const NEEDS_SECOND_CLASS = /(nur mit einem fahrausweis der 2\.\s*klasse|vorliegen eines 2\.\s*klasse)/i
+const NEEDS_SECOND_CLASS = /(nur mit einem fahrausweis der 2\.\s*klasse|vorliegen eines 2\.\s*klasse|zuschlagfahrkarten?\b|erg\u00e4nzend\s+als\s+einzelzuschlag)/i
 
 /**
  * The same four fares carry it in their NAME as well, and no full fare in the
@@ -24,7 +24,7 @@ const NEEDS_SECOND_CLASS = /(nur mit einem fahrausweis der 2\.\s*klasse|vorliege
  * that words its condition differently would otherwise be priced as a full
  * first-class ticket, which is the failure this exists to stop.
  */
-const UPGRADE_NAME = /(upgrade|\u00fcbergang)/i
+const UPGRADE_NAME = /(upgrade|\u00fcbergang|zuschlag)/i
 const ACCEPTS_DEUTSCHLAND_TICKET = /g\u00fcltig(?:\s+nur)?\s+mit\s+(?:einem\s+)?deutschland-?ticket/i
 const REJECTS_DEUTSCHLAND_TICKET = /(?:nicht\s+g\u00fcltig|ausgeschlossen|kein(?:e[msrn]?)?)\s+[^.]{0,40}deutschland-?ticket/i
 
@@ -33,20 +33,31 @@ const REJECTS_DEUTSCHLAND_TICKET = /(?:nicht\s+g\u00fcltig|ausgeschlossen|kein(?
  * supplementary cards) that DB or Verbund recon answers can return beside
  * ordinary passenger tickets. None of these is a valid passenger ticket.
  */
+const INCLUDED_CARRIAGE_NOTE = /\b(?:mit|inkl\.?|inklusive)\s+(?:fahrrad|hunde?)[- ]?mitnahme\b/i
 const BIKE_ADDON_NAME =
-	/fahrrad(?:[- ]?(?:tages|einzel(?:fahr)?|zusatz)?(?:karte|ticket|fahrt)|[- ]?mitnahme)|(?:tages|einzel(?:fahr)?|fahr|zusatz)?(?:karte|ticket|fahrt)\s+fahrrad\b/i
+	/\bfahrrad(?:[- ]?(?:tages|einzel(?:fahr)?|kurzstrecken|zusatz)?(?:[- ]?(?:karte|ticket|fahrt))|[- ]?mitnahme)|\bbwfahrrad\b|\bbasti\s*(?:\(r\))?[- ]?ticket\b|(?:tages|einzel(?:fahr)?|fahr|zusatz)?(?:karte|ticket|fahrt)\s+fahrrad\b/i
 const SUPPLEMENT_ADDON_NAME = /zusatz[- ]?(?:fahr)?(?:karte|ticket)/i
 const DOG_ADDON_NAME =
-	/hunde?(?:[- ]?(?:tages|einzel(?:fahr)?|fahr)?(?:karte|ticket)|[- ]?mitnahme)|(?:(?:tages|einzel(?:fahr)?|fahr)?(?:karte|ticket)|mitnahme)\s+(?:f\u00fcr\s+(?:einen\s+)?)?hund\b/i
+	/\bhunde?(?:[- ]?(?:tages|einzel(?:fahr)?|fahr)?(?:[- ]?(?:karte|ticket))|[- ]?mitnahme)|(?:(?:tages|einzel(?:fahr)?|fahr)?(?:karte|ticket)|mitnahme)\s+(?:f\u00fcr\s+(?:einen\s+)?)?hund\b/i
 const BARE_NON_PASSENGER_NAME = /^(?:fahrrad|hund)(?:\s*\([^)]*\))?$/i
 
 export const isNonPassengerAddonOffer = (name: string): boolean => {
 	const trimmed = name.trim()
+	if (INCLUDED_CARRIAGE_NOTE.test(trimmed)) {
+		return false
+	}
 	return BIKE_ADDON_NAME.test(trimmed) ||
 		SUPPLEMENT_ADDON_NAME.test(trimmed) ||
 		DOG_ADDON_NAME.test(trimmed) ||
 		BARE_NON_PASSENGER_NAME.test(trimmed)
 }
+
+const CHILD_ONLY_NAME = /\b(?:einzel|tages|wochen|monats)(?:fahr)?(?:karte|fahrt|ticket)\s+kind\b|\bkinder(?:fahrkarte|ticket)\b/i
+const CHILD_ONLY_CONDITION = /\bnur\s+f\u00fcr\s+kinder\b/i
+
+/** True when a Verbund or DB offer is restricted to child travellers (e.g. RMV "Einzelfahrt Kind"). */
+export const isChildOnlyOffer = (name: string, conditions: readonly string[]): boolean =>
+	CHILD_ONLY_NAME.test(name) || conditions.some(text => CHILD_ONLY_CONDITION.test(text))
 
 /**
  * Only ever true for a first-class fare: second class has nothing to upgrade

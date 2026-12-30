@@ -85,6 +85,7 @@ export interface SavingsProps {
 	sellerRegistry: SellerQuoteRegistry
 	/** The parent's copy, which a booking refresh can replace after this row answered. */
 	sellerAudit?: Async<SellerAuditOutcome>
+	dticket: Async<DTicketOffer>
 	onDticket: (state: Async<DTicketOffer>) => void
 	onSellerAudit: (state: Async<SellerAuditOutcome>) => void
 }

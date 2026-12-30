@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { watchDayRows } from '../../src/lib/watch-view.js'
 import { alertNotificationId, checkWatches, formatAlertBody, formatAlertTitle, resolveAlertNotification, watchableFilters, watchedDays, type FareAlert } from '../../src/lib/watch-check.js'
 import {
 	defaultFareOptions, emptyWatchState, hasActiveFilters, MAX_REPEAT_WEEKS, noFilters, REGIONAL_PRODUCTS,
@@ -1398,5 +1399,30 @@ describe('FlixTrain in the background check', () => {
 		expect(daySpy).not.toHaveBeenCalled()
 		expect(watches[0].altFares).toEqual({})
 		expect(alerts.filter(alert => alert.reason === 'operator')).toEqual([])
+	})
+
+	it('prunes legacy excluded operator altFares on check and hides them immediately in watchDayRows (M8)', async () => {
+		const day = '2026-08-20'
+		const seeded = watch({
+			origin: station('Berlin Hbf'),
+			destination: station('Koeln Hbf'),
+			dates: [day],
+			options: { ...defaultFareOptions(), products: ['ICE'] },
+			altFares: {
+				[day]: {
+					price: 9.99,
+					operator: 'FlixTrain',
+					departure: '2026-08-20T11:00:00+02:00',
+					durationMs: 4.5 * 3600_000,
+					changes: 0,
+					departureStation: 'Berlin Hbf',
+				},
+			},
+		})
+		expect(watchDayRows(seeded, '2026-08-19')[0].altFare).toBeNull()
+		const { watches } = await checkWatches(apiReturning({}, 60), [seeded], {
+			spacingMs: 0, daysPerRun: 1, now: NOW, operators: [],
+		})
+		expect(watches[0].altFares).toEqual({})
 	})
 })

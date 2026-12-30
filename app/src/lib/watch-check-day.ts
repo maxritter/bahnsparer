@@ -89,6 +89,7 @@ export const priceDay = async (watch: Watch, isoDay: string, { api, now, pricePo
 export const altFareOf = (trip: OperatorTrip): AltFare => ({
 	price: trip.price,
 	operator: trip.operator,
+	providerId: trip.providerId,
 	departure: trip.departure,
 	durationMs: trip.durationMs,
 	changes: trip.changes,

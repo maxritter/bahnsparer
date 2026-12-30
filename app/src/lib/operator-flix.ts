@@ -122,6 +122,7 @@ const operatorTrip = (trip: FlixTrip): FlixOperatorTrip => ({
 	...(trip.amenities !== undefined && { amenities: trip.amenities }),
 	...(trip.seatIncluded && { seatIncluded: true }),
 	...(trip.flixTrain && { flixTrain: trip.flixTrain }),
+	products: trip.includesRegionalPartner ? ['IR', 'REGIONAL'] : ['IR'],
 })
 
 const tripStops = (trip: OperatorTrip | undefined): { from: string, to: string } | undefined =>
@@ -151,7 +152,8 @@ export const createFlixProvider = (transport: Transport, api: FlixApi = createFl
 	// The fallback label only. Every trip carries the brand actually running it,
 	// because half of them are not FlixTrain.
 	name: 'FlixTrain',
-	products: ['EC_IC'],
+	// DB classifies FlixTrain (FLX) as `produktGattung: IR` (measured 2026-12-06).
+	products: ['IR'],
 	matchesLeg: isFlixLeg,
 	serves,
 	blocks,

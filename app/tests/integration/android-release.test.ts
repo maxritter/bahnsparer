@@ -174,12 +174,35 @@ describe('Mobile release packaging', () => {
 			hasPlayReviewSupport(
 				new Set([
 					PLAY_REVIEW_PLUGIN_CLASSPATH,
-					'com.google.android.play.core.common.PlayCoreDialogWrapperActivity',
+					'com.google.android.play.core.review.ReviewManager',
 				]),
 			),
 		).toBe(true)
+		expect(
+			hasPlayReviewSupport(
+				new Set([
+					PLAY_REVIEW_PLUGIN_CLASSPATH,
+					'com.google.android.play.core.common.PlayCoreDialogWrapperActivity',
+				]),
+			),
+		).toBe(false)
 		expect(hasPlayReviewSupport(new Set(['de.bahnsparer.app.MainActivity']))).toBe(false)
 		expect(hasPlayReviewSupport(new Set([PLAY_REVIEW_PLUGIN_CLASSPATH]))).toBe(false)
+	})
+
+	privateIt('keeps the Android fallback workflow split between FOSS APK and Play-Review AAB', async () => {
+		const releaseWorkflow = await readFile(releaseWorkflowPath, 'utf8')
+		const buildBlock = releaseWorkflow.slice(
+			releaseWorkflow.indexOf('name: Build the release APK and AAB'),
+			releaseWorkflow.indexOf('name: Refuse to publish a debug-signed or unsigned APK'),
+		)
+		const assembleIndex = buildBlock.indexOf('./gradlew :app:assembleRelease')
+		const bundleIndex = buildBlock.indexOf('./gradlew :app:bundleRelease')
+		expect(assembleIndex).toBeGreaterThan(-1)
+		expect(bundleIndex).toBeGreaterThan(assembleIndex)
+		expect(buildBlock.slice(assembleIndex, bundleIndex)).not.toContain('-PplayStore=true')
+		expect(buildBlock.slice(bundleIndex)).toContain('-PplayStore=true')
+		expect(releaseWorkflow).toContain('--expect-play-review true')
 	})
 
 	privateIt('does not upload R8 mapping output from the release workflow', async () => {

@@ -208,11 +208,11 @@ export function findForbiddenDirectApkClasses(classes) {
 		.sort()
 }
 
-/** True when a Play Store artifact retains the native In-App Review plugin and Play Core review bridge. */
+/** True when a Play Store artifact retains the native In-App Review plugin and Play Review SDK classes. */
 export function hasPlayReviewSupport(classes) {
 	return (
 		classes.has(PLAY_REVIEW_PLUGIN_CLASSPATH) &&
-		[...classes].some((className) => className.startsWith('com.google.android.play.core.'))
+		[...classes].some((className) => className.startsWith('com.google.android.play.core.review.'))
 	)
 }
 
