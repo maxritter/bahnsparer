@@ -5,123 +5,134 @@
   <img src="docs/img/mark.png" alt="Bahnsparer" width="96">
 </picture>
 
-<h1>Bahnsparer<br><sub>Compare rail fares, travel time and reliability before you book</sub></h1>
+<h1>Bahnsparer<br><sub>Train fares, price alerts and live arrivals</sub></h1>
 
-**Open-source, local-first rail fare comparison, price alerts and live journey companion.**<br>
-Every operator request runs straight from your device — no Bahnsparer server, no tracking and no account.
-
-<a href="https://github.com/maxritter/bahnsparer/releases/latest"><img src="https://img.shields.io/github/v/release/maxritter/bahnsparer?style=for-the-badge&amp;label=latest&amp;color=54713d&amp;labelColor=30363d" alt="Latest release"></a>
-<a href="https://github.com/maxritter/bahnsparer"><img src="https://img.shields.io/github/stars/maxritter/bahnsparer?style=for-the-badge&amp;color=54713d&amp;labelColor=30363d" alt="GitHub stars"></a>
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-54713d?style=for-the-badge&amp;labelColor=30363d" alt="License: GPL-3.0"></a>
+**See how much you could save by leaving a day earlier.**<br>
+Compare prices for the same train and check when it usually arrives.
 
 <p>
-  <a href="#what-you-get">Features</a> •
-  <a href="#build-from-source">Build</a> •
-  <a href="docs/building.md">Docs</a> •
-  <a href="CONTRIBUTING.md">Contributing</a> •
-  <a href="https://bahnsparer.de">Website</a> •
-  <a href="CHANGELOG.md">Changelog</a>
-</p>
-
-<p>
-  <a href="https://bahnsparer.de"><b>Download the App</b></a>&nbsp;&nbsp;
+  <a href="https://apps.apple.com/de/app/bahnsparer-zeit-geld-sparen/id6798348029"><b>App Store</b></a> ·
+  <a href="https://play.google.com/store/apps/details?id=de.bahnsparer.app"><b>Google Play</b></a> ·
+  <a href="https://github.com/maxritter/bahnsparer/releases/latest"><b>FOSS APK &amp; Desktop</b></a> ·
+  <a href="https://bahnsparer.de">bahnsparer.de</a>&nbsp;&nbsp;
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/img/os-marks-dark.svg">
     <img src="docs/img/os-marks-light.svg" alt="Android, iOS, macOS, Windows and Linux" height="18" align="absmiddle">
   </picture>
 </p>
 
+<p>
+  <a href="#berlin-to-munich">Walkthrough</a> •
+  <a href="#build-from-source">Build</a> •
+  <a href="#documentation">Docs</a> •
+  <a href="#contributing-and-license">Contributing</a>
+</p>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/readme-hero-dark.webp">
-  <img src="docs/img/readme-hero-light.webp" alt="Bahnsparer across four screens: multi-day fare calendar, connection reliability and usual arrival times, price alert with history chart, and live journey tracking for Berlin Hbf to München Hbf." width="840">
+  <img src="docs/img/readme-hero-light.webp" alt="Berlin Hbf to München Hbf in Bahnsparer, from the fare calendar to the live arrival time." width="840">
 </picture>
 
-<sub>Example route shown in the app UI (Berlin Hbf &rarr; M&uuml;nchen Hbf). Prices are non-binding. Book with the seller shown for each ticket.</sub>
+<sub>Prices are non-binding. Book each ticket with the seller shown.</sub>
 
 </div>
 
 ---
 
-## What you get
+## Berlin to Munich
 
-| Compare days and trains | Watch fares over time | Follow journeys live |
+**Compare dates.** In this example, the cheapest ticket costs €16 less on Monday than on Tuesday. The calendar shows two weeks at a time. Extend your search to compare up to 31 days.
+
+| [<img src="docs/img/fare-calendar.webp" alt="Fares start at €23.99 on Monday, 24 August, and €39.99 on Tuesday." width="280">](docs/img/fare-calendar.webp) | [<img src="docs/img/price-alert.webp" alt="The fare drops to €23.99 against a €29.99 target." width="280">](docs/img/price-alert.webp) | [<img src="docs/img/live-journey.webp" alt="ICE 1005 is due in Munich at 13:17 instead of 13:03." width="280">](docs/img/live-journey.webp) |
 | :---: | :---: | :---: |
-| <img src="docs/img/fare-calendar.webp" alt="Multi-day fare calendar comparing daily prices across two weeks for Berlin Hbf to München Hbf" width="260"> | <img src="docs/img/price-alert.webp" alt="Active price alert showing a fare drop below the user limit and price history step chart" width="260"> | <img src="docs/img/live-journey.webp" alt="Live journey view showing current expected arrival, delay buffer and train map action" width="260"> |
-| Compare multi-day fare calendars, competing operators, travel time, historical reliability and usual arrival times. | Track routes and date windows with a target price, price-history chart and conservative fixed-day booking guidance. | Follow live destination arrival, transfers and platform changes, log the actual arrival and prepare delay-claim facts. |
+| Monday from €23.99 | €6 below your target | 14 minutes late |
 
-| Area | What it does |
-| --- | --- |
-| **Suche** | Multi-day fare calendar with local weekday and connection filtering, 14 live rail operators and international ticket/seat sellers, historical reliability, usual arrival clock, onboard and seat-reservation badges, 1st-class and second-destination rows, and bicycle carriage. |
-| **Preise** | Price alerts with local observation history, reached-limit indicators and conservative fixed-day booking guidance. |
-| **Fahrten** | Live arrival, coach-order (`Wagenreihung`) and transfer tracking, optional DB-account trip import on Android/iOS, recorded arrival log and passenger-rights claim preparation. |
-| **Profil** | Traveller defaults, BahnCard, 7 DACH/NL DB discount cards (ÖBB Vorteilscard, KlimaTicket Ö, SBB Halbtax, SBB GA 1st/2nd class, NS 40 %, NS 100 %) and Deutschlandticket settings, notifications, optional private iCloud sync (iPhone/iPad), language, theme and local data export. |
+**Check reliability.** See how often trains ran on time. Past results can’t predict or guarantee your arrival time.
 
-**Live rail operators and sellers (14):** Deutsche Bahn (web API and Vendo fallback), FlixTrain (including DB×FlixTrain Vendo parity and family pricing), Westbahn, Leo Express (including Munich–Prague), RegioJet, GoVolta (Amsterdam–Berlin and Amsterdam–Paris), ÖBB Nightjet, European Sleeper, Snälltåget, ČD (including 1st-class tickets and DE↔AT/CZ seat reservations from ~€3.06), MÁV, PKP Intercity, ÖBB (seat reservations) and Trenitalia (exact-itinerary fares with live cart verification).
+**Watch a fare.** Pick a day or date range. Get alerts on Android or iOS for fares at or below your target price.
 
-When Flix and bahn.de list the same direct FlixTrain, Bahnsparer shows one departure with both sellers’ prices. On a journey that combines FlixTrain and a DB train, you can see what each ticket covers and how long you have to change. If both legs can be priced separately for your group, you can open each seller’s shop. With separate tickets, missing the connection can mean buying another ticket.
+**Follow your train.** Check live times, transfers, platform changes and carriage order. Import DB bookings on mobile.
+
+**Prepare a delay claim.** Log your actual arrival time. Bahnsparer estimates compensation. DB decides your claim.
+
+## 14 rail operators and ticket shops
+
+When Deutsche Bahn and FlixTrain sell tickets for the same direct train, Bahnsparer shows both fares side by side.
+
+Deutsche Bahn · FlixTrain · Westbahn · Leo Express · RegioJet · GoVolta · ÖBB Nightjet<br>
+European Sleeper · Snälltåget · ČD · MÁV · PKP Intercity · ÖBB · Trenitalia
+
+**Seat reservations.** Compare prices from DB, ČD, MÁV and ÖBB for the same train.
+
+**Split tickets.** Two tickets can cost less than one on the same train. A missed connection may mean buying a new ticket.
+
+**Railcards.** Bahnsparer supports the BahnCard, the Deutschlandticket and seven Austrian, Swiss and Dutch railcards.
+
+## Local-first and open source
+
+Your device requests fares directly from each seller. Bahnsparer requires no account and doesn’t track you.
+
+Your trips and price alerts stay on your device. On iPhone and iPad, you can turn on private iCloud sync.
 
 ---
 
-<h2 id="build-from-source">Build from source</h2>
+## Build from source
 
-Bahnsparer shares one React + TypeScript codebase under [`app/`](app/) (Node.js 24), wrapped with Capacitor for Android/iOS and Electron for macOS, Windows and Linux.
+Use [Node.js 22](.nvmrc) and npm. The [build guide](docs/building.md) covers platform requirements and signing.
 
 ```bash
 git clone https://github.com/maxritter/bahnsparer.git
-cd bahnsparer/app && npm install
+cd bahnsparer/app
+npm install
 ```
 
-| Target | Commands (from `app/`) | Output & details |
-| --- | --- | --- |
-| **Web (dev)** | `npm run dev` | Local Vite dev server with allowlisted operator relay |
-| **Android APK** | `npm run sync && cd android && ./gradlew assembleDebug` | `app/android/app/build/outputs/apk/debug/app-debug.apk` (JDK 21 + SDK 36) |
-| **iOS** | `npm run sync:ios && cd ios/App && pod install && open App.xcworkspace` | Open in Xcode, select your Apple team and bundle ID |
-| **Desktop** | `npm run desktop:pack` or `npm run desktop:dist` | Unpacked app or `.dmg` / `.exe` / `.AppImage` in `app/desktop-release/` |
-
-Read the complete [build guide](docs/building.md) for signed release APKs, iOS Simulator CLI builds, macOS signing, tests and architecture notes.
-
----
+| Target | Run from `app/` |
+| --- | --- |
+| Web | `npm run dev` |
+| Android | `npm run sync && cd android && ./gradlew assembleDebug` |
+| iOS | `npm run sync:ios && cd ios/App && pod install && open App.xcworkspace` |
+| Desktop | `npm run desktop:dist` |
 
 ## Documentation
 
 <details>
-<summary><b>Guides, specs and repository layout</b></summary>
+<summary><b>Guides and design notes</b></summary>
 
-| Path | Contents |
-| --- | --- |
-| [`docs/building.md`](docs/building.md) | Prerequisites, Android APK, iOS, Desktop builds, test commands and architecture boundaries |
-| [`docs/desktop.md`](docs/desktop.md) | Electron hardening, signing, notarization and differential update design |
-| [`docs/merge/ARCHITECTURE.md`](docs/merge/ARCHITECTURE.md) | Application and local-first storage architecture |
-| [`docs/db-api-findings.md`](docs/db-api-findings.md) | Measured Deutsche Bahn transport and fare protocol findings |
-| [`docs/other-operators-findings.md`](docs/other-operators-findings.md) | Competing rail operator adapter notes and [`seat-reservation-findings.md`](docs/seat-reservation-findings.md) |
-| [`docs/reliability-score.md`](docs/reliability-score.md) | Historical punctuality and arrival-reliability methodology ([`scripts/`](scripts/), [`ml/`](ml/)) |
-| [`PRODUCT.md`](PRODUCT.md) · [`DESIGN.md`](DESIGN.md) | Product contract, user workflows and design system tokens |
+- [Build guide](docs/building.md) · [Desktop packaging](docs/desktop.md) · [Architecture](docs/merge/ARCHITECTURE.md)
+- [Deutsche Bahn](docs/db-api-findings.md) · [Other operators](docs/other-operators-findings.md) · [Seat reservations](docs/seat-reservation-findings.md)
+- [How arrival reliability is calculated](docs/reliability-score.md) · [Data scripts](scripts/) · [Models](ml/)
+- [Product](PRODUCT.md) · [Design](DESIGN.md) · [Changelog](CHANGELOG.md)
 
 </details>
 
 <details>
-<summary><b>Tests and checks</b></summary>
+<summary><b>Tests</b></summary>
+
+Run these commands from `app/`.
 
 ```bash
-cd app
-npm run check           # patches, TypeScript, translations, contrast, unit + layout suites
-npm run build           # two-pass production build (web bundle + Background Runner)
-npm run test:desktop    # Electron main-process security and desktop runtime tests
+npm run check
+npm run build
+npm run test:desktop
 npm run test:e2e:browser
 ```
 
 </details>
 
+## Contributing and license
+
+The [contributing guide](CONTRIBUTING.md) covers local checks, coding conventions and pull requests.
+
+Bahnsparer is open source under the [GNU General Public License v3.0](LICENSE).
+
+Bahnsparer is independent of Deutsche Bahn AG and all other rail operators.
+
 ---
-
-## Contributing & License
-
-Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md) for coding conventions, local checks and pull request guidelines.
-
-Bahnsparer is licensed under the **GNU General Public License v3.0** ([`LICENSE`](LICENSE)). It is an independent open-source project and is not affiliated with, endorsed by or sponsored by Deutsche Bahn AG or any other rail operator.
 
 <div align="center">
 
-Made by [Max Ritter](https://maxritter.net) · [bahnsparer.de](https://bahnsparer.de) · [Build guide](docs/building.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
+[bahnsparer.de](https://bahnsparer.de) · [GitHub Releases](https://github.com/maxritter/bahnsparer/releases/latest) · [Changelog](CHANGELOG.md)
+
+Made by [Max Ritter](https://maxritter.net)
 
 </div>
