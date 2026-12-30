@@ -27,6 +27,8 @@ const PKP_ENTRY = 'https://ebilet.intercity.pl/polaczenia-miedzynarodowe?' +
 const PKP_READY = PKP_ENTRY.replace(
 	'/polaczenia-miedzynarodowe?', '/polaczenia-miedzynarodowe/wybormiejsc?',
 )
+const TRENITALIA_ENTRY = 'https://www.lefrecce.it/Channels.Website.WEB/?cid=app&lang=en'
+const TRENITALIA_READY = `${TRENITALIA_ENTRY}#/travellers/x772e9880-61bf-4487-9d76-7fff0a3ea66a`
 
 const openOptions = (url = MAV_ENTRY) => ({
 	url,
@@ -63,6 +65,7 @@ describe('desktop seller checkout validation', () => {
 		expect(desktopCheckoutProviderForEntry(EUROPEAN_SLEEPER_ENTRY)).toBe('european-sleeper')
 		expect(desktopCheckoutProviderForEntry(SNALLTAGET_ENTRY)).toBe('snalltaget')
 		expect(desktopCheckoutProviderForEntry(PKP_ENTRY)).toBe('pkp')
+		expect(desktopCheckoutProviderForEntry(TRENITALIA_ENTRY)).toBe('trenitalia')
 		for (const url of [
 			'http://jegy.mav.hu/',
 			'https://evil.jegy.mav.hu/',
@@ -71,7 +74,7 @@ describe('desktop seller checkout validation', () => {
 			'https://jegy.mav.hu/jegy/ajanlatok?step=5',
 			'https://www.cd.cz/en/spojeni-a-jizdenka/?next=evil',
 			'https://www.lefrecce.it/Channels.Website.WEB/?cid=app&lang=de',
-			'https://www.lefrecce.it/Channels.Website.WEB/?cid=app&lang=en',
+			TRENITALIA_READY,
 			'https://www.sncf-connect.com/en-en',
 			'https://shop.sbb.ch/offers/en/alw/ip-offers/outward?tripId=trip-verified-123456789',
 		]) expect(desktopCheckoutProviderForEntry(url), url).toBeNull()
@@ -123,6 +126,12 @@ describe('desktop seller checkout validation', () => {
 		expect(desktopCheckoutAllowsNavigation('pkp', PKP_READY, false)).toBe(true)
 		expect(desktopCheckoutIsReadyUrl('pkp', PKP_READY)).toBe(true)
 		expect(desktopCheckoutAllowsNavigation('pkp', `${PKP_READY}&payment=true`, false)).toBe(false)
+		expect(desktopCheckoutAllowsNavigation('trenitalia', TRENITALIA_ENTRY, false)).toBe(true)
+		expect(desktopCheckoutAllowsNavigation('trenitalia', TRENITALIA_READY, false)).toBe(true)
+		expect(desktopCheckoutIsReadyUrl('trenitalia', TRENITALIA_ENTRY)).toBe(false)
+		expect(desktopCheckoutIsReadyUrl('trenitalia', TRENITALIA_READY)).toBe(true)
+		expect(desktopCheckoutAllowsNavigation('trenitalia', `${TRENITALIA_ENTRY}#/payment`, false)).toBe(false)
+		expect(desktopCheckoutAllowsNavigation('trenitalia', `${TRENITALIA_ENTRY}#/payment`, true)).toBe(true)
 
 		expect(desktopCheckoutAllowsNavigation('mav', 'https://jegy.mav.hu/payment', false)).toBe(false)
 		expect(desktopCheckoutAllowsNavigation('mav', 'https://jegy.mav.hu/payment', true)).toBe(true)
@@ -136,6 +145,8 @@ describe('desktop seller checkout validation', () => {
 		expect(desktopCheckoutMessageMatchesProvider('cd', 'mav')).toBe(false)
 		expect(desktopCheckoutMessageMatchesProvider('mav', 'cd')).toBe(false)
 		expect(desktopCheckoutMessageMatchesProvider('mav', 'mav-reservation')).toBe(true)
+		expect(desktopCheckoutMessageMatchesProvider('trenitalia', 'trenitalia')).toBe(true)
+		expect(desktopCheckoutMessageMatchesProvider('trenitalia', 'mav')).toBe(false)
 	})
 
 	it('rejects headers, bodies, visibility overrides and unknown fields at open', () => {
@@ -249,6 +260,8 @@ describe('desktop seller checkout validation', () => {
 			__bahnsparerEuropeanSleeperEntry?: unknown
 			__bahnsparerPkpExact?: unknown
 			__bahnsparerPkpNetwork?: unknown
+			__bahnsparerTrenitaliaStage?: unknown
+			__bahnsparerTrenitaliaCheckout?: unknown
 		}
 		const originalFetch = globalThis.fetch
 		checkoutGlobal.bahnsparerCheckoutMessage = { postMessage: () => undefined }
@@ -259,10 +272,14 @@ describe('desktop seller checkout validation', () => {
 				const guarded=window.fetch.bind(window);
 				window.fetch=guarded;
 				window.__bahnsparerPkpNetwork={restore:true};
+				window.__bahnsparerTrenitaliaStage='bootstrap';
+				window.__bahnsparerTrenitaliaCheckout={cartId:'cart-1'};
 			`, CAPABILITY))()
 			expect(checkoutGlobal.__bahnsparerEuropeanSleeperEntry).toBe(true)
 			expect(checkoutGlobal.__bahnsparerPkpExact).toEqual({ phase: 'confirmed' })
 			expect(checkoutGlobal.__bahnsparerPkpNetwork).toEqual({ restore: true })
+			expect(checkoutGlobal.__bahnsparerTrenitaliaStage).toBe('bootstrap')
+			expect(checkoutGlobal.__bahnsparerTrenitaliaCheckout).toEqual({ cartId: 'cart-1' })
 			expect(globalThis.fetch).toBeTypeOf('function')
 		} finally {
 			globalThis.fetch = originalFetch
@@ -270,6 +287,8 @@ describe('desktop seller checkout validation', () => {
 			delete checkoutGlobal.__bahnsparerEuropeanSleeperEntry
 			delete checkoutGlobal.__bahnsparerPkpExact
 			delete checkoutGlobal.__bahnsparerPkpNetwork
+			delete checkoutGlobal.__bahnsparerTrenitaliaStage
+			delete checkoutGlobal.__bahnsparerTrenitaliaCheckout
 		}
 	})
 })

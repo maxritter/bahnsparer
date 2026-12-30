@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DependencyList, type Dispatch, type SetStateAction } from 'react'
 import type { DbApi } from '../lib/db-api.js'
+import { isGermanBahnCard } from '../lib/fare-bahncard.js'
 import { deutschlandTicketCanCover } from '../lib/dticket.js'
 import { hasFlixLeg } from '../lib/flix-db-fares.js'
 import type { ExistingTicket } from '../lib/journeys.js'
@@ -234,7 +235,7 @@ export const usePickerDay = ({
 	const [paidAttempt, setPaidAttempt] = useState(0)
 	const anyDeutschlandTicket = hasDeutschlandTicket(options.travellers)
 	const allDeutschlandTicket = allTravellersHaveDeutschlandTicket(options.travellers)
-	const hasBahnCard = options.travellers.some(traveller => traveller.bahncard !== null)
+	const hasBahnCard = options.travellers.some(traveller => isGermanBahnCard(traveller.bahncard))
 	/*
 	 * An ICE-only search probes only the verified Rostock-Stralsund section.
 	 *

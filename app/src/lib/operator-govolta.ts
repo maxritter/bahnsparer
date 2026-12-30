@@ -13,6 +13,8 @@ export const GOVOLTA_ID = 'govolta'
 const GOVOLTA_ORIGIN = 'https://govolta.nl'
 const HORIZON_SPAN_DAYS = 59
 const MAX_PASSENGERS = 9
+const CACHE_TTL_MS = 5 * 60_000
+const MAX_CACHE_ENTRIES = 64
 
 type GoVoltaServiceClass = 'economy' | 'comfort'
 
@@ -40,7 +42,13 @@ interface RawFlowResponse {
 interface HorizonWindow {
 	from: string
 	to: string
+	at: number
 	days: Promise<Map<string, RawFlowDay>>
+}
+
+interface CachedTimes {
+	at: number
+	value: Promise<DayTimes | null>
 }
 
 interface DayTimes {
@@ -157,7 +165,9 @@ const bookingHref = (route: GoVoltaRoute, isoDay: string, passengers: number): s
 
 const parseHeenTimes = (html: string, isoDay: string, departureId: string | null): DayTimes | null => {
 	const articles = [...html.matchAll(/<article[^>]*data-vertrek="([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)]
-	const matched = (departureId ? articles.find(article => article[1] === departureId) : null) ?? articles[0]
+	const matched = departureId
+		? articles.find(article => article[1] === departureId)
+		: (articles.length === 1 ? articles[0] : undefined)
 	if (!matched) {
 		return null
 	}
@@ -268,26 +278,59 @@ const bookingLink = (
 	}
 }
 
+const trimMap = <K, V>(map: Map<K, V>, maxEntries: number): void => {
+	while (map.size > maxEntries) {
+		const oldest = map.keys().next().value
+		if (oldest === undefined) {
+			break
+		}
+		map.delete(oldest)
+	}
+}
+
 export const createGoVoltaProvider = (transport: Transport): OperatorProvider => {
 	const windows = new Map<string, HorizonWindow[]>()
-	const timesCache = new Map<string, Promise<DayTimes | null>>()
+	const timesCache = new Map<string, CachedTimes>()
+
+	const horizonKey = (
+		route: GoVoltaRoute,
+		serviceClass: GoVoltaServiceClass,
+		passengers: number,
+	): string => `${route.from.id}|${route.to.id}|${serviceClass}|${passengers}`
+
+	const timesKey = (
+		route: GoVoltaRoute,
+		isoDay: string,
+		passengers: number,
+		departureId: string | null,
+	): string => `${route.from.id}|${route.to.id}|${isoDay}|${passengers}|${departureId ?? ''}`
 
 	const horizonDay = async (
 		route: GoVoltaRoute,
 		isoDay: string,
 		serviceClass: GoVoltaServiceClass,
 		passengers: number,
+		refresh = false,
 	): Promise<RawFlowDay | undefined> => {
-		const key = `${route.from.id}|${route.to.id}|${serviceClass}|${passengers}`
-		const list = windows.get(key) ?? []
-		const existing = list.find(window => isoDay >= window.from && isoDay <= window.to)
-		if (existing) {
-			return (await existing.days).get(isoDay)
+		const now = Date.now()
+		const key = horizonKey(route, serviceClass, passengers)
+		const list = (windows.get(key) ?? []).filter(window => now - window.at < CACHE_TTL_MS)
+		if (refresh) {
+			const kept = list.filter(window => isoDay < window.from || isoDay > window.to)
+			windows.set(key, kept)
+		} else {
+			windows.set(key, list)
+			const existing = list.find(window => isoDay >= window.from && isoDay <= window.to)
+			if (existing) {
+				return (await existing.days).get(isoDay)
+			}
 		}
+		const activeList = windows.get(key) ?? []
 		const toDay = addDays(isoDay, HORIZON_SPAN_DAYS)
 		const entry: HorizonWindow = {
 			from: isoDay,
 			to: toDay,
+			at: now,
 			days: loadHorizon(transport, route, serviceClass, isoDay, toDay, passengers),
 		}
 		entry.days = entry.days.catch(error => {
@@ -300,8 +343,9 @@ export const createGoVoltaProvider = (transport: Transport): OperatorProvider =>
 			}
 			throw error
 		})
-		list.push(entry)
-		windows.set(key, list)
+		activeList.push(entry)
+		windows.set(key, activeList)
+		trimMap(windows, MAX_CACHE_ENTRIES)
 		return (await entry.days).get(isoDay)
 	}
 
@@ -310,14 +354,26 @@ export const createGoVoltaProvider = (transport: Transport): OperatorProvider =>
 		isoDay: string,
 		passengers: number,
 		departureId: string | null,
+		refresh = false,
 	): Promise<DayTimes | null> => {
-		const key = `${route.from.id}|${route.to.id}|${isoDay}|${passengers}|${departureId ?? ''}`
-		const cached = timesCache.get(key)
-		if (cached !== undefined) {
-			return cached
+		const now = Date.now()
+		const key = timesKey(route, isoDay, passengers, departureId)
+		if (refresh) {
+			timesCache.delete(key)
+		} else {
+			const cached = timesCache.get(key)
+			if (cached && now - cached.at < CACHE_TTL_MS) {
+				return cached.value
+			}
 		}
-		const request = loadDayTimes(transport, route, isoDay, passengers, departureId)
-		timesCache.set(key, request)
+		const request = loadDayTimes(transport, route, isoDay, passengers, departureId).then(times => {
+			if (times === null && timesCache.get(key)?.value === request) {
+				timesCache.delete(key)
+			}
+			return times
+		})
+		timesCache.set(key, { at: now, value: request })
+		trimMap(timesCache, MAX_CACHE_ENTRIES)
 		return request
 	}
 
@@ -326,6 +382,7 @@ export const createGoVoltaProvider = (transport: Transport): OperatorProvider =>
 		isoDay: string,
 		options: FareOptions,
 		withTimes: boolean,
+		refresh = false,
 	): Promise<OperatorTrip[]> => {
 		if (!isRoute(route)) {
 			return []
@@ -334,13 +391,13 @@ export const createGoVoltaProvider = (transport: Transport): OperatorProvider =>
 		if (passengers === null) {
 			return []
 		}
-		const found = await horizonDay(route, isoDay, serviceClassOf(options.firstClass), passengers)
+		const found = await horizonDay(route, isoDay, serviceClassOf(options.firstClass), passengers, refresh)
 		const price = fareEuro(found)
 		if (!found || price === null) {
 			return []
 		}
 		const times = withTimes
-			? await dayTimes(route, isoDay, passengers, found.departure_id ?? null)
+			? await dayTimes(route, isoDay, passengers, found.departure_id ?? null, refresh)
 			: null
 		return [buildTrip(route, isoDay, options, found, price, times)]
 	}
@@ -358,6 +415,10 @@ export const createGoVoltaProvider = (transport: Transport): OperatorProvider =>
 
 		day (route, isoDay, options): Promise<OperatorTrip[]> {
 			return quoteDay(route, isoDay, options, true)
+		},
+
+		refreshDay (route, isoDay, options): Promise<OperatorTrip[]> {
+			return quoteDay(route, isoDay, options, true, true)
 		},
 
 		scanDay (route, isoDay, options): Promise<OperatorTrip[]> {

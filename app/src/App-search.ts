@@ -74,20 +74,33 @@ export const extendHorizon = (reported: string) => (current: string | null): str
 
 export type OperatorFareCandidates = Record<Leg, Record<string, OperatorTrip[]>>
 
-/** Appends scanned provider candidates for one day of one leg so local Tag filtering can re-pick winners. */
-export const withOperatorFares = (leg: Leg, isoDay: string, trips: readonly OperatorTrip[]) =>
+/** Atomically replaces one provider's scanned candidates for a day so retries update prices and drop sold-out fares. */
+export const withOperatorFares = (
+	leg: Leg,
+	isoDay: string,
+	trips: readonly OperatorTrip[],
+	providerId?: string,
+) =>
 	(previous: OperatorFareCandidates): OperatorFareCandidates => {
 		const current = previous[leg][isoDay] ?? []
-		const seen = new Set(current.map(trip => `${trip.providerId}:${trip.id}`))
-		const added = trips.filter(trip => !seen.has(`${trip.providerId}:${trip.id}`))
-		if (added.length === 0) {
-			return previous
+		const replacedProviders = providerId
+			? new Set([providerId])
+			: new Set(trips.map(trip => trip.providerId))
+		const kept = current.filter(trip => !replacedProviders.has(trip.providerId))
+		const nextDay = [...kept, ...trips]
+		if (nextDay.length === 0) {
+			if (!(isoDay in previous[leg])) {
+				return previous
+			}
+			const nextLeg = { ...previous[leg] }
+			delete nextLeg[isoDay]
+			return { ...previous, [leg]: nextLeg }
 		}
 		return {
 			...previous,
 			[leg]: {
 				...previous[leg],
-				[isoDay]: [...current, ...added],
+				[isoDay]: nextDay,
 			},
 		}
 	}

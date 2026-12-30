@@ -44,8 +44,7 @@ const ROUTE_DAY = 'route-day'
 const ATTENDED_CHILD = 'ATTENDED_CHILD'
 const BUSINESS_CLASS_KEYS = new Set(['C2', 'TRAIN_BUSINESS'])
 const COUCHETTE_PREFIX = 'TRAIN_COUCHETTE_'
-const SEAT_INCLUDED_LABEL = 'Sitzplatz inkl.'
-const BUSINESS_CLASS_LABEL = 'Business \u00b7 Sitzplatz inkl.'
+const BUSINESS_CLASS_LABEL = 'Business'
 const COUCHETTE_LABEL = 'Liegewagen'
 
 const isRoute = (route: OperatorRoute): route is RegioJetRoute => route.providerId === REGIOJET_ID
@@ -168,7 +167,8 @@ const buildTrip = (
 	item: CheckedRoute,
 	route: RegioJetRoute,
 	price: number,
-	className: string,
+	className: string | undefined,
+	seatIncluded: boolean,
 ): OperatorTrip | null => {
 	const durationMs = Date.parse(item.arrivalTime) - Date.parse(item.departureTime)
 	if (durationMs <= 0) {
@@ -187,8 +187,8 @@ const buildTrip = (
 		arrivalStation: route.to.name,
 		departureStopId: route.from.id,
 		arrivalStopId: route.to.id,
-		className,
-		seatIncluded: true,
+		...(className ? { className } : {}),
+		...(seatIncluded ? { seatIncluded: true } : {}),
 	}
 }
 
@@ -236,11 +236,11 @@ const selectDetailQuote = (
 	priceClasses: readonly RawPriceClass[],
 	firstClass: boolean,
 	partySize: number,
-): { price: number, className: string } | null => {
+): { price: number, className?: string, seatIncluded: boolean } | null => {
 	const available = priceClasses.filter(entry => isBookableClass(entry, partySize))
 	if (firstClass) {
 		const business = cheapestPriceClass(available.filter(entry => isBusinessClass(entry.seatClassKey)))
-		return business ? { price: business.price, className: BUSINESS_CLASS_LABEL } : null
+		return business ? { price: business.price, className: BUSINESS_CLASS_LABEL, seatIncluded: true } : null
 	}
 	const seats = available.filter(entry =>
 		!isBusinessClass(entry.seatClassKey) &&
@@ -248,12 +248,12 @@ const selectDetailQuote = (
 		!isWomenOnlyClass(entry.seatClassKey))
 	const cheapestSeat = cheapestPriceClass(seats)
 	if (cheapestSeat) {
-		return { price: cheapestSeat.price, className: SEAT_INCLUDED_LABEL }
+		return { price: cheapestSeat.price, seatIncluded: true }
 	}
 	const couchettes = available.filter(entry =>
 		isCouchetteClass(entry.seatClassKey) && !isWomenOnlyClass(entry.seatClassKey))
 	const cheapestCouchette = cheapestPriceClass(couchettes)
-	return cheapestCouchette ? { price: cheapestCouchette.price, className: COUCHETTE_LABEL } : null
+	return cheapestCouchette ? { price: cheapestCouchette.price, className: COUCHETTE_LABEL, seatIncluded: false } : null
 }
 
 const fetchDetailPriceClasses = async (
@@ -292,14 +292,14 @@ const tripFrom = async (
 		return null
 	}
 	if (!firstClass && !isOvernight(item.departureTime, item.arrivalTime)) {
-		return buildTrip(id, item, route, item.priceFrom, SEAT_INCLUDED_LABEL)
+		return buildTrip(id, item, route, item.priceFrom, undefined, true)
 	}
 	const priceClasses = await fetchDetailPriceClasses(transport, id, route, party)
 	const selected = selectDetailQuote(priceClasses, firstClass, party.length)
 	if (!selected) {
 		return null
 	}
-	return buildTrip(id, item, route, selected.price, selected.className)
+	return buildTrip(id, item, route, selected.price, selected.className, selected.seatIncluded)
 }
 
 const matchesLeg = (leg: Leg): boolean => /regio\s*jet/i.test(leg.operator ?? '')
@@ -400,11 +400,19 @@ export const createRegioJetProvider = (transport: Transport): OperatorProvider =
 			throw new Error(`RegioJet -> HTTP ${response.status}`)
 		}
 		const trips: OperatorTrip[] = []
+		let firstError: unknown = null
 		for (const item of routesFrom(response.body)) {
-			const trip = await tripFrom(transport, item, rawRoute, isoDay, party, options.firstClass)
-			if (trip) {
-				trips.push(trip)
+			try {
+				const trip = await tripFrom(transport, item, rawRoute, isoDay, party, options.firstClass)
+				if (trip) {
+					trips.push(trip)
+				}
+			} catch (error) {
+				firstError ??= error
 			}
+		}
+		if (trips.length === 0 && firstError !== null) {
+			throw firstError
 		}
 		return trips
 	},

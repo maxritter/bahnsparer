@@ -5,7 +5,7 @@ import type {
 } from './seller-quotes.js'
 import type { Transport, TransportRequest, TransportResponse } from './types.js'
 import { exactBooking } from './seller-trenitalia-booking.js'
-import { selectFareFrom, verifyFinalCart } from './seller-trenitalia-fare.js'
+import { selectFaresFrom, verifyFinalCart } from './seller-trenitalia-fare.js'
 import {
 	candidateFrom, nonEmpty, type Candidate, type FinalFare, type RawSolutionEnvelope,
 } from './seller-trenitalia-parse.js'
@@ -206,13 +206,13 @@ const verifyIfIndicative = async (
 	fare: FinalFare,
 	route: ResolvedRoute,
 	options: TrenitaliaSellerProviderOptions,
-): Promise<{ ok: true } | { ok: false, result: SellerQuoteResult }> => {
+): Promise<{ ok: true } | { ok: false, fatal: boolean, result: SellerQuoteResult }> => {
 	if (!fare.indicative) {
 		return { ok: true }
 	}
 	const cartId = nonEmpty(parsed.cartId)
 	if (!cartId) {
-		return { ok: false, result: noQuotes() }
+		return { ok: false, fatal: false, result: noQuotes() }
 	}
 	const offerKey = fare.selected.length === 1 && !fare.selected[0]?.defaultSelected
 		? (fare.selected[0]?.offerKey ?? null)
@@ -221,16 +221,16 @@ const verifyIfIndicative = async (
 		session, options.transport, cartId, candidate.solutionId, offerKey,
 	)
 	if (proof.kind === 'failure') {
-		return { ok: false, result: proof.result }
+		return { ok: false, fatal: true, result: proof.result }
 	}
 	if (proof.kind !== 'verified') {
-		return { ok: false, result: noQuotes() }
+		return { ok: false, fatal: false, result: noQuotes() }
 	}
 	const valid = verifyFinalCart(
 		proof.proof.cart, proof.proof.reservation, candidate, fare,
 		route.origin.id, route.destination.id,
 	)
-	return valid ? { ok: true } : { ok: false, result: noQuotes() }
+	return valid ? { ok: true } : { ok: false, fatal: false, result: noQuotes() }
 }
 
 const quoteFromSolutions = async (
@@ -248,22 +248,25 @@ const quoteFromSolutions = async (
 	if (!only) {
 		return failure('unsupported-response', false)
 	}
-	const fare = selectFareFrom(only.envelope, only.candidate, request.travelClass)
-	if (!fare) {
-		return noQuotes()
+	const fares = selectFaresFrom(only.envelope, only.candidate, request.travelClass)
+	for (const fare of fares) {
+		const verified = await verifyIfIndicative(session, parsed, only.candidate, fare, route, options)
+		if (!verified.ok) {
+			if (verified.fatal) {
+				return verified.result
+			}
+			continue
+		}
+		const bookingContext = bookingContextFor(request, route, only.candidate, fare)
+		const booking = await options.resolveExactBooking(bookingContext)
+		return exactBooking(booking, bookingContext)
+			? { kind: 'success', quotes: [quoteFrom(request, only.candidate, fare, booking)] }
+			: failure(
+				'unsupported-response', false,
+				'Trenitalia konnte diese Verbindung nicht automatisch zur Buchung \u00f6ffnen.',
+			)
 	}
-	const verified = await verifyIfIndicative(session, parsed, only.candidate, fare, route, options)
-	if (!verified.ok) {
-		return verified.result
-	}
-	const bookingContext = bookingContextFor(request, route, only.candidate, fare)
-	const booking = await options.resolveExactBooking(bookingContext)
-	return exactBooking(booking, bookingContext)
-		? { kind: 'success', quotes: [quoteFrom(request, only.candidate, fare, booking)] }
-		: failure(
-			'unsupported-response', false,
-			'Trenitalia konnte diese Verbindung nicht automatisch zur Buchung \u00f6ffnen.',
-		)
+	return noQuotes()
 }
 
 const quoteInSession = async (

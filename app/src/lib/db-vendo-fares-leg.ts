@@ -131,6 +131,10 @@ const SECOND_CLASS_ONLY = /nur 2\. klasse/i
 const secondClassOnly = (attribute: JsonObject): boolean =>
 	(attribute.key === 'K2' || attribute.key === 'J2') && SECOND_CLASS_ONLY.test(textOf(attribute.text) ?? '')
 
+const reservationRequiredOf = (attributes: JsonObject[]): boolean =>
+	attributes.some(attribute =>
+		attribute.key === 'RP' || attribute.kategorie === 'RESERVIERUNGSPFLICHT')
+
 const CANCELLED_NOTE = /f\u00e4llt aus/i
 
 const sectionCancelled = (firstHalt: JsonObject | undefined, lastHalt: JsonObject | undefined, notes: Notice[]): boolean =>
@@ -168,6 +172,7 @@ export const legOf = (section: JsonObject): Leg => {
 		amenities: amenitiesOf(attributes),
 		operator: textOf(attributes.find(attribute => attribute.key === 'OP')?.text),
 		firstClassUnavailable: attributes.some(secondClassOnly),
+		...(reservationRequiredOf(attributes) ? { reservationRequired: true } : {}),
 		occupancy: occupancyOf(section.auslastungsInfos),
 		cancelled: sectionCancelled(firstHalt, lastHalt, noticesOf(section.echtzeitNotizen)),
 	}

@@ -48,8 +48,16 @@ describe('validateDbRequest', () => {
 		['https://global.api.flixbus.com/search/service/v4/search', 'GET'],
 		['https://westbahn.at/timetable/get-timetable', 'POST'],
 		['https://graph.leoexpress.com/le', 'POST'],
-		['https://govolta.nl/api/live_calendar', 'GET'],
+		['https://govolta.nl/api/flow/fares/from?origin=amsterdam&destination=berlin', 'GET'],
+		['https://govolta.nl/en/boeken/heen?van=amsterdam&naar=berlin&heen=2027-01-14&reizigers=1', 'GET'],
 		['https://brn-ybus-pubapi.sa.cz/restapi/routes/search/simple?departureDate=2026-10-13', 'GET'],
+		['https://brn-ybus-pubapi.sa.cz/restapi/routes/8730597632/simple?fromStationId=1&toStationId=2', 'GET'],
+		['https://www.nightjet.com/nj-booking-ocp/destinations/offers/NJ401/8000105/8103000/1799881200000?forward=true', 'GET'],
+		['https://www.lefrecce.it/Channels.Website.BFF.WEB/website/ticket/solutions', 'POST'],
+		['https://www.lefrecce.it/Channels.Website.BFF.WEB/website/cart/cart-123/add?solutionId=x1', 'PUT'],
+		['https://www.lefrecce.it/Channels.Website.BFF.WEB/website/reservation/create?cartId=cart-123', 'POST'],
+		['https://www.lefrecce.it/Channels.Website.BFF.WEB/website/cart?cartId=cart-123&currentSolutionId=x1', 'GET'],
+		['https://www.lefrecce.it/Channels.Website.BFF.WEB/website/cart/cart-123', 'DELETE'],
 		['https://www.cd.cz/en/spojeni-a-jizdenka/', 'GET'],
 		['https://www.cd.cz/en/spojeni-a-jizdenka/ServiceReservationComputePrice/', 'POST'],
 		['https://data-api.ecb.europa.eu/service/data/EXR/D.CZK.EUR.SP00.A', 'GET'],
@@ -68,7 +76,8 @@ describe('validateDbRequest', () => {
 		['https://boka.snalltaget.se/token/v2', 'GET'],
 		['https://apiv2.snalltaget.se/orientation/searchjourney', 'POST'],
 	])('allows a measured operator endpoint: %s', (url, method) => {
-		expect(validateDbRequest({ url, method, headers: {}, body: method === 'POST' ? '' : null }).url).toBe(url)
+		const body = method === 'POST' || method === 'PUT' ? '' : null
+		expect(validateDbRequest({ url, method, headers: {}, body }).url).toBe(url)
 	})
 
 	it('scopes the anonymous Snalltåget bearer token to its exact search endpoint', () => {
@@ -115,10 +124,26 @@ describe('validateDbRequest', () => {
 	it.each([
 		'https://westbahn.at/account',
 		'https://graph.leoexpress.com/admin',
+		'https://graph.leoexpress.com/le-admin',
 		'https://govolta.nl/api/order',
+		'https://govolta.nl/api/live_calendar',
+		'https://www.nightjet.com/nj-booking-ocp/cart',
+		'https://www.lefrecce.it/Channels.Website.BFF.WEB/website/payment',
+		'https://www.lefrecce.it/Channels.Website.BFF.WEB/website/cart/cart-123/checkout',
 		'https://api-gateway.intercity.pl/server/private/account',
 	])('blocks an unrelated path on an allowed host: %s', url => {
 		expect(() => validateDbRequest({ url, method: 'GET', headers: {}, body: null })).toThrow()
+	})
+
+	it.each([
+		['GET', 'https://www.lefrecce.it/Channels.Website.BFF.WEB/website/ticket/solutions', null],
+		['DELETE', 'https://www.lefrecce.it/Channels.Website.BFF.WEB/website/ticket/solutions', null],
+		['POST', 'https://www.lefrecce.it/Channels.Website.BFF.WEB/website/cart', '{}'],
+		['DELETE', 'https://www.lefrecce.it/Channels.Website.BFF.WEB/website/cart/cart-123/add', null],
+		['PUT', 'https://www.lefrecce.it/Channels.Website.BFF.WEB/website/cart/cart-123', ''],
+		['GET', 'https://www.lefrecce.it/Channels.Website.BFF.WEB/website/reservation/create', null],
+	])('enforces exact per-path methods for Trenitalia (%s %s)', (method, url, body) => {
+		expect(() => validateDbRequest({ url, method, headers: {}, body })).toThrow()
 	})
 
 	it.each([
@@ -135,7 +160,6 @@ describe('validateDbRequest', () => {
 
 	it.each([
 		['SBB', 'https://shop.sbb.ch/zvs/offers/ir/api/anonymous/ip/trip-offers'],
-		['Trenitalia', 'https://www.lefrecce.it/Channels.Website.BFF.WEB/website/ticket/solutions'],
 		['SNCF Connect', 'https://www.sncf-connect.com/bff/api/v1/itineraries'],
 	])('keeps removed provider %s outside the desktop transport allowlist', (_provider, url) => {
 		expect(() => validateDbRequest({ url, method: 'POST', headers: {}, body: '{}' })).toThrow()
@@ -148,7 +172,8 @@ describe('safeExternalUrl', () => {
 		'https://shop.flixbus.de/search',
 		'https://westbahn.at/ticketshop/ticket-buchen/',
 		'https://www.leoexpress.com/de/search-results',
-		'https://govolta.nl/nl/package/amsterdam',
+		'https://govolta.nl/en/boeken/heen?van=amsterdam&naar=berlin&heen=2027-01-14&reizigers=1',
+		'https://www.nightjet.com/de/ticket-buchen/#/home?from=8000105&to=8103000&date=2027-01-14',
 		'https://regiojet.com/?departureDate=2026-10-13',
 		'https://bahnsparer.de/datenschutz',
 		'https://www.instagram.com/bahnsparer',

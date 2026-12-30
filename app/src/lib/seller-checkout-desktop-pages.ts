@@ -1,10 +1,11 @@
 import { snalltagetSearchValueKnown } from './operator-snalltaget-stations.js'
+import { exactTrenitaliaPage, TRENITALIA_ORIGIN } from './seller-trenitalia-checkout-page.js'
 import { record } from './seller-checkout-desktop-shared.js'
 
 export const MAX_DESKTOP_CHECKOUT_URL_LENGTH = 8192
 
 export type DesktopCheckoutProviderId =
-	'mav' | 'cd' | 'oebb' | 'european-sleeper' | 'snalltaget' | 'pkp'
+	'mav' | 'cd' | 'oebb' | 'european-sleeper' | 'snalltaget' | 'pkp' | 'trenitalia'
 
 const CD_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAV_ORIGIN = 'https://jegy.mav.hu'
@@ -146,6 +147,7 @@ const PROVIDER_ENTRIES: ReadonlyArray<readonly [DesktopCheckoutProviderId, (url:
 	['european-sleeper', url => url.href === `${EUROPEAN_SLEEPER_ORIGIN}/en`],
 	['snalltaget', exactSnalltagetPage],
 	['pkp', url => exactPkpPage(url) && url.pathname === PKP_ENTRY_PATH],
+	['trenitalia', url => exactTrenitaliaPage(url.href) === 'entry'],
 ]
 
 /** Resolve only the two measured official entry pages supported by the local flows. */
@@ -164,6 +166,7 @@ const PROVIDER_ORIGINS: Readonly<Record<DesktopCheckoutProviderId, string>> = {
 	'european-sleeper': EUROPEAN_SLEEPER_ORIGIN,
 	snalltaget: SNALLTAGET_ORIGIN,
 	pkp: PKP_ORIGIN,
+	trenitalia: TRENITALIA_ORIGIN,
 }
 
 const EXACT_FLOW_PAGES: Readonly<Record<DesktopCheckoutProviderId, (url: URL) => boolean>> = {
@@ -173,6 +176,7 @@ const EXACT_FLOW_PAGES: Readonly<Record<DesktopCheckoutProviderId, (url: URL) =>
 	'european-sleeper': exactEuropeanSleeperPage,
 	snalltaget: exactSnalltagetPage,
 	pkp: exactPkpPage,
+	trenitalia: url => exactTrenitaliaPage(url.href) !== null,
 }
 
 /** Keep preparation on exact flow pages; after reveal stay on that official origin. */
@@ -212,6 +216,7 @@ const READY_PAGES: Readonly<Record<DesktopCheckoutProviderId, (url: URL) => bool
 	snalltaget: exactSnalltagetPage,
 	pkp: url => exactPkpPage(url) && url.pathname === PKP_SEAT_PATH,
 	cd: url => url.origin === CD_ORIGIN && hasNoSearchOrHash(url) && guidAfter(url, `${CD_FLOW_PATH}cesta/`),
+	trenitalia: url => exactTrenitaliaPage(url.href) === 'travellers',
 }
 
 /** Confirm the exact manual-checkout page reached after local preparation. */

@@ -1,4 +1,5 @@
 import type { DbApi } from './db-api.js'
+import { isGermanBahnCard } from './fare-bahncard.js'
 import { LONG_DISTANCE_PRODUCTS, type Connection, type DayFares, type FareOptions, type FareFilters } from './types.js'
 import { filterConnections } from './filters.js'
 import { hasFlixLeg, withoutUnconfirmedFlixPrice } from './flix-db-fares.js'
@@ -83,7 +84,7 @@ const pendingConnections = (day: DayFares, filters: FareFilters | undefined): Pr
 const verifyConnections = async (
 	connections: PricedConnection[], options: FareOptions, query: FareQuery,
 ): Promise<Map<string, Connection>> => {
-	const hasCard = options.travellers.some(traveller => traveller.bahncard !== null)
+	const hasCard = options.travellers.some(traveller => isGermanBahnCard(traveller.bahncard))
 	const hasDeutschlandTicket = options.travellers.some(traveller => traveller.deutschlandTicket === true)
 	const verified = new Map<string, Connection>()
 	for (const connection of connections) {

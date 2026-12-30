@@ -25,9 +25,21 @@ const REMOTE_RULES = new Map([
 	['apiv2.snalltaget.se', { exactPaths: ['/orientation/searchjourney'], methods: ['POST'] }],
 	['global.api.flixbus.com', { paths: ['/search/'], methods: ['GET'] }],
 	['westbahn.at', { paths: ['/timetable/'], methods: ['POST'] }],
-	['graph.leoexpress.com', { paths: ['/le'], methods: ['POST'] }],
-	['govolta.nl', { paths: ['/api/live_calendar'], methods: ['GET'] }],
-	['brn-ybus-pubapi.sa.cz', { exactPaths: ['/restapi/routes/search/simple'], methods: ['GET'] }],
+	['graph.leoexpress.com', { exactPaths: ['/le'], methods: ['POST'] }],
+	['govolta.nl', { paths: ['/api/flow/', '/en/boeken/'], methods: ['GET'] }],
+	['brn-ybus-pubapi.sa.cz', { paths: ['/restapi/routes/'], methods: ['GET'] }],
+	['www.nightjet.com', { paths: ['/nj-booking-ocp/destinations/'], methods: ['GET'] }],
+	['www.lefrecce.it', {
+		exactPaths: [
+			'/Channels.Website.BFF.WEB/website/ticket/solutions',
+			'/Channels.Website.BFF.WEB/website/reservation/create',
+			'/Channels.Website.BFF.WEB/website/cart',
+		],
+		pathPatterns: [
+			/^\/Channels\.Website\.BFF\.WEB\/website\/cart\/[^/]+(?:\/add)?$/,
+		],
+		methods: ['GET', 'POST', 'PUT', 'DELETE'],
+	}],
 ])
 // Akamai's bot-manager cookies are set on both registrable DB domains
 // (`Domain=.bahn.de` and `Domain=.services-bahn.de`). Electron matches
@@ -51,6 +63,7 @@ const EXTERNAL_HOSTS = new Set([
 	'booking.europeansleeper.eu', 'boka.snalltaget.se',
 	'regiojet.com', 'westbahn.at', 'www.bahn.de', 'www.bahnsparer.de',
 	'www.cd.cz', 'www.instagram.com', 'www.leoexpress.com', 'www.linkedin.com',
+	'www.nightjet.com',
 	// The Profil recommendation links (share.ts socialShareLinks); prefilled
 	// share intents only, opened in the default browser.
 	'wa.me', 't.me', 'x.com', 'www.facebook.com',
@@ -86,7 +99,9 @@ const parseAllowedRemoteUrl = rawUrl => {
 	}
 	const rule = REMOTE_RULES.get(url.hostname)
 	const pathAllowed = Boolean(rule && (
-		rule.paths?.some(path => url.pathname.startsWith(path)) || rule.exactPaths?.includes(url.pathname)
+		rule.paths?.some(path => url.pathname.startsWith(path)) ||
+		rule.exactPaths?.includes(url.pathname) ||
+		rule.pathPatterns?.some(pattern => pattern.test(url.pathname))
 	))
 	if (url.protocol !== 'https:' || !pathAllowed) {
 		throw new TypeError('remote endpoint is not allowed')
@@ -136,6 +151,28 @@ const validateRemoteBody = (method, body) => {
 	}
 }
 
+const isTrenitaliaMethodAllowed = (url, method) => {
+	if (url.hostname !== 'www.lefrecce.it') {
+		return true
+	}
+	if (
+		url.pathname === '/Channels.Website.BFF.WEB/website/ticket/solutions' ||
+		url.pathname === '/Channels.Website.BFF.WEB/website/reservation/create'
+	) {
+		return method === 'POST'
+	}
+	if (url.pathname === '/Channels.Website.BFF.WEB/website/cart') {
+		return method === 'GET'
+	}
+	if (/^\/Channels\.Website\.BFF\.WEB\/website\/cart\/[^/]+\/add$/.test(url.pathname)) {
+		return method === 'PUT'
+	}
+	if (/^\/Channels\.Website\.BFF\.WEB\/website\/cart\/[^/]+$/.test(url.pathname)) {
+		return method === 'DELETE'
+	}
+	return false
+}
+
 export const validateDbRequest = value => {
 	if (!record(value)) {
 		throw new TypeError('desktop request must be an object')
@@ -144,7 +181,7 @@ export const validateDbRequest = value => {
 	if (!['GET', 'POST', 'PUT', 'DELETE'].includes(value.method)) {
 		throw new TypeError('request method is not allowed')
 	}
-	if (!rule.methods.includes(value.method)) {
+	if (!rule.methods.includes(value.method) || !isTrenitaliaMethodAllowed(url, value.method)) {
 		throw new TypeError('request method is not allowed for endpoint')
 	}
 	const headers = validateRemoteHeaders(url, value.headers)

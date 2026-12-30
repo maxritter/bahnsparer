@@ -228,10 +228,13 @@ const pageScript = (handoff: SnalltagetCheckoutHandoff): string =>
 			if(stage==='timetable'){
 				const cards=Array.from(root.querySelectorAll('.journey-advice'));
 				const departure=expected.departureTime.slice(11,16),arrival=expected.arrivalTime.slice(11,16);
-				const matches=cards.filter(card=>text(card.querySelector('.time')?.textContent).includes(departure)&&
-					text(card.querySelector('.time')?.textContent).includes(arrival)&&
-					/^(direct|no changes)$/i.test(text(card.querySelector('.segments-overview')?.textContent))&&
-					text(card.querySelector('.price')?.textContent).replace(/\\s+/g,'').includes(String(expected.totalSek)));
+				const matches=cards.filter(card=>{
+					const priceText=text(card.querySelector('.price')?.textContent).replace(/\\s+/g,'');
+					const cardPrice=Number((priceText.match(/\\d+/)||[])[0]);
+					return text(card.querySelector('.time')?.textContent).includes(departure)&&
+						text(card.querySelector('.time')?.textContent).includes(arrival)&&
+						/^(direct|no changes)$/i.test(text(card.querySelector('.segments-overview')?.textContent))&&
+						Number.isFinite(cardPrice)&&cardPrice>0&&cardPrice<=expected.totalSek;});
 				if(matches.length===1){if(!matches[0].classList.contains('selected'))matches[0].click();
 					else{const next=root.querySelector('.footer .submit button.btn-primary:not([disabled])');
 						if(next){stage='fare';next.click();}}}setTimeout(tick,150);return;}
@@ -242,7 +245,7 @@ const pageScript = (handoff: SnalltagetCheckoutHandoff): string =>
 				input.id==='bundle_'+expected.bundleId);
 			if(bundle&&!bundle.checked){bundle.click();setTimeout(tick,150);return;}
 			const normalized=text(root.textContent).replace(/\\s+/g,' ').toLowerCase();
-			if(flex&&flex.checked&&bundle&&bundle.checked&&normalized.includes(String(expected.totalSek))){
+			if(flex&&flex.checked&&bundle&&bundle.checked&&normalized.replace(/\\s+/g,'').includes(String(expected.totalSek))){
 				window.mobileApp.postMessage({detail:{kind:'bahnsparer-seller-ready',providerId:'snalltaget'}});return;}
 			setTimeout(tick,150);};tick();
 	} catch (_) { fail('Snallt\u00e5get konnte den exakten Tarif nicht vorbereiten'); }

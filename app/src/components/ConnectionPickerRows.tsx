@@ -184,7 +184,7 @@ export const OperatorRow = ({ trip, providerName, dbCheapest, selected, onSelect
 					<span className="operator-tag">{providerName}</span>
 					{trip.operator !== providerName && <> {'\u00b7'} f&auml;hrt als {trip.operator}</>}
 					{trip.className && <> {'\u00b7'} {trip.className}</>}
-					{(trip.seatIncluded || trip.providerId === 'flix') && (
+					{trip.seatIncluded && !trip.className?.includes('Sitzplatz') && (
 						<> {'\u00b7'} <span className="seat-included-tag">Sitzplatz inkl.</span></>
 					)}
 				</span>

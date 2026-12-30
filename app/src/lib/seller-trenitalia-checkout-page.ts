@@ -20,6 +20,14 @@ const PAGE_HELPERS = `
 	const text = value => typeof value === 'string' ? value.trim() : '';
 	const number = value => typeof value === 'number' && Number.isFinite(value) ? value : null;
 	const train = value => text(value).toLowerCase().replace(/[^a-z0-9]/g,'');
+	const normStation = value => text(value).toLowerCase()
+		.replace(/\u00e4/g,'ae').replace(/\u00f6/g,'oe').replace(/\u00fc/g,'ue').replace(/\u00df/g,'ss')
+		.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+	const sameStation = (left, right) => { const a = normStation(left); return a.length > 0 && a === normStation(right); };
+	const sameInstant = (left, right) => {
+		const a = text(left), b = text(right);
+		return a.length >= 19 && a.slice(0,19) === b.slice(0,19) && Date.parse(a) === Date.parse(b);
+	};
 	const money = (value, final) => object(value) && (value.currency === '\u20ac' || value.currency === 'EUR') &&
 		number(value.amount) !== null && value.amount > 0 && (!final || value.indicative === false)
 			? Math.round(value.amount * 100) / 100 : null;
@@ -53,9 +61,9 @@ const PAGE_HELPERS = `
 		const trains = solution && Array.isArray(solution.trains) ? solution.trains : [];
 		const grids = envelope && Array.isArray(envelope.grids) ? envelope.grids : [];
 		if (!solution || solution.status !== 'SALEABLE' || !text(solution.id) ||
-			text(solution.origin) !== expected.originName || text(solution.destination) !== expected.destinationName ||
-			text(solution.departureTime) !== expected.legs[0].departure ||
-			text(solution.arrivalTime) !== expected.legs[expected.legs.length-1].arrival ||
+			!sameStation(solution.origin, expected.originName) || !sameStation(solution.destination, expected.destinationName) ||
+			!sameInstant(solution.departureTime, expected.legs[0].departure) ||
+			!sameInstant(solution.arrivalTime, expected.legs[expected.legs.length-1].arrival) ||
 			nodes.length !== expected.legs.length || trains.length !== expected.legs.length ||
 			grids.length !== expected.legs.length || expected.selectedOffers.length !== expected.legs.length) return null;
 		const selected = [];
@@ -64,9 +72,9 @@ const PAGE_HELPERS = `
 			const node = nodes[index];
 			const vehicle = trains[index];
 			const expectedOffer = expected.selectedOffers[index];
-			if (!leg || !object(node) || !object(vehicle) || text(node.origin) !== leg.originName ||
-				text(node.destination) !== leg.destinationName || text(node.departureTime) !== leg.departure ||
-				text(node.arrivalTime) !== leg.arrival || train(vehicle.acronym) !== train(leg.trainCategory) ||
+			if (!leg || !object(node) || !object(vehicle) || !sameStation(node.origin, leg.originName) ||
+				!sameStation(node.destination, leg.destinationName) || !sameInstant(node.departureTime, leg.departure) ||
+				!sameInstant(node.arrivalTime, leg.arrival) || train(vehicle.acronym) !== train(leg.trainCategory) ||
 				text(vehicle.name) !== leg.trainNumber) return null;
 			const gridsForNode = grids.filter(grid => object(grid) && text(grid.id) === text(node.id));
 			if (gridsForNode.length !== 1) return null;
@@ -91,8 +99,8 @@ const PAGE_HELPERS = `
 		const nodes = Array.isArray(container.nodeSummaries) ? container.nodeSummaries : [];
 		if (!summary || summary.originId !== Number(expected.originId) ||
 			summary.destinationId !== Number(expected.destinationId) || summary.adults !== 1 ||
-			summary.children !== 0 || text(summary.departureTime) !== expected.legs[0].departure ||
-			text(summary.arrivalTime) !== expected.legs[expected.legs.length-1].arrival ||
+			summary.children !== 0 || !sameInstant(summary.departureTime, expected.legs[0].departure) ||
+			!sameInstant(summary.arrivalTime, expected.legs[expected.legs.length-1].arrival) ||
 			!closeMoney(money(summary.totalPrice, true), expected.totalEur) ||
 			!closeMoney(money(container.totalPrice, true), expected.totalEur) || nodes.length !== expected.legs.length ||
 			(object(container.otherServices) && Array.isArray(container.otherServices.additionalFees) &&
@@ -108,9 +116,9 @@ const PAGE_HELPERS = `
 			const offers = Array.isArray(node.offerContainerSummaryViews)
 				? node.offerContainerSummaryViews.flatMap(group => object(group) &&
 					Array.isArray(group.offerSummaryViews) ? group.offerSummaryViews : []) : [];
-			if (!view || !vehicle || !leg || text(view.origin) !== leg.originName ||
-				text(view.destination) !== leg.destinationName || text(view.departureTime) !== leg.departure ||
-				text(view.arrivalTime) !== leg.arrival || train(vehicle.acronym) !== train(leg.trainCategory) ||
+			if (!view || !vehicle || !leg || !sameStation(view.origin, leg.originName) ||
+				!sameStation(view.destination, leg.destinationName) || !sameInstant(view.departureTime, leg.departure) ||
+				!sameInstant(view.arrivalTime, leg.arrival) || train(vehicle.acronym) !== train(leg.trainCategory) ||
 				text(vehicle.name) !== leg.trainNumber || offers.length !== 1 || !object(offers[0])) return false;
 			const offer = offers[0];
 			const nodePrice = money(node.price, true);
@@ -153,7 +161,7 @@ export const pageScript = (handoff: TrenitaliaCheckoutHandoff, token: string, bo
 				method:'DELETE',credentials:'include',headers:baseHeaders
 			}).catch(() => undefined);
 		}
-		delete window.__bahnsparerTrenitaliaCheckout;
+		window.__bahnsparerTrenitaliaCheckout = null;
 	};
 	try { ${body} } catch (_) {
 		await cleanup();

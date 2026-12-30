@@ -8,8 +8,11 @@ const SEAT_INCLUDED_CONDITION = /sitzplatz(?:reservierung)?\s+inkl|inkl\.?\s+sit
 
 /** True when a DB fare already includes a seat reservation (e.g. 1st-class Flexpreis). */
 export const fareIncludesSeat = (
-	offer: Pick<FareOffer, 'name' | 'firstClass' | 'conditions'>,
+	offer: Pick<FareOffer, 'name' | 'firstClass' | 'conditions' | 'reservationIncluded'>,
 ): boolean => {
+	if (offer.reservationIncluded === true) {
+		return true
+	}
 	if (offer.conditions.some(text => SEAT_INCLUDED_CONDITION.test(text))) {
 		return true
 	}

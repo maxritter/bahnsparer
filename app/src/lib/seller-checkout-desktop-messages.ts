@@ -29,7 +29,7 @@ export const desktopCheckoutMessageMatchesProvider = (
 ): boolean => messageProviderId === providerId || MESSAGE_PROVIDER_ALIASES[providerId] === messageProviderId
 
 const MESSAGE_PROVIDERS: ReadonlySet<unknown> = new Set<DesktopCheckoutMessageProviderId>([
-	'mav', 'mav-reservation', 'cd', 'cd-reservation', 'oebb', 'european-sleeper', 'snalltaget', 'pkp',
+	'mav', 'mav-reservation', 'cd', 'cd-reservation', 'oebb', 'european-sleeper', 'snalltaget', 'pkp', 'trenitalia',
 ])
 
 const messageProvider = (value: unknown): value is DesktopCheckoutMessageProviderId => MESSAGE_PROVIDERS.has(value)

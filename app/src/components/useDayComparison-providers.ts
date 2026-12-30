@@ -29,9 +29,9 @@ export const scanProviderDays = async (run: LoadRun, _returned: Map<string, Cale
 					failedDays.add(day)
 				}
 			},
-			onDayTrips: (day, trips) => {
+			onDayTrips: (day, trips, providerId) => {
 				if (run.valid()) {
-					run.input.onProvider(run.leg, day, trips)
+					run.input.onProvider(run.leg, day, trips, providerId)
 				}
 			},
 		})

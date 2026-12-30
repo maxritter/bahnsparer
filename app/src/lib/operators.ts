@@ -268,7 +268,7 @@ export const cacheDays = (provider: OperatorProvider, ttlMs = 5 * 60_000): Opera
 	): Promise<OperatorTrip[]> => {
 		// Scan results deliberately do not satisfy a foreground request: they have
 		// no fresh checkout token. The reverse would spend checkout work in a scan.
-		const key = `${kind}|${provider.id}|${JSON.stringify(route)}|${isoDay}|${JSON.stringify(options.travellers)}|${options.firstClass}`
+		const key = `${kind}|${provider.id}|${JSON.stringify(route)}|${isoDay}|${JSON.stringify(options.travellers)}|${options.firstClass}|${options.bikeCarriage}`
 		if (refresh) {
 			settled.delete(key)
 		} else {

@@ -51,10 +51,12 @@ Every operator request runs straight from your device — no Bahnsparer server, 
 
 | Area | What it does |
 | --- | --- |
-| **Suche** | Multi-day fare calendar, competing rail operators, historical reliability, usual arrival clock, first-class and second-destination rows, and bicycle carriage. |
-| **Preise** | Price alerts with local observation history and conservative fixed-day booking guidance. |
-| **Fahrten** | Live arrival and transfer tracking, optional DB-account trip import, recorded arrival log and passenger-rights claim preparation. |
-| **Profil** | Traveller defaults, BahnCard and Deutschlandticket settings, notifications, optional private iCloud sync (iPhone/iPad), language, theme and local data export. |
+| **Suche** | Multi-day fare calendar with local weekday and connection filtering, 14 live rail operators and international ticket/seat sellers, historical reliability, usual arrival clock, onboard and seat-reservation badges, 1st-class and second-destination rows, and bicycle carriage. |
+| **Preise** | Price alerts with local observation history, reached-limit indicators and conservative fixed-day booking guidance. |
+| **Fahrten** | Live arrival, coach-order (`Wagenreihung`) and transfer tracking, optional DB-account trip import on Android/iOS, recorded arrival log and passenger-rights claim preparation. |
+| **Profil** | Traveller defaults, BahnCard, 7 DACH/NL DB discount cards (ÖBB Vorteilscard, KlimaTicket Ö, SBB Halbtax, SBB GA 1st/2nd class, NS 40 %, NS 100 %) and Deutschlandticket settings, notifications, optional private iCloud sync (iPhone/iPad), language, theme and local data export. |
+
+**Live rail operators and sellers (14):** Deutsche Bahn (web API and Vendo fallback), FlixTrain (including DB×FlixTrain Vendo parity and family pricing), Westbahn, Leo Express (including Munich–Prague), RegioJet, GoVolta (Amsterdam–Berlin and Amsterdam–Paris), ÖBB Nightjet, European Sleeper, Snälltåget, ČD (including 1st-class tickets and DE↔AT/CZ seat reservations from ~€3.06), MÁV, PKP Intercity, ÖBB (seat reservations) and Trenitalia (exact-itinerary fares with live cart verification).
 
 When Flix and bahn.de list the same direct FlixTrain, Bahnsparer shows one departure with both sellers’ prices. On a journey that combines FlixTrain and a DB train, you can see what each ticket covers and how long you have to change. If both legs can be priced separately for your group, you can open each seller’s shop. With separate tickets, missing the connection can mean buying another ticket.
 
@@ -62,7 +64,7 @@ When Flix and bahn.de list the same direct FlixTrain, Bahnsparer shows one depar
 
 <h2 id="build-from-source">Build from source</h2>
 
-Bahnsparer shares one React + TypeScript codebase under [`app/`](app/) (Node.js 22), wrapped with Capacitor for Android/iOS and Electron for macOS, Windows and Linux.
+Bahnsparer shares one React + TypeScript codebase under [`app/`](app/) (Node.js 24), wrapped with Capacitor for Android/iOS and Electron for macOS, Windows and Linux.
 
 ```bash
 git clone https://github.com/maxritter/bahnsparer.git

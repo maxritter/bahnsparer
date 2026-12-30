@@ -3136,6 +3136,7 @@ test('regional tickets and state directory stay readable', async ({ page }, test
 	await page.route('**/__db_relay?**', async route => {
 		const target = new URL(new URL(route.request().url()).searchParams.get('url') ?? 'https://invalid.test')
 		let body: string | null = null
+		if (target.hostname === 'www.nightjet.com') body = '[]'
 		if (target.pathname.endsWith('/orte')) body = regionalBrowserLocations()
 		if (target.pathname.endsWith('/tagesbestpreis')) body = regionalBrowserDay('2026-08-20')
 		if (target.pathname.endsWith('/fahrplan')) body = JSON.stringify({ verbindungen:[regionalBrowserJourney('2026-08-20')] })
@@ -3157,6 +3158,7 @@ test('regional tickets and state directory stay readable', async ({ page }, test
 	await expect(row.getByRole('button',{name:'Gew\u00e4hlt',exact:true})).toBeVisible()
 	await page.getByRole('button',{name:'Weiter zur \u00dcbersicht'}).click()
 	await expect(page.locator('.regional-ticket-offer')).toHaveCount(1)
+	await expect(page.locator('.trip-checks')).not.toContainText('wird gepr\u00fcft')
 	await page.locator('.regional-ticket-check').scrollIntoViewIfNeeded()
 	await expectSavingsHierarchy(page)
 	await expectSafeScreenshot(page,'laender-tickets.png')

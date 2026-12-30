@@ -14,15 +14,23 @@ export const AGE_BANDS: Partial<Record<TravellerType, string>> = {
 	KLEINKIND: '0 bis 5 Jahre',
 }
 
-const YOUTH_MIN_AGE = 15
-const YOUTH_MAX_AGE = 26
+const AGE_LIMITS: Partial<Record<TravellerType, { min: number, max: number }>> = {
+	KLEINKIND: { min: 0, max: 5 },
+	KIND: { min: 6, max: 14 },
+	JUGENDLICHER: { min: 15, max: 26 },
+}
 
-/** True only for an entered youth age outside the 15 to 26 band. */
-const ageOutOfRange = (age: number | undefined): boolean =>
-	age !== undefined && (age < YOUTH_MIN_AGE || age > YOUTH_MAX_AGE)
+const ageLimitsOf = (type: TravellerType): { min: number, max: number } | undefined => AGE_LIMITS[type]
+
+/** True only for an entered age outside the traveller type's allowed band. */
+const ageOutOfRange = (age: number | undefined, type: TravellerType = 'JUGENDLICHER'): boolean => {
+	const limits = ageLimitsOf(type)
+	return age !== undefined && limits !== undefined && (age < limits.min || age > limits.max)
+}
 
 /** `aria-invalid` for the age field: present only when the age is out of range. */
-export const ageInvalid = (age: number | undefined): true | undefined => ageOutOfRange(age) || undefined
+export const ageInvalid = (age: number | undefined, type: TravellerType = 'JUGENDLICHER'): true | undefined =>
+	ageOutOfRange(age, type) || undefined
 
 /** The number field's value as an age, or no age for an empty field. */
 export const ageFromInput = (value: string): number | undefined => (value === '' ? undefined : Number(value))
@@ -45,21 +53,27 @@ export const canRemove = (travellers: Traveller[], paying: number, traveller: Tr
 	travellers.length > 1 && (paying > 1 || isNonPaying(traveller.type))
 
 /** The patch for a new traveller type: drops what that type cannot hold. */
-export const retyped = (traveller: Traveller, type: TravellerType): Partial<Traveller> => ({
-	type,
-	bahncard: CAN_HOLD_BAHNCARD(type) ? traveller.bahncard : null,
-	age: type === 'JUGENDLICHER' ? traveller.age : undefined,
-	deutschlandTicket: canHoldDeutschlandTicket({ ...traveller, type })
-		? traveller.deutschlandTicket
-		: false,
-})
+export const retyped = (traveller: Traveller, type: TravellerType): Partial<Traveller> => {
+	const limits = ageLimitsOf(type)
+	const keepAge = limits !== undefined && traveller.age !== undefined &&
+		traveller.age >= limits.min && traveller.age <= limits.max
+	return {
+		type,
+		bahncard: CAN_HOLD_BAHNCARD(type) ? traveller.bahncard : null,
+		age: keepAge ? traveller.age : undefined,
+		deutschlandTicket: canHoldDeutschlandTicket({ ...traveller, type })
+			? traveller.deutschlandTicket
+			: false,
+	}
+}
 
 /**
- * "17 Jahre" for a youth with an age - the age is what DB prices, so the chip
- * shows it instead of a fourth control; otherwise the person's name.
+ * "17 Jahre" for a youth or child with an explicit age - the age is what
+ * DB and European Sleeper price, so the chip shows it instead of a fourth
+ * control; otherwise the person's name.
  */
 const typeChip = (traveller: Traveller): string =>
-	traveller.type === 'JUGENDLICHER' && traveller.age !== undefined
+	ageLimitsOf(traveller.type) !== undefined && traveller.age !== undefined
 		? `${traveller.age} Jahre`
 		: travellerName(traveller.type)
 
@@ -145,6 +159,7 @@ export const PersonFieldsRow = ({ traveller, index, paying, removable, onPatch, 
 	onRemove: () => void
 }) => {
 	const person = index + 1
+	const ageLimits = ageLimitsOf(traveller.type)
 	return (
 		<fieldset className="person-fields-row" aria-label={`Person ${person}`}>
 			<div className="traveller-fields-head">
@@ -158,8 +173,8 @@ export const PersonFieldsRow = ({ traveller, index, paying, removable, onPatch, 
 						{SELECTABLE_TRAVELLERS.map(type => <option key={type} value={type} disabled={nonPayingBlocked(traveller.type, type, paying)}>{AGE_BANDS[type] ?? travellerName(type)}</option>)}
 					</select>
 				</label>
-				{traveller.type === 'JUGENDLICHER' && <label className="option-inline"><span className="caption">Genaues Alter</span>
-					<input type="number" min={YOUTH_MIN_AGE} max={YOUTH_MAX_AGE} inputMode="numeric" aria-label={`Alter f\u00fcr Person ${person}`} aria-invalid={ageInvalid(traveller.age)} value={traveller.age ?? ''} onChange={event => onPatch({ age: ageFromInput(event.target.value) })} />
+				{ageLimits && <label className="option-inline"><span className="caption">Genaues Alter</span>
+					<input type="number" min={ageLimits.min} max={ageLimits.max} inputMode="numeric" aria-label={`Alter f\u00fcr Person ${person}`} aria-invalid={ageInvalid(traveller.age, traveller.type)} value={traveller.age ?? ''} onChange={event => onPatch({ age: ageFromInput(event.target.value) })} />
 				</label>}
 				{CAN_HOLD_BAHNCARD(traveller.type) && <label className="option-inline"><span className="caption">BahnCard</span>
 					<select aria-label={`BahnCard f\u00fcr Person ${person}`} value={traveller.bahncard ?? ''} onChange={event => onPatch({ bahncard: event.target.value === '' ? null : event.target.value as BahnCard })}>
@@ -186,11 +201,12 @@ const TypeChoice = ({ traveller, index, paying, menu, onPatch, onChangeType }: P
 	onChangeType: (type: TravellerType) => void
 }) => {
 	const open = menu.isOpen(index, TYPE)
+	const ageLimits = ageLimitsOf(traveller.type)
 	return (
 		<span className="choice-slot" ref={menu.slotRef(index, TYPE)}>
 			<button
 				type="button"
-				className={`choice${traveller.type === 'JUGENDLICHER' && traveller.age !== undefined ? ' is-on' : ''}`}
+				className={`choice${ageLimits !== undefined && traveller.age !== undefined ? ' is-on' : ''}`}
 				aria-haspopup="listbox"
 				aria-expanded={open}
 				onClick={() => menu.toggle(index, TYPE)}
@@ -199,18 +215,18 @@ const TypeChoice = ({ traveller, index, paying, menu, onPatch, onChangeType }: P
 			</button>
 			{open && (
 				<div className="choice-menu" role="listbox" aria-label={`Person ${index + 1}`}>
-					{traveller.type === 'JUGENDLICHER' && (
+					{ageLimits && (
 						<label className="choice-menu-age">
 							{'Alter'}
 							<input
 								type="number"
-								min={YOUTH_MIN_AGE}
-								max={YOUTH_MAX_AGE}
+								min={ageLimits.min}
+								max={ageLimits.max}
 								inputMode="numeric"
 								autoFocus
 								value={traveller.age ?? ''}
 								aria-label={`Alter f\u00fcr Person ${index + 1}`}
-								aria-invalid={ageInvalid(traveller.age)}
+								aria-invalid={ageInvalid(traveller.age, traveller.type)}
 								onChange={event => {
 									onPatch({ age: ageFromInput(event.target.value) })
 								}}

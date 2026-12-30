@@ -66,7 +66,7 @@ export const useSearchComparison = ({ search, operators, cache, setAppState, app
 		api: comparisonApi, operators, filters, cache, horizon,
 		applyCell: (cell, firstClass) => applyVisibleCell(cell, search.filtersRef.current, firstClass),
 		onCache: (key, cells, at) => cacheComparisonDays(setAppState, searched, key, cells, at),
-		onProvider: (leg, day, trips) => search.setOperatorFares(withOperatorFares(leg, day, trips)),
+		onProvider: (leg, day, trips, providerId) => search.setOperatorFares(withOperatorFares(leg, day, trips, providerId)),
 	})
 	const comparisonCells = useMemo(() => ({
 		outbound: maskComparisonCells(outbound.cells, comparison.weekdays.outbound),

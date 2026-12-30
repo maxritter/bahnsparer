@@ -75,12 +75,24 @@ and source; the pages hold no live data and no prediction.
   day view applies to new flexible searches; changing an open comparison's
   view stays local to that search. System theme continues to follow the device.
 - Travellers can compare fares, duration, changes, historical reliability,
-  occupancy, facilities, disruptions, different operators and selected
-  ticket-saving options before handing off to the provider for booking. They
-  can bound departure and arrival with Von/Bis time windows, and an impossible
-  window is flagged in place. Search options sit in two summary rows,
-  `Reisende & Tickets` and `Verbindungen & Filter`; travellers can be added
-  and removed directly, each with their own BahnCard and Deutschlandticket.
+  occupancy, onboard facilities (WLAN, dining car, quiet/family zones, bike
+  carriage), reservation status, live coach order, competing operators and
+  independent ticket or seat-reservation sellers before handing off to the
+  provider for booking. Fourteen live operators and sellers are supported
+  directly from the device: Deutsche Bahn (web API and Vendo fallback),
+  FlixTrain (including DB×FlixTrain Vendo parity and accompanied family
+  pricing), Westbahn, Leo Express (including Munich–Prague), RegioJet,
+  GoVolta (two corridors via its live flow API), ÖBB Nightjet, European
+  Sleeper, Snälltåget, ČD (including 1st-class tickets and DE↔AT/CZ seat
+  reservations from around €3.06), MÁV, PKP Intercity, ÖBB (seat
+  reservations) and Trenitalia (exact-itinerary seller with live cart
+  verification). Travellers can bound departure and arrival with Von/Bis time
+  windows, and an impossible window is flagged in place. Search options sit in
+  two summary rows, `Reisende & Tickets` and `Verbindungen & Filter`;
+  travellers can be added and removed directly, each with their own
+  Deutschlandticket and rail discount card — BahnCard 25/50, BahnCard Business
+  25/50, or seven DACH/NL cards recognised by DB (ÖBB Vorteilscard,
+  KlimaTicket Ö, SBB Halbtax, SBB GA 1st/2nd class, NS 40 % and NS 100 %).
 - Fresh settings limit extra travel time to one hour beyond the fastest
   otherwise matching connection that day; night trains always stay in the list.
   Stored settings and alerts keep their own choices.
@@ -101,9 +113,10 @@ and source; the pages hold no live data and no prediction.
   notifications exist only on Android and iOS; desktop copy must not promise
   them and Profil places the static desktop notification notice below
   interactive groups.
-- Tracked journeys show live times, platforms, transfer risk, alternatives and
-  the route, then record actual arrival when possible. Compensation remains a
-  non-binding estimate and the traveller submits any claim to the operator.
+- Tracked journeys show live times, platforms, coach order (`Wagenreihung`)
+  badges, transfer risk, alternatives and the route, then record actual arrival
+  when possible. Compensation remains a non-binding estimate and the traveller
+  submits any claim to the operator.
 - Travellers can optionally connect their own DB account on Android and iOS
   to import current and past bookings into Fahrten and to read BahnBonus and
   status points (`DB-Konto & Gutscheine` in Profil; desktop shows

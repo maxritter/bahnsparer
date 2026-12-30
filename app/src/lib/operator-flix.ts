@@ -48,6 +48,9 @@ export const flixParty = (options: FareOptions): { party: FlixParty } | { blocke
 	if (options.firstClass) {
 		return { blocker: FIRST_CLASS }
 	}
+	if (options.bikeCarriage) {
+		return { blocker: 'party' }
+	}
 	let adults = 0
 	let children = 0
 	for (const traveller of options.travellers) {
@@ -89,10 +92,15 @@ const blocks = (options: FareOptions): OperatorBlocker | null => {
 	return null
 }
 
-const blockReason = (_options: FareOptions, blocker: OperatorBlocker): string =>
-	blocker === FIRST_CLASS
-		? 'Flix liefert hier keinen vollst\u00e4ndig vergleichbaren Preis f\u00fcr die 1. Klasse.'
-		: 'Die nachgewiesene Preisabfrage unterst\u00fctzt derzeit nur Erwachsene sowie begleitete Kinder bis 14 Jahre.'
+const blockReason = (options: FareOptions, blocker: OperatorBlocker): string => {
+	if (blocker === FIRST_CLASS) {
+		return 'Flix liefert hier keinen vollst\u00e4ndig vergleichbaren Preis f\u00fcr die 1. Klasse.'
+	}
+	if (options.bikeCarriage) {
+		return 'FlixTrain liefert in dieser Abfrage keinen vollst\u00e4ndigen Fahrradpreis.'
+	}
+	return 'Die nachgewiesene Preisabfrage unterst\u00fctzt derzeit nur Erwachsene sowie begleitete Kinder bis 14 Jahre.'
+}
 
 const operatorTrip = (trip: FlixTrip): FlixOperatorTrip => ({
 	id: trip.id,

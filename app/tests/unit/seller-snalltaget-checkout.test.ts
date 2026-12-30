@@ -255,7 +255,13 @@ describe('Snallt\u00e5get automatic checkout', () => {
 		expect(result.kinds).toEqual(['bahnsparer-seller-ready'])
 	})
 
-	it('rejects a card whose price differs from the fare', async () => {
+	it('matches a higher-priced bundle when the timetable card shows a lower starting price', async () => {
+		const result = await runTimetableFlow(749, 'Seats from 499 SEK')
+		expect(result.stage).toBe('fare')
+		expect(result.kinds).toEqual(['bahnsparer-seller-ready'])
+	})
+
+	it('rejects a card whose starting price exceeds the selected fare', async () => {
 		const result = await runTimetableFlow(1234, 'From 1 299 SEK')
 		expect(result.stage).toBe('timetable')
 		expect(result.kinds).toEqual([])

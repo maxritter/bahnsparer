@@ -48,11 +48,11 @@ const scanOperatorDirection = async (pass: OperatorPass, direction: OperatorDire
 		await scanOperatorDays(direction.active, days, pass.searchOptions, {
 			signal,
 			accept: trip => operatorTripEndpointMatch(trip, direction.from, direction.to).comparable,
-			onDayTrips: (isoDay, trips) => {
+			onDayTrips: (isoDay, trips, providerId) => {
 				if (signal.aborted) {
 					return
 				}
-				pass.context.search.setOperatorFares(withOperatorFares(direction.key, isoDay, trips))
+				pass.context.search.setOperatorFares(withOperatorFares(direction.key, isoDay, trips, providerId))
 				const activeFilters = pass.context.search.filtersRef.current
 				const best = cheapestTrip(trips.filter(trip =>
 					!activeFilters.hiddenOperators.includes(trip.providerId) &&

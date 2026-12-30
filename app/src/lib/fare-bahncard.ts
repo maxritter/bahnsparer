@@ -1,6 +1,10 @@
 import { BAHNCARD_LABELS } from './labels.js'
 import type { BahnCard, FareOptions } from './types.js'
 
+/** True only for German BahnCard / BahnCard Business products (not AT/CH/NL partner cards). */
+export const isGermanBahnCard = (card: BahnCard | null | undefined): boolean =>
+	typeof card === 'string' && card.startsWith('BC')
+
 const isSecondClassOnlyCard = (card: BahnCard): boolean =>
 	card.endsWith('_2') || card === 'KTO_AT'
 

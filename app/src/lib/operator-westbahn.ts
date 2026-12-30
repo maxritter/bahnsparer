@@ -1,4 +1,5 @@
 import { resolveProviderStation } from './operator-route.js'
+import { sellerExplicitInstant } from './seller-request.js'
 import { party, quoteClass, type RawPrice, type WestbahnClassQuote } from './operator-westbahn-pricing.js'
 import {
 	WESTBAHN_CONNECTIONS, WESTBAHN_STATIONS, type WestbahnStationRecord,
@@ -91,7 +92,8 @@ const isPricedTrip = (item: RawTrip, partySize: number): item is PricedRawTrip =
 	hasAvailableSeats(item.seatsAvailable, partySize)
 
 const freeOnlineSeatEligible = (departure: string): boolean => {
-	const departureMs = Date.parse(departure)
+	const explicit = sellerExplicitInstant(departure) ?? departure
+	const departureMs = Date.parse(explicit)
 	return Number.isFinite(departureMs) && departureMs - Date.now() >= FREE_SEAT_LEAD_MS
 }
 

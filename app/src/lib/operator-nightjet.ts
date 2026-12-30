@@ -75,20 +75,28 @@ const fetchDayTrips = async (
 	startMs: number,
 ): Promise<OperatorTrip[]> => {
 	const trips: OperatorTrip[] = []
+	let firstError: unknown = null
 	for (const train of route.trains) {
-		const response = await transport({
-			url: offerUrl(train.trainNumber, route.from.id, route.to.id, startMs),
-			method: 'GET',
-			headers: {
-				Accept: 'application/json',
-				'User-Agent': USER_AGENT,
-			},
-			body: null,
-		})
-		if (response.status !== 200) {
-			throw new Error(`${NIGHTJET_NAME} -> HTTP ${response.status}`)
+		try {
+			const response = await transport({
+				url: offerUrl(train.trainNumber, route.from.id, route.to.id, startMs),
+				method: 'GET',
+				headers: {
+					Accept: 'application/json',
+					'User-Agent': USER_AGENT,
+				},
+				body: null,
+			})
+			if (response.status !== 200) {
+				throw new Error(`${NIGHTJET_NAME} -> HTTP ${response.status}`)
+			}
+			trips.push(...parseNightjetOffers(response.body, train, route, isoDay))
+		} catch (error) {
+			firstError ??= error
 		}
-		trips.push(...parseNightjetOffers(response.body, train, route, isoDay))
+	}
+	if (trips.length === 0 && firstError !== null) {
+		throw firstError
 	}
 	return deduplicateNightjetTrips(trips)
 }

@@ -1218,4 +1218,5 @@ export const englishAppMessages = [
 	['F\u00fcr Kinder fehlt eine genaue Altersangabe (European Sleeper: 4 bis 11 Jahre).', 'Children require an exact age (European Sleeper: ages 4 to 11).'],
 	['Diese Reisegruppe kann bei European Sleeper nicht vollst\u00e4ndig bepreist werden.', 'European Sleeper cannot completely price this passenger group here.'],
 	['Sn\u00e4llt\u00e5get kann hier nur Erwachsene (26 bis 64 Jahre) ohne Fahrrad vollst\u00e4ndig bepreisen.', 'Sn\u00e4llt\u00e5get can only price adults (ages 26 to 64) without a bicycle here.'],
+	['FlixTrain liefert in dieser Abfrage keinen vollst\u00e4ndigen Fahrradpreis.', 'FlixTrain does not return a complete bicycle fare in this query.'],
 ] as const

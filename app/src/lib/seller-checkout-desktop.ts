@@ -159,6 +159,10 @@ export const wrapDesktopCheckoutScript = (code: string, capability: string): str
 			`\t\tset __bahnsparerPkpExact(value) { globalThis.__bahnsparerPkpExact = value; },\n` +
 			`\t\tget __bahnsparerPkpNetwork() { return globalThis.__bahnsparerPkpNetwork; },\n` +
 			`\t\tset __bahnsparerPkpNetwork(value) { globalThis.__bahnsparerPkpNetwork = value; },\n` +
+			`\t\tget __bahnsparerTrenitaliaStage() { return globalThis.__bahnsparerTrenitaliaStage; },\n` +
+			`\t\tset __bahnsparerTrenitaliaStage(value) { globalThis.__bahnsparerTrenitaliaStage = value; },\n` +
+			`\t\tget __bahnsparerTrenitaliaCheckout() { return globalThis.__bahnsparerTrenitaliaCheckout; },\n` +
+			`\t\tset __bahnsparerTrenitaliaCheckout(value) { globalThis.__bahnsparerTrenitaliaCheckout = value; },\n` +
 			`\t\tget fetch() { return globalThis.fetch; },\n` +
 			`\t\tset fetch(value) { globalThis.fetch = value; },\n` +
 		`\t};\n${code}\n})()`

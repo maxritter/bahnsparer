@@ -208,6 +208,18 @@ const operatorTransferWaitMinutes = (trip: OperatorTrip): number => {
  * early-morning or late-night provider trip never wins a day or fires an alert.
  */
 export const operatorTripMatchesFilters = (trip: OperatorTrip, filters: FareFilters): boolean => {
+	const hasTimes = trip.departure.length > 0 && trip.arrival.length > 0 &&
+		Number.isFinite(Date.parse(trip.departure)) && Number.isFinite(Date.parse(trip.arrival)) &&
+		trip.durationMs > 0
+	const needsTimes = filters.maxDurationHours !== null ||
+		filters.departureAfterMinutes !== null ||
+		filters.departureBeforeMinutes !== null ||
+		filters.arrivalAfterMinutes !== null ||
+		filters.arrivalBeforeMinutes !== null ||
+		filters.overnight !== 'any'
+	if (needsTimes && !hasTimes) {
+		return false
+	}
 	if (filters.maxDurationHours !== null && !notOver(trip.durationMs, filters.maxDurationHours * HOUR_MS)) {
 		return false
 	}

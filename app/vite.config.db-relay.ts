@@ -8,6 +8,7 @@ import { cookieHeader, curl, rememberCookies, sendsBody } from './vite.config.cu
 interface RemoteRule {
 	paths?: readonly string[]
 	exactPaths?: readonly string[]
+	pathPatterns?: readonly RegExp[]
 	methods: readonly string[]
 }
 
@@ -34,10 +35,14 @@ const ALLOWED_REMOTE = new Map<string, RemoteRule>([
 	['jegy-a.mav.hu', { paths: ['/IK_API_PROD/api/'], methods: ['POST'] }],
 	['www.lefrecce.it', {
 		exactPaths: [
-			'/Channels.Website.BFF.WEB/website/whitelist/enabled',
 			'/Channels.Website.BFF.WEB/website/ticket/solutions',
+			'/Channels.Website.BFF.WEB/website/reservation/create',
+			'/Channels.Website.BFF.WEB/website/cart',
 		],
-		methods: ['POST'],
+		pathPatterns: [
+			/^\/Channels\.Website\.BFF\.WEB\/website\/cart\/[^/]+(?:\/add)?$/,
+		],
+		methods: ['GET', 'POST', 'PUT', 'DELETE'],
 	}],
 	['shop.oebbtickets.at', {
 		paths: [
@@ -55,9 +60,10 @@ const ALLOWED_REMOTE = new Map<string, RemoteRule>([
 	['apiv2.snalltaget.se', { exactPaths: ['/orientation/searchjourney'], methods: ['POST'] }],
 	['global.api.flixbus.com', { paths: ['/search/'], methods: ['GET'] }],
 	['westbahn.at', { paths: ['/timetable/'], methods: ['POST'] }],
-	['graph.leoexpress.com', { paths: ['/le'], methods: ['POST'] }],
-	['govolta.nl', { paths: ['/api/live_calendar'], methods: ['GET'] }],
-	['brn-ybus-pubapi.sa.cz', { exactPaths: ['/restapi/routes/search/simple'], methods: ['GET'] }],
+	['graph.leoexpress.com', { exactPaths: ['/le'], methods: ['POST'] }],
+	['govolta.nl', { paths: ['/api/flow/', '/en/boeken/'], methods: ['GET'] }],
+	['brn-ybus-pubapi.sa.cz', { paths: ['/restapi/routes/'], methods: ['GET'] }],
+	['www.nightjet.com', { paths: ['/nj-booking-ocp/destinations/'], methods: ['GET'] }],
 ])
 
 const SBB_HOST = 'shop.sbb.ch'
@@ -83,7 +89,11 @@ const parseTarget = (target: string | null): URL | null => {
 }
 
 const pathAllowed = (rule: RemoteRule, pathname: string): boolean =>
-	Boolean(rule.paths?.some(path => pathname.startsWith(path)) || rule.exactPaths?.includes(pathname))
+	Boolean(
+		rule.paths?.some(path => pathname.startsWith(path)) ||
+		rule.exactPaths?.includes(pathname) ||
+		rule.pathPatterns?.some(pattern => pattern.test(pathname)),
+	)
 
 /** SBB's key path is read-only and its offer path write-only. */
 const sbbMethodAllowed = ({ hostname, pathname }: URL, method: string): boolean => {
@@ -94,13 +104,36 @@ const sbbMethodAllowed = ({ hostname, pathname }: URL, method: string): boolean 
 		(pathname === SBB_OFFERS_PATH && method === 'POST')
 }
 
+const trenitaliaMethodAllowed = ({ hostname, pathname }: URL, method: string): boolean => {
+	if (hostname !== 'www.lefrecce.it') {
+		return true
+	}
+	if (
+		pathname === '/Channels.Website.BFF.WEB/website/ticket/solutions' ||
+		pathname === '/Channels.Website.BFF.WEB/website/reservation/create'
+	) {
+		return method === 'POST'
+	}
+	if (pathname === '/Channels.Website.BFF.WEB/website/cart') {
+		return method === 'GET'
+	}
+	if (/^\/Channels\.Website\.BFF\.WEB\/website\/cart\/[^/]+\/add$/.test(pathname)) {
+		return method === 'PUT'
+	}
+	if (/^\/Channels\.Website\.BFF\.WEB\/website\/cart\/[^/]+$/.test(pathname)) {
+		return method === 'DELETE'
+	}
+	return false
+}
+
 const ruleAllows = (rule: RemoteRule | undefined, target: URL, method: string): boolean =>
 	rule !== undefined && pathAllowed(rule, target.pathname) && rule.methods.includes(method)
 
 const isAllowed = (target: URL, method: string): boolean =>
 	target.protocol === 'https:' &&
 	ruleAllows(ALLOWED_REMOTE.get(target.hostname), target, method) &&
-	sbbMethodAllowed(target, method)
+	sbbMethodAllowed(target, method) &&
+	trenitaliaMethodAllowed(target, method)
 
 const forwardedHeaders = (raw: string | null): Record<string, string> => {
 	try {
@@ -112,7 +145,8 @@ const forwardedHeaders = (raw: string | null): Record<string, string> => {
 
 const relay = async (req: IncomingMessage, res: ServerResponse, target: URL, method: string): Promise<void> => {
 	try {
-		const body = sendsBody(method) ? await readBody(req) : null
+		const rawBody = sendsBody(method) ? await readBody(req) : null
+		const body = method === 'DELETE' && rawBody === '' ? null : rawBody
 		const forward = forwardedHeaders(relayParam(req, 'h'))
 		const cookies = cookieHeader(target.hostname)
 		if (cookies) {

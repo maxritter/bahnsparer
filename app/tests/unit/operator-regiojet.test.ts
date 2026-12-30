@@ -62,8 +62,9 @@ describe('RegioJet route and fare adapter', () => {
 			changes: 0,
 			departureStation: 'Prag - Hbf.',
 			arrivalStation: 'Wien - Hbf',
-			className: 'Sitzplatz inkl.',
+			seatIncluded: true,
 		})])
+		expect(trips[0]?.className).toBeUndefined()
 		expect(requests).toHaveLength(1)
 		expect(requests[0].body).toBeNull()
 		expect(requests[0].headers).toMatchObject({ 'X-Currency': 'EUR', 'X-Lang': 'de' })
@@ -123,7 +124,8 @@ describe('RegioJet route and fare adapter', () => {
 		expect(trips).toEqual([expect.objectContaining({
 			id: 'has-c2',
 			price: 30.9,
-			className: 'Business \u00b7 Sitzplatz inkl.',
+			className: 'Business',
+			seatIncluded: true,
 		})])
 		expect(requests[1]?.headers.Accept).toBe('application/json')
 	})
@@ -161,6 +163,7 @@ describe('RegioJet route and fare adapter', () => {
 			price: 49.9,
 			className: 'Liegewagen',
 		})])
+		expect(trips[0]?.seatIncluded).toBeUndefined()
 	})
 
 	it('maps only traveller categories whose complete tariff is known', async () => {
