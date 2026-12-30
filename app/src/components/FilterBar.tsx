@@ -102,44 +102,48 @@ const PrimaryFields = ({ filters, patch, returnTrip, resetKey, onDepartureValidi
 )
 
 /** Reliability, occupancy and trip conditions, then one switch per provider. */
-const QualitySection = ({ filters, operators, patch, onChange }: {
+const QualitySection = ({ filters, operators, patch, onChange, delayFields }: {
 	filters: FareFilters
 	operators: OperatorProvider[]
 	patch: Patch
 	onChange: (next: FareFilters) => void
+	/** Punctuality and reliability need the delay table; a watch and the day grid have none. */
+	delayFields: boolean
 }) => {
 	const hasHidden = operators.some(provider => filters.hiddenOperators.includes(provider.id))
 	return (
 		<section className="filter-flat-section" aria-label={'Qualit\u00e4t und Fahrtbedingungen'}>
 		<h3 className="filter-section-title">Qualit&auml;t</h3>
-		<div className="filter-field-row">
-			<label className={limitFieldClass(filters.minScore)}>
-				<span className="caption">Zuverl&auml;ssigkeit mind.</span>
-				<select
-					aria-label="Zuverl&auml;ssigkeit mindestens"
-					value={selectValue(filters.minScore)}
-					onChange={event => patch({ minScore: optionalNumber(event.target.value) })}
-				>
-					<option value="">egal</option>
-					{withStoredStep(SCORE_STEPS, filters.minScore).map(score => (
-						<option key={score} value={score}>{score} %</option>
-					))}
-				</select>
-			</label>
-			<label className={limitFieldClass(filters.minPunctualPercent)}>
-				<span className="caption">P&uuml;nktlichkeit je Zug mind.</span>
-				<select
-					aria-label="P&uuml;nktlichkeit je Zug mindestens"
-					value={selectValue(filters.minPunctualPercent)}
-					onChange={event => patch({ minPunctualPercent: optionalNumber(event.target.value) })}
-				>
-					<option value="">egal</option>
-					{withStoredStep(PUNCTUAL_STEPS, filters.minPunctualPercent).map(percent => (
-						<option key={percent} value={percent}>{percent} %</option>
-					))}
-				</select>
-			</label>
-		</div>
+		{delayFields && (
+			<div className="filter-field-row">
+				<label className={limitFieldClass(filters.minScore)}>
+					<span className="caption">Zuverl&auml;ssigkeit mind.</span>
+					<select
+						aria-label="Zuverl&auml;ssigkeit mindestens"
+						value={selectValue(filters.minScore)}
+						onChange={event => patch({ minScore: optionalNumber(event.target.value) })}
+					>
+						<option value="">egal</option>
+						{withStoredStep(SCORE_STEPS, filters.minScore).map(score => (
+							<option key={score} value={score}>{score} %</option>
+						))}
+					</select>
+				</label>
+				<label className={limitFieldClass(filters.minPunctualPercent)}>
+					<span className="caption">P&uuml;nktlichkeit je Zug mind.</span>
+					<select
+						aria-label="P&uuml;nktlichkeit je Zug mindestens"
+						value={selectValue(filters.minPunctualPercent)}
+						onChange={event => patch({ minPunctualPercent: optionalNumber(event.target.value) })}
+					>
+						<option value="">egal</option>
+						{withStoredStep(PUNCTUAL_STEPS, filters.minPunctualPercent).map(percent => (
+							<option key={percent} value={percent}>{percent} %</option>
+						))}
+					</select>
+				</label>
+			</div>
+		)}
 		<fieldset className="filter-segment" aria-label="Auslastung h&ouml;chstens">
 			<span className="caption is-strong">Auslastung h&ouml;chstens</span>
 			<div className="segmented">
@@ -205,7 +209,7 @@ const QualitySection = ({ filters, operators, patch, onChange }: {
 				Alle Anbieter aktivieren
 			</button>
 		)}
-		<DelayTableNote filters={filters} />
+		{delayFields && <DelayTableNote filters={filters} />}
 		</section>
 	)
 }
@@ -218,7 +222,7 @@ const QualitySection = ({ filters, operators, patch, onChange }: {
  * Not `FilterBar`: Preise and Profil keep the labelled bar, and one component
  * serving two layouts would carry both sets of markup for each of them.
  */
-export const FilterFields = ({ filters, operators = [], onChange, onValidityChange, afterTimes, returnTrip = false, resetKey = 0 }: {
+export const FilterFields = ({ filters, operators = [], onChange, onValidityChange, afterTimes, returnTrip = false, resetKey = 0, watchOnly = false, calendarOnly = false }: {
 	filters: FareFilters
 	operators?: OperatorProvider[]
 	/** Retained in the public prop shape while callers migrate off preset bands. */
@@ -228,6 +232,10 @@ export const FilterFields = ({ filters, operators = [], onChange, onValidityChan
 	afterTimes?: ReactNode
 	returnTrip?: boolean
 	resetKey?: number
+	/** A price alarm: leaves out the quality fields the background check cannot honour. */
+	watchOnly?: boolean
+	/** The Tag step: leaves out the quality fields a calendar cell has no delay data for. */
+	calendarOnly?: boolean
 }) => {
 	const patch = (part: Partial<FareFilters>) => onChange({ ...filters, ...part })
 	const timeValidity = useRef({ departure: true, arrival: true })
@@ -254,7 +262,13 @@ export const FilterFields = ({ filters, operators = [], onChange, onValidityChan
 				onArrivalValidity={reportArrivalValidity}
 			/>
 			{afterTimes}
-			<QualitySection filters={filters} operators={operators} patch={patch} onChange={onChange} />
+			<QualitySection
+				filters={filters}
+				operators={operators}
+				patch={patch}
+				onChange={onChange}
+				delayFields={!watchOnly && !calendarOnly}
+			/>
 		</div>
 	)
 }

@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { WatchList, type WatchFocus } from '../../src/components/WatchList.js'
+import { filterChips } from '../../src/components/WatchCardLabels.js'
+import type { OperatorProvider } from '../../src/lib/operators.js'
 import { todayInBerlin } from '../../src/lib/calendar.js'
 import {
 	defaultFareOptions, emptyWatchState, noFilters, type DayObservation, type Watch, type WatchConfig,
@@ -357,7 +359,10 @@ describe('what a collapsed row says', () => {
 		})
 		const summary = document.querySelector('details.watch-row > summary') as HTMLElement
 		expect(within(summary).getByText(/^17,99\s€$/)).toBeTruthy()
-		expect(within(summary).getByText(/20\.–22\. Aug\. · Limit 30,00/)).toBeTruthy()
+		expect(within(summary).getByText(/20\.–22\. Aug\. ·/)).toBeTruthy()
+		// The fare is under the limit: a calm green cue, separate from the delta.
+		const cue = within(summary).getByText(/^Limit 30,00\s€ erreicht$/)
+		expect(cue.classList.contains('is-reached')).toBe(true)
 		expect(within(summary).getByText('▼ 4,00 €')).toBeTruthy()
 		expect(within(summary).queryByText('Aktiv')).toBeNull()
 	})
@@ -380,7 +385,27 @@ describe('what a collapsed row says', () => {
 		const summary = document.querySelector('details.watch-row > summary') as HTMLElement
 		expect(within(summary).getByText(/^≈ 20,90\s€$/)).toBeTruthy()
 		expect(within(summary).getByText(/Fr, 2\. Okt\. · PKP · 89 PLN/)).toBeTruthy()
+		// The converted fare is compared with the limit like any other, and the limit stays beside the provider.
+		expect(within(summary).getByText(/^Limit 30,00\s€ erreicht$/)).toBeTruthy()
 		expect(within(summary).getByText('EZB-Kurs von gestern')).toBeTruthy()
+	})
+})
+
+describe('the limit line of a collapsed row', () => {
+	it('stays plain while the fare is above the limit and cues once it is reached', () => {
+		renderList({ dates: ['2026-08-20'], threshold: 16.99 }, null, '2026-08-18', {
+			state: { observations: { '2026-08-20': [point(NOW - 86400_000, 17.99)] } },
+		})
+		const summary = document.querySelector('details.watch-row > summary') as HTMLElement
+		expect(within(summary).getByText(/Limit 16,99\s€$/)).toBeTruthy()
+		expect(summary.querySelector('.watch-row-limit')).toBeNull()
+	})
+
+	it('counts a fare exactly at the limit as reached', () => {
+		renderList({ dates: ['2026-08-20'], threshold: 17.99 }, null, '2026-08-18', {
+			state: { observations: { '2026-08-20': [point(NOW - 86400_000, 17.99)] } },
+		})
+		expect(document.querySelector('details.watch-row > summary .watch-row-limit')).not.toBeNull()
 	})
 })
 
@@ -519,11 +544,13 @@ describe('the filters a watch carries', () => {
 		renderList({ filters: {
 			...noFilters(),
 			maxTransferWaitMinutes: 30,
+			maxExtraDurationMinutes: 60,
 			minPunctualPercent: 70,
 			maxOccupancy: 2,
 			overnight: 'only',
 		} })
 		expect(screen.getByText('max. 30 min Wartezeit')).toBeTruthy()
+		expect(screen.getByText('Umweg bis 1 h')).toBeTruthy()
 		expect(screen.getByText('ab 70 % pünktlich')).toBeTruthy()
 		// The word, not the raw level out of a scale the card never shows.
 		expect(screen.getByText('höchstens mittel Auslastung')).toBeTruthy()
@@ -543,6 +570,11 @@ describe('the filters a watch carries', () => {
 		expect(applied.textContent).not.toContain('pünktlich')
 		expect(screen.getByLabelText('Filter, die im Hintergrund nicht gelten').textContent)
 			.toContain('pünktlich')
+	})
+
+	it('names a switched-off provider by its registry name', () => {
+		expect(filterChips({ ...noFilters(), hiddenOperators: ['flixtrain', 'gone'] }, [{ id: 'flixtrain', name: 'FlixTrain' }, { id: 'sncf', name: 'SNCF' }] as OperatorProvider[]))
+			.toEqual(['ohne FlixTrain'])
 	})
 
 	it('says nothing when the watch covers the whole day', () => {
@@ -615,6 +647,9 @@ describe('watch card hierarchy', () => {
 			'Eine Filteränderung startet den Preisverlauf neu.',
 		)).toBeTruthy()
 		expect(within(dialog).queryByText(/Das Original bleibt/)).toBeNull()
+
+		// A price alarm cannot check these in the background, so the sheet does not offer them.
+		expect(within(dialog).queryByText(/Zuverlässigkeit mind|Pünktlichkeit je Zug/)).toBeNull()
 
 		fireEvent.change(within(dialog).getByLabelText('Abfahrt frühestens'), { target: { value: '18:00' } })
 		fireEvent.change(within(dialog).getByLabelText('Abfahrt spätestens'), { target: { value: '10:00' } })

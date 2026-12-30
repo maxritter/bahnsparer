@@ -149,7 +149,7 @@ export const WatchCardBody = ({
 
 			<WatchOrigin watch={watch} />
 
-			<WatchFilterList filters={watch.filters} />
+			<WatchFilterList filters={watch.filters} operators={operators} />
 
 			{/* A commuter's weekdays sit on the card itself (P5); every other
 			    watch shows the rule once its head tool asked for it. */}

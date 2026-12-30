@@ -2787,6 +2787,19 @@ input[type="checkbox"] {
 	min-width: 0;
 }
 
+/* The Tag step's filter row: the Zug step's trigger with its chips beside it. */
+.day-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: var(--space-2);
+}
+.day-filters .filter-chips {
+	flex: 1 1 12rem;
+	min-width: 0;
+}
+.day-filter-empty { margin: 0; }
+
 /* The calendar is the card; the figures and the watch link live inside it. */
 .day-card {
 	display: flex;
@@ -6392,6 +6405,11 @@ input[type="checkbox"] {
 	margin-left: auto;
 	font-weight: 700;
 	white-space: nowrap;
+}
+.watch-row-limit.is-reached {
+	/* The alarm's own condition is met: calm green text, no pill and no icon. */
+	color: var(--cheapest);
+	font-weight: 600;
 }
 .watch-row-delta.is-down,
 .watch-delta.is-down {

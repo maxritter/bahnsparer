@@ -118,8 +118,13 @@ export const RenameEditor = ({ watch, onPatch, onDone }: {
 	</label>
 )
 
-export const WatchFilterList = ({ filters }: { filters: FareFilters }) => {
-	const chips = filterChips(filters)
+export const WatchFilterList = ({ filters, operators }: { filters: FareFilters, operators: OperatorProvider[] }) => {
+	const chips = filterChips(filters, operators)
+	// Stored before background checks dropped them; shown so the watch does not claim them.
+	const inert = [
+		filters.minPunctualPercent !== null && `ab ${filters.minPunctualPercent}\u00a0% p\u00fcnktlich`,
+		filters.minScore !== null && `Zuverl\u00e4ssigkeit ab ${filters.minScore}\u00a0%`,
+	].filter((label): label is string => label !== false)
 	return (
 		<>
 			{chips.length > 0 && (
@@ -127,11 +132,11 @@ export const WatchFilterList = ({ filters }: { filters: FareFilters }) => {
 					{chips.map(chip => <li key={chip}>{chip}</li>)}
 				</ul>
 			)}
-			{filters.minPunctualPercent !== null && (
+			{inert.length > 0 && (
 				<div className="watch-filter-row is-inert">
 					<span className="caption">Nur in der Tagesansicht, nicht im Hintergrund</span>
 					<ul className="watch-filters" aria-label="Filter, die im Hintergrund nicht gelten">
-						<li>ab {filters.minPunctualPercent}&nbsp;% p&uuml;nktlich</li>
+						{inert.map(label => <li key={label}>{label}</li>)}
 					</ul>
 				</div>
 			)}
@@ -184,6 +189,7 @@ export const WatchFilterSheet = ({ mode, draft, operators, onDraft, onApply, onC
 				resetKey={resetKey}
 				onChange={onDraft}
 				onValidityChange={setValid}
+				watchOnly
 			/>
 		</Sheet>
 	)

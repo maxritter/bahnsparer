@@ -111,7 +111,7 @@ const vendoApi = (): VendoApi => ({
 const Flow = ({
 	legs, filters, client, operators = [], options = defaultFareOptions(),
 	compareFirstClass = false, onEditSearch = vi.fn(), watchOffer,
-	reviewMilestoneId, onReviewMilestone, native = false, onWatchDay = vi.fn(),
+	reviewMilestoneId, onReviewMilestone, native = false, onWatchDay = vi.fn(), onFilters,
 }: {
 	/** Whether background checks exist here; off like the browser unless a test is about it. */
 	native?: boolean
@@ -129,6 +129,8 @@ const Flow = ({
 	watchOffer?: ReactNode
 	reviewMilestoneId?: number
 	onReviewMilestone?: (id: number) => void
+	/** Absent like the app's flows that cannot filter: the Tag step then shows no filter row. */
+	onFilters?: (next: FareFilters) => void
 }) => {
 	const [step, setStep] = useState(0)
 	// The app keeps the order outside the picker, because the picker is remounted
@@ -156,6 +158,7 @@ const Flow = ({
 			native={native}
 			reviewMilestoneId={reviewMilestoneId}
 			onReviewMilestone={onReviewMilestone}
+			{...(onFilters ? { onFilters } : {})}
 			{...(watchOffer ? { watchOffer } : {})}
 		/>
 		</>
@@ -215,9 +218,11 @@ const renderFlow = async (
 	filters: FareFilters = noFilters(),
 	client?: DbApi,
 	compareFirstClass = false,
+	onFilters?: (next: FareFilters) => void,
 ) => {
 	const view = render(
 		<Flow legs={legs} filters={filters} compareFirstClass={compareFirstClass}
+			{...(onFilters ? { onFilters } : {})}
 			{...(client ? { client } : {})} />,
 	)
 	await act(async () => { await Promise.all([loadDelayTable(), loadScoreModel()]) })
@@ -1193,5 +1198,26 @@ describe('the order the connection list opens in', () => {
 		await user.click(forward())
 
 		expect(screen.getByRole('button', { name: /Sortiert nach Günstig/ })).toBeTruthy()
+	})
+})
+
+describe('the Tag step filter row', () => {
+	it('filters from the loaded days: no quality fields, no request, a chip that removes itself', async () => {
+		const user = userEvent.setup()
+		const client = api()
+		const onFilters = vi.fn()
+		await renderFlow([flowLeg()], { ...noFilters(), maxExtraDurationMinutes: 60 }, client, false, onFilters)
+		expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeTruthy()
+		await user.click(screen.getByRole('button', { name: 'Filter (1)' }))
+		const sheet = screen.getByRole('dialog', { name: 'Filter' })
+		expect(within(sheet).queryByText(/Zuverl\u00e4ssigkeit mind|P\u00fcnktlichkeit je Zug/)).toBeNull()
+		await user.selectOptions(within(sheet).getByRole('combobox', { name: /zus\u00e4tzliche Fahrzeit/ }), '30')
+		await user.click(within(sheet).getByRole('button', { name: 'Anwenden' }))
+		expect(onFilters).toHaveBeenCalledExactlyOnceWith({ ...noFilters(), maxExtraDurationMinutes: 30 })
+		await user.click(screen.getByRole('button', { name: 'Umweg bis 1 h entfernen' }))
+		expect(onFilters).toHaveBeenLastCalledWith(noFilters())
+		for (const method of Object.values(client)) {
+			expect(method).not.toHaveBeenCalled()
+		}
 	})
 })

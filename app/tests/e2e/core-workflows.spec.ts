@@ -2119,6 +2119,82 @@ test('a search filter narrows the day list without a new request', async ({ page
 })
 
 /**
+ * The Tag step carries the Zug step's filter trigger and chips. Applying
+ * recomputes the loaded days in place: DB is not asked again, the quality
+ * fields (a day cell has no delay data) are not offered, and a filter that
+ * matches nothing says so instead of leaving a calendar of dashes.
+ */
+test('the Tag step filters the loaded days without a new request', async ({ page }) => {
+	test.setTimeout(90_000)
+	const fareRequests = await openFareApp(page, { tickingNow: new Date('2026-09-30T08:00:00Z').getTime(), travelDay: '2026-10-01' })
+	await page.getByLabel('Startbahnhof').fill('Berlin')
+	await page.getByText('Berlin Hbf', { exact: true }).click()
+	await page.getByLabel('Zielbahnhof').fill('M\u00fcnchen')
+	await page.getByText('M\u00fcnchen Hbf', { exact: true }).click()
+	await page.getByRole('button', { name: /Preise f\u00fcr 7 Tage suchen/ }).click()
+	const dayFilters = page.locator('.day-filters')
+	const trigger = dayFilters.getByRole('button', { name: /^Filter/ })
+	await expect(trigger).toBeVisible({ timeout: 45_000 })
+	await expect(page.locator('.day-load-status')).toHaveCount(0, { timeout: 45_000 })
+	// Side by side the opened day's trains and its comparison layers load too;
+	// count requests only once that picker has settled.
+	await expect(page.locator('.picker[aria-busy="true"]')).toHaveCount(0, { timeout: 45_000 })
+	const before = fareRequests.length
+
+	await trigger.click()
+	const sheet = page.getByRole('dialog', { name: 'Filter' })
+	await expect(sheet).toBeVisible()
+	await expect(sheet.getByText(/Zuverl\u00e4ssigkeit mind|P\u00fcnktlichkeit je Zug/)).toHaveCount(0)
+	const earliest = sheet.getByLabel('Abfahrt fr\u00fchestens')
+	await earliest.fill('12:00')
+	await earliest.blur()
+	await sheet.getByRole('button', { name: 'Anwenden', exact: true }).click()
+	await expect(sheet).toBeHidden()
+	await expect(dayFilters.getByRole('button', { name: 'Abfahrt ab 12:00 entfernen' })).toBeVisible()
+	await expect(trigger).toHaveAttribute('aria-label', 'Filter (1)')
+	await expect(page.getByText('Keine Verbindung im Zeitraum passt zu den gew\u00e4hlten Filtern.')).toHaveCount(0)
+	// The calendar recomputed from the loaded days; DB heard nothing.
+	expect(fareRequests.length).toBe(before)
+
+	await trigger.click()
+	await earliest.fill('23:00')
+	await earliest.blur()
+	await sheet.getByRole('button', { name: 'Anwenden', exact: true }).click()
+	await expect(page.getByText('Keine Verbindung im Zeitraum passt zu den gew\u00e4hlten Filtern.')).toBeVisible()
+
+	await dayFilters.getByRole('button', { name: 'Abfahrt ab 23:00 entfernen' }).click()
+	await expect(trigger).toHaveAttribute('aria-label', 'Filter')
+	await expect(page.getByText('Keine Verbindung im Zeitraum passt zu den gew\u00e4hlten Filtern.')).toHaveCount(0)
+})
+
+/**
+ * A price alarm's filter sheet leaves out what the background run cannot
+ * check (punctuality, reliability) and its card names every filter it keeps -
+ * the detour limit and a switched-off provider included.
+ */
+test('Preise names detour and provider filters and edits them without quality fields', async ({ page }, testInfo) => {
+	const wide = testInfo.project.name === 'tablet'
+	await openApp(page, {
+		watches: [{
+			...WATCHES[0],
+			filters: { ...FILTERS, maxExtraDurationMinutes: 60, hiddenOperators: ['flix'] },
+		}],
+	})
+	await page.getByRole('tab', { name: /Preise/ }).click()
+	const row = page.locator(wide ? '.watch-pick' : 'details.watch-row.is-active')
+		.filter({ hasText: 'Berlin Hbf \u2192 M\u00fcnchen Hbf' })
+	if (wide) await row.click()
+	else await row.locator('> summary').click()
+	const card = wide ? page.locator('.watch-pane') : row
+	await expect(card.getByLabel('Filter dieses Preisalarms')).toContainText('Umweg bis 1 h')
+	await expect(card.getByLabel('Filter dieses Preisalarms')).toContainText('ohne FlixTrain')
+	await card.getByRole('button', { name: 'Filter bearbeiten' }).click()
+	const sheet = page.getByRole('dialog', { name: 'Filter' })
+	await expect(sheet.getByLabel(/zus\u00e4tzliche Fahrzeit/)).toBeVisible()
+	await expect(sheet.getByText(/Zuverl\u00e4ssigkeit mind|P\u00fcnktlichkeit je Zug/)).toHaveCount(0)
+})
+
+/**
  * A first-class SEARCH, where the app has no comparison row to hang the warning
  * on and DB marks the upgrade in no way at all.
  *

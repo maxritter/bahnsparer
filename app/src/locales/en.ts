@@ -145,6 +145,8 @@ export const englishAppMessages = [
 	['kein anderer Anbieter an diesem Tag', 'No other provider on this day'],
 	['An diesem Tag f\u00e4hrt kein anderer Anbieter.', 'No other provider runs on this day.'],
 	['unter deinem Limit', 'below your limit'],
+	['erreicht', 'reached'],
+	['Keine Verbindung im Zeitraum passt zu den gew\u00e4hlten Filtern.', 'No connection in this period matches the selected filters.'],
 	['aus der Suche \u00fcbernommen', 'Saved from search'],
 	['seit', 'since'],
 	['1 Tag', '1 day'],
