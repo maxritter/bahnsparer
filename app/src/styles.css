@@ -7294,6 +7294,7 @@ input[type="checkbox"] {
 .settings-group.is-system { order: 2; }
 .settings-group.is-look { order: 3; }
 .settings-group.is-data { order: 4; }
+.settings-group.is-system-static { order: 5; }
 .settings .profile-support { order: 0; }
 .settings-group.is-help { order: 6; }
 .settings .profile-footer { order: 7; }
@@ -9544,6 +9545,12 @@ input[type="checkbox"] {
 }
 .claim > .text-action {
 	align-self: flex-start;
+}
+/* The dialog trigger reads as a link, never as a second button beside the DB claim. */
+.claim-guide-link {
+	color: var(--brand);
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 .claim-fare {
 	display: flex;

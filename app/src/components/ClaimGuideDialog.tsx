@@ -13,7 +13,7 @@ export const ClaimGuideDialog = () => {
 
 	return (
 		<>
-			<button type="button" className="text-action" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+			<button type="button" className="text-action claim-guide-link" aria-haspopup="dialog" onClick={() => setOpen(true)}>
 				Antragsschritte anzeigen
 			</button>
 			<dialog

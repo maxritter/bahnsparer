@@ -238,20 +238,24 @@ describe('the claim', () => {
 	})
 
 	it('names the fare the rate applies to once it is known', () => {
-		expect(show([late(89.9)], after)).toMatch(/50\s*% von 89,90\s*€ ab 2 h Verspätung/)
+		expect(show([late(89.9)], after)).toMatch(/50\s*% von 89,90\s*€ bei 163 min Verspätung/)
 	})
 
-	it('says what a longer delay would be worth only while 25 % applies', () => {
+	it('folds the actual delay and the single-ticket caveat into one line, without a what-if', () => {
 		// 75 minutes late: between the 60- and 120-minute thresholds.
 		const midway = journey({
 			farePaidEur: 89.9,
 			legs: [leg({ actualArrival: '2026-08-12T13:15:00+02:00' })],
 		})
-		expect(show([midway], after)).toMatch(/Ab 2 h Verspätung wären es 50\s*%/)
+		const shown = show([midway], after)
+		expect(shown).toMatch(/25\s*% von 89,90\s*€ bei 75 min Verspätung · unverbindliche Schätzung für eine Einzelfahrkarte, die DB entscheidet\./)
+		expect(shown).not.toMatch(/wären es 50\s*%/)
+		expect(shown).not.toMatch(/Gilt für Einzelfahrkarten/)
 	})
 
-	it('drops the what-if line once 50 % already applies', () => {
-		expect(show([late(89.9)], after)).not.toMatch(/wären es 50\s*%/)
+	it('keeps the 4 euro minimum note and the unknown-fare wording', () => {
+		const tiny = journey({ farePaidEur: 10, legs: [leg({ actualArrival: '2026-08-12T13:15:00+02:00' })] })
+		expect(show([tiny], after)).toMatch(/Beträge unter 4\s*€ werden nicht ausgezahlt\./)
 	})
 
 	it('offers a compact fare editor when no trustworthy price is available', () => {
@@ -699,7 +703,7 @@ describe('the list itself', () => {
 			onFare={vi.fn()} onRemove={vi.fn()} onOpenLive={vi.fn()} />)
 		expect(screen.getByText('Heute')).toBeTruthy()
 		expect(screen.getByRole('button', { name: 'Live ansehen' })).toBeTruthy()
-		expect(screen.queryByText(/Am Reisetag begleitet Bahnsparer/)).toBeNull()
+		expect(screen.queryByText(/Automatisch am Reisetag/)).toBeNull()
 	})
 
 	it('shows the last live arrival on a collapsed travel-day card', () => {
@@ -712,7 +716,7 @@ describe('the list itself', () => {
 	it('promises the automatic companion on a future journey instead of a button', () => {
 		render(<JourneyList journeys={[journey()]} now={at('2026-08-10T09:00:00+02:00')} native
 			onFare={vi.fn()} onRemove={vi.fn()} onOpenLive={vi.fn()} />)
-		expect(screen.getByText(/Am Reisetag begleitet Bahnsparer die Fahrt von selbst.*Verspätung ab 5 min und bei Ausfall/)).toBeTruthy()
+		expect(screen.getByText('Automatisch am Reisetag · Mitteilung ab 5 min Verspätung oder bei Ausfall')).toBeTruthy()
 		expect(screen.queryByRole('button', { name: 'Begleiten' })).toBeNull()
 		expect(screen.queryByRole('button', { name: 'Live ansehen' })).toBeNull()
 		expect(screen.getByText('Vorgemerkt')).toBeTruthy()
@@ -721,8 +725,8 @@ describe('the list itself', () => {
 	it('stays honest about mobile-only notifications on desktop', () => {
 		render(<JourneyList journeys={[journey()]} now={at('2026-08-10T09:00:00+02:00')}
 			onFare={vi.fn()} onRemove={vi.fn()} onOpenLive={vi.fn()} />)
-		expect(screen.getByText(/Am Reisetag zeigt Bahnsparer hier Live-Zeiten\. Mitteilungen gibt es auf Android und iOS\./)).toBeTruthy()
-		expect(screen.queryByText(/von selbst/)).toBeNull()
+		expect(screen.getByText('Am Reisetag zeigt Bahnsparer hier Live-Zeiten.')).toBeTruthy()
+		expect(screen.queryByText(/Mitteilung/)).toBeNull()
 	})
 
 	it('replaces the promise with the real state while notifications are off', async () => {
@@ -732,7 +736,7 @@ describe('the list itself', () => {
 			notificationsBlocked onEnableNotifications={onEnableNotifications}
 			onFare={vi.fn()} onRemove={vi.fn()} onOpenLive={vi.fn()} />)
 		expect(screen.getByText(/Mitteilungen sind ausgeschaltet.*kann sich bei Verspätung nicht melden/)).toBeTruthy()
-		expect(screen.queryByText(/Am Reisetag begleitet Bahnsparer/)).toBeNull()
+		expect(screen.queryByText(/Automatisch am Reisetag/)).toBeNull()
 
 		await user.click(screen.getByRole('button', { name: 'Mitteilungen erlauben' }))
 		expect(onEnableNotifications).toHaveBeenCalledOnce()

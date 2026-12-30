@@ -1311,11 +1311,10 @@ test('primary screens and manual add dialogs', async ({ page }, testInfo) => {
 	await reisende.getByRole('button', { name: 'Fertig' }).click()
 	// PR10: personal DB vouchers (mydealz request, 2026-09-08), two in the list
 	// and the add form below.
-	await page.getByRole('button', { name: /^DB-Konto/ }).click()
-	const gutscheine = page.getByRole('dialog', { name: 'DB-Konto', exact: true })
+	await page.getByRole('button', { name: /^DB-Gutscheine/ }).click()
+	const gutscheine = page.getByRole('dialog', { name: 'DB-Gutscheine', exact: true })
 	const voucherSummary = gutscheine.locator('.account-vouchers > summary')
 	await expect(voucherSummary).toContainText('keine')
-	await voucherSummary.click()
 	for (const [amount, minimum] of [['10', '29,99'], ['20', '49,99']]) {
 		await gutscheine.getByLabel('Gutscheinbetrag in Euro').fill(amount)
 		await gutscheine.getByLabel('Mindestbestellwert in Euro').fill(minimum)
@@ -2747,7 +2746,7 @@ test('journey history, details and archive', async ({ page }, testInfo) => {
 	await expect(claimRow.getByText('Geplante Ankunft')).toBeVisible()
 	await expect(claimRow.getByText('15:11 \u00b7 +1 h 15 min')).toBeVisible()
 	await expect(claimRow.getByText(/25\s% von 89,90/)).toBeVisible()
-	await expect(claimRow.getByText(/Ab 2\sh Versp\u00e4tung w\u00e4ren es 50\s%/)).toBeVisible()
+	await expect(claimRow.getByText(/bei 75 min Versp\u00e4tung .* Einzelfahrkarte/)).toBeVisible()
 	// Twice on purpose: the list row's estimate chip and the card's figure
 	// (F2/F7, 2026-09 audit).
 	await expect(claimRow.getByText('22,48')).toHaveCount(2)

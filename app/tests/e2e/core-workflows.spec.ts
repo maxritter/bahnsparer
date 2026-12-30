@@ -788,6 +788,19 @@ test('fresh defaults and connection resets retain the profile and validate time 
 	await expect(page.getByRole('button', { name: /^Z\u00fcge & Umstiege/ })).toContainText('max. 1 Umstieg')
 })
 
+test('desktop Profil opens DB-Gutscheine with the voucher form already open', async ({ page }) => {
+	await openApp(page)
+	await page.getByRole('tab', { name: 'Profil' }).click()
+	const row = page.getByRole('button', { name: /^DB-Gutscheine/ })
+	await expect(row).toContainText('Gutscheine verwalten')
+	await expect(row).not.toContainText('Verbinden')
+	await row.click()
+	const sheet = page.getByRole('dialog', { name: 'DB-Gutscheine', exact: true })
+	await expect(sheet.getByLabel('Gutscheinbetrag in Euro')).toBeVisible()
+	const groups = await page.locator('.settings-group h2').allTextContents()
+	expect(groups.indexOf('Benachrichtigungen')).toBeGreaterThan(groups.indexOf('Daten'))
+})
+
 test('regional-only travel is discoverable and survives applying the options', async ({ page }) => {
 	await openApp(page)
 	await expect(page.getByRole('button', { name: /Verbindungen & Filter/ })).toContainText('Alle Zugarten')
@@ -2923,7 +2936,7 @@ test('Fahrten guides a claim with unknown fare into the official DB flow', async
 	await journey.locator('> summary').click()
 
 	await expect(journey.getByText('+1 h 13 min').first()).toBeVisible()
-	await expect(journey.getByText(/25\s% des Fahrpreises ab 60 min Versp\u00e4tung/)).toBeVisible()
+	await expect(journey.getByText(/25\s% des Fahrpreises bei 73 min Versp\u00e4tung/)).toBeVisible()
 	// One tap now: the card itself links DB's past journeys; the dialog stays
 	// as the step-by-step map behind its own secondary action.
 	const directLink = journey.getByRole('link', { name: 'Zum DB-Antrag' })
@@ -2932,7 +2945,9 @@ test('Fahrten guides a claim with unknown fare into the official DB flow', async
 		'href',
 		'https://www.bahn.de/buchung/reiseuebersicht/vergangene',
 	)
-	await journey.getByRole('button', { name: 'Antragsschritte anzeigen' }).click()
+	const guideLink = journey.getByRole('button', { name: 'Antragsschritte anzeigen' })
+	await expect(guideLink).toHaveCSS('text-decoration-line', 'underline')
+	await guideLink.click()
 	const dialog = page.getByRole('dialog', { name: 'Entsch\u00e4digung bei der DB beantragen' })
 	const pastJourneysLink = dialog.getByRole('link', { name: 'Vergangene Reisen \u00f6ffnen' })
 	await expect(pastJourneysLink).toBeVisible()

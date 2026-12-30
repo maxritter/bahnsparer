@@ -250,11 +250,13 @@ const draftVoucher = (draft: VoucherDraft): { amount: number, minimum: number } 
 	return { amount, minimum }
 }
 
-export const VoucherSettings = ({ defaults, patchDefaults, draft, onDraft }: {
+export const VoucherSettings = ({ defaults, patchDefaults, draft, onDraft, open }: {
 	defaults: Defaults
 	patchDefaults: PatchDefaults
 	draft: VoucherDraft
 	onDraft: (next: VoucherDraft) => void
+	/** Open from the start, where the vouchers are all the panel has to offer. */
+	open?: boolean
 }) => {
 	const voucher = draftVoucher(draft)
 	const addVoucher = (): void => {
@@ -265,7 +267,7 @@ export const VoucherSettings = ({ defaults, patchDefaults, draft, onDraft }: {
 		onDraft(EMPTY_VOUCHER_DRAFT)
 	}
 	return (
-		<details className="account-vouchers">
+		<details className="account-vouchers" open={open}>
 			<summary>
 				<span className="disclosure-row-copy">
 					<strong>DB-Gutschein</strong>
@@ -336,7 +338,7 @@ export const DataPanel = ({ sync, vouchers }: { sync?: SyncSettingsProps, vouche
 	return (
 		<div className="settings-panel">
 			<section className="card">
-				<h3 className="settings-card-title">DB-Konto</h3>
+				<h3 className="settings-card-title">DB-Gutscheine</h3>
 				<p className="caption">DB-Anmeldung nur in der Android- und iOS-App.</p>
 				{vouchers}
 			</section>

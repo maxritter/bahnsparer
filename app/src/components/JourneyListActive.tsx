@@ -19,8 +19,8 @@ export interface LiveArrival {
 }
 
 const companionPromise = (native: boolean): string => (native
-	? 'Am Reisetag begleitet Bahnsparer die Fahrt von selbst \u2013 Mitteilung bei Versp\u00e4tung ab 5 min und bei Ausfall.'
-	: 'Am Reisetag zeigt Bahnsparer hier Live-Zeiten. Mitteilungen gibt es auf Android und iOS.')
+	? 'Automatisch am Reisetag \u00b7 Mitteilung ab 5 min Versp\u00e4tung oder bei Ausfall'
+	: 'Am Reisetag zeigt Bahnsparer hier Live-Zeiten.')
 
 const BlockedCompanionNote = ({ onEnable }: { onEnable?: () => Promise<boolean> }) => {
 	const [hint, setHint] = useState<string | null>(null)

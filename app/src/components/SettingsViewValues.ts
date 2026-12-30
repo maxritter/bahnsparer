@@ -4,7 +4,7 @@ import { SORT_GROUPS, type SortChoice } from './ConnectionPicker.js'
 import { travellerSummary } from '../lib/labels.js'
 import { voucherLabel } from '../lib/voucher.js'
 import type { AppDistribution } from '../lib/app-distribution.js'
-import { defaultSettings, type Settings } from '../lib/settings.js'
+import type { Settings } from '../lib/settings.js'
 import type { ThemePreference } from '../lib/theme.js'
 import type { FareFilters } from '../lib/types.js'
 
@@ -59,16 +59,9 @@ export const reisendeValue = (defaults: Defaults): string => {
 
 /** The Standardfilter row's value. */
 export const filterValue = (filters: FareFilters): string => {
-	// Hidden operators are the Anbieter sheet's business: they neither count
-	// here nor decide whether the filters are still the factory default.
-	const factoryFilters = defaultSettings().defaults.filters
-	const factoryDefault = (Object.keys(factoryFilters) as Array<keyof FareFilters>)
-		.every(key => key === 'hiddenOperators' || factoryFilters[key] === filters[key])
+	// Hidden operators are the Anbieter sheet's business: they do not count here.
 	const filterChips = activeFilterChips(filters)
-	if (filterChips.length === 0) {
-		return 'keine'
-	}
-	return `${filterChips.join(DOT)}${factoryDefault ? ' (Werkseinstellung)' : ''}`
+	return filterChips.length === 0 ? 'keine' : filterChips.join(DOT)
 }
 
 const PRIMARY_SORTS: ReadonlySet<string> = new Set(['recommended', 'price', 'duration', 'score'])
@@ -83,6 +76,10 @@ export const sortChoices = (): { all: SortChoice[], primary: SortChoice[], more:
 
 export const voucherValue = (defaults: Defaults): string =>
 	defaults.vouchers.length === 0 ? 'keine' : defaults.vouchers.map(voucherLabel).join(DOT)
+
+/** The DB-Konto & Gutscheine row's value while vouchers are stored; never says they are valid. */
+export const voucherCountValue = (count: number): string =>
+	count === 1 ? '1 Gutschein gespeichert' : `${count} Gutscheine gespeichert`
 
 /** A euro amount as typed, with a comma or a point; null when it is not one. */
 export const parseEuro = (raw: string): number | null => {
