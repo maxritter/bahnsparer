@@ -1,22 +1,22 @@
 PODS:
-  - Capacitor (9.2.0)
-  - CapacitorApp (9.0.2):
+  - Capacitor (9.2.1)
+  - CapacitorApp (9.0.3):
     - Capacitor
-  - CapacitorAppLauncher (9.0.2):
+  - CapacitorAppLauncher (9.0.3):
     - Capacitor
   - CapacitorBackgroundRunner (4.1.0):
     - Capacitor
-  - CapacitorBrowser (9.0.2):
+  - CapacitorBrowser (9.0.3):
     - Capacitor
-  - CapacitorCommunityInAppReview (8.0.0):
+  - CapacitorCommunityInAppReview (9.0.0):
     - Capacitor
-  - CapacitorLocalNotifications (9.0.0):
+  - CapacitorLocalNotifications (9.0.1):
     - Capacitor
-  - CapacitorPreferences (9.0.2):
+  - CapacitorPreferences (9.0.3):
     - Capacitor
-  - CapacitorShare (9.0.2):
+  - CapacitorShare (9.0.3):
     - Capacitor
-  - CapgoCapacitorInappbrowser (9.0.2):
+  - CapgoCapacitorInappbrowser (9.1.4):
     - Capacitor
 
 DEPENDENCIES:
@@ -54,16 +54,16 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/@capgo/capacitor-inappbrowser"
 
 SPEC CHECKSUMS:
-  Capacitor: 6affe93abfb3564dcf46873da037b79c8c9aa841
-  CapacitorApp: 7a7b06d9bb54e629b82bc00257dc4ff129c6763e
-  CapacitorAppLauncher: b4a02d4132a691d41c22b61a096f513ef167d6a0
+  Capacitor: 4e48439a071489acf339a4d2302fef9c1b54baf6
+  CapacitorApp: 058b1d956f845f843f61d03aaa02ea615dff8c34
+  CapacitorAppLauncher: 4360f4650204791c996cf3e306d0e8eed96bf2e6
   CapacitorBackgroundRunner: f762ad602f85d79e498022de68b43df9f99e9128
-  CapacitorBrowser: 1349ea902f98fc1ed9caef8da1504d33f2474eb0
-  CapacitorCommunityInAppReview: 4492bdd34aad4d27ed87949376022cc93b294ea1
-  CapacitorLocalNotifications: b63ffd9b9a9bd7dd253efbaece6865848ae370c5
-  CapacitorPreferences: f24628d14d2b79cb5fedd83a6e62374a50cb8954
-  CapacitorShare: acfea262a5272b101b13a8ab1d69582a1d9237bb
-  CapgoCapacitorInappbrowser: c7f3c330e58a39da8fdbfdbadf09ac53c1f17d67
+  CapacitorBrowser: 077b4681b73606b8dbc3dd7095bc0f9f3905cc9b
+  CapacitorCommunityInAppReview: 044445a076d143f089aa1aa658b467a2f1e95664
+  CapacitorLocalNotifications: c0901f67062bd231f9905e1cfca37c5dae6d1e74
+  CapacitorPreferences: 6aa99da55e98b886ab131d439314ddcc98bf8d87
+  CapacitorShare: 65f5227ba538a05a6af7a0af20c5ce7bb10c04ed
+  CapgoCapacitorInappbrowser: e7bfe907f202e53c6d74ca8960c2cdf8502cafc6
 
 PODFILE CHECKSUM: 4f16616b880904c280e6c8bb2301213d18be9e45
 
