@@ -156,19 +156,114 @@ describe('European Sleeper independent operator', () => {
 		expect(resolveExactBooking).not.toHaveBeenCalled()
 	})
 
+	it('prices multi-passenger, child (4-11), bicycle and couchette fallback honestly', async () => {
+		const transport: Transport = vi.fn(async request => {
+			if (request.url === EUROPEAN_SLEEPER_SEARCH_ENDPOINT) {
+				const sent = JSON.parse(request.body ?? '{}') as { passengerTypes: number[], bicycleCount: number }
+				return response(200, {
+					routeSearchResults: [{
+						searchResultOutward: [{
+							routeId: 'c181e609-05b7-456a-bab6-4203dc2c3402',
+							departureDateTime: '2026-09-18T17:25:00',
+							trip: {
+								trainNumber: '474', travelDate: '2026-09-18',
+								arrivalTime: '2026-09-19T07:08:00',
+								fromLocationId: '8010100', toLocationId: '8800104',
+								passengerTypes: sent.passengerTypes, bicycleCount: sent.bicycleCount, bookable: true,
+								detourInfo: { alternativeFromId: null, alternativeToId: null, hasDetour: false },
+							},
+						}],
+						searchResultReturn: [],
+					}],
+				})
+			}
+			return response(200, {
+				availabilityResult: { availability: {
+					requestedDepartureStationId: '8010100', requestedArrivalStationId: '8800104',
+					departureStationId: '8010100', arrivalStationId: '8800104',
+					departureTime: '2026-09-18T17:25:00', arrivalTime: '2026-09-19T07:08:00',
+					priceClasses: [
+						{
+							placeTypeKey: 'seat-second-class', bookable: false, freeSeatsCount: 0,
+							prices: { eur: 88.98 }, fareTypes: [],
+						},
+						{
+							placeTypeKey: 'couchette-5-women-only', bookable: true, freeSeatsCount: 10,
+							prices: { eur: 99.98 },
+							fareTypes: [{ id: 'easy-night', bookable: true, availableSeats: 10, prices: { eur: 99.98 } }],
+						},
+						{
+							placeTypeKey: 'couchette-5', bookable: true, freeSeatsCount: 12,
+							prices: { eur: 108.98 },
+							fareTypes: [{ id: 'easy-night', bookable: true, availableSeats: 12, prices: { eur: 108.98 } }],
+						},
+						{
+							placeTypeKey: 'berth-triple', bookable: true, freeSeatsCount: 6,
+							prices: { eur: 229.98 },
+							fareTypes: [{ id: 'easy-night', bookable: true, availableSeats: 6, prices: { eur: 229.98 } }],
+						},
+					],
+					sections: [{ id: 1, departureStationId: '8010100', arrivalStationId: '8800104' }],
+				} },
+			})
+		})
+		const resolveExactBooking: EuropeanSleeperOperatorOptions['resolveExactBooking'] = vi.fn<
+			NonNullable<EuropeanSleeperOperatorOptions['resolveExactBooking']>
+		>(async context => ({
+			href: createAutomatedSellerBookingLink(
+				'european-sleeper', context.request, `${context.placeTypeKey}:easy-night`,
+				'Easy Night Couchette', '01'.repeat(32),
+			)?.href ?? '',
+			precision: 'fare',
+			automation: 'same-origin-webview',
+		}))
+		const operator = createEuropeanSleeperOperator({ transport, resolveExactBooking })
+		const route = operator.serves(BERLIN, BRUSSELS)!
+		const familyBike = {
+			...defaultFareOptions(),
+			bikeCarriage: true,
+			travellers: [
+				{ type: 'ERWACHSENER' as const, age: 35, bahncard: 'BC25_2' as const },
+				{ type: 'KIND' as const, age: 8, bahncard: null },
+			],
+		}
+		expect(operator.blocks(familyBike)).toBeNull()
+		const trips = await operator.day(route, '2026-09-18', familyBike)
+		expect(trips).toHaveLength(1)
+		expect(trips[0]).toMatchObject({
+			price: 108.98,
+			className: 'Easy Night - Liegewagen',
+		})
+		expect(resolveExactBooking).toHaveBeenCalledWith(expect.objectContaining({
+			placeTypeKey: 'couchette-5',
+			placeTypeGroupKey: 'couchette',
+			searchRequest: expect.objectContaining({ passengerTypes: [72, 73], bicycleCount: 1 }),
+		}))
+	})
+
 	it('blocks unsupported parties and first class before a request', () => {
 		const { operator, requests } = operatorOf()
 		expect(operator.blocks({ ...defaultFareOptions(), firstClass: true })).toBe('first-class')
 		expect(operator.blocks({
 			...defaultFareOptions(),
-			travellers: [{ type: 'ERWACHSENER', age: 30, bahncard: 'BC25_2' }],
+			bikeCarriage: true,
+			travellers: [
+				{ type: 'ERWACHSENER', age: 30, bahncard: 'BC25_2' },
+				{ type: 'ERWACHSENER', age: 32, bahncard: null },
+				{ type: 'KIND', age: 7, bahncard: null },
+			],
 		})).toBeNull()
+		// Child without explicit age crosses ES's 4-11 / 12+ boundary and fails closed.
 		expect(operator.blocks({
 			...defaultFareOptions(),
 			travellers: [
 				{ type: 'ERWACHSENER', age: 30, bahncard: null },
-				{ type: 'ERWACHSENER', age: 30, bahncard: null },
+				{ type: 'KIND', bahncard: null },
 			],
+		})).toBe('party')
+		expect(operator.blocks({
+			...defaultFareOptions(),
+			travellers: [{ type: 'HUND', bahncard: null }],
 		})).toBe('party')
 		expect(requests).toEqual([])
 	})

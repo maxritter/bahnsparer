@@ -6,6 +6,9 @@ import {
 	type SnalltagetExactBookingResolver, type SnalltagetSearchRequest,
 } from './seller-snalltaget.js'
 import {
+	MAX_SNALLTAGET_PASSENGERS, supportedSnalltagetAdultAge,
+} from './seller-snalltaget-request.js'
+import {
 	accessTokenFrom, candidatesFrom, objectValue, SNALLTAGET_NAME,
 	type SnalltagetCandidate,
 } from './operator-snalltaget-parse.js'
@@ -52,23 +55,14 @@ const isRoute = (route: OperatorRoute): route is SnalltagetRoute => {
 		value?.from !== undefined && value.to !== undefined
 }
 
-const supportedAdultAge = (age: number | undefined): boolean =>
-	age === undefined || (Number.isInteger(age) && age >= 26 && age <= 64)
+const supportedAdults = (options: FareOptions): boolean =>
+	options.travellers.length >= 1 &&
+	options.travellers.length <= MAX_SNALLTAGET_PASSENGERS &&
+	options.travellers.every(traveller =>
+		traveller.type === 'ERWACHSENER' && supportedSnalltagetAdultAge(traveller.age))
 
-const oneSupportedAdult = (options: FareOptions): boolean => {
-	if (options.travellers.length !== 1) {
-		return false
-	}
-	const traveller = options.travellers[0]
-	return traveller?.type === 'ERWACHSENER' && supportedAdultAge(traveller.age)
-}
-
-const blocker = (options: FareOptions): OperatorBlocker | null => {
-	if (options.firstClass) {
-		return 'first-class'
-	}
-	return oneSupportedAdult(options) && !options.bikeCarriage ? null : 'party'
-}
+const blocker = (options: FareOptions): OperatorBlocker | null =>
+	supportedAdults(options) && !options.bikeCarriage ? null : 'party'
 
 const tokenRequest = async (transport: Transport): Promise<TransportResponse> => transport({
 	url: SNALLTAGET_TOKEN_ENDPOINT,
@@ -83,12 +77,16 @@ const tokenRequest = async (transport: Transport): Promise<TransportResponse> =>
 	body: null,
 })
 
-const exactSearchRequest = (route: SnalltagetRoute, isoDay: string): SnalltagetSearchRequest => ({
+const exactSearchRequest = (
+	route: SnalltagetRoute,
+	isoDay: string,
+	passengerCount: number,
+): SnalltagetSearchRequest => ({
 	origin: route.from.searchValue,
 	destination: route.to.searchValue,
 	departure: isoDay,
 	oppositedate: null,
-	passengers: [{ type: 'AD' }],
+	passengers: Array.from({ length: passengerCount }, () => ({ type: 'AD' as const })),
 	travelWithpet: false,
 })
 
@@ -120,8 +118,12 @@ const quoteRequest = (
 	origin: route.originIdentity,
 	destination: route.destinationIdentity,
 	isoDay,
-	travelClass: 'second',
-	travellers: [{ ...options.travellers[0], bahncard: null, deutschlandTicket: false }],
+	travelClass: options.firstClass ? 'first' : 'second',
+	travellers: options.travellers.map(traveller => ({
+		...traveller,
+		bahncard: null,
+		deutschlandTicket: false,
+	})),
 	bikeCarriage: false,
 	itinerary: { legs: [{
 		mode: 'rail',
@@ -191,13 +193,16 @@ const searchDay = async (
 	transport: Transport,
 	route: SnalltagetRoute,
 	isoDay: string,
+	passengerCount: number,
 ): Promise<SnalltagetSearch> => {
 	const token = await tokenRequest(transport)
 	if (token.status !== 200) {
 		throw new Error(`${SNALLTAGET_NAME} token -> HTTP ${token.status}`)
 	}
 	const accessToken = accessTokenFrom(token)
-	const search = await searchRequest(transport, exactSearchRequest(route, isoDay), accessToken)
+	const search = await searchRequest(
+		transport, exactSearchRequest(route, isoDay, passengerCount), accessToken,
+	)
 	if (search.status !== 200) {
 		throw new Error(`${SNALLTAGET_NAME} -> HTTP ${search.status}`)
 	}
@@ -252,7 +257,7 @@ const dayTrips = async (
 	isoDay: string,
 	fareOptions: FareOptions,
 ): Promise<OperatorTrip[]> => {
-	const searched = await searchDay(options.transport, route, isoDay)
+	const searched = await searchDay(options.transport, route, isoDay, fareOptions.travellers.length)
 	if (searched.candidates.length === 0) {
 		return []
 	}
@@ -311,10 +316,8 @@ export const createSnalltagetOperator = (options: SnalltagetOperatorOptions): Op
 	matchesLeg,
 	serves: servedRoute,
 	blocks: blocker,
-	blockReason (_options, reason) {
-		return reason === 'first-class'
-			? 'Sn\u00e4llt\u00e5get kann hier nur einen vollst\u00e4ndigen Preis f\u00fcr einen Sitzplatz der 2. Klasse liefern.'
-			: 'Sn\u00e4llt\u00e5get kann hier nur eine erwachsene Person ohne Fahrrad vollst\u00e4ndig bepreisen.'
+	blockReason () {
+		return 'Sn\u00e4llt\u00e5get kann hier nur Erwachsene (26 bis 64 Jahre) ohne Fahrrad vollst\u00e4ndig bepreisen.'
 	},
 	async day (rawRoute, isoDay, fareOptions) {
 		const resolveExactBooking = options.resolveExactBooking

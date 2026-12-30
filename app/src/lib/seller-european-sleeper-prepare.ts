@@ -4,7 +4,8 @@ import type {
 	EuropeanSleeperSellerProviderOptions, EuropeanSleeperStationRecord,
 } from './seller-european-sleeper.js'
 import {
-	STATION_ID, stringValue, validInstant, validIsoDay, type PreparedRequest,
+	europeanSleeperPassengerTypes, STATION_ID, stringValue, validInstant, validIsoDay,
+	type EuropeanSleeperPassengerType, type PreparedRequest,
 } from './seller-european-sleeper-shared.js'
 
 const validActualIds = (ids: readonly string[]): boolean =>
@@ -34,30 +35,22 @@ const resolvedStation = (
 	}
 }
 
-const supportedAge = (age: number | undefined): boolean =>
-	age === undefined || (Number.isInteger(age) && age >= 12 && age <= 99)
-
-const oneSupportedAdult = (request: SellerQuoteRequest): boolean => {
-	if (request.travellers.length !== 1) {
-		return false
-	}
-	const traveller = request.travellers[0]
-	return traveller?.type === 'ERWACHSENER' && supportedAge(traveller.age) &&
-		traveller.bahncard === null && traveller.deutschlandTicket !== true
-}
-
-/** Day, class, party and add-on limits that need no station lookup. */
-const requestBlocker = (request: SellerQuoteRequest): SellerProviderBlocker['code'] | null => {
+/** Day, class and party limits that need no station lookup. */
+const requestCheck = (request: SellerQuoteRequest): {
+	blocker: SellerProviderBlocker['code'] | null
+	passengerTypes: EuropeanSleeperPassengerType[] | null
+} => {
 	if (!validIsoDay(request.isoDay)) {
-		return 'day'
+		return { blocker: 'day', passengerTypes: null }
 	}
 	if (request.travelClass !== 'second') {
-		return 'travel-class'
+		return { blocker: 'travel-class', passengerTypes: null }
 	}
-	if (!oneSupportedAdult(request)) {
-		return 'party'
+	const passengerTypes = europeanSleeperPassengerTypes(request.travellers, true)
+	if (!passengerTypes) {
+		return { blocker: 'party', passengerTypes: null }
 	}
-	return request.bikeCarriage ? 'add-on' : null
+	return { blocker: null, passengerTypes }
 }
 
 const legScheduleMatches = (leg: SellerItineraryLeg, isoDay: string): boolean => {
@@ -92,9 +85,9 @@ export const prepareRequest = (
 	request: SellerQuoteRequest,
 	resolve: EuropeanSleeperSellerProviderOptions['resolveStation'],
 ): { blocker: SellerProviderBlocker | null, prepared: PreparedRequest | null } => {
-	const blocker = requestBlocker(request)
-	if (blocker) {
-		return blocked(blocker)
+	const check = requestCheck(request)
+	if (check.blocker || !check.passengerTypes) {
+		return blocked(check.blocker ?? 'party')
 	}
 	const origin = resolvedStation(resolve, request.origin)
 	const destination = resolvedStation(resolve, request.destination)
@@ -113,8 +106,8 @@ export const prepareRequest = (
 				fromLocationId: origin.searchId,
 				toLocationId: destination.searchId,
 				departureDate: request.isoDay,
-				passengerTypes: [72],
-				bicycleCount: 0,
+				passengerTypes: check.passengerTypes,
+				bicycleCount: request.bikeCarriage ? 1 : 0,
 				petsCount: 0,
 			},
 		},

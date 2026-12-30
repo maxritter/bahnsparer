@@ -3,7 +3,7 @@ import type {
 	SellerFareQuote, SellerFareTerms, SellerProviderFailure, SellerQuoteProvider, SellerQuoteRequest,
 	SellerQuoteResult,
 } from './seller-quotes.js'
-import { parsedRoute, type ParsedBundle, type ParsedRoute } from './seller-snalltaget-parse.js'
+import { parsedRoute, type ParsedBundle, type ParsedRoute, type ProductFamilyId } from './seller-snalltaget-parse.js'
 import { searchOffer } from './seller-snalltaget-http.js'
 import { prepareRequest, type PreparedRequest } from './seller-snalltaget-request.js'
 import { INVALID_RESPONSE, SNALLTAGET_NAME, providerFailure } from './seller-snalltaget-values.js'
@@ -11,6 +11,7 @@ import type { Transport } from './types.js'
 
 export { SNALLTAGET_RAIL_SERVICES } from './seller-snalltaget-parse.js'
 export { SNALLTAGET_SEARCH_ENDPOINT, SNALLTAGET_TOKEN_ENDPOINT } from './seller-snalltaget-http.js'
+export type { ProductFamilyId } from './seller-snalltaget-parse.js'
 
 export const SNALLTAGET_SELLER_ID = 'snalltaget'
 
@@ -39,7 +40,7 @@ export interface SnalltagetExactBookingContext {
 	originUic: string
 	destinationUic: string
 	bundleId: string
-	productFamilyId: 'SPSF' | 'SPFF'
+	productFamilyId: ProductFamilyId
 	flexibility: 'rebookable' | 'refundable'
 	fareName: string
 	totalSek: number
@@ -61,7 +62,7 @@ export interface SnalltagetSearchRequest {
 	destination: string
 	departure: string
 	oppositedate: null
-	passengers: [{ type: 'AD' }]
+	passengers: Array<{ type: 'AD' }>
 	travelWithpet: false
 }
 
@@ -70,7 +71,7 @@ const failure = (
 	retryable: boolean,
 ): SellerQuoteResult => ({ kind: 'failure', failure: providerFailure(code, retryable) })
 
-const terms = (bundle: ParsedBundle): SellerFareTerms => bundle.productFamilyId === 'SPSF'
+const terms = (bundle: ParsedBundle): SellerFareTerms => bundle.flexibility === 'rebookable'
 	? {
 		trainBinding: 'bound', validity: { kind: 'itinerary' },
 		refund: 'not-permitted', exchange: 'permitted-with-fee',
@@ -82,8 +83,14 @@ const terms = (bundle: ParsedBundle): SellerFareTerms => bundle.productFamilyId 
 		seatReservation: 'included', localTransit: 'not-included',
 	}
 
-const quoteName = (bundle: ParsedBundle): string =>
-	bundle.productFamilyId === 'SPSF' ? 'Sitzplatz - umbuchbar' : 'Sitzplatz - erstattbar'
+const QUOTE_NAMES: Readonly<Record<ProductFamilyId, string>> = {
+	SPSF: 'Sitzplatz - umbuchbar',
+	SPFF: 'Sitzplatz - erstattbar',
+	FCSCSF: '1. Klasse Sitzplatz Abteil - umbuchbar',
+	FCSCFF: '1. Klasse Sitzplatz Abteil - erstattbar',
+}
+
+const quoteName = (bundle: ParsedBundle): string => QUOTE_NAMES[bundle.productFamilyId]
 
 /** Cheapest first; the refundable fare wins a price tie. */
 const orderedBundles = (bundles: readonly ParsedBundle[]): ParsedBundle[] =>
@@ -91,7 +98,7 @@ const orderedBundles = (bundles: readonly ParsedBundle[]): ParsedBundle[] =>
 		if (left.totalSek !== right.totalSek) {
 			return left.totalSek - right.totalSek
 		}
-		return left.productFamilyId === 'SPFF' ? -1 : 1
+		return left.flexibility === 'refundable' ? -1 : 1
 	})
 
 const bookingContext = (

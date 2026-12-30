@@ -1,8 +1,8 @@
-import type { SellerQuoteRequest } from './seller-quotes.js'
+import type { SellerQuoteRequest, SellerTravelClass } from './seller-quotes.js'
 import { desiredBundles, type ParsedBundle } from './seller-snalltaget-bundles.js'
 import type { PreparedRequest } from './seller-snalltaget-request.js'
 import {
-	hasBothComfortZones, offerSections, productFamilyMap, singleAdultPassenger, travelRoutes,
+	hasBothComfortZones, matchingAdultPassengers, offerSections, productFamilyMap, travelRoutes,
 	type OfferSections,
 } from './seller-snalltaget-offer.js'
 import {
@@ -10,7 +10,7 @@ import {
 } from './seller-snalltaget-route-leg.js'
 import { objectValue, type JsonObject } from './seller-snalltaget-values.js'
 
-export type { ParsedBundle } from './seller-snalltaget-bundles.js'
+export type { ParsedBundle, ProductFamilyId } from './seller-snalltaget-bundles.js'
 export { SNALLTAGET_RAIL_SERVICES } from './seller-snalltaget-route-leg.js'
 
 export interface ParsedRoute extends RouteLeg {
@@ -23,6 +23,8 @@ interface RouteScope {
 	prepared: PreparedRequest
 	requestedLeg: RequestedLeg
 	productFamilies: Map<string, JsonObject>
+	travelClass: SellerTravelClass
+	passengerCount: number
 }
 
 type RouteOutcome =
@@ -48,7 +50,7 @@ const routeOutcome = (value: unknown, scope: RouteScope): RouteOutcome => {
 		return INVALID_OUTCOME
 	}
 	const bundles = salesRestrictions.length === 0 && legMatchesRequest(leg, scope.prepared, scope.requestedLeg)
-		? desiredBundles(route.bundles, leg.legId, scope.productFamilies)
+		? desiredBundles(route.bundles, leg.legId, scope.productFamilies, scope.travelClass, scope.passengerCount)
 		: null
 	return bundles ? { kind: 'match', route: { ...leg, bundles } } : SKIP_OUTCOME
 }
@@ -78,7 +80,13 @@ const routeScope = (
 	if (!productFamilies || !hasBothComfortZones(offer.comfortZones) || !requestedLeg) {
 		return null
 	}
-	return { prepared, requestedLeg, productFamilies }
+	return {
+		prepared,
+		requestedLeg,
+		productFamilies,
+		travelClass: request.travelClass,
+		passengerCount: prepared.search.passengers.length,
+	}
 }
 
 const INVALID_ROUTE = { valid: false, route: null } as const
@@ -90,7 +98,10 @@ export const parsedRoute = (
 	prepared: PreparedRequest,
 ): { valid: boolean, route: ParsedRoute | null } => {
 	const offer = offerSections(data)
-	const scope = offer && singleAdultPassenger(offer.passengers) ? routeScope(offer, request, prepared) : null
+	const expectedCount = prepared.search.passengers.length
+	const scope = offer && matchingAdultPassengers(offer.passengers, expectedCount)
+		? routeScope(offer, request, prepared)
+		: null
 	const routes = offer && scope ? travelRoutes(offer.travels) : null
 	const matches = routes && scope ? matchingRoutes(routes, scope) : null
 	if (!matches) {

@@ -1,7 +1,8 @@
 import type { SellerItineraryLeg } from './seller-match.js'
 import {
-	booleanValue, finiteNumber, LOCAL_DATE_TIME, matchingString, objectValue, onlyOne, STATION_ID,
-	stringValue, trainNumbersMatch, validInstant, validIsoDay, type ParsedTrip, type PreparedRequest,
+	booleanValue, finiteNumber, LOCAL_DATE_TIME, matchingString, objectValue, onlyOne,
+	samePassengerTypes, STATION_ID, stringValue, trainNumbersMatch, validInstant, validIsoDay,
+	type ParsedTrip, type PreparedRequest,
 } from './seller-european-sleeper-shared.js'
 
 const ROUTE_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
@@ -53,13 +54,13 @@ const outwardResults = (data: unknown): unknown[] | null => {
 	return groups.every(validGroup) ? groups.flatMap(group => group.searchResultOutward) : null
 }
 
-const onlyAdultWithoutBike = (trip: Record<string, unknown>): boolean =>
-	Array.isArray(trip.passengerTypes) && trip.passengerTypes.length === 1 &&
-	trip.passengerTypes[0] === 72 && finiteNumber(trip.bicycleCount) === 0
+const partyMatchesRequest = (trip: Record<string, unknown>, prepared: PreparedRequest): boolean =>
+	samePassengerTypes(trip.passengerTypes, prepared.search.passengerTypes) &&
+	finiteNumber(trip.bicycleCount) === prepared.search.bicycleCount
 
-const tripCandidate = (result: Record<string, unknown>): TripCandidate | null => {
+const tripCandidate = (result: Record<string, unknown>, prepared: PreparedRequest): TripCandidate | null => {
 	const trip = objectValue(result.trip)
-	if (!trip || !onlyAdultWithoutBike(trip)) {
+	if (!trip || !partyMatchesRequest(trip, prepared)) {
 		return null
 	}
 	const routeId = matchingString(result.routeId, ROUTE_ID)
@@ -130,7 +131,7 @@ const resultOutcome = (resultValue: unknown, context: TripMatchContext): ParsedT
 	if (result.trip === null) {
 		return NO_MATCH
 	}
-	const candidate = tripCandidate(result)
+	const candidate = tripCandidate(result, context.prepared)
 	return candidate ? { valid: true, trip: matchedTrip(candidate, context) } : INVALID
 }
 

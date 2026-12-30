@@ -1,9 +1,10 @@
 import type { SellerStationIdentity } from './seller-match.js'
-import { availabilityFare } from './seller-european-sleeper-availability.js'
+import { availabilityOffer, type AvailabilityOffer } from './seller-european-sleeper-availability.js'
 import { parseTrip } from './seller-european-sleeper-parse.js'
 import { prepareRequest } from './seller-european-sleeper-prepare.js'
 import {
-	EASY_NIGHT, SEAT_SECOND_CLASS, type ParsedTrip, type PreparedRequest,
+	EASY_NIGHT, type EuropeanSleeperPassengerType, type EuropeanSleeperPlaceGroupKey,
+	type EuropeanSleeperPlaceTypeKey, type ParsedTrip, type PreparedRequest,
 } from './seller-european-sleeper-shared.js'
 import type {
 	SellerFareQuote, SellerFareTerms, SellerProviderFailure,
@@ -50,7 +51,8 @@ export interface EuropeanSleeperExactBookingContext {
 	arrivalTime: string
 	actualFromLocationId: string
 	actualToLocationId: string
-	placeTypeKey: 'seat-second-class'
+	placeTypeKey: EuropeanSleeperPlaceTypeKey
+	placeTypeGroupKey?: EuropeanSleeperPlaceGroupKey
 	fareId: 'easy-night'
 	fareName: 'Easy Night'
 	totalEur: number
@@ -71,8 +73,8 @@ export interface EuropeanSleeperSearchRequest {
 	fromLocationId: string
 	toLocationId: string
 	departureDate: string
-	passengerTypes: [72]
-	bicycleCount: 0
+	passengerTypes: EuropeanSleeperPassengerType[]
+	bicycleCount: 0 | 1
 	petsCount: 0
 }
 
@@ -166,7 +168,7 @@ const bookingContext = (
 	request: SellerQuoteRequest,
 	prepared: PreparedRequest,
 	trip: ParsedTrip,
-	totalEur: number,
+	offer: AvailabilityOffer,
 ): EuropeanSleeperExactBookingContext => ({
 	request,
 	searchRequest: prepared.search,
@@ -177,23 +179,24 @@ const bookingContext = (
 	arrivalTime: trip.arrivalTime,
 	actualFromLocationId: trip.actualFromLocationId,
 	actualToLocationId: trip.actualToLocationId,
-	placeTypeKey: SEAT_SECOND_CLASS,
+	placeTypeKey: offer.placeTypeKey,
+	placeTypeGroupKey: offer.placeTypeGroupKey,
 	fareId: EASY_NIGHT,
 	fareName: 'Easy Night',
-	totalEur,
+	totalEur: offer.totalEur,
 })
 
 const fareQuote = (
 	request: SellerQuoteRequest,
 	trip: ParsedTrip,
-	totalEur: number,
+	offer: AvailabilityOffer,
 	booking: EuropeanSleeperExactBookingLink,
 ): SellerFareQuote => ({
-	id: `${EUROPEAN_SLEEPER_SELLER_ID}:${trip.routeId}:${SEAT_SECOND_CLASS}:${EASY_NIGHT}`,
+	id: `${EUROPEAN_SLEEPER_SELLER_ID}:${trip.routeId}:${offer.placeTypeKey}:${EASY_NIGHT}`,
 	providerId: EUROPEAN_SLEEPER_SELLER_ID,
 	seller: { id: EUROPEAN_SLEEPER_SELLER_ID, name: SELLER_NAME },
 	operators: [{ id: EUROPEAN_SLEEPER_SELLER_ID, name: SELLER_NAME }],
-	fareName: 'Easy Night - Sitzplatz',
+	fareName: `Easy Night - ${offer.accommodationLabel}`,
 	quotedFor: {
 		origin: request.origin,
 		destination: request.destination,
@@ -201,7 +204,7 @@ const fareQuote = (
 		travelClass: request.travelClass,
 	},
 	itinerary: request.itinerary,
-	total: { amount: totalEur, currency: 'EUR' },
+	total: { amount: offer.totalEur, currency: 'EUR' },
 	completeness: {
 		partyTotal: 'complete',
 		itinerary: 'complete',
@@ -226,7 +229,7 @@ const tripQuotes = async (
 		passengerTypes: prepared.search.passengerTypes,
 		trainNumber: trip.trainNumber,
 		travelDate: trip.travelDate,
-		bicycleCount: 0,
+		bicycleCount: prepared.search.bicycleCount,
 	}
 	const availability = await requestJson(
 		options.transport,
@@ -236,12 +239,12 @@ const tripQuotes = async (
 	if (!availability.ok) {
 		return { kind: 'failure', failure: availability.failure }
 	}
-	const totalEur = availabilityFare(availability.data, prepared, trip)
-	if (totalEur === null) {
+	const offer = availabilityOffer(availability.data, prepared, trip)
+	if (offer === null) {
 		return noQuotes()
 	}
-	const booking = await exactBooking(options, bookingContext(request, prepared, trip, totalEur))
-	return booking ? { kind: 'success', quotes: [fareQuote(request, trip, totalEur, booking)] } : noQuotes()
+	const booking = await exactBooking(options, bookingContext(request, prepared, trip, offer))
+	return booking ? { kind: 'success', quotes: [fareQuote(request, trip, offer, booking)] } : noQuotes()
 }
 
 const quotes = async (

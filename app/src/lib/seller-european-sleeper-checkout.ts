@@ -11,7 +11,9 @@ import {
 	type OneUseHandoffStore, type OneUseHandoffStoreOptions,
 } from './seller-checkout-handoff.js'
 import {
-	LOCAL_DATE_TIME, MAX_FARE_EUR, STATION_ID, trainNumbersMatch,
+	ADULT_PASSENGER_TYPE, CHILD_PASSENGER_TYPE, EUROPEAN_SLEEPER_PLACES,
+	isEuropeanSleeperPlaceTypeKey, LOCAL_DATE_TIME, MAX_FARE_EUR, MAX_PASSENGERS, STATION_ID,
+	trainNumbersMatch, type EuropeanSleeperPlaceGroupKey, type EuropeanSleeperPlaceTypeKey,
 } from './seller-european-sleeper-shared.js'
 
 const BOOKING_ORIGIN = 'https://booking.europeansleeper.eu'
@@ -27,7 +29,8 @@ export interface EuropeanSleeperCheckoutHandoff {
 	arrivalTime: string
 	actualFromLocationId: string
 	actualToLocationId: string
-	placeTypeKey: 'seat-second-class'
+	placeTypeKey: EuropeanSleeperPlaceTypeKey
+	placeTypeGroupKey: EuropeanSleeperPlaceGroupKey
 	fareId: 'easy-night'
 	fareName: 'Easy Night'
 	totalEur: number
@@ -41,15 +44,21 @@ type SellerItineraryLeg = EuropeanSleeperExactBookingContext['request']['itinera
 
 const requestSupported = ({ request }: EuropeanSleeperExactBookingContext): boolean =>
 	request.itinerary.legs.length === 1 && request.travelClass === 'second' &&
-	request.travellers.length === 1 && !request.bikeCarriage
+	request.travellers.length >= 1 && request.travellers.length <= MAX_PASSENGERS
 
 const searchStationsValid = ({ request, searchRequest }: EuropeanSleeperExactBookingContext): boolean =>
 	searchRequest.fromLocationId.length === 7 && searchRequest.toLocationId.length === 7 &&
 	searchRequest.departureDate === request.isoDay
 
-const searchPartyValid = ({ searchRequest }: EuropeanSleeperExactBookingContext): boolean =>
-	searchRequest.passengerTypes.length === 1 && searchRequest.passengerTypes[0] === 72 &&
-	searchRequest.bicycleCount === 0 && searchRequest.petsCount === 0
+const validPassengerType = (value: number): boolean =>
+	value === ADULT_PASSENGER_TYPE || value === CHILD_PASSENGER_TYPE
+
+const searchPartyValid = ({ request, searchRequest }: EuropeanSleeperExactBookingContext): boolean =>
+	searchRequest.passengerTypes.length === request.travellers.length &&
+	searchRequest.passengerTypes.every(validPassengerType) &&
+	searchRequest.passengerTypes.includes(ADULT_PASSENGER_TYPE) &&
+	searchRequest.bicycleCount === (request.bikeCarriage ? 1 : 0) &&
+	searchRequest.petsCount === 0
 
 const tripFormatValid = (context: EuropeanSleeperExactBookingContext): boolean =>
 	STATION_ID.test(context.actualFromLocationId) && STATION_ID.test(context.actualToLocationId) &&
@@ -64,9 +73,15 @@ const tripMatchesLeg = (context: EuropeanSleeperExactBookingContext, leg: Seller
 const totalValid = (totalEur: number): boolean =>
 	Number.isFinite(totalEur) && totalEur > 0 && totalEur <= MAX_FARE_EUR
 
-const fareValid = (context: EuropeanSleeperExactBookingContext): boolean =>
-	context.placeTypeKey === 'seat-second-class' && context.fareId === 'easy-night' &&
-	context.fareName === 'Easy Night' && totalValid(context.totalEur)
+const fareValid = (context: EuropeanSleeperExactBookingContext): boolean => {
+	if (!isEuropeanSleeperPlaceTypeKey(context.placeTypeKey)) {
+		return false
+	}
+	const spec = EUROPEAN_SLEEPER_PLACES[context.placeTypeKey]
+	const groupMatches = context.placeTypeGroupKey === undefined || context.placeTypeGroupKey === spec.groupKey
+	return groupMatches && context.fareId === 'easy-night' &&
+		context.fareName === 'Easy Night' && totalValid(context.totalEur)
+}
 
 const handoffFrom = (
 	context: EuropeanSleeperExactBookingContext,
@@ -78,10 +93,11 @@ const handoffFrom = (
 	if (!tripFormatValid(context) || !tripMatchesLeg(context, leg) || !fareValid(context)) {
 		return null
 	}
+	const spec = EUROPEAN_SLEEPER_PLACES[context.placeTypeKey]
 	return {
 		searchRequest: {
 			...context.searchRequest,
-			passengerTypes: [72],
+			passengerTypes: [...context.searchRequest.passengerTypes],
 		},
 		routeId: context.routeId,
 		trainNumber: context.trainNumber,
@@ -91,6 +107,7 @@ const handoffFrom = (
 		actualFromLocationId: context.actualFromLocationId,
 		actualToLocationId: context.actualToLocationId,
 		placeTypeKey: context.placeTypeKey,
+		placeTypeGroupKey: spec.groupKey,
 		fareId: context.fareId,
 		fareName: context.fareName,
 		totalEur: Number(context.totalEur.toFixed(2)),
@@ -116,11 +133,12 @@ export const createEuropeanSleeperAutomatedBookingResolver = (
 	if (!handoff) {
 		return null
 	}
+	const spec = EUROPEAN_SLEEPER_PLACES[handoff.placeTypeKey]
 	return storeAutomatedHandoffLink(store, handoff, {
 		sellerId: EUROPEAN_SLEEPER_SELLER_ID,
 		request: context.request,
 		fareId: `${context.placeTypeKey}:${context.fareId}`,
-		fareName: `${context.fareName} Seat`,
+		fareName: `${context.fareName} ${spec.checkoutLabel}`,
 	})
 }
 
@@ -140,6 +158,9 @@ const ENTRY_BODY = `
 	const text=value=>typeof value==='string'?value.trim():'';
 	const number=value=>typeof value==='number'&&Number.isFinite(value)?value:null;
 	const sameMoney=(left,right)=>number(left)!==null&&Math.abs(left-right)<=0.005;
+	const samePassengers=(actual,expectedList)=>{if(!Array.isArray(actual)||actual.length!==expectedList.length)return false;
+		const a=[...actual].sort((x,y)=>x-y),b=[...expectedList].sort((x,y)=>x-y);
+		return a.every((v,i)=>v===b[i]);};
 	const read=async(url,body)=>{const response=await fetch(url,{method:'POST',credentials:'omit',headers:{
 		Accept:'application/json','Accept-Language':'en-GB,en;q=0.9','Content-Type':'application/json'
 	},body:JSON.stringify(body)});if(!response.ok)throw new Error('api');return response.json();};
@@ -152,14 +173,15 @@ const ENTRY_BODY = `
 			text(trip.travelDate)===expected.travelDate&&text(result.departureDateTime)===expected.departureTime&&
 			text(trip.arrivalTime)===expected.arrivalTime&&text(trip.fromLocationId)===expected.searchRequest.fromLocationId&&
 			text(trip.toLocationId)===expected.searchRequest.toLocationId&&trip.bookable===true&&
-			Array.isArray(trip.passengerTypes)&&trip.passengerTypes.length===1&&trip.passengerTypes[0]===72&&
-			number(trip.bicycleCount)===0&&
+			samePassengers(trip.passengerTypes,expected.searchRequest.passengerTypes)&&
+			number(trip.bicycleCount)===expected.searchRequest.bicycleCount&&
 			(text(detour&&detour.alternativeFromId)||text(trip.fromLocationId))===expected.actualFromLocationId&&
 			(text(detour&&detour.alternativeToId)||text(trip.toLocationId))===expected.actualToLocationId;});
 	if(candidates.length!==1)throw new Error('trip');
 	const availabilityRequest={trainRouteId:expected.routeId,
 		fromLocationId:expected.searchRequest.fromLocationId,toLocationId:expected.searchRequest.toLocationId,
-		passengerTypes:[72],trainNumber:expected.trainNumber,travelDate:expected.travelDate,bicycleCount:0};
+		passengerTypes:expected.searchRequest.passengerTypes,trainNumber:expected.trainNumber,
+		travelDate:expected.travelDate,bicycleCount:expected.searchRequest.bicycleCount};
 	const response=await read(${JSON.stringify(EUROPEAN_SLEEPER_AVAILABILITY_ENDPOINT)},availabilityRequest);
 	const availability=object(response)&&object(response.availabilityResult)&&
 		object(response.availabilityResult.availability)?response.availabilityResult.availability:null;
@@ -172,8 +194,9 @@ const ENTRY_BODY = `
 	const classes=availability.priceClasses.filter(item=>object(item)&&text(item.placeTypeKey)===expected.placeTypeKey&&
 		item.bookable===true&&Array.isArray(item.fareTypes));
 	if(classes.length!==1)throw new Error('class');
+	const partySize=expected.searchRequest.passengerTypes.length;
 	const fares=classes[0].fareTypes.filter(item=>object(item)&&text(item.id)===expected.fareId&&
-		item.bookable===true&&number(item.availableSeats)>0&&object(item.prices)&&sameMoney(item.prices.eur,expected.totalEur));
+		item.bookable===true&&number(item.availableSeats)>=partySize&&object(item.prices)&&sameMoney(item.prices.eur,expected.totalEur));
 	if(fares.length!==1||!object(classes[0].prices)||!sameMoney(classes[0].prices.eur,expected.totalEur))
 		throw new Error('fare');
 	const bookingState={currency:1,searchRequest:{...expected.searchRequest,departureDate:expected.travelDate},
@@ -182,9 +205,10 @@ const ENTRY_BODY = `
 			detourInfo:{alternativeFromId:expected.actualFromLocationId===expected.searchRequest.fromLocationId?null:
 				expected.actualFromLocationId,alternativeToId:expected.actualToLocationId===expected.searchRequest.toLocationId?
 				null:expected.actualToLocationId,hasDetour:expected.actualFromLocationId!==expected.searchRequest.fromLocationId||
-				expected.actualToLocationId!==expected.searchRequest.toLocationId},bicycleCount:0,passengerTypes:[72],
+				expected.actualToLocationId!==expected.searchRequest.toLocationId},
+			bicycleCount:expected.searchRequest.bicycleCount,passengerTypes:expected.searchRequest.passengerTypes,
 			toLocationId:expected.searchRequest.toLocationId,fromLocationId:expected.searchRequest.fromLocationId,
-			petsCount:0,priceClass:{placeTypeGroupKey:'seat',placeTypeKey:expected.placeTypeKey,
+			petsCount:0,priceClass:{placeTypeGroupKey:expected.placeTypeGroupKey,placeTypeKey:expected.placeTypeKey,
 				prices:classes[0].prices,fareTypes:classes[0].fareTypes},
 			fareType:{...fares[0],name:expected.fareName},sections:availability.sections}};
 	sessionStorage.setItem('esBookingStore',JSON.stringify(bookingState));

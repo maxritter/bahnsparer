@@ -177,12 +177,47 @@ describe('European Sleeper seller quote', () => {
 		expect(resolveBooking).not.toHaveBeenCalled()
 	})
 
+	it('falls back to sleeper berth with Schlafwagen label when seats and couchettes are sold out', async () => {
+		const fallbackAvailability = {
+			availabilityResult: { availability: {
+				requestedDepartureStationId: '8010100', requestedArrivalStationId: '8800104',
+				departureStationId: '8010102', arrivalStationId: '8800104',
+				departureTime: '2026-09-18T17:25:00', arrivalTime: '2026-09-19T07:08:00',
+				priceClasses: [
+					{ placeTypeKey: 'seat-second-class', freeSeatsCount: 0, bookable: false, prices: { eur: 99.99 }, fareTypes: [] },
+					{ placeTypeKey: 'couchette-5', freeSeatsCount: 0, bookable: false, prices: { eur: 119.99 }, fareTypes: [] },
+					{
+						placeTypeKey: 'berth-triple', freeSeatsCount: 4, bookable: true, prices: { eur: 149.99 },
+						fareTypes: [{ id: 'easy-night', bookable: true, availableSeats: 4, prices: { eur: 149.99 } }],
+					},
+				],
+				sections: [{ id: 1, departureStationId: '8010100', arrivalStationId: '8800104' }],
+			} },
+		}
+		const { provider } = providerOf(fallbackAvailability)
+		const result = await provider.quotes(REQUEST)
+		expect(result.kind).toBe('success')
+		if (result.kind !== 'success') return
+		expect(result.quotes).toHaveLength(1)
+		expect(result.quotes[0]).toMatchObject({
+			fareName: 'Easy Night - Schlafwagen',
+			total: { amount: 149.99, currency: 'EUR' },
+		})
+	})
+
 	it('blocks an unmapped party without spending a request', () => {
 		const { provider, requests } = providerOf()
 		expect(provider.blocks({ ...REQUEST, travellers: [
 			...REQUEST.travellers,
 			{ type: 'ERWACHSENER', age: 30, bahncard: null, deutschlandTicket: false },
+			{ type: 'KIND', age: 9, bahncard: null, deutschlandTicket: false },
+		], bikeCarriage: true })).toBeNull()
+		expect(provider.blocks({ ...REQUEST, travellers: [
+			...REQUEST.travellers,
+			{ type: 'KIND', bahncard: null, deutschlandTicket: false },
 		] })).toEqual({ code: 'party', reason: null })
+		expect(provider.blocks({ ...REQUEST, travellers: Array.from({ length: 6 }, () => REQUEST.travellers[0]!) }))
+			.toEqual({ code: 'party', reason: null })
 		expect(requests).toHaveLength(0)
 	})
 })

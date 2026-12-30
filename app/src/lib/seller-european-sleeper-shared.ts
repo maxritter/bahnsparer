@@ -2,6 +2,7 @@ import type {
 	EuropeanSleeperSearchRequest, EuropeanSleeperStationRecord,
 } from './seller-european-sleeper.js'
 import type { SellerItineraryLeg } from './seller-match.js'
+import type { Traveller } from './types.js'
 
 export const STATION_ID = /^\d{7}$/
 const ISO_INSTANT =
@@ -9,9 +10,116 @@ const ISO_INSTANT =
 export const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/
 
 export const MAX_FARE_EUR = 10_000
+export const ADULT_PASSENGER_TYPE = 72
+export const CHILD_PASSENGER_TYPE = 73
+export const MAX_PASSENGERS = 5
 
-export const SEAT_SECOND_CLASS = 'seat-second-class'
+export type EuropeanSleeperPassengerType = 72 | 73
+export type EuropeanSleeperPlaceGroupKey = 'seat' | 'couchette' | 'berth'
+export type EuropeanSleeperPlaceTypeKey =
+	| 'seat-second-class'
+	| 'couchette-5'
+	| 'couchette-5-private'
+	| 'comfort-triple'
+	| 'comfort-double'
+	| 'comfort-single'
+	| 'berth-triple'
+	| 'berth-double'
+	| 'berth-single'
+
+export interface EuropeanSleeperPlaceSpec {
+	groupKey: EuropeanSleeperPlaceGroupKey
+	label: string
+	checkoutLabel: string
+}
+
+export const SEAT_SECOND_CLASS: EuropeanSleeperPlaceTypeKey = 'seat-second-class'
 export const EASY_NIGHT = 'easy-night'
+
+export const EUROPEAN_SLEEPER_PLACES: Readonly<Record<EuropeanSleeperPlaceTypeKey, EuropeanSleeperPlaceSpec>> = {
+	'seat-second-class': { groupKey: 'seat', label: 'Sitzplatz', checkoutLabel: 'Seat' },
+	'couchette-5': { groupKey: 'couchette', label: 'Liegewagen', checkoutLabel: 'Couchette' },
+	'couchette-5-private': { groupKey: 'couchette', label: 'Liegewagen (Privatabteil)', checkoutLabel: 'Private Couchette' },
+	'comfort-triple': { groupKey: 'berth', label: 'Liegewagen (Comfort)', checkoutLabel: 'Comfort' },
+	'comfort-double': { groupKey: 'berth', label: 'Liegewagen (Comfort)', checkoutLabel: 'Comfort' },
+	'comfort-single': { groupKey: 'berth', label: 'Liegewagen (Comfort)', checkoutLabel: 'Comfort' },
+	'berth-triple': { groupKey: 'berth', label: 'Schlafwagen', checkoutLabel: 'Sleeper' },
+	'berth-double': { groupKey: 'berth', label: 'Schlafwagen', checkoutLabel: 'Sleeper' },
+	'berth-single': { groupKey: 'berth', label: 'Schlafwagen', checkoutLabel: 'Sleeper' },
+}
+
+export const FALLBACK_PLACE_KEYS: readonly EuropeanSleeperPlaceTypeKey[] = [
+	'couchette-5',
+	'couchette-5-private',
+	'comfort-triple',
+	'comfort-double',
+	'comfort-single',
+	'berth-triple',
+	'berth-double',
+	'berth-single',
+]
+
+export const isEuropeanSleeperPlaceTypeKey = (value: string): value is EuropeanSleeperPlaceTypeKey =>
+	Object.prototype.hasOwnProperty.call(EUROPEAN_SLEEPER_PLACES, value)
+
+const passengerTypeFor = (traveller: Traveller): EuropeanSleeperPassengerType | null => {
+	const { type, age } = traveller
+	if (type === 'ERWACHSENER') {
+		return age === undefined || (Number.isInteger(age) && age >= 12 && age <= 99) ? ADULT_PASSENGER_TYPE : null
+	}
+	if (type === 'SENIOR') {
+		return age === undefined || (Number.isInteger(age) && age >= 65 && age <= 99) ? ADULT_PASSENGER_TYPE : null
+	}
+	if (type === 'JUGENDLICHER') {
+		return age === undefined || (Number.isInteger(age) && age >= 15 && age <= 26) ? ADULT_PASSENGER_TYPE : null
+	}
+	if (type === 'KIND' && age !== undefined && Number.isInteger(age)) {
+		if (age >= 4 && age <= 11) {
+			return CHILD_PASSENGER_TYPE
+		}
+		return age >= 12 && age <= 14 ? ADULT_PASSENGER_TYPE : null
+	}
+	if (type === 'KLEINKIND' && age !== undefined && Number.isInteger(age) && age >= 4 && age <= 5) {
+		return CHILD_PASSENGER_TYPE
+	}
+	return null
+}
+
+/** Map a Bahnsparer party onto European Sleeper's exact passenger type IDs (72 = 12+, 73 = 4-11). */
+export const europeanSleeperPassengerTypes = (
+	travellers: readonly Traveller[],
+	requireNoDiscounts: boolean,
+): EuropeanSleeperPassengerType[] | null => {
+	if (travellers.length === 0 || travellers.length > MAX_PASSENGERS) {
+		return null
+	}
+	const mapped: EuropeanSleeperPassengerType[] = []
+	for (const traveller of travellers) {
+		if (requireNoDiscounts && (traveller.bahncard !== null || traveller.deutschlandTicket === true)) {
+			return null
+		}
+		const code = passengerTypeFor(traveller)
+		if (code === null) {
+			return null
+		}
+		mapped.push(code)
+	}
+	return mapped.includes(ADULT_PASSENGER_TYPE) ? mapped : null
+}
+
+/** Whether the echoed API passengerTypes list matches the requested party as a multiset. */
+export const samePassengerTypes = (actual: unknown, expected: readonly number[]): boolean => {
+	if (!Array.isArray(actual) || actual.length !== expected.length) {
+		return false
+	}
+	const actualNumbers = actual.filter((value): value is number => typeof value === 'number' && Number.isInteger(value))
+	if (actualNumbers.length !== expected.length) {
+		return false
+	}
+	const left = [...actualNumbers].sort((a, b) => a - b)
+	const right = [...expected].sort((a, b) => a - b)
+	return left.every((value, index) => value === right[index])
+}
 
 /** Resolved stations and the exact search body for one supported request. */
 export interface PreparedRequest {

@@ -42,7 +42,7 @@ describe('RegioJet route and fare adapter', () => {
 		expect(provider.serves(PRAGUE, { ...VIENNA, name: 'Graz Hbf', lat: 47.0707, lon: 15.4395 })).toBeNull()
 	})
 
-	it('returns only exact direct available train results with a party total', async () => {
+	it('returns only exact direct available train results with a party total and seat-included label', async () => {
 		const { provider, route, requests } = setup([
 			raw(),
 			raw({ id: 'bus', vehicleTypes: ['BUS'] }),
@@ -62,10 +62,105 @@ describe('RegioJet route and fare adapter', () => {
 			changes: 0,
 			departureStation: 'Prag - Hbf.',
 			arrivalStation: 'Wien - Hbf',
+			className: 'Sitzplatz inkl.',
 		})])
 		expect(requests).toHaveLength(1)
 		expect(requests[0].body).toBeNull()
 		expect(requests[0].headers).toMatchObject({ 'X-Currency': 'EUR', 'X-Lang': 'de' })
+	})
+
+	it('prices 1st class from C2/TRAIN_BUSINESS detail and fails closed when unavailable or sold out', async () => {
+		const requests: TransportRequest[] = []
+		const provider = createRegioJetProvider(async request => {
+			requests.push(request)
+			if (request.url.includes('/routes/search/simple')) {
+				return {
+					status: 200,
+					body: JSON.stringify({
+						routes: [
+							raw({ id: 'has-c2', priceFrom: 16.9 }),
+							raw({ id: 'sold-c2', priceFrom: 16.9 }),
+							raw({ id: 'no-c2', priceFrom: 16.9 }),
+						],
+					}),
+				}
+			}
+			if (request.url.includes('/routes/has-c2/simple')) {
+				return {
+					status: 200,
+					body: JSON.stringify({
+						priceClasses: [
+							{ seatClassKey: 'C0', price: 18.9, freeSeatsCount: 50, bookable: true, tariffs: ['REGULAR'] },
+							{ seatClassKey: 'C2', price: 30.9, freeSeatsCount: 14, bookable: true, tariffs: ['REGULAR'] },
+						],
+					}),
+				}
+			}
+			if (request.url.includes('/routes/sold-c2/simple')) {
+				return {
+					status: 200,
+					body: JSON.stringify({
+						priceClasses: [
+							{ seatClassKey: 'C0', price: 18.9, freeSeatsCount: 50, bookable: true, tariffs: ['REGULAR'] },
+							{ seatClassKey: 'C2', price: 30.9, freeSeatsCount: 0, bookable: true, tariffs: ['REGULAR'] },
+						],
+					}),
+				}
+			}
+			return {
+				status: 200,
+				body: JSON.stringify({
+					priceClasses: [
+						{ seatClassKey: 'TRAIN_STANDARD_PL', price: 22.9, freeSeatsCount: 40, bookable: true, tariffs: ['REGULAR'] },
+					],
+				}),
+			}
+		})
+		const route = provider.serves(PRAGUE, VIENNA)!
+		const firstOptions = { ...defaultFareOptions(), firstClass: true }
+		expect(provider.blocks(firstOptions)).toBeNull()
+		const trips = await provider.day(route, DAY, firstOptions)
+		expect(trips).toEqual([expect.objectContaining({
+			id: 'has-c2',
+			price: 30.9,
+			className: 'Business \u00b7 Sitzplatz inkl.',
+		})])
+		expect(requests[1]?.headers.Accept).toBe('application/json')
+	})
+
+	it('labels night-train couchette fallback honestly and skips women-only compartments', async () => {
+		const provider = createRegioJetProvider(async request => {
+			if (request.url.includes('/routes/search/simple')) {
+				return {
+					status: 200,
+					body: JSON.stringify({
+						routes: [raw({
+							id: 'night-1',
+							departureTime: `${DAY}T21:55:00.000+02:00`,
+							arrivalTime: '2026-10-14T03:35:00.000+02:00',
+							priceFrom: 49.9,
+						})],
+					}),
+				}
+			}
+			return {
+				status: 200,
+				body: JSON.stringify({
+					priceClasses: [
+						{ seatClassKey: 'TRAIN_STANDARD_PL', price: 22.9, freeSeatsCount: 0, bookable: false },
+						{ seatClassKey: 'TRAIN_COUCHETTE_RELAX_FOR_WOMEN', price: 45.9, freeSeatsCount: 10, bookable: true },
+						{ seatClassKey: 'TRAIN_COUCHETTE_RELAX', price: 49.9, freeSeatsCount: 12, bookable: true },
+					],
+				}),
+			}
+		})
+		const route = provider.serves(PRAGUE, VIENNA)!
+		const trips = await provider.day(route, DAY, defaultFareOptions())
+		expect(trips).toEqual([expect.objectContaining({
+			id: 'night-1',
+			price: 49.9,
+			className: 'Liegewagen',
+		})])
 	})
 
 	it('maps only traveller categories whose complete tariff is known', async () => {
@@ -88,7 +183,7 @@ describe('RegioJet route and fare adapter', () => {
 		])
 	})
 
-	it('blocks ambiguous children, animals, bicycles and first class', () => {
+	it('blocks ambiguous children, animals and bicycles while allowing first class', () => {
 		const { provider } = setup()
 		const withTraveller = (type: 'KIND' | 'HUND'): FareOptions => ({
 			...defaultFareOptions(), travellers: [{ type, bahncard: null }],
@@ -97,7 +192,7 @@ describe('RegioJet route and fare adapter', () => {
 		expect(provider.blockReason?.(withTraveller('KIND'), 'party')).toMatch(/zwei Altersgruppen/)
 		expect(provider.blocks(withTraveller('HUND'))).toBe('party')
 		expect(provider.blocks({ ...defaultFareOptions(), bikeCarriage: true })).toBe('party')
-		expect(provider.blocks({ ...defaultFareOptions(), firstClass: true })).toBe('first-class')
+		expect(provider.blocks({ ...defaultFareOptions(), firstClass: true })).toBeNull()
 	})
 
 	it('hands the exact stations, day and party to the official route-day search', () => {

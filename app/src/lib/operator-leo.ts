@@ -55,6 +55,8 @@ const QUERY = [
 
 const ROUTE_DAY = 'route-day'
 const SLEEPER_CLASS = /sleep|couchette|liege|bed/i
+const FIRST_CLASS_SHORTS = new Set(['BUS', 'PRE'])
+const SECOND_CLASS_SHORTS = new Set(['ECO', 'ECOPLUS'])
 
 const isRoute = (route: OperatorRoute): route is LeoRoute => route.providerId === LEO_ID
 
@@ -146,15 +148,29 @@ const trainOnly = (lines: Array<{ type?: string }> | null | undefined): boolean 
 const isPricedTrain = (item: RawConnection): item is PricedConnection =>
 	hasEuroTimes(item) && trainOnly(item.lines)
 
-const connectionTrips = (route: LeoRoute, item: PricedConnection, wanted: string): OperatorTrip[] => {
+const hasBookableCapacity = (capacity: unknown, partySize: number): boolean =>
+	capacity === undefined ||
+	(typeof capacity === 'number' && Number.isFinite(capacity) && capacity >= partySize && capacity > 0)
+
+const positiveTotal = (total: unknown): total is number =>
+	typeof total === 'number' && Number.isFinite(total) && total > 0
+
+const connectionTrips = (
+	route: LeoRoute,
+	item: PricedConnection,
+	wantedShorts: ReadonlySet<string>,
+	partySize: number,
+): OperatorTrip[] => {
 	const departure = new Date(item.departure * 1000).toISOString()
 	const arrival = new Date(item.arrival * 1000).toISOString()
 	const classes = (item.classes ?? []).filter(travelClass =>
-		travelClass.short === wanted || SLEEPER_CLASS.test(travelClass.name ?? ''))
+		(typeof travelClass.short === 'string' && wantedShorts.has(travelClass.short)) ||
+		SLEEPER_CLASS.test(travelClass.name ?? ''))
 	const trips: OperatorTrip[] = []
 	for (const travelClass of classes) {
 		const quote = item.class_info?.find(one => one.record_id === travelClass.id)
-		if (!travelClass.id || !travelClass.name || typeof quote?.total !== 'number') {
+		if (!travelClass.id || !travelClass.name || !positiveTotal(quote?.total) ||
+			!hasBookableCapacity(quote.capacity, partySize)) {
 			continue
 		}
 		trips.push({
@@ -164,7 +180,7 @@ const connectionTrips = (route: LeoRoute, item: PricedConnection, wanted: string
 			departure,
 			arrival,
 			durationMs: Math.max(0, Date.parse(arrival) - Date.parse(departure)),
-			price: quote.total,
+			price: Number(quote.total.toFixed(2)),
 			changes: Math.max(0, item.lines.length - 1),
 			departureStation: item.origin?.name ?? route.from.name,
 			arrivalStation: item.destination?.name ?? route.to.name,
@@ -220,10 +236,10 @@ export const createLeoProvider = (transport: Transport): OperatorProvider => ({
 		if (!result || result.error || result.date !== isoDay) {
 			return []
 		}
-		const wanted = options.firstClass ? 'BUS' : 'ECO'
+		const wanted = options.firstClass ? FIRST_CLASS_SHORTS : SECOND_CLASS_SHORTS
 		return (result.connections ?? [])
 			.filter(isPricedTrain)
-			.flatMap(item => connectionTrips(route, item, wanted))
+			.flatMap(item => connectionTrips(route, item, wanted, party.length))
 	},
 
 	bookingLink,

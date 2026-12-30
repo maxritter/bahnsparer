@@ -8,6 +8,9 @@ import {
 	type EuropeanSleeperExactBookingResolver,
 } from './seller-european-sleeper.js'
 import {
+	europeanSleeperPassengerTypes, type EuropeanSleeperPassengerType,
+} from './seller-european-sleeper-shared.js'
+import {
 	europeanSleeperPairRunsOn, europeanSleeperPotentialPair,
 	resolveEuropeanSleeperOperatorRequestStation, resolveEuropeanSleeperOperatorStation,
 	type ResolvedEuropeanSleeperOperatorStation,
@@ -50,28 +53,22 @@ const isRoute = (route: OperatorRoute): route is EuropeanSleeperRoute => {
 		record?.from !== undefined && record?.to !== undefined
 }
 
-const supportedAdultAge = (age: number | undefined): boolean =>
-	age === undefined || (Number.isInteger(age) && age >= 12 && age <= 99)
-
-const oneSupportedAdult = (options: FareOptions): boolean => {
-	if (options.travellers.length !== 1) {
-		return false
-	}
-	const traveller = options.travellers[0]
-	return traveller?.type === 'ERWACHSENER' && supportedAdultAge(traveller.age)
-}
+const mappedPassengers = (options: FareOptions): EuropeanSleeperPassengerType[] | null =>
+	europeanSleeperPassengerTypes(options.travellers, false)
 
 const blocker = (options: FareOptions): OperatorBlocker | null => {
 	if (options.firstClass) {
 		return 'first-class'
 	}
-	return oneSupportedAdult(options) && !options.bikeCarriage ? null : 'party'
+	return mappedPassengers(options) ? null : 'party'
 }
 
 const searchRequest = async (
 	transport: Transport,
 	route: EuropeanSleeperRoute,
 	isoDay: string,
+	passengerTypes: readonly EuropeanSleeperPassengerType[],
+	bicycleCount: 0 | 1,
 ): Promise<TransportResponse> => transport({
 	url: EUROPEAN_SLEEPER_SEARCH_ENDPOINT,
 	method: 'POST',
@@ -87,8 +84,8 @@ const searchRequest = async (
 		fromLocationId: route.from.searchId,
 		toLocationId: route.to.searchId,
 		departureDate: isoDay,
-		passengerTypes: [72],
-		bicycleCount: 0,
+		passengerTypes,
+		bicycleCount,
 		petsCount: 0,
 	}),
 })
@@ -103,8 +100,12 @@ const exactRequest = (
 	destination: route.destinationIdentity,
 	isoDay,
 	travelClass: 'second',
-	travellers: [{ ...options.travellers[0], bahncard: null, deutschlandTicket: false }],
-	bikeCarriage: false,
+	travellers: options.travellers.map(traveller => ({
+		...traveller,
+		bahncard: null,
+		deutschlandTicket: false,
+	})),
+	bikeCarriage: options.bikeCarriage,
 	itinerary: { legs: [{
 		mode: 'rail',
 		origin: route.originIdentity,
@@ -155,12 +156,17 @@ const searchCandidates = async (
 	transport: Transport,
 	route: EuropeanSleeperRoute,
 	isoDay: string,
+	passengerTypes: readonly EuropeanSleeperPassengerType[],
+	bicycleCount: 0 | 1,
 ): Promise<{ search: TransportResponse, candidates: EuropeanSleeperCandidate[] }> => {
-	const search = await searchRequest(transport, route, isoDay)
+	const search = await searchRequest(transport, route, isoDay, passengerTypes, bicycleCount)
 	if (search.status !== 200) {
 		throw new Error(`European Sleeper -> HTTP ${search.status}`)
 	}
-	return { search, candidates: candidatesFrom(search.body, route, isoDay) }
+	return {
+		search,
+		candidates: candidatesFrom(search.body, route, isoDay, { passengerTypes, bicycleCount }),
+	}
 }
 
 const candidateTrips = async (
@@ -186,7 +192,14 @@ const quotedTrips = async (
 	isoDay: string,
 	fareOptions: FareOptions,
 ): Promise<OperatorTrip[]> => {
-	const { search, candidates } = await searchCandidates(transport, route, isoDay)
+	const passengerTypes = mappedPassengers(fareOptions)
+	if (!passengerTypes) {
+		return []
+	}
+	const bicycleCount: 0 | 1 = fareOptions.bikeCarriage ? 1 : 0
+	const { search, candidates } = await searchCandidates(
+		transport, route, isoDay, passengerTypes, bicycleCount,
+	)
 	if (candidates.length === 0) {
 		return []
 	}
@@ -222,10 +235,15 @@ const routeBetween = (origin: Station, destination: Station): EuropeanSleeperRou
 	}
 }
 
-const blockReason = (_options: FareOptions, reason: OperatorBlocker): string =>
-	reason === 'first-class'
-		? 'European Sleeper kann hier nur einen vollst\u00e4ndigen Preis f\u00fcr einen Sitzplatz der 2. Klasse liefern.'
-		: 'European Sleeper kann hier nur eine erwachsene Person ohne Fahrrad vollst\u00e4ndig bepreisen.'
+const blockReason = (options: FareOptions, reason: OperatorBlocker): string => {
+	if (reason === 'first-class') {
+		return 'European Sleeper bietet hier keinen vollst\u00e4ndigen 1.-Klasse-Vergleich.'
+	}
+	if (options.travellers.some(traveller => traveller.type === 'KIND' && traveller.age === undefined)) {
+		return 'F\u00fcr Kinder fehlt eine genaue Altersangabe (European Sleeper: 4 bis 11 Jahre).'
+	}
+	return 'Diese Reisegruppe kann bei European Sleeper nicht vollst\u00e4ndig bepreist werden.'
+}
 
 const bookingLink = (
 	_route: OperatorRoute,
