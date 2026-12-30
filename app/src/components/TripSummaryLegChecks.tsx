@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react'
 import type { CompletedOperatorJourney } from '../lib/completed-operator-journey.js'
 import type { DbApi } from '../lib/db-api.js'
+import type { VendoApi } from '../lib/db-vendo.js'
 import type { DTicketOffer } from '../lib/dticket.js'
 import type { OperatorProvider } from '../lib/operators.js'
 import type { ReservationProviderRegistry } from '../lib/reservation-provider-registry.js'
@@ -23,6 +24,7 @@ import { OperatorCheckRow } from './TripSummaryOperatorRow.js'
 import { SeatCheckRow } from './TripSummarySeatRow.js'
 import { SellerCheckRow, SellersSkippedRow } from './TripSummarySellerRow.js'
 import { LABELS, type SummaryLeg } from './TripSummaryShared.js'
+import { BeyondBorderCheckRow } from './TripSummaryBeyondBorderRow.js'
 import { SplitCheckRow } from './TripSummarySplitRow.js'
 
 interface LegChecksProps {
@@ -37,6 +39,7 @@ interface LegChecksProps {
 	 */
 	onProgress: (key: SummaryLeg['key'], done: number, total: number) => void
 	api: DbApi
+	vendoApi: VendoApi
 	pool: RequestPool
 	operators: OperatorProvider[]
 	reservationRegistry: ReservationProviderRegistry
@@ -58,10 +61,10 @@ interface LegChecksProps {
 
 /** Every hook of one leg's checks: what applies, the running checks and their progress. */
 const useLegCheckState = (props: LegChecksProps): LegCheckState => {
-	const { leg, operators, hiddenOperators, options, sellerRegistry } = props
+	const { leg, roundTrip, operators, hiddenOperators, options, sellerRegistry } = props
 	const once = useRunOnce()
 	const context = useLegContext(leg, options, operators, hiddenOperators)
-	const inputs = useLegCheckInputs({ leg, context, operators, hiddenOperators, sellerRegistry })
+	const inputs = useLegCheckInputs({ leg, roundTrip, context, operators, hiddenOperators, sellerRegistry })
 	const savings = useSavingsChecks({ ...props, once, context, inputs })
 	const journeys = useJourneyChecks({
 		...props,
@@ -125,6 +128,17 @@ export const LegChecks = (props: LegChecksProps) => {
 					ownsDeutschlandTicket={ownsDeutschlandTicket}
 					sellerRegistry={sellerRegistry}
 					onRetry={() => void savings.checkSplit()}
+				/>
+			)}
+
+			{inputs.canBeyondBorder && (
+				<BeyondBorderCheckRow
+					beyondBorder={savings.beyondBorder}
+					origin={leg.origin}
+					options={effectiveOptions}
+					onRetry={() => void savings.checkBeyondBorder(
+						props.dticket.kind === 'ready' ? props.dticket.value.price : connection?.price ?? null,
+					)}
 				/>
 			)}
 

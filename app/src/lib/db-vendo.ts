@@ -120,6 +120,8 @@ export interface BoardRow {
 export interface RunStop {
 	name: string
 	evaNr: string | null
+	/** Short DB location id for fare queries and booking links, when supplied. */
+	locationId?: string | null
 	/** Parent station EVA when DB separates levels (e.g. Berlin Hbf 8011160 vs tief 8098160). */
 	mainMastEvaNr?: string | null
 	arrival: string | null

@@ -3,7 +3,7 @@ import { useDticketOfferCheck, usePurchaseCheck } from './TripSummaryLegDticketC
 import {
 	startIf, useOperatorCheck, useReservationCheck, type SavingsProps,
 } from './TripSummaryLegSavingsChecks.js'
-import { useSellerCheck, useSplitCheck } from './TripSummaryLegShopChecks.js'
+import { useBeyondBorderCheck, useSellerCheck, useSplitCheck } from './TripSummaryLegShopChecks.js'
 
 /**
  * Every savings check of one leg - split, Deutschlandticket, shops, seat and
@@ -20,6 +20,7 @@ export const useSavingsChecks = (props: SavingsProps) => {
 	const purchaseCheck = usePurchaseCheck(props)
 	const sellerCheck = useSellerCheck(props)
 	const splitCheck = useSplitCheck(props)
+	const beyondBorderCheck = useBeyondBorderCheck(props)
 
 	/**
 	 * One automatic foreground audit, ordered by request cost.
@@ -44,7 +45,13 @@ export const useSavingsChecks = (props: SavingsProps) => {
 		const dbPrice = dticketOffer?.price ?? connection?.price ?? null
 		const operatorPromise = startIf(inputs.canOperators, () => operatorCheck.checkOperators(dbPrice))
 		const splitPromise = startIf(inputs.canSplit, splitCheck.checkSplit)
-		await Promise.all([reservationPromise, sellerPromise, purchasePromise, operatorPromise, splitPromise])
+		const beyondBorderPromise = startIf(
+			inputs.canBeyondBorder,
+			() => beyondBorderCheck.checkBeyondBorder(dbPrice),
+		)
+		await Promise.all([
+			reservationPromise, sellerPromise, purchasePromise, operatorPromise, splitPromise, beyondBorderPromise,
+		])
 	})
 
 	useEffect(() => {
@@ -55,7 +62,8 @@ export const useSavingsChecks = (props: SavingsProps) => {
 	}, [inputs.hasSavingsChecks, savingsStarted])
 
 	return {
-		...reservationCheck, ...operatorCheck, ...offerCheck, ...purchaseCheck, ...sellerCheck, ...splitCheck,
+		...reservationCheck, ...operatorCheck, ...offerCheck, ...purchaseCheck,
+		...sellerCheck, ...splitCheck, ...beyondBorderCheck,
 	}
 }
 

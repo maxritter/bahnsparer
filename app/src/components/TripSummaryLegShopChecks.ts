@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { findBeyondBorderFare, type BeyondBorderResult } from '../lib/beyond-border.js'
 import { runSellerAudit, type SellerAuditOutcome } from '../lib/seller-audit.js'
 import { connectionShopLink } from '../lib/shop-link.js'
 import { createSplitSellerResolver } from '../lib/split-seller.js'
@@ -97,4 +98,37 @@ export const useSplitCheck = (props: SavingsProps) => {
 		})
 	}
 	return { split, checkSplit, acknowledgeSplit }
+}
+
+/** Ticket ueber Grenze: the same train booked to the first foreign stop. */
+export const useBeyondBorderCheck = (props: SavingsProps) => {
+	const { leg, roundTrip, api, vendoApi, pool, once, context, inputs } = props
+	const { connection, effectiveOptions } = context
+	const [beyondBorder, setBeyondBorder] = useState<Async<BeyondBorderResult>>({ kind: 'idle' })
+	const vouchers = useVouchers()
+
+	const checkBeyondBorder = async (dbPrice: number | null = connection?.price ?? null): Promise<void> => {
+		if (!connection || !inputs.canBeyondBorder) {
+			return
+		}
+		await once('beyondBorder', undefined, async () => {
+			setBeyondBorder({ kind: 'loading' })
+			await settle(
+				() => withinCheckDeadline(findBeyondBorderFare({
+					api,
+					vendoApi,
+					connection,
+					origin: leg.origin,
+					destination: leg.destination,
+					options: effectiveOptions,
+					roundTrip,
+					referencePrice: dbPrice,
+					pool,
+					vouchers,
+				})),
+				setBeyondBorder,
+			)
+		})
+	}
+	return { beyondBorder, checkBeyondBorder }
 }

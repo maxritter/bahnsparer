@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { CompletedOperatorJourney } from '../lib/completed-operator-journey.js'
 import type { DbApi } from '../lib/db-api.js'
+import type { VendoApi } from '../lib/db-vendo.js'
 import type { DTicketOffer } from '../lib/dticket.js'
 import type { OperatorProvider } from '../lib/operators.js'
 import type { ReservationProviderRegistry } from '../lib/reservation-provider-registry.js'
@@ -117,6 +118,7 @@ export const TripLegChecks = ({ legs, shared, answers, progress }: {
 	shared: {
 		roundTrip: boolean
 		api: DbApi
+		vendoApi: VendoApi
 		pool: RequestPool
 		operators: OperatorProvider[]
 		reservationRegistry: ReservationProviderRegistry

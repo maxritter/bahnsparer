@@ -136,6 +136,7 @@ export interface RawAttribute {
 }
 
 export interface RawSection {
+	journeyId?: string
 	startHalt?: { name?: string, extId?: string, gleis?: string, abfahrt?: RawTime }
 	zielHalt?: { name?: string, extId?: string, gleis?: string, ankunft?: RawTime }
 	verkehrsmittel?: { name?: string, nummer?: string, produktGattung?: string, kategorie?: string, richtung?: string, zugattribute?: RawAttribute[] }

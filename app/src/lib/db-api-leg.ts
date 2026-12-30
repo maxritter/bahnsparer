@@ -128,6 +128,7 @@ export const parseLeg = (section: RawSection): Leg => ({
 	arrivalRealtime: realtimeOf(section.zielHalt?.ankunft),
 	samePlatformAfter: section.samePlatform === true,
 	direction: section.verkehrsmittel?.richtung ?? null,
+	...(section.journeyId ? { journeyId: section.journeyId } : {}),
 	amenities: amenitiesOf(section.verkehrsmittel?.zugattribute),
 	operator: operatorOf(section.verkehrsmittel?.zugattribute),
 	firstClassUnavailable: firstClassUnavailable(section.verkehrsmittel?.zugattribute),

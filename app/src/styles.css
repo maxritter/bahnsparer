@@ -8694,6 +8694,7 @@ input[type="checkbox"] {
 .sparcheck-offer-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-2) var(--space-4); }
 .sparcheck-offer-title { margin: 0; font-size: var(--text-base); line-height: 1.4; font-weight: 700; overflow-wrap: anywhere; }
 .sparcheck-offer-price { font-size: calc(var(--text-base) * 1.125); line-height: 1.4; color: var(--fare); }
+.beyond-border-offer .beyond-border-caveat { margin: 0; color: var(--ink-muted); }
 .trip-checks .seller-saving { text-align: start; }
 .trip-checks .seller-price { font-size: calc(var(--text-base) * 1.125); color: var(--fare); }
 .trip-checks .seller-saving-verdict { font-size: var(--text-base); }

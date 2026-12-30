@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { canCheckBeyondBorder } from '../lib/beyond-border.js'
 import { canRetainDeutschlandTicketCoverage, mixesDeutschlandTicketLegs } from '../lib/dticket.js'
 import { transferMinutes } from '../lib/filters.js'
 import { transferAtRisk, transferTier } from '../lib/journey-track.js'
@@ -153,8 +154,9 @@ const useReservationInputs = (leg: SummaryLeg, context: ReturnType<typeof useLeg
  * Everything a leg's checks decide before they spend a request: which checks
  * apply, what they would ask, and why a check does not apply.
  */
-export const useLegCheckInputs = ({ leg, context, operators, hiddenOperators, sellerRegistry }: {
+export const useLegCheckInputs = ({ leg, roundTrip, context, operators, hiddenOperators, sellerRegistry }: {
 	leg: SummaryLeg
+	roundTrip: boolean
 	context: ReturnType<typeof useLegContext>
 	operators: OperatorProvider[]
 	hiddenOperators: string[]
@@ -167,6 +169,10 @@ export const useLegCheckInputs = ({ leg, context, operators, hiddenOperators, se
 		[connection, scoreSource.table, scoreSource.model],
 	)
 	const canSplit = splittable(connection)
+	const canBeyondBorder = useMemo(
+		() => canCheckBeyondBorder(connection, leg.destination, effectiveOptions, { roundTrip }),
+		[connection, leg.destination, effectiveOptions, roundTrip],
+	)
 	// The whole Deutschlandticket check hangs on the boxes in Reisende: a party
 	// without a single ticked D-Ticket gets no panel, no purchase arithmetic and
 	// no request for either. Only a mixed party is also told what the missing
@@ -181,11 +187,11 @@ export const useLegCheckInputs = ({ leg, context, operators, hiddenOperators, se
 	const sellers = useSellerInputs(leg, context, sellerRegistry)
 	const operatorInputs = useOperatorInputs(leg, context, operators, hiddenOperators)
 	const hasSavingsChecks = [
-		reservation.reservationRequest !== null, canSplit, canDticket, canPurchaseCheck,
+		reservation.reservationRequest !== null, canSplit, canBeyondBorder, canDticket, canPurchaseCheck,
 		operatorInputs.canOperators, sellers.canSellers,
 	].some(Boolean)
 	return {
-		riskyTransfer, canSplit, canDticket, canDticketPurchase, canPurchaseCheck, purchaseKey, purchaseTickets,
+		riskyTransfer, canSplit, canBeyondBorder, canDticket, canDticketPurchase, canPurchaseCheck, purchaseKey, purchaseTickets,
 		...reservation, ...sellers, ...operatorInputs, hasSavingsChecks,
 	}
 }

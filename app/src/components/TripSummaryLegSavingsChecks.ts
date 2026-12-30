@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { DbApi } from '../lib/db-api.js'
+import type { VendoApi } from '../lib/db-vendo.js'
 import type { DTicketOffer } from '../lib/dticket.js'
 import { compareOperatorDay, emptyOperatorDay, type OperatorComparison } from '../lib/operator-compare.js'
 import { cheapestPerProvider } from '../lib/operator-registry.js'
@@ -72,7 +73,9 @@ export const startIf = (applies: boolean, start: () => Promise<void>): Promise<v
 
 export interface SavingsProps {
 	leg: SummaryLeg
+	roundTrip: boolean
 	api: DbApi
+	vendoApi: VendoApi
 	pool: RequestPool
 	once: RunOnce
 	context: ReturnType<typeof useLegContext>

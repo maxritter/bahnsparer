@@ -439,6 +439,8 @@ export interface Leg {
 	samePlatformAfter: boolean
 	/** The train's final destination, for finding it on the platform display. */
 	direction: string | null
+	/** DB's train-run identifier (`journeyId` / `zuglaufId`), when supplied. */
+	journeyId?: string | null
 	/** Onboard facilities DB lists, already translated to short labels. */
 	amenities: string[]
 	/** The operating company DB names for this train, when supplied. */
