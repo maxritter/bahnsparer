@@ -100,6 +100,12 @@ and source; the pages hold no live data and no prediction.
   mixed long-distance and regional connection, whichever order the regional
   legs come in. Unnecessary coverage requests are skipped for pure ICE and
   cross-border connections while released IC/RE trains still count.
+- On a selected one-way domestic DB connection whose final train continues
+  across a German border (or terminates at a verified border station),
+  Sparchecks checks the first foreign stop on demand without adding requests
+  to calendar or list searches. A lower fare is surfaced only when DB returns
+  the exact same booked train legs up to the real destination, together with a
+  direct bahn.de link to the foreign stop and an explicit tariff caveat.
 - Verified, time-limited BahnCard promotions can lower the card cost used in
   the existing break-even recommendation. The saving per journey still comes
   from DB's exact fare response, while the app names the deadline, validity,

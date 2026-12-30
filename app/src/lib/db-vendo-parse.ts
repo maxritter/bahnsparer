@@ -2,6 +2,7 @@
 // which owns the public models and the client.
 
 import type { BoardRow, RunStop, VendoStation } from './db-vendo.js'
+import { toShortLid } from './db-api-request.js'
 import { hasCancellationNote } from './train-cancellation.js'
 import type { Notice, Occupancy } from './types.js'
 
@@ -41,7 +42,13 @@ export interface RawBoardRow {
 interface RawLoad { klasse?: string, stufe?: number }
 
 interface RawHalt {
-	ort?: { name?: string, evaNr?: string, mainMastEvaNr?: string, position?: { latitude?: number, longitude?: number } }
+	ort?: {
+		locationId?: string
+		name?: string
+		evaNr?: string
+		mainMastEvaNr?: string
+		position?: { latitude?: number, longitude?: number }
+	}
 	abgangsDatum?: string
 	ezAbgangsDatum?: string
 	ankunftsDatum?: string
@@ -151,6 +158,7 @@ export const parseBoardRow = (raw: RawBoardRow, arrival: boolean): BoardRow => {
 export const parseHalt = (raw: RawHalt): RunStop => ({
 	name: raw.ort?.name ?? '',
 	evaNr: raw.ort?.evaNr ?? null,
+	...(raw.ort?.locationId ? { locationId: toShortLid(raw.ort.locationId) } : {}),
 	mainMastEvaNr: raw.ort?.mainMastEvaNr ?? null,
 	arrival: raw.ankunftsDatum ?? null,
 	arrivalActual: raw.ezAnkunftsDatum && raw.ezAnkunftsDatum !== raw.ankunftsDatum ? raw.ezAnkunftsDatum : null,

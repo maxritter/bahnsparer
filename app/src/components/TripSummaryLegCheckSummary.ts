@@ -11,6 +11,7 @@ import { operatorRowFacts } from './TripSummaryOperatorRow.js'
 import { reservationProviderNames } from './TripSummarySeat.js'
 import { seatFacts, seatProgressKind } from './TripSummarySeatRow.js'
 import { sellerFacts } from './TripSummarySellerRow.js'
+import { beyondBorderBestOf } from './TripSummaryBeyondBorderRow.js'
 import { splitBestOf } from './TripSummarySplitRow.js'
 import type { SummaryLeg } from './TripSummaryShared.js'
 
@@ -35,6 +36,7 @@ export const legCheckKinds = (state: LegCheckState) => {
 	const { context, inputs, savings, journeys } = state
 	return applicableKinds([
 		when(inputs.canSplit, savings.split.kind),
+		when(inputs.canBeyondBorder, savings.beyondBorder.kind),
 		when(inputs.canDticket, state.dticket.kind),
 		when(inputs.canPurchaseCheck, savings.purchase.kind),
 		when(hasMissedCheck(state), journeys.missed.kind),
@@ -62,6 +64,7 @@ export const legCheckGroup = (state: LegCheckState, kinds: ReturnType<typeof leg
 		kinds,
 		hits: [
 			splitBestOf(savings.split) !== null && 'Split-Tickets',
+			beyondBorderBestOf(savings.beyondBorder) !== null && 'Ticket \u00fcber Grenze',
 			dticketFacts(state.dticket, context.connection).rest !== null && 'Deutschlandticket',
 			seller.best !== null && 'Ticket-Shops',
 			seat.hit && 'Sitzplatz',

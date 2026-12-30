@@ -12,6 +12,7 @@ import { TrainIcon } from './Icons.js'
 import { ExternalBookingAction } from './ExternalBookingAction.js'
 import { SparcheckOffer } from './SparcheckOffer.js'
 
+export { BeyondBorderPanel } from './TripPanelsBeyondBorder.js'
 export { FareLadder } from './TripPanelsFareLadder.js'
 export { SplitPanel } from './TripPanelsSplit.js'
 export { OperatorPanel, operatorLabel, operatorOmissionMessage } from './TripPanelsOperator.js'

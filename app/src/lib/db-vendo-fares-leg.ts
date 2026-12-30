@@ -169,6 +169,9 @@ export const legOf = (section: JsonObject): Leg => {
 		arrivalRealtime: realtimeOf(plannedArrival, textOf(section.ezAnkunftsDatum)),
 		samePlatformAfter: section.weiterfahrtAmGleichenBahnsteig === true,
 		direction: textOf(section.richtung),
+		...(textOf(section.zuglaufId) ?? textOf(section.journeyId)
+			? { journeyId: textOf(section.zuglaufId) ?? textOf(section.journeyId) }
+			: {}),
 		amenities: amenitiesOf(attributes),
 		operator: textOf(attributes.find(attribute => attribute.key === 'OP')?.text),
 		firstClassUnavailable: attributes.some(secondClassOnly),

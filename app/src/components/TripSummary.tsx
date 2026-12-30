@@ -302,7 +302,7 @@ export const TripSummary = ({
 				<TripLegChecks
 					legs={legs}
 					shared={{
-						roundTrip, api: summaryFareClient.api, pool: savingsPool, operators, reservationRegistry,
+						roundTrip, api: summaryFareClient.api, vendoApi, pool: savingsPool, operators, reservationRegistry,
 						sellerRegistry, hiddenOperators, options, ownsDeutschlandTicket: allDeutschlandTicket,
 					}}
 					answers={answers}
