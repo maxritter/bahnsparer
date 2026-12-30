@@ -14,6 +14,7 @@ import {
 	exactTrenitaliaPage, pageScript, TRENITALIA_BFF_PATH, TRENITALIA_BOOTSTRAP_BODY, TRENITALIA_ORIGIN,
 	TRENITALIA_TRAVELLERS_BODY, TRENITALIA_WEB_PATH,
 } from './seller-trenitalia-checkout-page.js'
+import type { SellerTravelClass } from './seller-quotes.js'
 import type { TransportRequest } from './types.js'
 
 export { createTrenitaliaCheckoutHandoffStore } from './seller-trenitalia-checkout-store.js'
@@ -32,6 +33,16 @@ export interface TrenitaliaCheckoutLegProof {
 	trainNumber: string
 }
 
+export interface TrenitaliaCheckoutSelectedOffer {
+	serviceId: number
+	offerId: number
+	serviceName: string
+	offerName: string
+	amountEur: number
+	seatReservationIncluded: boolean
+	defaultSelected: boolean
+}
+
 /** Sanitized proof retained only until an exact Trenitalia checkout is opened. */
 export interface TrenitaliaCheckoutHandoff {
 	originId: string
@@ -40,12 +51,15 @@ export interface TrenitaliaCheckoutHandoff {
 	destinationName: string
 	isoDay: string
 	departureTime: string
+	travelClass: SellerTravelClass
 	fareId: string
 	linkFareName: string
 	fareName: string
 	serviceName: string
 	totalEur: number
+	seatReservationIncluded: boolean
 	legs: readonly TrenitaliaCheckoutLegProof[]
+	selectedOffers: readonly TrenitaliaCheckoutSelectedOffer[]
 }
 
 export interface TrenitaliaCheckoutHandoffStore {

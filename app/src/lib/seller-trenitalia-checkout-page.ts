@@ -26,18 +26,26 @@ const PAGE_HELPERS = `
 	const closeMoney = (left, right) => typeof left === 'number' && typeof right === 'number' &&
 		Math.abs(left - right) <= 0.005;
 	const uniqueNames = values => Array.from(new Set(values)).join(' + ');
-	const selectedOffer = (grid, nodeId) => {
-		if (!object(grid) || text(grid.id) !== nodeId || !Array.isArray(grid.services)) return null;
-		const services = grid.services.filter(service => object(service) && service.id === grid.selectedServiceId);
+	const matchingOffer = (grid, nodeId, expectedOffer) => {
+		if (!object(grid) || text(grid.id) !== nodeId || !Array.isArray(grid.services) || !object(expectedOffer)) return null;
+		const services = grid.services.filter(service => object(service) && service.id === expectedOffer.serviceId);
 		if (services.length !== 1 || !Array.isArray(services[0].offers)) return null;
-		const offers = services[0].offers.filter(offer => object(offer) && offer.offerId === grid.selectedOfferId);
+		const offers = services[0].offers.filter(offer => object(offer) && offer.offerId === expectedOffer.offerId);
 		if (offers.length !== 1) return null;
 		const offer = offers[0];
 		const serviceName = text(offer.serviceName) || text(services[0].name);
-		return offer.status === 'SALEABLE' && offer.selecteable !== false && Number.isInteger(offer.offerId) &&
-			Number.isInteger(offer.serviceId) && text(offer.name) && serviceName && /^2/.test(serviceName) &&
-			money(offer.price, false) !== null
-				? {offer,serviceName,offerId:offer.offerId,serviceId:offer.serviceId} : null;
+		const offerPrice = money(offer.price, false);
+		const defaultSelected = grid.selectedServiceId === expectedOffer.serviceId &&
+			grid.selectedOfferId === expectedOffer.offerId;
+		const offerKey = Array.isArray(offer.offerKeys) ? text(offer.offerKeys[0]) : '';
+		if (offer.status !== 'SALEABLE' || offer.selecteable === false || !Number.isInteger(offer.offerId) ||
+			!Number.isInteger(offer.serviceId) || text(offer.name) !== expectedOffer.offerName ||
+			serviceName !== expectedOffer.serviceName || !closeMoney(offerPrice, expectedOffer.amountEur)) return null;
+		if (!defaultSelected && !offerKey) return null;
+		return {
+			offer, serviceName, offerId: offer.offerId, serviceId: offer.serviceId,
+			offerKey, defaultSelected, seatReservationIncluded: expectedOffer.seatReservationIncluded === true
+		};
 	};
 	const envelopeMatches = envelope => {
 		const solution = object(envelope && envelope.solution) ? envelope.solution : null;
@@ -49,22 +57,24 @@ const PAGE_HELPERS = `
 			text(solution.departureTime) !== expected.legs[0].departure ||
 			text(solution.arrivalTime) !== expected.legs[expected.legs.length-1].arrival ||
 			nodes.length !== expected.legs.length || trains.length !== expected.legs.length ||
-			grids.length !== expected.legs.length) return null;
+			grids.length !== expected.legs.length || expected.selectedOffers.length !== expected.legs.length) return null;
 		const selected = [];
 		for (let index = 0; index < expected.legs.length; index += 1) {
 			const leg = expected.legs[index];
 			const node = nodes[index];
 			const vehicle = trains[index];
+			const expectedOffer = expected.selectedOffers[index];
 			if (!leg || !object(node) || !object(vehicle) || text(node.origin) !== leg.originName ||
 				text(node.destination) !== leg.destinationName || text(node.departureTime) !== leg.departure ||
 				text(node.arrivalTime) !== leg.arrival || train(vehicle.acronym) !== train(leg.trainCategory) ||
 				text(vehicle.name) !== leg.trainNumber) return null;
 			const gridsForNode = grids.filter(grid => object(grid) && text(grid.id) === text(node.id));
 			if (gridsForNode.length !== 1) return null;
-			const choice = selectedOffer(gridsForNode[0], text(node.id));
+			const choice = matchingOffer(gridsForNode[0], text(node.id), expectedOffer);
 			if (!choice) return null;
 			selected.push(choice);
 		}
+		if (selected.length > 1 && selected.some(choice => !choice.defaultSelected)) return null;
 		const total = selected.reduce((sum, choice) => sum + money(choice.offer.price, false), 0);
 		if (!closeMoney(total, expected.totalEur) ||
 			uniqueNames(selected.map(choice => text(choice.offer.name))) !== expected.fareName ||
@@ -107,8 +117,8 @@ const PAGE_HELPERS = `
 			const offerPrice = money(offer.price, true);
 			const expectedOffer = selected[index];
 			if (nodePrice === null || offerPrice === null || !closeMoney(nodePrice, offerPrice) ||
-				!expectedOffer || offer.serviceId !== expectedOffer.serviceId || offer.offerId !== expectedOffer.offerId ||
-				!Array.isArray(offer.seatInfo) || offer.seatInfo.length === 0) return false;
+				!expectedOffer || offer.serviceId !== expectedOffer.serviceId || offer.offerId !== expectedOffer.offerId) return false;
+			if (expectedOffer.seatReservationIncluded && (!Array.isArray(offer.seatInfo) || offer.seatInfo.length === 0)) return false;
 			nodeTotal += nodePrice;
 			fareNames.push(text(offer.offerName));
 			serviceNames.push(text(offer.serviceName));
@@ -132,12 +142,15 @@ export const pageScript = (handoff: TrenitaliaCheckoutHandoff, token: string, bo
 	const existingProof = object(window.__bahnsparerTrenitaliaCheckout)
 		? window.__bahnsparerTrenitaliaCheckout : null;
 	let createdCartId = existingProof && text(existingProof.cartId);
-	let csrfToken = text(localStorage.getItem('xsrf'));
+	const csrfToken = text(localStorage.getItem('xsrf'));
+	const baseHeaders = Object.assign(
+		{Accept:'application/json','Content-Type':'application/json','X-Requested-With':'Fetch'},
+		csrfToken ? {'X-CSRF-Token':csrfToken} : {}
+	);
 	const cleanup = async () => {
-		if (createdCartId && csrfToken) {
+		if (createdCartId) {
 			await fetch('${TRENITALIA_ORIGIN}${TRENITALIA_BFF_PATH}cart/' + encodeURIComponent(createdCartId), {
-				method:'DELETE',credentials:'include',headers:{Accept:'application/json',
-					'Content-Type':'application/json','X-CSRF-Token':csrfToken}
+				method:'DELETE',credentials:'include',headers:baseHeaders
 			}).catch(() => undefined);
 		}
 		delete window.__bahnsparerTrenitaliaCheckout;
@@ -152,17 +165,7 @@ export const TRENITALIA_BOOTSTRAP_BODY = `
 	if (window.__bahnsparerTrenitaliaStage === 'bootstrap') return;
 	window.__bahnsparerTrenitaliaStage = 'bootstrap';
 	const base = '${TRENITALIA_ORIGIN}${TRENITALIA_BFF_PATH}';
-	const whitelistResponse = await fetch(base + 'whitelist/enabled', {
-		method:'POST',credentials:'include',headers:{Accept:'application/json',
-			'Content-Type':'application/json','X-Requested-With':'Fetch'},body:'{}'
-	});
-	if (!whitelistResponse.ok) throw new Error('whitelist');
-	const whitelist = await whitelistResponse.json();
-	csrfToken = text(whitelist && whitelist.token);
-	if (!csrfToken) throw new Error('token');
-	localStorage.setItem('xsrf',csrfToken);
-	const headers = {Accept:'application/json','Content-Type':'application/json',
-		'X-Requested-With':'Fetch','X-CSRF-Token':csrfToken};
+	const headers = baseHeaders;
 	const searchResponse = await fetch(base + 'ticket/solutions', {
 		method:'POST',credentials:'include',headers,body:JSON.stringify({
 			departureLocationId:Number(expected.originId),arrivalLocationId:Number(expected.destinationId),
@@ -180,8 +183,11 @@ export const TRENITALIA_BOOTSTRAP_BODY = `
 	const matched = matches[0];
 	const solutionId = text(matched.solution.id);
 	if (!solutionIdPattern.test(solutionId)) throw new Error('solution-id');
+	const singleChoice = matched.selected.length === 1 ? matched.selected[0] : null;
+	const offerParam = singleChoice && !singleChoice.defaultSelected && singleChoice.offerKey
+		? '&offerId=' + encodeURIComponent(singleChoice.offerKey) : '';
 	const addResponse = await fetch(base + 'cart/' + encodeURIComponent(createdCartId) +
-		'/add?solutionId=' + encodeURIComponent(solutionId), {
+		'/add?solutionId=' + encodeURIComponent(solutionId) + offerParam, {
 			method:'PUT',credentials:'include',headers,body:''
 		});
 	if (addResponse.status !== 200 && addResponse.status !== 204) throw new Error('add');
