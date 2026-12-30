@@ -41,24 +41,20 @@ const claimStepClass = (step: number, current: number): string => {
 
 const ClaimRule = ({ journey, delay }: { journey: TrackedJourney, delay: number }) => {
 	const rate = delay >= DELAY_50_MIN ? 50 : 25
-	const from = delay >= DELAY_50_MIN ? delayLabel(DELAY_50_MIN) : `${DELAY_25_MIN} min`
 	return (
 		<p className="caption claim-rule">
 			{rate}&nbsp;% {journey.farePaidEur === null
 				? 'des Fahrpreises'
-				: <>von {formatEuro(journey.farePaidEur)}&nbsp;&euro;</>} ab {from} Versp&auml;tung
-			{' \u00b7 '}unverbindliche Sch&auml;tzung, die DB entscheidet.
+				: <>von {formatEuro(journey.farePaidEur)}&nbsp;&euro;</>} bei {delay} min Versp&auml;tung
+			{' \u00b7 '}unverbindliche Sch&auml;tzung f&uuml;r eine Einzelfahrkarte, die DB entscheidet.
 		</p>
 	)
 }
 
-const ClaimNote = ({ delay, compensation }: { delay: number, compensation: Compensation }) => (
-	<p className="caption claim-note">
-		{delay < DELAY_50_MIN && <>Ab {delayLabel(DELAY_50_MIN)} Versp&auml;tung w&auml;ren es 50&nbsp;%. </>}
-		{compensation?.belowMinimum
-			? <>Betr&auml;ge unter {MIN_PAYOUT_EUR}&nbsp;&euro; werden nicht ausgezahlt.</>
-			: <>Gilt f&uuml;r Einzelfahrkarten.</>}
-	</p>
+const ClaimNote = ({ compensation }: { compensation: Compensation }) => (
+	compensation?.belowMinimum
+		? <p className="caption claim-note">Betr&auml;ge unter {MIN_PAYOUT_EUR}&nbsp;&euro; werden nicht ausgezahlt.</p>
+		: null
 )
 
 /*
@@ -280,7 +276,7 @@ export const Claim = ({ journey }: { journey: TrackedJourney }) => {
 				)}
 			</div>
 			<ClaimRule journey={journey} delay={delay} />
-			<ClaimNote delay={delay} compensation={compensation} />
+			<ClaimNote compensation={compensation} />
 			<AccountClaimRows claim={claim} filed={filed} orderNumber={journey.booking?.orderNumber} />
 			<ClaimProgress current={currentClaimStep(journey, filed, shareOutcome)} />
 			<div className="claim-actions">

@@ -48,7 +48,7 @@ const show = (one: TrackedJourney, now = NOW) => {
 }
 
 const hint = (card: HTMLElement): HTMLElement | null => card.querySelector('.journey-plan-change')
-const PROMISE = 'Am Reisetag begleitet Bahnsparer die Fahrt von selbst – Mitteilung bei Verspätung ab 5 min und bei Ausfall.'
+const PROMISE = 'Automatisch am Reisetag · Mitteilung ab 5 min Verspätung oder bei Ausfall'
 
 describe('the card with a plan change', () => {
 	it('a cancelled section: warning, read time, ticket sentence and "Alternative prüfen" beside Details', async () => {

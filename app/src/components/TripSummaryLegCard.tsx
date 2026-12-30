@@ -167,7 +167,7 @@ const DbLegRow = ({
 				action={(
 					<>
 						{onTrack && connection.changes > 0 && (
-							<button type="button" className="chip-button" onClick={onTrack}>Reise verfolgen</button>
+							<button type="button" className="chip-button" onClick={onTrack}>Live ansehen</button>
 						)}
 						<button
 							type="button"

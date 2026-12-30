@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SettingsView, VersionSetting } from '../../src/components/SettingsView.js'
 import { APP_STORE_REVIEW_URL, PLAY_STORE_URL, REVIEW_KEY } from '../../src/lib/app-review.js'
@@ -71,11 +71,12 @@ const renderSettings = (over: {
 	onOpenBackgroundSettings?: () => Promise<boolean>
 	onResetAll?: () => void
 	lastCheckedAt?: number | null
+	vouchers?: Settings['defaults']['vouchers']
 	backgroundTest?: { run: () => void, busy: boolean, report: { kind: 'ok' | 'warn', text: string } | null }
 } = {}) => {
 	render(
 		<SettingsView
-			settings={defaultSettings()}
+			settings={over.vouchers ? { ...defaultSettings(), defaults: { ...defaultSettings().defaults, vouchers: over.vouchers } } : defaultSettings()}
 			sync={over.sync}
 			permission={over.permission ?? 'granted'}
 			background={{
@@ -231,7 +232,7 @@ describe('what settings asks the user to decide', () => {
 		render(<SettingsHarness />)
 
 		expect(rowValue('Reisende & Klasse')).toBe('1 Erwachsener · 2. Klasse · 1. Klasse im Vergleich')
-		expect(rowValue('Standardfilter')).toBe('Umweg bis 1 h (Werkseinstellung)')
+		expect(rowValue('Standardfilter')).toBe('Umweg bis 1 h')
 		expect(rowValue('Weitere Anbieter')).toBe('alle aktiv')
 		// The value alone, like its neighbours - never a pointer to another place.
 		expect(rowValue('Züge & Umstiege')).toBe('alle')
@@ -245,7 +246,7 @@ describe('what settings asks the user to decide', () => {
 		expect(screen.queryByRole('dialog')).toBeNull()
 	})
 
-	it('keeps the Werkseinstellung mark only while the filters equal the factory default', async () => {
+	it('names only the active filters, never a factory-setting mark', async () => {
 		const user = userEvent.setup()
 		render(<SettingsHarness />)
 
@@ -254,10 +255,10 @@ describe('what settings asks the user to decide', () => {
 		expect(rowValue('Standardfilter')).toBe('Umweg bis 1 h · ohne Bus und SEV')
 
 		await user.click(within(sheet).getByRole('checkbox', { name: 'Ohne Bus und SEV' }))
-		expect(rowValue('Standardfilter')).toBe('Umweg bis 1 h (Werkseinstellung)')
+		expect(rowValue('Standardfilter')).toBe('Umweg bis 1 h')
 
 		await user.click(within(within(sheet).getByRole('group', { name: 'Fahrt über Mitternacht' })).getByRole('button', { name: 'egal' }))
-		expect(rowValue('Standardfilter')).toBe('Umweg bis 1 h (Werkseinstellung)')
+		expect(rowValue('Standardfilter')).toBe('Umweg bis 1 h')
 	})
 
 	it('switches a provider off inside Weitere Anbieter and counts it on the row', async () => {
@@ -584,15 +585,32 @@ describe('every search default writes its Settings field', () => {
 		expect(comparison().checked).toBe(true)
 	})
 
-	it('keeps local vouchers inside DB-Konto without requiring a login', async () => {
+	it('desktop: DB-Gutscheine opens straight onto the voucher form, with no login cue', async () => {
 		const user = userEvent.setup()
 		renderSettings()
-		expect(screen.queryByRole('button', { name: /^DB-Gutschein/ })).toBeNull()
-		const sheet = await openPanel(user, 'DB-Konto')
-		const summary = within(sheet).getByText('DB-Gutschein').closest('summary')!
-		await user.click(summary)
+		expect(rowValue('DB-Gutscheine')).toBe('Gutscheine verwalten')
+		expect(row('DB-Gutscheine').textContent).not.toMatch(/Verbinden/)
+		expect(screen.queryByRole('button', { name: /^DB-Konto/ })).toBeNull()
+		const sheet = await openPanel(user, 'DB-Gutscheine')
+		expect(within(sheet).getByText('DB-Gutschein').closest('details')!.open).toBe(true)
 		expect(within(sheet).getByLabelText('Gutscheinbetrag in Euro')).toBeTruthy()
 		expect(screen.getAllByRole('dialog')).toHaveLength(1)
+	})
+
+	it('desktop: the static notification note follows the interactive groups; native keeps its order', () => {
+		const order = (): string[] => [...document.querySelectorAll('.settings-group')]
+			.map(group => group.querySelector('h2')?.textContent ?? '')
+		renderSettings()
+		const desktop = order()
+		expect(desktop.indexOf('Benachrichtigungen')).toBeGreaterThan(desktop.indexOf('Darstellung'))
+		expect(desktop.indexOf('Benachrichtigungen')).toBeGreaterThan(desktop.indexOf('Daten'))
+		cleanup()
+		renderSettings({ platform: 'android' })
+		const native = order()
+		expect(native.indexOf('Benachrichtigungen')).toBeLessThan(native.indexOf('Daten'))
+		// The visual place comes from the shared `order` rule: the native group keeps it.
+		expect(document.querySelector('.settings-group.is-system')).toBeTruthy()
+		expect(document.querySelector('.settings-group.is-system-static')).toBeNull()
 	})
 
 	it.each(['android', 'ios'] as const)('offers iCloud only on iOS and signed-out vouchers: %s', async platform => {
@@ -604,21 +622,32 @@ describe('every search default writes its Settings field', () => {
 		}
 		renderSettings({ platform, sync })
 		expect(screen.queryByRole('button', { name: /^iCloud-Sync/ }) !== null).toBe(platform === 'ios')
-		const sheet = await openPanel(user, 'DB-Konto')
+		expect(row('DB-Konto & Gutscheine').textContent).toMatch(/Nicht verbunden|nicht verbunden/)
+		const sheet = await openPanel(user, 'DB-Konto & Gutscheine')
 		await user.click(within(sheet).getByText('DB-Gutschein').closest('summary')!)
 		expect(within(sheet).getByLabelText('Gutscheinbetrag in Euro')).toBeTruthy()
 		expect(within(sheet).getByRole('button', { name: 'Bei DB anmelden' })).toBeTruthy()
 		expect(within(sheet).queryByRole('checkbox', { name: /^iCloud-Sync/ }) !== null).toBe(platform === 'ios')
 	})
 
+	it('native: the row counts stored vouchers instead of the connection and never calls them valid', () => {
+		const sync: SyncSettingsProps = {
+			platform: 'android', iCloud: { enabled: false, phase: 'idle', lastSyncedAt: null, message: null },
+			db: { phase: 'signedOut', identity: null, summary: null, message: null },
+			onEnableICloud: vi.fn(), onRetryICloud: vi.fn(), onDbLogin: vi.fn(), onDbRefresh: vi.fn(), onDbLogout: vi.fn(),
+		}
+		renderSettings({ platform: 'android', sync, vouchers: [{ amount: 20, minimum: 49.99 }, { amount: 10, minimum: 29.99 }] })
+		expect(rowValue('DB-Konto & Gutscheine')).toBe('2 Gutscheine gespeichert')
+		expect(row('DB-Konto & Gutscheine').textContent).toMatch(/Verbinden/)
+	})
+
 	// mydealz request, 2026-09-08: the personal codes DB mails out.
 	it('the DB-Gutscheine sheet adds and removes vouchers, largest first, and the row names them', async () => {
 		const user = userEvent.setup()
 		render(<SettingsHarness />)
-		const sheet = await openPanel(user, 'DB-Konto')
+		const sheet = await openPanel(user, 'DB-Gutscheine')
 		const summary = within(sheet).getByText('DB-Gutschein').closest('summary')!
 		expect(summary.textContent).toContain('keine')
-		await user.click(summary)
 
 		const add = within(sheet).getByRole('button', { name: 'Gutschein' })
 		expect((add as HTMLButtonElement).disabled).toBe(true)

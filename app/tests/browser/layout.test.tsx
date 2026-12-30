@@ -4,6 +4,7 @@ import { page } from 'vitest/browser'
 import { afterEach, describe, expect, it } from 'vitest'
 import { App } from '../../src/App.js'
 import { ConnectionPicker } from '../../src/components/ConnectionPicker.js'
+import { DayResults } from '../../src/components/DayResults.js'
 import { ConnectionRow } from '../../src/components/ConnectionRow.js'
 import { FareGrid } from '../../src/components/FareGrid.js'
 import { JourneyList } from '../../src/components/JourneyList.js'
@@ -16,6 +17,7 @@ import { NamedDayWatch, ThresholdWatch } from '../../src/components/WatchCta.js'
 import { SyncSettings } from '../../src/components/SyncSettings.js'
 import { TravellerEditor } from '../../src/components/TravellerEditor.js'
 import { ThemeToggle } from '../../src/components/ThemeToggle.js'
+import { ALL_WEEKDAYS } from '../../src/lib/calendar.js'
 import type { DbApi } from '../../src/lib/db-api.js'
 import { createDelayTable } from '../../src/lib/delay-table.js'
 import type { VendoApi } from '../../src/lib/db-vendo.js'
@@ -1448,6 +1450,8 @@ describe('narrow-screen layout guard', () => {
 		// "Aendern" opens the limit field under the row and nothing spills.
 		await userEvent.click(within(nextActions).getByRole('button', { name: /\u00c4ndern/ }))
 		expect(within(nextActions).getAllByLabelText(/Preislimit/).length).toBeGreaterThanOrEqual(1)
+		expect(within(nextActions).queryByRole('checkbox', { name: /Preis beobachten/ })).toBeNull()
+		expect(within(nextActions).getByRole('button', { name: /^Mit diesem? Limits? beobachten$/ })).toBeTruthy()
 		expect(layoutOverflows(surface)).toEqual([])
 
 		await screen.findByText('Deutschlandticket', { selector: '.check-label' })
@@ -1508,5 +1512,39 @@ describe('narrow-screen layout guard', () => {
 		const surface = view.getByTestId('error-layout-surface')
 		expect(screen.getByRole('alert').textContent).toContain('Versuche es sp\u00e4ter')
 		expect(layoutOverflows(surface)).toEqual([])
+	})
+
+	it.each([
+		{ width: 390, height: 844 },
+		{ width: 1280, height: 900 },
+	])('keeps the Tag filter row, its chips and the calendar inside $width px', async ({ width, height }) => {
+		await page.viewport(width, height)
+		const days = ['2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08', '2026-10-09', '2026-10-10', '2026-10-11']
+		const cells: CalendarCell[] = days.map(isoDay => ({ isoDay, past: false, resolved: true, price: 29.99, changes: 0, durationMs: 14_400_000 }))
+		const view = render(
+			<div data-testid="day-filter-surface">
+				<DayResults
+					origin="Berlin Hbf" destination={'M\u00fcnchen Hbf'} direction={null}
+					range={{ from: '2026-10-05', until: '2026-10-11' }} cells={cells} day="2026-10-07"
+					options={defaultFareOptions()} alternative={null} operators={[]} view="calendar" onView={() => undefined}
+					weekdays={ALL_WEEKDAYS} onWeekdays={() => undefined} onPickDay={() => undefined}
+					filters={{
+						...noFilters(), departureAfterMinutes: 9 * 60, departureBeforeMinutes: 15 * 60,
+						maxExtraDurationMinutes: 60, excludeBus: true, overnight: 'exclude', maxOccupancy: 2,
+					}}
+					onFilters={() => undefined}
+				/>
+			</div>,
+		)
+		const surface = view.getByTestId('day-filter-surface')
+		const trigger = screen.getByRole('button', { name: 'Filter (5)' })
+		const card = surface.querySelector<HTMLElement>('.day-card')!
+		const row = surface.querySelector<HTMLElement>('.day-filters')!
+		expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+		expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(card.getBoundingClientRect().top)
+		expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(surface.querySelector('.day-head')!.getBoundingClientRect().bottom - 1)
+		expect(layoutOverflows(surface)).toEqual([])
+		await userEvent.click(trigger)
+		expect(layoutOverflows(screen.getByRole('dialog', { name: 'Filter' }))).toEqual([])
 	})
 })

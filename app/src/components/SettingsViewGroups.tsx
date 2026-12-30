@@ -7,7 +7,7 @@ import { executionState, executionTitle, notificationState } from './BackgroundS
 import { dbConnected, dbStatusLine, iCloudStatusLine, type SyncSettingsProps } from './SyncSettings.js'
 import { ChevronIcon } from './Icons.js'
 import { Group, Row, StaticRow, StatusDot } from './SettingsViewParts.js'
-import { anbieterValue, DOT, filterValue, lastCheckLabel, reisendeValue, sortChoices, themeValue } from './SettingsViewValues.js'
+import { anbieterValue, DOT, filterValue, lastCheckLabel, reisendeValue, sortChoices, themeValue, voucherCountValue } from './SettingsViewValues.js'
 import { presetOf, zugartenValue } from './SettingsViewProducts.js'
 import type { Panel } from './SettingsView.js'
 
@@ -112,7 +112,7 @@ export const NotificationGroup = ({ background, permission, lastCheckedAt, now, 
 	now: number
 	onOpen: OpenPanel
 }) => (
-	<Group title="Benachrichtigungen" area="system">
+	<Group title="Benachrichtigungen" area={background.platform === 'unsupported' ? 'system-static' : 'system'}>
 		{background.platform === 'unsupported'
 			? (
 				<StaticRow
@@ -160,8 +160,10 @@ const ResetConfirm = ({ sync, onConfirm, onCancel }: {
  * an app whose whole claim is "everything stays on this device" does not
  * get to hide the control that empties it.
  */
-export const DataGroup = ({ sync, onOpen, onResetAll }: {
+export const DataGroup = ({ sync, voucherCount, onOpen, onResetAll }: {
 	sync?: SyncSettingsProps
+	/** Stored vouchers; the mobile row names them instead of the connection once there are some. */
+	voucherCount: number
 	onOpen: OpenPanel
 	onResetAll: () => void
 }) => {
@@ -169,8 +171,8 @@ export const DataGroup = ({ sync, onOpen, onResetAll }: {
 	return (
 		<Group title="Daten" area="data">
 			<Row
-				label="DB-Konto"
-				value={sync ? dbStatusLine(sync.db) : 'Gutscheine verwalten'}
+				label={sync ? <>DB-Konto &amp; Gutscheine</> : 'DB-Gutscheine'}
+				value={sync ? (voucherCount > 0 ? voucherCountValue(voucherCount) : dbStatusLine(sync.db)) : 'Gutscheine verwalten'}
 				trailing={sync && !dbConnected(sync.db) ? <span className="caption setting-cue">Verbinden</span> : undefined}
 				opens
 				onClick={() => onOpen('data')}

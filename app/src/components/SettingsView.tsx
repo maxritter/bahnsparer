@@ -49,7 +49,7 @@ const sheetTitle = (panel: Panel | null, sync: SyncSettingsProps | undefined): s
 		return ''
 	}
 	if (panel === 'data' && sync?.platform !== 'ios') {
-		return 'DB-Konto'
+		return sync ? 'DB-Konto' : 'DB-Gutscheine'
 	}
 	return PANEL_TITLES[panel]
 }
@@ -179,7 +179,7 @@ export const SettingsView = ({
 		recommend,
 	}
 
-	const vouchers = <VoucherSettings defaults={defaults} patchDefaults={patchDefaults} draft={voucherDraft} onDraft={setVoucherDraft} />
+	const vouchers = <VoucherSettings defaults={defaults} patchDefaults={patchDefaults} draft={voucherDraft} onDraft={setVoucherDraft} open={!sync} />
 
 	const panels: Record<Panel, () => ReactNode> = {
 		travellers: () => <TravellersPanel defaults={defaults} patchDefaults={patchDefaults} />,
@@ -212,6 +212,19 @@ export const SettingsView = ({
 		data: () => <DataPanel sync={sync} vouchers={vouchers} />,
 	}
 
+	// Desktop only states that it checks on opening; that note follows the rows
+	// that can be used. The native rows keep their place.
+	const staticNotifications = background.platform === 'unsupported'
+	const notifications = (
+		<NotificationGroup
+			background={background}
+			permission={permission}
+			lastCheckedAt={lastCheckedAt}
+			now={now}
+			onOpen={setPanel}
+		/>
+	)
+
 	return (
 		<div className="settings">
 			<div className="settings-column">
@@ -222,14 +235,9 @@ export const SettingsView = ({
 			</div>
 
 			<div className="settings-column">
-				<NotificationGroup
-					background={background}
-					permission={permission}
-					lastCheckedAt={lastCheckedAt}
-					now={now}
-					onOpen={setPanel}
-				/>
-				<DataGroup sync={sync} onOpen={setPanel} onResetAll={onResetAll} />
+				{!staticNotifications && notifications}
+				<DataGroup sync={sync} voucherCount={defaults.vouchers.length} onOpen={setPanel} onResetAll={onResetAll} />
+				{staticNotifications && notifications}
 				<HelpGroup feedbackHref={feedbackHref} build={build} onOpenGuide={onOpenGuide} onReplayTour={onReplayTour} />
 			</div>
 

@@ -313,6 +313,8 @@ describe("the live journey companion", () => {
 		);
 		expect(arrival.textContent).toContain("+25 min");
 		expect(await screen.findByText(/9 von 10 Fahrten bis/)).toBeTruthy();
+		// Without a transfer card the delay notice still says what happens next.
+		expect(screen.getByText(/Ab \+5 min meldet sich Bahnsparer/)).toBeTruthy();
 		expect(
 			screen
 				.getByRole("button", { name: "Schlie\u00dfen" })
@@ -583,6 +585,8 @@ describe("the live journey companion", () => {
 				Node.DOCUMENT_POSITION_FOLLOWING,
 		).toBeTruthy();
 		expect(screen.getAllByText("Anschluss gefährdet")).toHaveLength(1);
+		// The urgent card carries the delay, so the generic notice stays away.
+		expect(screen.queryByText(/Ab \+5 min/)).toBeNull();
 		await user.click(
 			screen.getByRole("button", { name: "Erreichbare Weiterfahrt suchen" }),
 		);
@@ -853,6 +857,7 @@ describe("the Wagenreihung request", () => {
 			api={{} as never}
 			options={defaultFareOptions()}
 			title="Live-Begleitung"
+			inline
 			onClose={vi.fn()}
 		/>
 	);
@@ -981,6 +986,10 @@ describe("the Wagenreihung request", () => {
 			expect(screen.getByText(/DB-Zeit folgt vor der Abfahrt/)).toBeTruthy(),
 		);
 		expect(screen.queryByText(/Noch keine Live-Daten/)).toBeNull();
+		// The tile says it, so the note does not repeat it; inline, the head collapses.
+		expect(screen.queryByText(/Bahnsparer zeigt hier Live-Zeiten/)).toBeNull();
+		expect(screen.getByRole("button", { name: "Zuklappen" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Schlie\u00dfen" })).toBeNull();
 		expect(sequence).not.toHaveBeenCalled();
 		unmount();
 	});

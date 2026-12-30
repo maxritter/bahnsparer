@@ -67,9 +67,10 @@ and source; the pages hold no live data and no prediction.
 
 - A fixed date opens directly on that day's connections. A flexible search
   starts with up to 14 days. Its Tag step switches between calendar and list,
-  filters weekdays without another request and explicitly loads additional
-  selected days, up to 31 in that comparison. Calendar pages never exceed
-  14 real days. The first search form is unchanged.
+  applies connection and weekday filters locally to loaded days without another
+  request, and explicitly loads additional selected days, up to 31 in that
+  comparison. Calendar pages never exceed 14 real days. The first search form
+  is unchanged.
 - Profile uses matching Farbschema, Tagesansicht and Sprache rows. The default
   day view applies to new flexible searches; changing an open comparison's
   view stays local to that search. System theme continues to follow the device.
@@ -92,17 +93,23 @@ and source; the pages hold no live data and no prediction.
   from DB's exact fare response, while the app names the deadline, validity,
   renewal, cancellation and existing-card restrictions and hides expired
   campaigns locally.
-- Price alerts cover fixed days, ranges and recurring journeys. Background
-  execution is controlled by the operating system, so Bahnsparer never promises
-  a check interval. Background checks and notifications exist only on Android
-  and iOS; desktop copy must not promise them.
+- Price alerts cover fixed days, ranges and recurring journeys. Their filter
+  sheet omits day-view-only reliability and punctuality thresholds that
+  background checks cannot honour, and the alert list marks reached limits
+  directly. Background execution is controlled by the operating system, so
+  Bahnsparer never promises a check interval. Background checks and
+  notifications exist only on Android and iOS; desktop copy must not promise
+  them and Profil places the static desktop notification notice below
+  interactive groups.
 - Tracked journeys show live times, platforms, transfer risk, alternatives and
   the route, then record actual arrival when possible. Compensation remains a
   non-binding estimate and the traveller submits any claim to the operator.
-- Travellers can optionally connect their own DB account to import current and
-  past bookings into Fahrten and to read BahnBonus and status points. It is
-  DB's account, not a Bahnsparer one: the refresh token stays in the device's
-  secure store and account data is neither persisted nor synced.
+- Travellers can optionally connect their own DB account on Android and iOS
+  to import current and past bookings into Fahrten and to read BahnBonus and
+  status points (`DB-Konto & Gutscheine` in Profil; desktop shows
+  `DB-Gutscheine` with the voucher disclosure open). It is DB's account, not a
+  Bahnsparer one: the refresh token stays in the device's secure store and
+  account data is neither persisted nor synced.
 - Profil holds a support area where travellers can recommend Bahnsparer and,
   on store installs, rate it. It has no payment request, reward or
   review-dependent feature.

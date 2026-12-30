@@ -85,9 +85,16 @@ export const reminderDescriptionOf = (reminder: ArrivalReminder): string =>
 export const showsReminderControl = (native: boolean, facts: FinalFacts, alarmDue: boolean): boolean =>
 	native && Boolean(facts.finalArrival) && alarmDue && !facts.finalCancelled
 
-/** The "Heute" note says the app follows by itself; quiet once late or cancelled. */
-export const showsAutoNoteFor = (phase: JourneyProgress['phase'], facts: FinalFacts): boolean => {
+/**
+ * The "Heute" note says the app follows by itself; quiet once late or cancelled.
+ * Without notifications and without a DB time yet, the arrival tile already says
+ * "DB-Zeit folgt vor der Abfahrt", so the note would only repeat it.
+ */
+export const showsAutoNoteFor = (phase: JourneyProgress['phase'], facts: FinalFacts, native: boolean): boolean => {
 	if (phase !== 'before' || facts.finalCancelled || !facts.finalArrival) {
+		return false
+	}
+	if (!native && facts.destinationDelay === null) {
 		return false
 	}
 	return facts.destinationDelay === null || facts.destinationDelay <= 0

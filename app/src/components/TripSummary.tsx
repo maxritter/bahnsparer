@@ -328,7 +328,7 @@ export const TripSummary = ({
 			</div>
 
 			{tracked && (
-				<div className="jc-overlay" role="dialog" aria-label="Reise verfolgen">
+				<div className="jc-overlay" role="dialog" aria-label="Live ansehen">
 					<JourneyCompanionView
 						legs={trainLegs(tracked.connection)}
 						vendoApi={vendoApi}

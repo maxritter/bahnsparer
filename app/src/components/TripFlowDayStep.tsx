@@ -4,7 +4,7 @@ import { ALL_WEEKDAYS, todayInBerlin, weekdayIndex } from '../lib/calendar.js'
 import type { ComparisonRange } from '../lib/day-view.js'
 import type { DayViewPreference } from '../lib/settings.js'
 import type { OperatorProvider } from '../lib/operators.js'
-import type { FareOptions } from '../lib/types.js'
+import type { FareFilters, FareOptions } from '../lib/types.js'
 import type { ComparisonLoadStatus } from './useDayComparison.js'
 import type { TripChoices } from './TripFlowChoices.js'
 import type { FlowLeg, LegKey } from './TripFlowTypes.js'
@@ -51,12 +51,14 @@ export interface DayStepProps {
 	dayLoadStatus: Partial<Record<LegKey, ComparisonLoadStatus>> | undefined
 	dayLoadBusy: boolean
 	dayHorizon: string | null
+	filters?: FareFilters
+	onFilters?: ((next: FareFilters) => void) | undefined
 }
 
 /** The Tag question for one leg: its calendar or list of days. */
 export const DayStep = ({
 	leg, currentDay, roundTrip, choices, view, onView, options, operators, watchOffer,
-	onDayWeekdays, onLoadDays, dayLoadStatus, dayLoadBusy, dayHorizon,
+	onDayWeekdays, onLoadDays, dayLoadStatus, dayLoadBusy, dayHorizon, filters, onFilters,
 }: DayStepProps) => {
 	const loadStatus = dayLoadStatus?.[leg.key]
 	const onWeekdays = (weekdays: readonly number[]): void => {
@@ -86,6 +88,7 @@ export const DayStep = ({
 			{...(leg.key === 'inbound' && choices.outboundDay ? { minDay: choices.outboundDay } : {})}
 			options={options}
 			operators={operators}
+			{...(filters && onFilters ? { filters, onFilters } : {})}
 			onPickDay={isoDay => choices.chooseDay(leg.key, isoDay)}
 			// Side by side the offer stays in the calendar column; on a
 			// phone it follows the primary action below (2026-09, 9b).

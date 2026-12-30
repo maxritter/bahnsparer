@@ -42,7 +42,7 @@ const HeadMeta = ({ firstLeg, finalLeg, lines, adoptedLeg }: {
 	</p>
 )
 
-export const CompanionHeader = ({ status, rerouted, route, firstLeg, finalLeg, lines, adoptedLeg, onClose }: {
+export const CompanionHeader = ({ status, rerouted, route, firstLeg, finalLeg, lines, adoptedLeg, inline, onClose }: {
 	status: string
 	rerouted: boolean
 	route: string
@@ -50,6 +50,8 @@ export const CompanionHeader = ({ status, rerouted, route, firstLeg, finalLeg, l
 	finalLeg: Leg | undefined
 	lines: string[]
 	adoptedLeg: Leg | null
+	/** Inline in Fahrten the head collapses the card (chevron); in an overlay it closes it (cross). */
+	inline: boolean
 	onClose: () => void
 }) => (
 	<header className="run-head">
@@ -64,8 +66,13 @@ export const CompanionHeader = ({ status, rerouted, route, firstLeg, finalLeg, l
 				<HeadMeta firstLeg={firstLeg} finalLeg={finalLeg} lines={lines} adoptedLeg={rerouted ? adoptedLeg : null} />
 			)}
 		</div>
-		<button type="button" className="icon-button" aria-label={'Schlie\u00dfen'} onClick={onClose}>
-			<CloseIcon />
+		<button
+			type="button"
+			className="icon-button"
+			aria-label={inline ? 'Zuklappen' : 'Schlie\u00dfen'}
+			onClick={onClose}
+		>
+			{inline ? <ChevronIcon up /> : <CloseIcon />}
 		</button>
 	</header>
 )

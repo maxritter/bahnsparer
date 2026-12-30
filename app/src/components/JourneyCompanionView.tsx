@@ -60,7 +60,7 @@ const msUntilDeparture = (legs: Leg[]): number =>
 
 export const JourneyCompanionView = ({
 	legs, bookedLegs, vendoApi, wagenreihungApi, api, options, title, native = false, onClose, onTakeAlternative,
-	onLiveArrival, reservations, onRegisterBack, journeyId, deutschlandTicketForAll = false,
+	inline = false, onLiveArrival, reservations, onRegisterBack, journeyId, deutschlandTicketForAll = false,
 }: {
 	legs: Leg[]
 	/** The route as booked, once `legs` follows an adopted alternative (F10). */
@@ -75,6 +75,8 @@ export const JourneyCompanionView = ({
 	/** Android or iOS: the only platforms with local notifications. */
 	native?: boolean
 	onClose: () => void
+	/** Hosted in the Fahrten list card, not in an overlay: the head collapses with a chevron, not a cross. */
+	inline?: boolean
 	onTakeAlternative?: (transferIndex: number, connection: Connection) => void
 	/** Reports the current live arrival, so the collapsed card can keep it (3a). */
 	onLiveArrival?: (arrival: string, delayMin: number | null) => void
@@ -181,6 +183,8 @@ export const JourneyCompanionView = ({
 		)
 	}
 
+	// The urgent transfer card already carries the delay, so the generic notice would say it twice.
+	const urgentTransferShown = currentTransfer !== null && currentTransferIndex === urgentTransferIndex
 	const alarmDue = arrivalAlarmAt(finalArrival, reminder.alarmLead, Date.now()) !== null
 	const reminderControl = showsReminderControl(native, facts, alarmDue)
 		? <ReminderControl description={reminderDescriptionOf(reminder)} onOpen={() => setAlarmSheetOpen(true)} />
@@ -223,6 +227,7 @@ export const JourneyCompanionView = ({
 				finalLeg={finalLeg}
 				lines={head.lines}
 				adoptedLeg={reroute.adoptedLeg}
+				inline={inline}
 				onClose={onClose}
 			/>
 
@@ -251,7 +256,7 @@ export const JourneyCompanionView = ({
 					}}
 				/>
 
-				{showsAutoNoteFor(progress.phase, facts) && <AutoNote native={native} />}
+				{showsAutoNoteFor(progress.phase, facts, native) && <AutoNote native={native} />}
 
 				<ProgressStrip stops={progressStripOf(train, legs)} />
 
@@ -261,7 +266,7 @@ export const JourneyCompanionView = ({
 					facts={facts}
 					reroute={reroute}
 					listing={listing}
-					currentTransfer={currentTransfer !== null && renderTransfer(currentTransferIndex, currentTransferIndex === urgentTransferIndex)}
+					currentTransfer={currentTransfer !== null && renderTransfer(currentTransferIndex, urgentTransferShown)}
 					followed={followedOptionOf(listing.rescue, reroute.adoptedLeg, reachableOption)}
 					scoreDelays={source?.table ?? null}
 					scoreOf={scoreOf}
@@ -271,7 +276,9 @@ export const JourneyCompanionView = ({
 					separateTickets={urgentTicket === 'bound'}
 				/>
 
-				{showsDelayNotice(destinationDelay, finalCancelled, progress.phase === 'arrived') && <DelayNotice native={native} />}
+				{!urgentTransferShown && showsDelayNotice(destinationDelay, finalCancelled, progress.phase === 'arrived') && (
+					<DelayNotice native={native} />
+				)}
 
 				<ZugbindungNotice
 					destinationDelay={destinationDelay}

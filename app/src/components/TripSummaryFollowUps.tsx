@@ -164,7 +164,7 @@ const TrackSwitch = ({ id, count, tracking }: { id: string, count: number, track
 					<span id={`${id}-track-note`}>
 						{tracking.undoableTracking
 							? <>{plural ? 'Werden verfolgt' : 'Wird verfolgt'} {'\u00b7'} in Fahrten</>
-							: <>Live-Zeiten, Gleise, Entsch&auml;digung</>}
+							: <>Speichert unter Fahrten: Live-Zeiten, Gleise, Entsch&auml;digung</>}
 					</span>
 					{tracking.undoableTracking && (
 						<>
