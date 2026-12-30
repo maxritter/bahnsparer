@@ -154,7 +154,9 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (inputs.platform == 'ios' || inputs.platform == 'all')
-    runs-on: macos-15
+    # Match release-ios.yml: macos-26 carries Xcode 26+ needed by Capacitor 9
+    # and @capgo/capacitor-inappbrowser's iOS 26 SDK APIs (.glass()).
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -172,16 +174,22 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Select the newest installed Xcode
+        run: |
+          # Pinned by path rather than by a third-party action: the image ships
+          # several Xcodes and the default is not always the newest.
+          NEWEST=$(find /Applications -maxdepth 1 -name 'Xcode_*.app' | sort -V | tail -1)
+          DEVELOPER_DIR="$NEWEST/Contents/Developer"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          sudo xcode-select -s "$DEVELOPER_DIR"
+          xcodebuild -version
+
       - name: Build web assets and sync the iOS project
         working-directory: app
-        env:
-          DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
         run: npm ci && npm run sync:ios
 
       - name: Create a disposable iOS simulator
         id: simulator
-        env:
-          DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
         run: |
           set -euo pipefail
           RUNTIME=$(xcrun simctl list runtimes available --json | jq -r '[.runtimes[] | select(.identifier | contains("SimRuntime.iOS"))] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier // empty')
@@ -207,7 +215,6 @@ jobs:
         id: app
         working-directory: app
         env:
-          DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
           DEVICE: ${{ steps.simulator.outputs.device }}
         run: |
           set -euo pipefail
@@ -232,7 +239,6 @@ jobs:
       - name: Run the offline packaged-app flows
         working-directory: app
         env:
-          DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
           DEVICE: ${{ steps.simulator.outputs.device }}
           APP_FILE: ${{ steps.app.outputs.file }}
           # Maestro documents 180 seconds for slower CI driver startup. Retry
@@ -281,7 +287,6 @@ jobs:
       - name: Delete the disposable simulator
         if: always() && steps.simulator.outputs.device != ''
         env:
-          DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
           DEVICE: ${{ steps.simulator.outputs.device }}
         run: |
           xcrun simctl shutdown "$DEVICE" || true
