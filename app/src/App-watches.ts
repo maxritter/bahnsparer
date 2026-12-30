@@ -7,7 +7,7 @@ import { saveWatchConfigs } from './lib/storage.js'
 import { foregroundPool } from './lib/throttle.js'
 import { emptyWatchState, toWatchConfig, type Watch, type WatchConfig } from './lib/types.js'
 import { userErrorMessage } from './lib/user-error.js'
-import { checkWatches, watchedDays } from './lib/watch-check.js'
+import { checkWatches, watchableFilters, watchedDays } from './lib/watch-check.js'
 import { PRICE_CHECK_FAILED } from './App-checks.js'
 import type { AppStore } from './App-core.js'
 import { newId, onBlocked, transport } from './App-platform.js'
@@ -142,7 +142,8 @@ export const useWatchList = (
 		void actions.persistWatches(watches.filter(watch => watch.id !== id))
 	}
 	const patchWatch = (id: string, part: Partial<WatchConfig>): void => {
-		void actions.persistWatches(watches.map(watch => (watch.id === id ? { ...watch, ...part } : watch)))
+		const sanitized = part.filters ? { ...part, filters: watchableFilters(part.filters) } : part
+		void actions.persistWatches(watches.map(watch => (watch.id === id ? { ...watch, ...sanitized } : watch)))
 	}
 	const createWatches = async (next: Watch[], permission: AppUi['permission'], queueReview: () => void) => {
 		await askForNotifications(permission)

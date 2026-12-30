@@ -5,6 +5,7 @@ import {
 	buildGrid, clampReturnWindow, clampWindow, DEFAULT_WEEKS, defaultRange, defaultReturnWindow, todayInBerlin,
 	type SearchWindow,
 } from './lib/calendar.js'
+import { operatorTripMatchesFilters } from './lib/filters.js'
 import type { OperatorTrip } from './lib/operators.js'
 import { optionsFromSettings, type DayViewPreference } from './lib/settings.js'
 import { emptyAppState } from './lib/storage.js'
@@ -35,10 +36,10 @@ export interface SearchedQuery {
 
 export type OperatorFares = Record<Leg, Record<string, OperatorTrip>>
 
-const visibleOperatorFares = (operatorFares: OperatorFares, hiddenOperators: string[]): OperatorFares => {
+const visibleOperatorFares = (operatorFares: OperatorFares, filters: FareFilters): OperatorFares => {
 	const visible = (which: Leg): Record<string, OperatorTrip> => Object.fromEntries(
 		Object.entries(operatorFares[which]).filter(([, trip]) =>
-			!hiddenOperators.includes(trip.providerId)),
+			!filters.hiddenOperators.includes(trip.providerId) && operatorTripMatchesFilters(trip, filters)),
 	)
 	return { outbound: visible('outbound'), inbound: visible('inbound') }
 }
@@ -105,8 +106,8 @@ export const useSearchState = () => {
 	 */
 	const [operatorFares, setOperatorFares] = useState<OperatorFares>({ outbound: {}, inbound: {} })
 	const shownOperatorFares = useMemo(
-		() => visibleOperatorFares(operatorFares, filters.hiddenOperators),
-		[operatorFares, filters.hiddenOperators],
+		() => visibleOperatorFares(operatorFares, filters),
+		[operatorFares, filters],
 	)
 	const abortRef = useRef<{ aborted: boolean }>({ aborted: false })
 	// A scan resolves cells with the filters it STARTED with. If the user changes

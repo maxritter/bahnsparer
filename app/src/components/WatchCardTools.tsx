@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { noFilters, type FareFilters, type Watch, type WatchConfig } from '../lib/types.js'
 import type { OperatorProvider } from '../lib/operators.js'
 import { FilterFields } from './FilterBar.js'
@@ -146,7 +147,11 @@ export const WatchFilterSheet = ({ mode, draft, operators, onDraft, onApply, onC
 	onApply: () => void
 	onClose: () => void
 }) => {
+	const [valid, setValid] = useState(true)
+	const [resetKey, setResetKey] = useState(0)
 	const reset = (): void => {
+		setValid(true)
+		setResetKey(current => current + 1)
 		onDraft(operators.length > 0
 			? noFilters()
 			: { ...noFilters(), hiddenOperators: draft.hiddenOperators })
@@ -163,7 +168,7 @@ export const WatchFilterSheet = ({ mode, draft, operators, onDraft, onApply, onC
 			onClose={onClose}
 			footer={(
 				<>
-					<button type="button" className="is-primary" onClick={onApply}>&Uuml;bernehmen</button>
+					<button type="button" className="is-primary" disabled={!valid} onClick={onApply}>&Uuml;bernehmen</button>
 					<p className="caption">Diese Filter gelten auch im Hintergrund.</p>
 				</>
 			)}
@@ -173,7 +178,13 @@ export const WatchFilterSheet = ({ mode, draft, operators, onDraft, onApply, onC
 					? 'Du bearbeitest eine Kopie; das Original bleibt unver\u00e4ndert.'
 					: 'Eine Filter\u00e4nderung startet den Preisverlauf neu.'}
 			</p>
-			<FilterFields operators={operators} filters={draft} onChange={onDraft} />
+			<FilterFields
+				operators={operators}
+				filters={draft}
+				resetKey={resetKey}
+				onChange={onDraft}
+				onValidityChange={setValid}
+			/>
 		</Sheet>
 	)
 }

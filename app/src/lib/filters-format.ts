@@ -22,7 +22,7 @@ const berlinDay = (iso: string): string => wallClock(iso).slice(0, 10)
  * 00:20 hop is twenty minutes long and unmistakably a night trip, while an
  * eight-hour daytime run is not.
  */
-export const isOvernight = (connection: Connection): boolean =>
+export const isOvernight = (connection: Pick<Connection, 'departure' | 'arrival'>): boolean =>
 	berlinDay(connection.arrival) > berlinDay(connection.departure)
 
 /**

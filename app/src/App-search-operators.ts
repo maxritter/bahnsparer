@@ -1,4 +1,5 @@
 import { activeOperators, scanOperatorDays } from './lib/operator-registry.js'
+import { operatorTripMatchesFilters } from './lib/filters.js'
 import { operatorTripEndpointMatch } from './lib/operators.js'
 import { hasDeutschlandTicket, type CalendarCell, type FareOptions } from './lib/types.js'
 import { userErrorMessage } from './lib/user-error.js'
@@ -48,7 +49,7 @@ const scanOperatorDirection = async (pass: OperatorPass, direction: OperatorDire
 			signal,
 			accept: trip => operatorTripEndpointMatch(
 				trip, direction.from, direction.to,
-			).comparable,
+			).comparable && operatorTripMatchesFilters(trip, pass.context.search.filtersRef.current),
 			onDay: (isoDay, trip) => {
 				// A complete DB fare wins ties. A partial or absent DB fare
 				// cannot hide a complete provider-only journey.

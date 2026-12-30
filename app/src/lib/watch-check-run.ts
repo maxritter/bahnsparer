@@ -4,10 +4,11 @@
 
 import { activeOperators, scanOperatorDays, type ActiveOperator } from './operator-registry.js'
 import { operatorTripEndpointMatch, type OperatorProvider, type OperatorTrip } from './operators.js'
+import { operatorTripMatchesFilters } from './filters.js'
 import { pruneStaleDays } from './watch-history.js'
 import { FIRST_CLASS_BACKGROUND_REQUESTS } from './first-class-fares.js'
 import { runPool, type PoolResult } from './throttle.js'
-import { hasDeutschlandTicket, type Watch } from './types.js'
+import { hasDeutschlandTicket, noFilters, type Watch } from './types.js'
 import { alertsOn, watchedDays } from './watch-check-days.js'
 import { operatorAlerts, type AlertBase, type FareAlert } from './watch-check-alert.js'
 import { altFareOf, priceDay, recordDay, type DayCheck, type DayPricing, type DayRecording, type WatchStores } from './watch-check-day.js'
@@ -122,7 +123,7 @@ const scanAltDays = async (
 	await scanOperatorDays(active, slice, watch.options, {
 		accept: trip => operatorTripEndpointMatch(
 			trip, watch.origin, watch.destination,
-		).comparable,
+		).comparable && operatorTripMatchesFilters(trip, watch.filters ?? noFilters()),
 		onDay: (isoDay, best) => {
 			altDays[isoDay] = best
 			altFares[isoDay] = altFareOf(best)

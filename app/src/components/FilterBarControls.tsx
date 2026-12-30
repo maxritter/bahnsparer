@@ -76,14 +76,20 @@ export const TimeWindowFields = ({ label, after, before, onChange, onValidityCha
 		onValidityChange(valid)
 		return valid
 	}
-	const commit = (): void => {
-		if (!validate(from, to)) {
+	const commitValues = (start: string, end: string): void => {
+		if (!validate(start, end)) {
 			return
 		}
-		const nextAfter = parseTimeOfDay(from)
-		const nextBefore = parseTimeOfDay(to)
+		const nextAfter = parseTimeOfDay(start)
+		const nextBefore = parseTimeOfDay(end)
+		if (applied.current.after === nextAfter && applied.current.before === nextBefore) {
+			return
+		}
 		applied.current = { after: nextAfter, before: nextBefore }
 		onChange(nextAfter, nextBefore)
+	}
+	const commit = (): void => {
+		commitValues(from, to)
 	}
 
 	return (
@@ -98,8 +104,9 @@ export const TimeWindowFields = ({ label, after, before, onChange, onValidityCha
 						aria-invalid={invalid || undefined}
 						value={from}
 						onChange={event => {
-							setFrom(event.target.value)
-							validate(event.target.value, to)
+							const next = event.target.value
+							setFrom(next)
+							commitValues(next, to)
 						}}
 						onBlur={commit}
 					/>
@@ -112,8 +119,9 @@ export const TimeWindowFields = ({ label, after, before, onChange, onValidityCha
 						aria-invalid={invalid || undefined}
 						value={to}
 						onChange={event => {
-							setTo(event.target.value)
-							validate(from, event.target.value)
+							const next = event.target.value
+							setTo(next)
+							commitValues(from, next)
 						}}
 						onBlur={commit}
 					/>

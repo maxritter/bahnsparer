@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { WatchList, type WatchFocus } from '../../src/components/WatchList.js'
 import { todayInBerlin } from '../../src/lib/calendar.js'
@@ -605,7 +605,7 @@ describe('watch card hierarchy', () => {
 		expect(within(dialog).getByRole('button', { name: 'Übernehmen' })).toBeTruthy()
 	})
 
-	it('explains that editing filters in place starts a new price history', async () => {
+	it('explains that editing filters in place starts a new price history and blocks reversed time windows', async () => {
 		const user = userEvent.setup()
 		renderList()
 		await user.click(screen.getByRole('button', { name: 'Filter bearbeiten' }))
@@ -615,6 +615,13 @@ describe('watch card hierarchy', () => {
 			'Eine Filteränderung startet den Preisverlauf neu.',
 		)).toBeTruthy()
 		expect(within(dialog).queryByText(/Das Original bleibt/)).toBeNull()
+
+		fireEvent.change(within(dialog).getByLabelText('Abfahrt frühestens'), { target: { value: '18:00' } })
+		fireEvent.change(within(dialog).getByLabelText('Abfahrt spätestens'), { target: { value: '10:00' } })
+		expect((within(dialog).getByRole('button', { name: 'Übernehmen' }) as HTMLButtonElement).disabled).toBe(true)
+
+		fireEvent.change(within(dialog).getByLabelText('Abfahrt frühestens'), { target: { value: '09:00' } })
+		expect((within(dialog).getByRole('button', { name: 'Übernehmen' }) as HTMLButtonElement).disabled).toBe(false)
 	})
 })
 

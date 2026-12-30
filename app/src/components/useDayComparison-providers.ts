@@ -1,4 +1,5 @@
 import { activeOperators, scanOperatorDays } from '../lib/operator-registry.js'
+import { operatorTripMatchesFilters } from '../lib/filters.js'
 import { operatorTripEndpointMatch, type OperatorTrip } from '../lib/operators.js'
 import { hasDeutschlandTicket, type CalendarCell } from '../lib/types.js'
 import type { LoadRun } from './useDayComparison-session.js'
@@ -38,7 +39,8 @@ export const scanProviderDays = async (run: LoadRun, returned: Map<string, Calen
 	try {
 		await scanOperatorDays(providers, providerDays, query.options, {
 			signal: run.signal,
-			accept: trip => operatorTripEndpointMatch(trip, from, to).comparable,
+			accept: trip => operatorTripEndpointMatch(trip, from, to).comparable &&
+				operatorTripMatchesFilters(trip, input.filters),
 			onFailure: day => {
 				if (run.valid()) {
 					failedDays.add(day)

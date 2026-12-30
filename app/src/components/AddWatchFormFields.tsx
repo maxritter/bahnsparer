@@ -1,4 +1,12 @@
 import { rangeEnd, type WatchDateMode } from './AddWatchFormRules.js'
+import { TimeWindowFields } from './FilterBarControls.js'
+
+export interface WatchTimeWindow {
+	departureAfterMinutes: number | null
+	departureBeforeMinutes: number | null
+	arrivalAfterMinutes: number | null
+	arrivalBeforeMinutes: number | null
+}
 
 /** Paste a bahn.de search link to fill route, days and fare options at once. */
 export const WatchLinkImport = ({ link, linkError, linkStatus, onLinkChange, onImport }: {
@@ -154,6 +162,33 @@ export const WatchDaysSection = ({ value, earliestDay, ceiling, onChange }: {
 		</section>
 	)
 }
+
+export const WatchTimesSection = ({ value, rangeMode, onChange, onDepartureValidity, onArrivalValidity }: {
+	value: WatchTimeWindow
+	rangeMode: boolean
+	onChange: (patch: Partial<WatchTimeWindow>) => void
+	onDepartureValidity: (valid: boolean) => void
+	onArrivalValidity: (valid: boolean) => void
+}) => (
+	<section className="add-form-section" aria-labelledby="watch-times-title">
+		<h3 id="watch-times-title">Uhrzeiten <span className="caption">optional</span></h3>
+		{rangeMode && <p className="caption">Gilt f&uuml;r jeden Tag im Zeitraum.</p>}
+		<TimeWindowFields
+			label="Abfahrt"
+			after={value.departureAfterMinutes}
+			before={value.departureBeforeMinutes}
+			onChange={(after, before) => onChange({ departureAfterMinutes: after, departureBeforeMinutes: before })}
+			onValidityChange={onDepartureValidity}
+		/>
+		<TimeWindowFields
+			label="Ankunft"
+			after={value.arrivalAfterMinutes}
+			before={value.arrivalBeforeMinutes}
+			onChange={(after, before) => onChange({ arrivalAfterMinutes: after, arrivalBeforeMinutes: before })}
+			onValidityChange={onArrivalValidity}
+		/>
+	</section>
+)
 
 export const WatchLimitSection = ({ threshold, onChange }: {
 	threshold: string

@@ -90,12 +90,14 @@ describe('price-watch handoff from the calendar', () => {
 
 		render(
 			<ThresholdWatch
+				filterNote="Aktive Filter gelten auch im Hintergrund."
 				routes={[{ ...ROUND_TRIP[0], dated: false }]}
 				native={false}
 				onWatch={vi.fn()}
 			/>,
 		)
 		await openSheet()
+		expect(screen.getByText('Aktive Filter gelten auch im Hintergrund.')).toBeTruthy()
 		expect(screen.queryByText(/20 % Preisanstieg/)).toBeNull()
 		expect(screen.getByText(/Automatische Pr\u00fcfungen nur auf Android und iOS/)).toBeTruthy()
 		expect(screen.queryByText(/alle 15 Minuten/)).toBeNull()

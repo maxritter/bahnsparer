@@ -17,6 +17,7 @@ import {
 	transferWaitMinutes,
 } from './filters-format.js'
 import { hasActiveFilters, type Connection, type FareFilters, type FareInterval, type Notice } from './types.js'
+import type { OperatorTrip } from './operators.js'
 import { withoutUnconfirmedFlixHeadlines } from './flix-db-fares.js'
 
 export {
@@ -185,6 +186,57 @@ const FILTER_CHECKS: readonly FilterCheck[] = [
 	meetsMinPunctuality,
 	meetsMinScore,
 ]
+
+const operatorTransferWaitMinutes = (trip: OperatorTrip): number => {
+	const legs = trip.itinerary?.legs.filter(leg => leg.mode === 'rail') ?? []
+	let longest = 0
+	for (let index = 0; index < legs.length - 1; index++) {
+		const arrived = legs[index].arrival ? Date.parse(legs[index].arrival!) : Number.NaN
+		const departed = legs[index + 1].departure ? Date.parse(legs[index + 1].departure!) : Number.NaN
+		if (Number.isFinite(arrived) && Number.isFinite(departed) && departed > arrived) {
+			longest = Math.max(longest, (departed - arrived) / MINUTE_MS)
+		}
+	}
+	return longest
+}
+
+/**
+ * Whether a competing operator's departure satisfies the filters that apply to
+ * it: time windows, maximum duration, overnight choice and transfer waits.
+ * Used by both calendar scans and background price watches so an excluded
+ * early-morning or late-night provider trip never wins a day or fires an alert.
+ */
+export const operatorTripMatchesFilters = (trip: OperatorTrip, filters: FareFilters): boolean => {
+	if (filters.maxDurationHours !== null && !notOver(trip.durationMs, filters.maxDurationHours * HOUR_MS)) {
+		return false
+	}
+	const departureMinutes = minutesIntoDay(trip.departure)
+	if (filters.departureAfterMinutes !== null && departureMinutes < filters.departureAfterMinutes) {
+		return false
+	}
+	if (filters.departureBeforeMinutes !== null && !notOver(departureMinutes, filters.departureBeforeMinutes)) {
+		return false
+	}
+	if (filters.arrivalAfterMinutes !== null && !notUnder(minutesIntoDay(trip.arrival), filters.arrivalAfterMinutes)) {
+		return false
+	}
+	if (filters.arrivalBeforeMinutes !== null) {
+		const arrivalMinutes = minutesIntoDay(trip.arrival)
+		const spansMidnight = Date.parse(trip.arrival) - Date.parse(trip.departure) > 0 &&
+			arrivalMinutes < departureMinutes
+		if (spansMidnight || arrivalMinutes > filters.arrivalBeforeMinutes) {
+			return false
+		}
+	}
+	if (filters.overnight === 'exclude' && isOvernight(trip)) {
+		return false
+	}
+	if (filters.overnight === 'only' && !isOvernight(trip)) {
+		return false
+	}
+	return filters.maxTransferWaitMinutes === null ||
+		notOver(operatorTransferWaitMinutes(trip), filters.maxTransferWaitMinutes)
+}
 
 export const matchesFilters = (
 	connection: Connection,

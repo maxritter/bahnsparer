@@ -76,6 +76,7 @@ export const englishAppMessages = [
 	['Fahrzeit', 'Journey time'],
 	['L\u00e4nger als die schnellste ansonsten passende Verbindung dieses Tages.', 'Longer than the fastest otherwise matching connection that day.'],
 	['Uhrzeiten', 'Times'],
+	['Gilt f\u00fcr jeden Tag im Zeitraum.', 'Applies to every day in the range.'],
 	['Die Uhrzeiten gelten f\u00fcr Hin- und R\u00fcckfahrt.', 'Time limits apply to both outbound and return journeys.'],
 	['Qualit\u00e4t und Fahrtbedingungen', 'Quality and journey conditions'],
 	['Qualit\u00e4t', 'Quality'],

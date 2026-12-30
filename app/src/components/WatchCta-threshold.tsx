@@ -128,7 +128,7 @@ const SingleWatchButton = ({ added, busy, valid, onAdd }: {
  * be discovered on the watch list. "Ab 30 EUR" beside a Berlin-Munich round
  * trip otherwise reads as a limit on the 60 EUR total, which it is not.
  */
-export const ThresholdWatch = ({ routes, native, onWatch }: {
+export const ThresholdWatch = ({ filterNote, routes, native, onWatch }: {
 	/** One sentence on which active filters the background run carries. */
 	filterNote?: string | null
 	/** The routes that will be watched, in travel order. */
@@ -189,6 +189,7 @@ export const ThresholdWatch = ({ routes, native, onWatch }: {
 								onAdd={() => { void add(single) }}
 							/>
 						)}
+						{filterNote && <p className="caption">{filterNote}</p>}
 						<p className="caption">{scheduleSentence(native)}</p>
 					</>
 				)}

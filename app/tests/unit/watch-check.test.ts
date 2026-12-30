@@ -1266,4 +1266,80 @@ describe('FlixTrain in the background check', () => {
 		expect(formatAlertBody(alert)).toContain('40,00 € g\u00fcnstiger')
 		expect(formatAlertBody(alert)).toContain('60,00 € bei der DB')
 	})
+
+	it('applies the watch time window to competing operator trips', async () => {
+		const day = '2026-08-20'
+		const provider: OperatorProvider = {
+			id: 'stub',
+			name: 'FlixTrain',
+			serves: (origin, destination) => {
+				const corridor = resolveCorridor(origin, destination)
+				return corridor ? { providerId: 'stub', ...corridor } : null
+			},
+			blocks: options => (flixParty(options) ? null : 'party'),
+			day: vi.fn(async () => [
+				{
+					id: 'night-cheap',
+					providerId: 'stub',
+					operator: 'FlixTrain',
+					departure: '2026-08-20T23:00:00+02:00',
+					arrival: '2026-08-21T03:30:00+02:00',
+					durationMs: 4.5 * 3600_000,
+					price: 9.99,
+					changes: 0,
+					departureStation: 'Berlin Hbf',
+					arrivalStation: 'Koeln Hbf',
+					departureStopId: 'berlin',
+					arrivalStopId: 'koeln',
+				},
+				{
+					id: 'daytime',
+					providerId: 'stub',
+					operator: 'FlixTrain',
+					departure: '2026-08-20T11:00:00+02:00',
+					arrival: '2026-08-20T15:30:00+02:00',
+					durationMs: 4.5 * 3600_000,
+					price: 19.99,
+					changes: 0,
+					departureStation: 'Berlin Hbf',
+					arrivalStation: 'Koeln Hbf',
+					departureStopId: 'berlin',
+					arrivalStopId: 'koeln',
+				},
+			]),
+			bookingLink: () => ({ href: 'https://www.flixtrain.de/', precision: 'route-day' }),
+		}
+		const timed = served({
+			dates: [day],
+			filters: { ...noFilters(), departureAfterMinutes: 9 * 60, departureBeforeMinutes: 15 * 60 },
+		})
+
+		const dbAtTen = makeDbApi({
+			bestPriceForDay: vi.fn(async (_from, _to, isoDay) => ({
+				isoDay,
+				messages: [],
+				lastBookableDay: null,
+				intervals: [{
+					from: '', to: '', price: 60, isBest: true, partial: false,
+					connections: [makeConnection({
+						departure: '2026-08-20T10:00:00+02:00',
+						arrival: '2026-08-20T14:00:00+02:00',
+						durationMs: 4 * 3600_000,
+						changes: 0,
+						price: 60,
+						legs: [makeLeg({
+							line: 'ICE 1', product: 'ICE', category: null, number: null, from: 'A', to: 'B',
+							fromExtId: null, toExtId: null, departure: '', arrival: '',
+						})],
+					})],
+				}],
+			})),
+		})
+		const { watches, alerts } = await checkWatches(dbAtTen, [timed], {
+			spacingMs: 0, daysPerRun: 1, now: NOW, operators: [provider],
+		})
+		expect(watches[0].altFares?.[day]?.price).toBe(19.99)
+		expect(watches[0].altFares?.[day]?.departure).toBe('2026-08-20T11:00:00+02:00')
+		expect(alerts.find(alert => alert.reason === 'operator')?.operatorPrice).toBe(19.99)
+	})
 })

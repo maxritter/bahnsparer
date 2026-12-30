@@ -288,4 +288,48 @@ describe('AddWatchForm', () => {
 		expect(onCreate).not.toHaveBeenCalled()
 		expect(screen.getByRole('alert').textContent).toMatch(/aus der Liste/)
 	})
+
+	it('stores daily departure and arrival time windows on a range watch and blocks reversed windows', async () => {
+		const user = userEvent.setup()
+		const onCreate = vi.fn()
+		const fromDay = addDays(todayInBerlin(), 10)
+		const untilDay = addDays(fromDay, 4)
+		render(
+			<AddWatchForm
+				api={api()}
+				vendoApi={vendo()}
+				options={defaultFareOptions()}
+				filters={noFilters()}
+				earliestDay={addDays(todayInBerlin(), 1)}
+				latestDay={null}
+				defaultOpen
+				newId={() => 'w-time'}
+				onCreate={onCreate}
+			/>,
+		)
+
+		await pick(user, 'Startbahnhof', 'Koeln', 'Koeln Hbf')
+		await pick(user, 'Zielbahnhof', 'Hamburg', 'Hamburg Hbf')
+		await user.click(screen.getByRole('button', { name: 'Zeitraum' }))
+		expect(screen.getByText('Gilt f\u00fcr jeden Tag im Zeitraum.')).toBeTruthy()
+		fireEvent.change(screen.getByLabelText('Fr\u00fchestens'), { target: { value: fromDay } })
+		fireEvent.change(screen.getByLabelText('Sp\u00e4testens'), { target: { value: untilDay } })
+
+		fireEvent.change(screen.getByLabelText('Abfahrt fr\u00fchestens'), { target: { value: '16:00' } })
+		fireEvent.change(screen.getByLabelText('Abfahrt sp\u00e4testens'), { target: { value: '15:00' } })
+		expect((screen.getByRole('button', { name: 'Preisalarm anlegen' }) as HTMLButtonElement).disabled).toBe(true)
+
+		fireEvent.change(screen.getByLabelText('Abfahrt fr\u00fchestens'), { target: { value: '09:00' } })
+		fireEvent.change(screen.getByLabelText('Ankunft sp\u00e4testens'), { target: { value: '19:30' } })
+		expect((screen.getByRole('button', { name: 'Preisalarm anlegen' }) as HTMLButtonElement).disabled).toBe(false)
+
+		await user.click(screen.getByRole('button', { name: 'Preisalarm anlegen' }))
+		expect(onCreate).toHaveBeenCalledOnce()
+		expect(onCreate.mock.calls[0][0][0].filters).toMatchObject({
+			departureAfterMinutes: 9 * 60,
+			departureBeforeMinutes: 15 * 60,
+			arrivalAfterMinutes: null,
+			arrivalBeforeMinutes: 19 * 60 + 30,
+		})
+	})
 })

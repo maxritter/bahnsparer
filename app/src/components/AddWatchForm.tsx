@@ -1,10 +1,13 @@
-import { useId, useState } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 import { addDays } from '../lib/calendar.js'
 import type { DbApi } from '../lib/db-api.js'
 import type { VendoApi } from '../lib/db-vendo.js'
 import type { FareFilters, FareOptions, Station, Watch } from '../lib/types.js'
 import { parseShopLink } from '../lib/shop-link.js'
-import { WatchDaysSection, WatchLimitSection, WatchLinkImport, type WatchDaysValue } from './AddWatchFormFields.js'
+import {
+	WatchDaysSection, WatchLimitSection, WatchLinkImport, WatchTimesSection,
+	type WatchDaysValue, type WatchTimeWindow,
+} from './AddWatchFormFields.js'
 import { buildWatches, fareOptionsFromLink, watchDaysFromLink } from './AddWatchFormRules.js'
 import { useStationSubmit } from './AddWatchFormSubmit.js'
 import { PlusIcon } from './Icons.js'
@@ -43,6 +46,29 @@ export const AddWatchForm = ({
 	const [linkError, setLinkError] = useState<string | null>(null)
 	const [linkStatus, setLinkStatus] = useState<string | null>(null)
 	const [importedOptions, setImportedOptions] = useState<FareOptions | null>(null)
+	const [times, setTimes] = useState<WatchTimeWindow>(() => ({
+		departureAfterMinutes: filters.departureAfterMinutes,
+		departureBeforeMinutes: filters.departureBeforeMinutes,
+		arrivalAfterMinutes: filters.arrivalAfterMinutes,
+		arrivalBeforeMinutes: filters.arrivalBeforeMinutes,
+	}))
+	const timeValidity = useRef({ departure: true, arrival: true })
+	const [timesValid, setTimesValid] = useState(true)
+	const reportTimeValidity = useCallback((key: 'departure' | 'arrival', valid: boolean): void => {
+		timeValidity.current = { ...timeValidity.current, [key]: valid }
+		setTimesValid(timeValidity.current.departure && timeValidity.current.arrival)
+	}, [])
+	const reportDepartureValidity = useCallback(
+		(valid: boolean) => reportTimeValidity('departure', valid),
+		[reportTimeValidity],
+	)
+	const reportArrivalValidity = useCallback(
+		(valid: boolean) => reportTimeValidity('arrival', valid),
+		[reportTimeValidity],
+	)
+	const updateTimes = (patch: Partial<WatchTimeWindow>): void => {
+		setTimes(current => ({ ...current, ...patch }))
+	}
 
 	/*
 	 * How far ahead a watch may reach: DB's own sales horizon when a search has
@@ -89,13 +115,16 @@ export const AddWatchForm = ({
 	}
 
 	const create = (origin: Station, destination: Station): void => {
+		if (!timesValid) {
+			return
+		}
 		const result = buildWatches({
 			origin,
 			destination,
 			days: { ...days, earliestDay, ceiling },
 			threshold,
 			options: importedOptions ?? options,
-			filters,
+			filters: { ...filters, ...times },
 			newId,
 		})
 		if (!result.ok) {
@@ -127,7 +156,17 @@ export const AddWatchForm = ({
 				className="chip-button hub-add"
 				aria-label="Preisalarm hinzuf&uuml;gen"
 				aria-haspopup="dialog"
-				onClick={() => setOpen(true)}
+				onClick={() => {
+					setTimes({
+						departureAfterMinutes: filters.departureAfterMinutes,
+						departureBeforeMinutes: filters.departureBeforeMinutes,
+						arrivalAfterMinutes: filters.arrivalAfterMinutes,
+						arrivalBeforeMinutes: filters.arrivalBeforeMinutes,
+					})
+					timeValidity.current = { departure: true, arrival: true }
+					setTimesValid(true)
+					setOpen(true)
+				}}
 			>
 				<PlusIcon />
 				Neu
@@ -143,7 +182,7 @@ export const AddWatchForm = ({
 					<>
 						{error && <p className="error" role="alert">{error}</p>}
 						<div className="add-sheet-actions">
-							<button type="submit" form={formId} className="is-primary">
+							<button type="submit" form={formId} className="is-primary" disabled={!timesValid}>
 								{days.alsoReturn ? 'Beide Richtungen beobachten' : 'Preisalarm anlegen'}
 							</button>
 							<button type="button" onClick={close}>Abbrechen</button>
@@ -183,6 +222,14 @@ export const AddWatchForm = ({
 				/>
 
 				<WatchDaysSection value={days} earliestDay={earliestDay} ceiling={ceiling} onChange={updateDays} />
+
+				<WatchTimesSection
+					value={times}
+					rangeMode={days.mode === 'range'}
+					onChange={updateTimes}
+					onDepartureValidity={reportDepartureValidity}
+					onArrivalValidity={reportArrivalValidity}
+				/>
 
 				<WatchLimitSection threshold={threshold} onChange={setThreshold} />
 
