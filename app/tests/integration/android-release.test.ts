@@ -185,6 +185,14 @@ describe('Mobile release packaging', () => {
 					'com.google.android.play.core.common.PlayCoreDialogWrapperActivity',
 				]),
 			),
+		).toBe(true)
+		expect(
+			hasPlayReviewSupport(
+				new Set([
+					PLAY_REVIEW_PLUGIN_CLASSPATH,
+					'com.google.android.play.core.splitinstall.SplitInstallManager',
+				]),
+			),
 		).toBe(false)
 		expect(hasPlayReviewSupport(new Set(['de.bahnsparer.app.MainActivity']))).toBe(false)
 		expect(hasPlayReviewSupport(new Set([PLAY_REVIEW_PLUGIN_CLASSPATH]))).toBe(false)

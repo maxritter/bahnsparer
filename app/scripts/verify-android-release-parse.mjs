@@ -208,11 +208,19 @@ export function findForbiddenDirectApkClasses(classes) {
 		.sort()
 }
 
-/** True when a Play Store artifact retains the native In-App Review plugin and Play Review SDK classes. */
+/**
+ * True when a Play Store artifact retains the native In-App Review plugin and
+ * Play Review runtime bridge. R8 obfuscates `com.google.android.play.core.review.*`
+ * in release AABs while keeping `PlayCoreDialogWrapperActivity` from the merged manifest.
+ */
 export function hasPlayReviewSupport(classes) {
 	return (
 		classes.has(PLAY_REVIEW_PLUGIN_CLASSPATH) &&
-		[...classes].some((className) => className.startsWith('com.google.android.play.core.review.'))
+		[...classes].some(
+			(className) =>
+				className.startsWith('com.google.android.play.core.review.') ||
+				className === 'com.google.android.play.core.common.PlayCoreDialogWrapperActivity',
+		)
 	)
 }
 
