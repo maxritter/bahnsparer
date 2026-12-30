@@ -227,14 +227,98 @@ describe('Snalltåget seller quote', () => {
 		expect(resolveBooking).not.toHaveBeenCalled()
 	})
 
-	it('blocks unsupported class and discount mappings before token retrieval', () => {
-		const { provider, requests } = providerOf()
-		expect(provider.blocks({ ...REQUEST, travelClass: 'first' })).toEqual({
-			code: 'travel-class', reason: null,
+	it('quotes multi-adult DUO fares and 1st-class compartment seats cleanly', async () => {
+		const duoBody = {
+			offer: {
+				productFamilies: [{
+					travelClass: 'SECOND', comfortClass: 'STANDARD', flexLevel: 'SEMI_FLEXIBLE',
+					id: 'SPSF', name: 'Seat', code: 'SPSF',
+				}, {
+					travelClass: 'SECOND', comfortClass: 'STANDARD', flexLevel: 'FULL_FLEXIBLE',
+					id: 'SPFF', name: 'Seat', code: 'SPFF',
+				}],
+				comfortZones: [
+					{ id: 'REBOOK', name: 'Rebookable', code: 'REBOOK' },
+					{ id: 'REFUND', name: 'Refundable', code: 'REFUND' },
+				],
+				travels: [{
+					id: 'travel_1', direction: 'outbound',
+					routes: [{
+						id: LEG_ID,
+						legs: [{
+							id: LEG_ID,
+							serviceType: { modality: 'SLEEPER_RAIL_SERVICE', name: 'Sn\u00e4llt\u00e5get', code: 'STNIGHT' },
+							departureStation: { name: 'Berlin Hbf', uicStationCode: '800010100', departureTimestamp: '2026-09-18T21:11:00' },
+							arrivalStation: { name: 'Stockholm C', uicStationCode: '740000001', arrivalTimestamp: '2026-09-19T13:17:00' },
+							serviceName: '10300', salesRestrictions: [],
+						}],
+						bundles: [{
+							id: `${BUNDLE_PREFIX}*SP_REBOOK;0,0@SPRB@DUO|1@SPRB@DUO`,
+							originalPrice: 798, price: 598, productFamilyId: 'SPSF',
+							requiredItems: [{
+								id: 'req-duo-rb', comfortZoneCode: 'REBOOK',
+								description: 'Seat rebookable, if cancelled 24 hours before departure.',
+								legIds: [LEG_ID], name: 'Seat Rebookable', productFamilyId: 'SPSF', productCode: 'SP_REBOOK',
+								passengerFares: [
+									{ passengerId: 'passenger_1', tariffCode: 'SPRB', price: 299 },
+									{ passengerId: 'passenger_2', tariffCode: 'SPRB', price: 299 },
+								],
+								required: true, price: 598,
+							}],
+							options: [], flexibility: 'rebookable',
+						}, {
+							id: `${BUNDLE_PREFIX}*SP_REFUND;0,0@SPRF@DUO|1@SPRF@DUO`,
+							originalPrice: 996, price: 748, productFamilyId: 'SPFF',
+							requiredItems: [{
+								id: 'req-duo-rf', comfortZoneCode: 'REFUND',
+								description: 'Seat refundable, if cancelled before departure time.',
+								legIds: [LEG_ID], name: 'Seat Refundable', productFamilyId: 'SPFF', productCode: 'SP_REFUND',
+								passengerFares: [
+									{ passengerId: 'passenger_1', tariffCode: 'SPRF', price: 374 },
+									{ passengerId: 'passenger_2', tariffCode: 'SPRF', price: 374 },
+								],
+								required: true, price: 748,
+							}],
+							options: [], flexibility: 'refundable',
+						}],
+					}],
+				}],
+				passengers: [
+					{ id: 'passenger_1', type: 'AD', travelDocuments: [] },
+					{ id: 'passenger_2', type: 'AD', travelDocuments: [] },
+				],
+			},
+		}
+		const { provider, requests } = providerOf(duoBody)
+		const twoAdults: SellerQuoteRequest = {
+			...REQUEST,
+			travellers: [
+				{ type: 'ERWACHSENER', age: 30, bahncard: null, deutschlandTicket: false },
+				{ type: 'ERWACHSENER', age: 35, bahncard: null, deutschlandTicket: false },
+			],
+		}
+		const result = await provider.quotes(twoAdults)
+		expect(result.kind).toBe('success')
+		if (result.kind !== 'success') return
+		expect(result.quotes.map(quote => ({ name: quote.fareName, sek: quote.total.amount }))).toEqual([
+			{ name: 'Sitzplatz - umbuchbar', sek: 598 },
+			{ name: 'Sitzplatz - erstattbar', sek: 748 },
+		])
+		expect(JSON.parse(requests[1]?.body ?? '{}')).toMatchObject({
+			passengers: [{ type: 'AD' }, { type: 'AD' }],
 		})
+	})
+
+	it('blocks unsupported party and discount mappings before token retrieval while allowing first class', () => {
+		const { provider, requests } = providerOf()
+		expect(provider.blocks({ ...REQUEST, travelClass: 'first' })).toBeNull()
 		expect(provider.blocks({
 			...REQUEST,
 			travellers: [{ ...REQUEST.travellers[0]!, bahncard: 'BC25_2' }],
+		})).toEqual({ code: 'party', reason: null })
+		expect(provider.blocks({
+			...REQUEST,
+			travellers: [{ type: 'SENIOR', age: 68, bahncard: null, deutschlandTicket: false }],
 		})).toEqual({ code: 'party', reason: null })
 		expect(requests).toHaveLength(0)
 	})

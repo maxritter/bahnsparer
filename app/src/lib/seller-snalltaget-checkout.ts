@@ -8,8 +8,9 @@ import {
 } from './seller-checkout-handoff.js'
 import {
 	SNALLTAGET_SEARCH_ENDPOINT, SNALLTAGET_SELLER_ID, SNALLTAGET_RAIL_SERVICES,
-	type SnalltagetExactBookingContext, type SnalltagetExactBookingResolver,
+	type ProductFamilyId, type SnalltagetExactBookingContext, type SnalltagetExactBookingResolver,
 } from './seller-snalltaget.js'
+import { MAX_SNALLTAGET_PASSENGERS } from './seller-snalltaget-request.js'
 import {
 	LOCAL_DATE_TIME, MAX_TOTAL_SEK, UIC, sameMinute, trainMatches,
 } from './seller-snalltaget-values.js'
@@ -26,7 +27,7 @@ export interface SnalltagetCheckoutHandoff {
 	originUic: string
 	destinationUic: string
 	bundleId: string
-	productFamilyId: 'SPSF' | 'SPFF'
+	productFamilyId: ProductFamilyId
 	flexibility: 'rebookable' | 'refundable'
 	fareName: string
 	totalSek: number
@@ -45,15 +46,23 @@ const idLengthWithin = (value: string, maximum: number): boolean =>
 	value.length >= MIN_ID_LENGTH && value.length <= maximum
 
 const requestIsSupported = ({ request }: Context): boolean =>
-	request.itinerary.legs.length === 1 && request.travelClass === 'second' &&
-	request.travellers.length === 1 && !request.bikeCarriage
+	request.itinerary.legs.length === 1 &&
+	(request.travelClass === 'second' || request.travelClass === 'first') &&
+	request.travellers.length >= 1 && request.travellers.length <= MAX_SNALLTAGET_PASSENGERS &&
+	!request.bikeCarriage
 
-const passengersAreOneAdult = (passengers: Context['searchRequest']['passengers']): boolean =>
-	passengers.length === 1 && passengers[0]?.type === 'AD'
+const passengersAreSupportedAdults = (
+	passengers: Context['searchRequest']['passengers'],
+	expectedCount: number,
+): boolean =>
+	passengers.length === expectedCount &&
+	passengers.length >= 1 && passengers.length <= MAX_SNALLTAGET_PASSENGERS &&
+	passengers.every(passenger => passenger?.type === 'AD')
 
-const searchIsOneWayForOneAdult = ({ request, searchRequest }: Context): boolean =>
+const searchIsOneWayForAdults = ({ request, searchRequest }: Context): boolean =>
 	searchRequest.departure === request.isoDay && searchRequest.oppositedate === null &&
-	searchRequest.travelWithpet === false && passengersAreOneAdult(searchRequest.passengers)
+	searchRequest.travelWithpet === false &&
+	passengersAreSupportedAdults(searchRequest.passengers, request.travellers.length)
 
 const stationsAndTimesAreValid = (context: Context): boolean =>
 	[context.originUic, context.destinationUic].every(uic => UIC.test(uic)) &&
@@ -65,9 +74,23 @@ const legMatches = (context: Context): boolean => {
 		sameMinute(context.arrivalTime, leg.arrival) && trainMatches(context.trainNumber, leg.trainNumber)
 }
 
-const flexibilityMatchesFamily = ({ productFamilyId, flexibility }: Context): boolean =>
-	(productFamilyId !== 'SPSF' || flexibility === 'rebookable') &&
-	(productFamilyId !== 'SPFF' || flexibility === 'refundable')
+const FAMILY_FLEXIBILITY: Readonly<Record<ProductFamilyId, 'rebookable' | 'refundable'>> = {
+	SPSF: 'rebookable',
+	SPFF: 'refundable',
+	FCSCSF: 'rebookable',
+	FCSCFF: 'refundable',
+}
+
+const FAMILY_CLASS: Readonly<Record<ProductFamilyId, 'first' | 'second'>> = {
+	SPSF: 'second',
+	SPFF: 'second',
+	FCSCSF: 'first',
+	FCSCFF: 'first',
+}
+
+const flexibilityMatchesFamily = ({ productFamilyId, flexibility, request }: Context): boolean =>
+	FAMILY_FLEXIBILITY[productFamilyId] === flexibility &&
+	FAMILY_CLASS[productFamilyId] === request.travelClass
 
 const identifiersAreBounded = (context: Context): boolean =>
 	idLengthWithin(context.routeId, 4000) && idLengthWithin(context.legId, 2000) &&
@@ -81,7 +104,7 @@ const totalIsBounded = ({ totalSek }: Context): boolean =>
 
 const HANDOFF_CHECKS: readonly ((context: Context) => boolean)[] = [
 	requestIsSupported,
-	searchIsOneWayForOneAdult,
+	searchIsOneWayForAdults,
 	stationsAndTimesAreValid,
 	legMatches,
 	flexibilityMatchesFamily,
@@ -97,7 +120,7 @@ const handoffFrom = (context: Context): SnalltagetCheckoutHandoff | null => {
 	return {
 		searchRequest: {
 			...context.searchRequest,
-			passengers: [{ type: 'AD' }],
+			passengers: context.searchRequest.passengers.map(() => ({ type: 'AD' as const })),
 		},
 		routeId: context.routeId,
 		legId: context.legId,
@@ -194,6 +217,11 @@ const pageScript = (handoff: SnalltagetCheckoutHandoff): string =>
 			if(consent.length===1){consent[0].click();setTimeout(tick,150);return;}
 			const root=document.querySelector('#s3-booking-container');if(!root){setTimeout(tick,150);return;}
 			if(stage==='search'){
+				const extraNeeded=expected.searchRequest.passengers.length-1;
+				if(extraNeeded>0&&root.querySelectorAll('button[title="Remove traveller"]').length<extraNeeded){
+					const addButton=Array.from(root.querySelectorAll('button:not([disabled])')).find(item=>
+						/^add traveller$/i.test(text(item.textContent)));
+					if(addButton){addButton.click();}setTimeout(tick,150);return;}
 				const buttons=Array.from(root.querySelectorAll('button.btn-primary:not([disabled])'));
 				const button=buttons.find(item=>/^search$/i.test(text(item.textContent)));
 				if(button){stage='timetable';button.click();}setTimeout(tick,150);return;}

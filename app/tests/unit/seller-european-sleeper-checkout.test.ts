@@ -177,4 +177,40 @@ describe('European Sleeper automatic checkout', () => {
 		}])
 		expect(fareWindow.__bahnsparerEuropeanSleeperReady).toBe(true)
 	})
+
+	it('handles multi-passenger, child, bike and couchette fallback handoffs cleanly', async () => {
+		const store = createEuropeanSleeperCheckoutHandoffStore({
+			randomBytes: () => new Uint8Array(32).fill(4),
+		})
+		const multiContext: EuropeanSleeperExactBookingContext = {
+			...context(),
+			request: {
+				...request(),
+				bikeCarriage: true,
+				travellers: [
+					{ type: 'ERWACHSENER', age: 35, bahncard: null, deutschlandTicket: false },
+					{ type: 'KIND', age: 8, bahncard: null, deutschlandTicket: false },
+				],
+			},
+			searchRequest: {
+				fromLocationId: '8010100', toLocationId: '8800104', departureDate: '2026-09-18',
+				passengerTypes: [72, 73], bicycleCount: 1, petsCount: 0,
+			},
+			placeTypeKey: 'couchette-5',
+			placeTypeGroupKey: 'couchette',
+			totalEur: 108.98,
+		}
+		const link = await createEuropeanSleeperAutomatedBookingResolver(store)(multiContext)
+		const state = parseAutomatedSellerCheckoutLink(link?.href ?? '')
+		expect(state).toMatchObject({
+			providerId: 'european-sleeper', fareId: 'couchette-5:easy-night',
+		})
+		if (!state) throw new Error('state missing')
+		const flow = createEuropeanSleeperSellerCheckoutFlow(store)
+		const entryScript = flow.scriptFor(flow.entryUrl(state), state) ?? ''
+		expect(entryScript).toContain('"passengerTypes":[72,73]')
+		expect(entryScript).toContain('"bicycleCount":1')
+		expect(entryScript).toContain('"placeTypeGroupKey":"couchette"')
+		expect(() => new Function(entryScript)).not.toThrow()
+	})
 })

@@ -213,16 +213,138 @@ describe('Sn\u00e4llt\u00e5get independent operator', () => {
 		await expect(operator.day(route!, '2026-09-18', defaultFareOptions())).resolves.toEqual([])
 	})
 
-	it('blocks unsupported parties and first class before token retrieval', () => {
+	it('prices 1st class (FCSCFF/FCSCSF) and multi-adult DUO fares while failing closed on 2nd-class-only trains', async () => {
+		const fcLegId = LEG_ID
+		const fcBody = {
+			offer: {
+				productFamilies: [{
+					travelClass: 'FIRST', comfortClass: 'STANDARD', flexLevel: 'SEMI_FLEXIBLE',
+					id: 'FCSCSF', name: 'First Class Seat in Compartment', code: 'FCSCSF',
+				}, {
+					travelClass: 'FIRST', comfortClass: 'STANDARD', flexLevel: 'FULL_FLEXIBLE',
+					id: 'FCSCFF', name: 'First Class Seat in Compartment', code: 'FCSCFF',
+				}],
+				comfortZones: [
+					{ id: 'REBOOK', name: 'Rebookable', code: 'REBOOK' },
+					{ id: 'REFUND', name: 'Refundable', code: 'REFUND' },
+				],
+				travels: [{
+					id: 'travel_1', direction: 'outbound',
+					destinationStation: { name: 'Stockholm C', uicStationCode: '740000001' },
+					routes: [{
+						id: fcLegId,
+						legs: [{
+							id: fcLegId,
+							serviceType: { modality: 'SLEEPER_RAIL_SERVICE', name: 'Sn\u00e4llt\u00e5get', code: 'STNIGHT' },
+							departureStation: {
+								name: 'Berlin Hbf', uicStationCode: '800010100',
+								departureTimestamp: '2026-09-18T21:11:00',
+							},
+							arrivalStation: {
+								name: 'Stockholm C', uicStationCode: '740000001',
+								arrivalTimestamp: '2026-09-19T13:17:00',
+							},
+							serviceName: '10300', salesRestrictions: [],
+						}],
+						bundles: [{
+							id: `${BUNDLE_PREFIX}*FCSC_REBOOK;0,0@FCSCRB@DUO`,
+							originalPrice: 1598,
+							price: 1298,
+							productFamilyId: 'FCSCSF',
+							requiredItems: [{
+								id: 'req-fc-rb', comfortZoneCode: 'REBOOK',
+								description: 'First Class Seat in Compartment rebookable 24 hours before departure.',
+								legIds: [fcLegId], name: 'First Class Seat in Compartment Rebookable',
+								productFamilyId: 'FCSCSF', productCode: 'FCSC_REBOOK',
+								passengerFares: [
+									{ passengerId: 'passenger_1', tariffCode: 'FCSCRB', price: 649 },
+									{ passengerId: 'passenger_2', tariffCode: 'FCSCRB', price: 649 },
+								],
+								required: true, price: 1298,
+							}],
+							options: [],
+							flexibility: 'rebookable',
+						}, {
+							id: `${BUNDLE_PREFIX}*FCSC_REFUND;0,0@FCSCRF@DUO`,
+							originalPrice: 1798,
+							price: 1498,
+							productFamilyId: 'FCSCFF',
+							requiredItems: [{
+								id: 'req-fc-rf', comfortZoneCode: 'REFUND',
+								description: 'First Class Seat in Compartment refundable before departure.',
+								legIds: [fcLegId], name: 'First Class Seat in Compartment Refundable',
+								productFamilyId: 'FCSCFF', productCode: 'FCSC_REFUND',
+								passengerFares: [
+									{ passengerId: 'passenger_1', tariffCode: 'FCSCRF', price: 749 },
+									{ passengerId: 'passenger_2', tariffCode: 'FCSCRF', price: 749 },
+								],
+								required: true, price: 1498,
+							}],
+							options: [],
+							flexibility: 'refundable',
+						}],
+					}],
+				}],
+				passengers: [
+					{ id: 'passenger_1', type: 'AD', travelDocuments: [] },
+					{ id: 'passenger_2', type: 'AD', travelDocuments: [] },
+				],
+			},
+		}
+		const transport: Transport = vi.fn(async request => {
+			if (request.url === SNALLTAGET_TOKEN_ENDPOINT) {
+				return response(200, { access_token: 'public_ephemeral_token_abcdefghijklmnopqrstuvwxyz', expires_in: 900 })
+			}
+			return response(200, fcBody)
+		})
+		const resolveExactBooking = vi.fn<NonNullable<SnalltagetOperatorOptions['resolveExactBooking']>>(async context => ({
+			href: createAutomatedSellerBookingLink(
+				'snalltaget', context.request, context.productFamilyId, context.fareName, '02'.repeat(32),
+			)?.href ?? '',
+			precision: 'fare',
+			automation: 'same-origin-webview',
+		}))
+		const operator = createSnalltagetOperator({ transport, rates: rates(), resolveExactBooking })
+		const route = operator.serves(BERLIN, STOCKHOLM)!
+		const twoAdultsFirst = {
+			...defaultFareOptions(),
+			firstClass: true,
+			travellers: [
+				{ type: 'ERWACHSENER' as const, age: 30, bahncard: null },
+				{ type: 'ERWACHSENER' as const, age: 34, bahncard: null },
+			],
+		}
+		const trips = await operator.day(route, '2026-09-18', twoAdultsFirst)
+		expect(trips.map(trip => ({ className: trip.className, sek: trip.originalPrice?.amount }))).toEqual([
+			{ className: '1. Klasse Sitzplatz Abteil - umbuchbar', sek: 1298 },
+			{ className: '1. Klasse Sitzplatz Abteil - erstattbar', sek: 1498 },
+		])
+
+		// On a 2nd-class-only train, 1st-class search returns no trips (fail closed).
+		const secondOnly = operatorOf()
+		const secondRoute = secondOnly.operator.serves(BERLIN, STOCKHOLM)!
+		await expect(secondOnly.operator.day(secondRoute, '2026-09-18', {
+			...defaultFareOptions(), firstClass: true,
+		})).resolves.toEqual([])
+	})
+
+	it('blocks unsupported parties before token retrieval while allowing first class and multiple adults', () => {
 		const { operator, requests } = operatorOf()
-		expect(operator.blocks({ ...defaultFareOptions(), firstClass: true })).toBe('first-class')
+		expect(operator.blocks({ ...defaultFareOptions(), firstClass: true })).toBeNull()
 		expect(operator.blocks({
 			...defaultFareOptions(),
-			travellers: [{ type: 'ERWACHSENER', age: 30, bahncard: 'BC25_2' }],
+			travellers: [
+				{ type: 'ERWACHSENER', age: 30, bahncard: 'BC25_2' },
+				{ type: 'ERWACHSENER', age: 40, bahncard: null },
+			],
 		})).toBeNull()
 		expect(operator.blocks({
 			...defaultFareOptions(),
 			travellers: [{ type: 'SENIOR', age: 70, bahncard: null }],
+		})).toBe('party')
+		expect(operator.blocks({
+			...defaultFareOptions(),
+			travellers: [{ type: 'ERWACHSENER', age: 25, bahncard: null }],
 		})).toBe('party')
 		expect(requests).toEqual([])
 	})

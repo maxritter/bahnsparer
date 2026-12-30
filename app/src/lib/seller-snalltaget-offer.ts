@@ -1,5 +1,5 @@
 import {
-	PASSENGER_ID, isSingleton, objectValue, stringValue, type JsonObject,
+	objectValue, stringValue, type JsonObject,
 } from './seller-snalltaget-values.js'
 
 const arrayValue = (value: unknown): unknown[] | null => Array.isArray(value) ? value : null
@@ -27,15 +27,20 @@ export const offerSections = (data: unknown): OfferSections | null => {
 	return { productFamilies, comfortZones, travels, passengers }
 }
 
-const isAdultPassenger = (passenger: JsonObject): boolean =>
-	stringValue(passenger.id) === PASSENGER_ID && stringValue(passenger.type) === 'AD'
+const isAdultPassenger = (passenger: JsonObject, index: number): boolean =>
+	stringValue(passenger.id) === `passenger_${index + 1}` && stringValue(passenger.type) === 'AD'
 
 const hasNoTravelDocuments = (passenger: JsonObject): boolean =>
 	Array.isArray(passenger.travelDocuments) && passenger.travelDocuments.length === 0
 
-export const singleAdultPassenger = (passengers: unknown[]): boolean => {
-	const passenger = isSingleton(passengers) ? objectValue(passengers[0]) : null
-	return passenger !== null && isAdultPassenger(passenger) && hasNoTravelDocuments(passenger)
+export const matchingAdultPassengers = (passengers: unknown[], expectedCount: number): boolean => {
+	if (passengers.length !== expectedCount || expectedCount < 1) {
+		return false
+	}
+	return passengers.every((value, index) => {
+		const passenger = objectValue(value)
+		return passenger !== null && isAdultPassenger(passenger, index) && hasNoTravelDocuments(passenger)
+	})
 }
 
 export const productFamilyMap = (values: unknown[]): Map<string, JsonObject> | null => {

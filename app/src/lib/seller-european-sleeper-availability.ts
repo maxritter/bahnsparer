@@ -1,11 +1,21 @@
 import {
-	booleanValue, EASY_NIGHT, finiteNumber, LOCAL_DATE_TIME, matchingString, MAX_FARE_EUR, objectValue,
-	onlyOne, SEAT_SECOND_CLASS, stringValue, type ParsedTrip, type PreparedRequest,
+	booleanValue, EASY_NIGHT, EUROPEAN_SLEEPER_PLACES, FALLBACK_PLACE_KEYS, finiteNumber,
+	LOCAL_DATE_TIME, matchingString, MAX_FARE_EUR, objectValue, onlyOne, SEAT_SECOND_CLASS,
+	stringValue, type EuropeanSleeperPlaceGroupKey, type EuropeanSleeperPlaceTypeKey,
+	type ParsedTrip, type PreparedRequest,
 } from './seller-european-sleeper-shared.js'
 
 interface AvailabilityRecord {
 	availability: Record<string, unknown>
 	priceClasses: unknown[]
+}
+
+export interface AvailabilityOffer {
+	placeTypeKey: EuropeanSleeperPlaceTypeKey
+	placeTypeGroupKey: EuropeanSleeperPlaceGroupKey
+	accommodationLabel: string
+	checkoutLabel: string
+	totalEur: number
 }
 
 const availabilityRecord = (data: unknown): AvailabilityRecord | null => {
@@ -56,33 +66,93 @@ const eurPrice = (value: unknown): number | null =>
 const plausibleFare = (amount: number | null): amount is number =>
 	amount !== null && amount > 0 && amount <= MAX_FARE_EUR
 
-const easyNightAmount = (
-	fare: Record<string, unknown>,
-	priceClass: Record<string, unknown>,
-): number | null => {
-	const amount = eurPrice(fare.prices)
-	const seats = finiteNumber(fare.availableSeats)
-	if (booleanValue(fare.bookable) !== true || seats === null || seats < 1) {
-		return null
+type ClassEvaluation =
+	| { kind: 'offer', offer: AvailabilityOffer }
+	| { kind: 'unavailable' }
+	| { kind: 'invalid' }
+
+const evaluatePriceClass = (
+	priceClasses: readonly unknown[],
+	placeTypeKey: EuropeanSleeperPlaceTypeKey,
+	partySize: number,
+): ClassEvaluation => {
+	const priceClass = singleEntry(priceClasses, 'placeTypeKey', placeTypeKey)
+	if (!priceClass) {
+		return { kind: 'unavailable' }
 	}
-	return plausibleFare(amount) && eurPrice(priceClass.prices) === amount ? amount : null
+	if (booleanValue(priceClass.bookable) !== true) {
+		return { kind: 'unavailable' }
+	}
+	const freeSeats = finiteNumber(priceClass.freeSeatsCount)
+	if (freeSeats !== null && freeSeats < partySize) {
+		return { kind: 'unavailable' }
+	}
+	if (!Array.isArray(priceClass.fareTypes)) {
+		return { kind: 'invalid' }
+	}
+	const fare = singleEntry(priceClass.fareTypes, 'id', EASY_NIGHT)
+	if (!fare || booleanValue(fare.bookable) !== true) {
+		return { kind: 'unavailable' }
+	}
+	const seats = finiteNumber(fare.availableSeats)
+	if (seats === null || seats < partySize) {
+		return { kind: 'unavailable' }
+	}
+	const amount = eurPrice(fare.prices)
+	if (!plausibleFare(amount) || eurPrice(priceClass.prices) !== amount) {
+		return { kind: 'invalid' }
+	}
+	const spec = EUROPEAN_SLEEPER_PLACES[placeTypeKey]
+	return {
+		kind: 'offer',
+		offer: {
+			placeTypeKey,
+			placeTypeGroupKey: spec.groupKey,
+			accommodationLabel: spec.label,
+			checkoutLabel: spec.checkoutLabel,
+			totalEur: Number(amount.toFixed(2)),
+		},
+	}
 }
 
-/** The bookable Easy Night seat price for exactly the parsed trip, or null. */
-export const availabilityFare = (
+/**
+ * The bookable Easy Night offer for exactly the parsed trip, or null.
+ * Prefers a 2nd-class seat; when seats are sold out, falls back honestly to the
+ * cheapest bookable non-women-only couchette/comfort/berth accommodation.
+ */
+export const availabilityOffer = (
 	data: unknown,
 	prepared: PreparedRequest,
 	trip: ParsedTrip,
-): number | null => {
+): AvailabilityOffer | null => {
 	const record = availabilityRecord(data)
 	if (!record || !availabilityMatchesTrip(record.availability, prepared, trip)) {
 		return null
 	}
-	const priceClass = singleEntry(record.priceClasses, 'placeTypeKey', SEAT_SECOND_CLASS)
-	if (!priceClass || booleanValue(priceClass.bookable) !== true || !Array.isArray(priceClass.fareTypes)) {
+	const partySize = prepared.search.passengerTypes.length
+	const seat = evaluatePriceClass(record.priceClasses, SEAT_SECOND_CLASS, partySize)
+	if (seat.kind === 'offer') {
+		return seat.offer
+	}
+	if (seat.kind === 'invalid') {
 		return null
 	}
-	const fare = singleEntry(priceClass.fareTypes, 'id', EASY_NIGHT)
-	const amount = fare && easyNightAmount(fare, priceClass)
-	return amount === null ? null : Number(amount.toFixed(2))
+	let bestFallback: AvailabilityOffer | null = null
+	for (const key of FALLBACK_PLACE_KEYS) {
+		const candidate = evaluatePriceClass(record.priceClasses, key, partySize)
+		if (candidate.kind === 'invalid') {
+			return null
+		}
+		if (candidate.kind === 'offer' && (bestFallback === null || candidate.offer.totalEur < bestFallback.totalEur)) {
+			bestFallback = candidate.offer
+		}
+	}
+	return bestFallback
 }
+
+/** The bookable Easy Night seat or fallback EUR total for the parsed trip, or null. */
+export const availabilityFare = (
+	data: unknown,
+	prepared: PreparedRequest,
+	trip: ParsedTrip,
+): number | null => availabilityOffer(data, prepared, trip)?.totalEur ?? null

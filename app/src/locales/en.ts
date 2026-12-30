@@ -1195,6 +1195,7 @@ export const englishAppMessages = [
 	['WLAN', 'Wi-Fi'],
 	['Reservierungspflicht', 'Reservation required'],
 	['Sitzplatz inkl.', 'Seat incl.'],
+	['Sitzplatz online inkl.', 'online seat included'],
 	['Ausreserviert: f\u00fcr diese Verbindung sind keine Sitzpl\u00e4tze mehr reservierbar.', 'Sold out: no seats can be reserved for this connection.'],
 	['Sitzplatzreservierung noch au\u00dferhalb des Vorverkaufszeitraums.', 'Seat reservation is not yet open for booking.'],
 	['Ge\u00e4nderte Wagenreihung', 'Changed coach order'],
@@ -1209,4 +1210,12 @@ export const englishAppMessages = [
 	['Genau dein Limit', 'Exactly your limit'],
 	['Aktualisierung fehlgeschlagen', 'Update failed'],
 	['Anmeldung fehlgeschlagen', 'Sign-in failed'],
+	// International provider richness labels and updated blockers.
+	['Liegewagen (Privatabteil)', 'Couchette (private compartment)'],
+	['Liegewagen (Comfort)', 'Couchette (Comfort)'],
+	['1. Klasse Sitzplatz Abteil', '1st-class compartment seat'],
+	['European Sleeper bietet hier keinen vollst\u00e4ndigen 1.-Klasse-Vergleich.', 'European Sleeper does not provide a complete first-class comparison here.'],
+	['F\u00fcr Kinder fehlt eine genaue Altersangabe (European Sleeper: 4 bis 11 Jahre).', 'Children require an exact age (European Sleeper: ages 4 to 11).'],
+	['Diese Reisegruppe kann bei European Sleeper nicht vollst\u00e4ndig bepreist werden.', 'European Sleeper cannot completely price this passenger group here.'],
+	['Sn\u00e4llt\u00e5get kann hier nur Erwachsene (26 bis 64 Jahre) ohne Fahrrad vollst\u00e4ndig bepreisen.', 'Sn\u00e4llt\u00e5get can only price adults (ages 26 to 64) without a bicycle here.'],
 ] as const

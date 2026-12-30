@@ -11,6 +11,7 @@ const MAX_SEARCH_VALUE_LENGTH = 80
 const MAX_STATION_NAME_LENGTH = 180
 const MIN_ADULT_AGE = 26
 const MAX_ADULT_AGE = 64
+export const MAX_SNALLTAGET_PASSENGERS = 6
 
 export interface PreparedRequest {
 	origin: SnalltagetStationRecord
@@ -54,24 +55,26 @@ const resolvedStation = (
 	}
 }
 
-const supportedAdultAge = (age: number | undefined): boolean =>
+export const supportedSnalltagetAdultAge = (age: number | undefined): boolean =>
 	age === undefined || (Number.isInteger(age) && age >= MIN_ADULT_AGE && age <= MAX_ADULT_AGE)
 
-const oneSupportedAdult = (request: SellerQuoteRequest): boolean => {
-	const traveller = request.travellers[0]
-	if (request.travellers.length !== 1 || traveller === undefined) {
+const supportedAdults = (request: SellerQuoteRequest): boolean => {
+	if (request.travellers.length < 1 || request.travellers.length > MAX_SNALLTAGET_PASSENGERS) {
 		return false
 	}
-	return traveller.type === 'ERWACHSENER' && supportedAdultAge(traveller.age) &&
-		traveller.bahncard === null && traveller.deutschlandTicket !== true
+	return request.travellers.every(traveller =>
+		traveller.type === 'ERWACHSENER' &&
+		supportedSnalltagetAdultAge(traveller.age) &&
+		traveller.bahncard === null &&
+		traveller.deutschlandTicket !== true)
 }
 
 type BlockerCode = SellerProviderBlocker['code']
 
 const REQUEST_BLOCKERS: readonly (readonly [(request: SellerQuoteRequest) => boolean, BlockerCode])[] = [
 	[request => !validIsoDay(request.isoDay), 'day'],
-	[request => request.travelClass !== 'second', 'travel-class'],
-	[request => !oneSupportedAdult(request), 'party'],
+	[request => request.travelClass !== 'second' && request.travelClass !== 'first', 'travel-class'],
+	[request => !supportedAdults(request), 'party'],
 	[request => request.bikeCarriage, 'add-on'],
 ]
 
@@ -144,7 +147,7 @@ export const prepareRequest = (
 				destination: destination.searchValue,
 				departure: request.isoDay,
 				oppositedate: null,
-				passengers: [{ type: 'AD' }],
+				passengers: request.travellers.map(() => ({ type: 'AD' as const })),
 				travelWithpet: false,
 			},
 		},

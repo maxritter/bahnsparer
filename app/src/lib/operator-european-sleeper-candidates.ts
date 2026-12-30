@@ -1,5 +1,6 @@
 // Parse European Sleeper's route search into bookable outward candidates.
 
+import { samePassengerTypes } from './seller-european-sleeper-shared.js'
 import { sellerExplicitInstant } from './seller-request.js'
 import type { ResolvedEuropeanSleeperOperatorStation } from './operator-european-sleeper-stations.js'
 
@@ -18,6 +19,11 @@ export interface EuropeanSleeperCandidate {
 export interface EuropeanSleeperCandidateRoute {
 	from: ResolvedEuropeanSleeperOperatorStation
 	to: ResolvedEuropeanSleeperOperatorStation
+}
+
+export interface EuropeanSleeperCandidateParty {
+	passengerTypes: readonly number[]
+	bicycleCount: number
 }
 
 export const objectValue = (value: unknown): Record<string, unknown> | null =>
@@ -66,17 +72,20 @@ const requiredLocalDateTime = (value: unknown): string => {
 	return text
 }
 
-const singleAdultPassenger = (passengerTypes: unknown): boolean =>
-	Array.isArray(passengerTypes) && passengerTypes.length === 1 && passengerTypes[0] === 72
-
-const completeTripShape = (trip: Record<string, unknown>): boolean =>
+const completeTripShape = (
+	trip: Record<string, unknown>,
+	party: EuropeanSleeperCandidateParty,
+): boolean =>
 	typeof trip.bookable === 'boolean' &&
-	singleAdultPassenger(trip.passengerTypes) &&
-	finiteNumber(trip.bicycleCount) === 0
+	samePassengerTypes(trip.passengerTypes, party.passengerTypes) &&
+	finiteNumber(trip.bicycleCount) === party.bicycleCount
 
-const tripFields = (result: Record<string, unknown>): EuropeanSleeperTripFields => {
+const tripFields = (
+	result: Record<string, unknown>,
+	party: EuropeanSleeperCandidateParty,
+): EuropeanSleeperTripFields => {
 	const trip = objectValue(result.trip)
-	if (!trip || !completeTripShape(trip)) {
+	if (!trip || !completeTripShape(trip, party)) {
 		throw new Error(INCOMPLETE_TRIP)
 	}
 	return {
@@ -101,6 +110,7 @@ const candidateFrom = (
 	resultValue: unknown,
 	route: EuropeanSleeperCandidateRoute,
 	isoDay: string,
+	party: EuropeanSleeperCandidateParty,
 ): EuropeanSleeperCandidate | null => {
 	const result = objectValue(resultValue)
 	if (!result) {
@@ -109,7 +119,7 @@ const candidateFrom = (
 	if (result.trip === null) {
 		return null
 	}
-	const fields = tripFields(result)
+	const fields = tripFields(result, party)
 	const actualOriginId = actualLocation(fields.trip, 'alternativeFromId', fields.fromLocationId)
 	const actualDestinationId = actualLocation(fields.trip, 'alternativeToId', fields.toLocationId)
 	const bookableOnDay = fields.trip.bookable === true && fields.travelDate === isoDay
@@ -160,11 +170,12 @@ export const candidatesFrom = (
 	body: string,
 	route: EuropeanSleeperCandidateRoute,
 	isoDay: string,
+	party: EuropeanSleeperCandidateParty = { passengerTypes: [72], bicycleCount: 0 },
 ): EuropeanSleeperCandidate[] => {
 	const candidates: EuropeanSleeperCandidate[] = []
 	for (const groupValue of searchGroups(body)) {
 		for (const resultValue of outwardResults(groupValue)) {
-			const candidate = candidateFrom(resultValue, route, isoDay)
+			const candidate = candidateFrom(resultValue, route, isoDay, party)
 			if (candidate) {
 				candidates.push(candidate)
 			}

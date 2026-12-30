@@ -260,4 +260,37 @@ describe('Snallt\u00e5get automatic checkout', () => {
 		expect(result.stage).toBe('timetable')
 		expect(result.kinds).toEqual([])
 	})
+
+	it('accepts 1st-class FCSCFF and multi-adult handoffs and clicks Add traveller before Search', async () => {
+		const store = createSnalltagetCheckoutHandoffStore({
+			randomBytes: () => new Uint8Array(32).fill(7),
+		})
+		const multiFirst: SnalltagetExactBookingContext = {
+			...context(),
+			request: {
+				...request(),
+				travelClass: 'first',
+				travellers: [
+					{ type: 'ERWACHSENER', age: 30, bahncard: null, deutschlandTicket: false },
+					{ type: 'ERWACHSENER', age: 35, bahncard: null, deutschlandTicket: false },
+				],
+			},
+			searchRequest: {
+				origin: 'Berlin', destination: '740000001', departure: '2026-09-18',
+				oppositedate: null, passengers: [{ type: 'AD' }, { type: 'AD' }], travelWithpet: false,
+			},
+			productFamilyId: 'FCSCFF',
+			flexibility: 'refundable',
+			fareName: '1. Klasse Sitzplatz Abteil - erstattbar',
+			totalSek: 1498,
+		}
+		const link = await createSnalltagetAutomatedBookingResolver(store)(multiFirst)
+		const state = requireState(link?.href ?? '')
+		expect(state).toMatchObject({ providerId: 'snalltaget', fareId: 'FCSCFF' })
+		const flow = createSnalltagetSellerCheckoutFlow(store)
+		const script = flow.scriptFor(flow.entryUrl(state), state) ?? ''
+		expect(() => new Function(script)).not.toThrow()
+		expect(script).toContain('/^add traveller$/i')
+		expect(script).toContain('"productFamilyId":"FCSCFF"')
+	})
 })

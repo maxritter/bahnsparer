@@ -8,7 +8,13 @@ const FIXED_TYPES: Partial<Record<TravellerType, string>> = {
 	KIND: 'child6',
 }
 
+const validChildAge = (age: number | undefined): boolean =>
+	age === undefined || (Number.isInteger(age) && age >= 6 && age <= 14)
+
 const youthType = (age: number): string | null => {
+	if (!Number.isInteger(age)) {
+		return null
+	}
 	if (age >= 15 && age <= 17) {
 		return 'child6'
 	}
@@ -19,6 +25,9 @@ const youthType = (age: number): string | null => {
 }
 
 const leoType = (traveller: Traveller): string | null => {
+	if (traveller.type === 'KIND') {
+		return validChildAge(traveller.age) ? 'child6' : null
+	}
 	const fixed = FIXED_TYPES[traveller.type]
 	if (fixed) {
 		return fixed

@@ -1,5 +1,5 @@
 import { resolveProviderStation } from './operator-route.js'
-import { party, total, type RawPrice } from './operator-westbahn-pricing.js'
+import { party, quoteClass, type RawPrice, type WestbahnClassQuote } from './operator-westbahn-pricing.js'
 import {
 	WESTBAHN_CONNECTIONS, WESTBAHN_STATIONS, type WestbahnStationRecord,
 } from './operator-westbahn-stations.js'
@@ -9,6 +9,8 @@ import type {
 import type { FareOptions, Station, Transport, TravellerType } from './types.js'
 
 export const WESTBAHN_ID = 'westbahn'
+
+const FREE_SEAT_LEAD_MS = 3 * 3600_000
 
 interface WestbahnRoute extends OperatorRoute {
 	from: WestbahnStationRecord
@@ -20,6 +22,10 @@ interface RawTrip {
 	trainnr?: string
 	departure?: string
 	arrival?: string
+	departed?: boolean
+	sev?: boolean
+	seatsAvailable?: number | null
+	occupancy?: string | null
 	prices?: RawPrice[]
 }
 
@@ -74,16 +80,36 @@ const SECOND_CLASSES = [{ key: 'standard', label: 'Standard' }, { key: 'comfort'
 
 type PricedRawTrip = RawTrip & { departure: string, arrival: string, prices: RawPrice[] }
 
-const isPricedTrip = (item: RawTrip): item is PricedRawTrip =>
-	Boolean(item.departure && item.arrival && item.prices)
+const hasAvailableSeats = (seatsAvailable: RawTrip['seatsAvailable'], partySize: number): boolean =>
+	seatsAvailable === undefined || seatsAvailable === null ||
+	(typeof seatsAvailable === 'number' && Number.isFinite(seatsAvailable) && seatsAvailable >= partySize && seatsAvailable > 0)
+
+const isPricedTrip = (item: RawTrip, partySize: number): item is PricedRawTrip =>
+	Boolean(item.departure && item.arrival && Array.isArray(item.prices)) &&
+	item.departed !== true &&
+	item.sev !== true &&
+	hasAvailableSeats(item.seatsAvailable, partySize)
+
+const freeOnlineSeatEligible = (departure: string): boolean => {
+	const departureMs = Date.parse(departure)
+	return Number.isFinite(departureMs) && departureMs - Date.now() >= FREE_SEAT_LEAD_MS
+}
+
+const formatClassName = (label: string, quote: WestbahnClassQuote, departure: string): string => {
+	if (!quote.tariffName) {
+		return `${label} bei Westbahn`
+	}
+	const seatNote = freeOnlineSeatEligible(departure) ? ' \u00b7 Sitzplatz online inkl.' : ''
+	return `${label} bei Westbahn \u00b7 ${quote.tariffName}${seatNote}`
+}
 
 /** One trip per class Westbahn prices completely for this party. */
 const classTrips = (item: PricedRawTrip, route: WestbahnRoute, options: FareOptions): OperatorTrip[] => {
 	const trips: OperatorTrip[] = []
 	const baseId = String(item.trid ?? `${item.trainnr ?? 'westbahn'}-${item.departure}`)
 	for (const travelClass of options.firstClass ? FIRST_CLASSES : SECOND_CLASSES) {
-		const price = total(item.prices, options, travelClass.key)
-		if (price === null) {
+		const quote = quoteClass(item.prices, options, travelClass.key)
+		if (quote === null) {
 			continue
 		}
 		trips.push({
@@ -93,14 +119,14 @@ const classTrips = (item: PricedRawTrip, route: WestbahnRoute, options: FareOpti
 			departure: item.departure,
 			arrival: item.arrival,
 			durationMs: Math.max(0, Date.parse(item.arrival) - Date.parse(item.departure)),
-			price,
+			price: quote.price,
 			changes: 0,
 			departureStation: route.from.name,
 			arrivalStation: route.to.name,
 			departureStopId: route.from.id,
 			arrivalStopId: route.to.id,
-			className: `${travelClass.label} bei Westbahn`,
-			seatIncluded: true,
+			className: formatClassName(travelClass.label, quote, item.departure),
+			...(freeOnlineSeatEligible(item.departure) ? { seatIncluded: true } : {}),
 		})
 	}
 	return trips
@@ -116,6 +142,7 @@ const dayTrips = async (
 	if (!travellers) {
 		return []
 	}
+	const partySize = travellers.adults + travellers.children
 	const response = await transport({
 		url: `https://westbahn.at/timetable/get-timetable?${timetableQuery(route, isoDay, travellers, options)}`,
 		method: 'POST',
@@ -126,7 +153,9 @@ const dayTrips = async (
 		throw new Error(`Westbahn -> HTTP ${response.status}`)
 	}
 	const raw = JSON.parse(response.body) as { data?: RawTrip[] }
-	return (raw.data ?? []).filter(isPricedTrip).flatMap(item => classTrips(item, route, options))
+	return (raw.data ?? [])
+		.filter((item): item is PricedRawTrip => isPricedTrip(item, partySize))
+		.flatMap(item => classTrips(item, route, options))
 }
 
 const bookingLink = (route: OperatorRoute, isoDay: string): OperatorBookingLink => {
