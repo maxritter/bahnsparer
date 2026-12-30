@@ -159,122 +159,143 @@ const refreshWestbahn = async () => {
 	return stations.length
 }
 
-const extractJavaScriptString = (source, start) => {
-	const quote = source[start]
-	if (!isQuote(quote)) {
-		throw new Error('Expected a JavaScript string')
+const decodeAstroValue = value => {
+	if (!Array.isArray(value)) {
+		return value
 	}
-	const end = closingQuoteIndex(source, start)
-	if (end >= source.length) {
-		throw new Error('Unclosed JavaScript string')
+	const [tag, inner] = value
+	if (tag === 0) {
+		if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
+			return Object.fromEntries(Object.entries(inner).map(([key, entry]) => [key, decodeAstroValue(entry)]))
+		}
+		return inner
 	}
-	return { quote, raw: source.slice(start + 1, end) }
+	if (tag === 1 && Array.isArray(inner)) {
+		return inner.map(decodeAstroValue)
+	}
+	return value
 }
-
-const SINGLE_CHARACTER_ESCAPES = { b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v', 0: '\0' }
-const LINE_CONTINUATIONS = new Set(['\n', '\r', '\u2028', '\u2029'])
-
-const decodeEscape = (_sequence, hex, braced, unicode, other) => {
-	const codePoint = hex ?? braced ?? unicode
-	if (codePoint !== undefined) {
-		return String.fromCodePoint(Number.parseInt(codePoint, 16))
-	}
-	if (other === '\r\n' || LINE_CONTINUATIONS.has(other)) {
-		return ''
-	}
-	return SINGLE_CHARACTER_ESCAPES[other] ?? other
-}
-
-/** The value of a JavaScript string literal's body, decoded without evaluating it. */
-const decodeJavaScriptString = raw =>
-	raw.replaceAll(/\\(?:x([0-9a-fA-F]{2})|u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|(\r\n|[\s\S]))/g, decodeEscape)
 
 const refreshLeo = async () => {
-	const page = 'https://www.leoexpress.com/de/suchergebnisse'
-	const html = await fetchText(page)
-	const chunks = [...html.matchAll(/src="([^"]+\.js[^"]*)"/g)]
-		.map(match => new URL(match[1], page).href)
-		.filter(url => url.includes('/_next/static/chunks/'))
-	let source = ''
-	let chunk = ''
-	for (const url of chunks) {
-		const candidate = await fetchText(url)
-		if (!candidate.includes('./station_de.json')) {
-			continue
-		}
-		source = url
-		chunk = candidate
-		break
+	const source = 'https://graph.leoexpress.com/le'
+	const response = await fetchWithPolicy(source, {
+		method: 'POST',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			'User-Agent': UA,
+		},
+		body: JSON.stringify({
+			query: 'query { stations(locale: "de") { id name name_master type deleted_at gps_lat gps_lon } }',
+		}),
+	})
+	if (!response.ok) {
+		throw new Error(`${source} -> HTTP ${response.status}`)
 	}
-	if (!chunk) {
-		throw new Error('Leo station chunk not found')
+	const payload = await response.json()
+	const rawStations = payload?.data?.stations
+	if (!Array.isArray(rawStations) || rawStations.length === 0) {
+		throw new Error('Leo GraphQL stations missing')
 	}
-	const moduleId = chunk.match(/"\.\/station_de\.json":(\d+)/)?.[1]
-	if (!moduleId) {
-		throw new Error('Leo German station module not found')
-	}
-	const moduleAt = chunk.indexOf(`${moduleId}:function`)
-	const parseAt = chunk.indexOf('JSON.parse(', moduleAt)
-	const literal = extractJavaScriptString(chunk, parseAt + 'JSON.parse('.length)
-	// The provider publishes a JavaScript string with both \xNN and \uNNNN
-	// escapes. Decoding that string is sufficient; no surrounding chunk executes.
-	const decoded = decodeJavaScriptString(literal.raw)
-	const rawStations = JSON.parse(decoded).stationsData.stations
 	const stations = rawStations
 		.filter(station => station.type === 'train' && station.deleted_at === null &&
 			Number.isFinite(Number(station.gps_lat)) && Number.isFinite(Number(station.gps_lon)))
 		.map(station => ({
 			id: String(station.id),
-			name: station.translations?.find(translation => translation.locale === 'de')?.name ??
-				station.name_master.trim(),
+			name: String(station.name || station.name_master).trim(),
 			lat: Number(station.gps_lat),
 			lon: Number(station.gps_lon),
 		}))
-		.sort((left, right) => left.name.localeCompare(right.name, 'de'))
+		.sort((left, right) => left.name.localeCompare(right.name, 'de') || left.id.localeCompare(right.id))
 	const output = generatedHeader(source) + renderStations('LEO_STATIONS', stations)
 	writeFileSync(resolve(APP, 'src/lib/operator-leo-stations.ts'), output)
 	return stations.length
 }
 
-const GOVOLTA_META = {
-	'GV_AMS': { name: 'Amsterdam Centraal', lat: 52.3791, lon: 4.9003, packageSlug: 'amsterdam' },
-	'GV_AME': { name: 'Amersfoort Centraal', lat: 52.1539, lon: 5.3746, packageSlug: 'amersfoort' },
-	'GV_DEV': { name: 'Deventer', lat: 52.2574, lon: 6.1603, packageSlug: 'deventer' },
-	'GV_HEN': { name: 'Hengelo', lat: 52.2622, lon: 6.7931, packageSlug: 'hengelo' },
-	'GV_BER_S, GV_BER_G': { name: 'Berlin', lat: 52.525, lon: 13.369, packageSlug: 'berlin' },
+// Measured against int.bahn.de station coordinates (and SNCB for Gent-Sint-Pieters).
+const GOVOLTA_COORDS = {
+	'NL84000': { lat: 52.3791, lon: 4.9003 },
+	'NL00086': { lat: 52.2081, lon: 5.2813 },
+	'NL84002': { lat: 52.1539, lon: 5.3746 },
+	'NL00066': { lat: 52.2094, lon: 5.9685 },
+	'NL84007': { lat: 52.2574, lon: 6.1603 },
+	'NL84010': { lat: 52.2622, lon: 6.7931 },
+	'DE80016': { lat: 52.3099, lon: 7.1581 },
+	'DE80020': { lat: 52.2725, lon: 8.0613 },
+	'DE80030': { lat: 52.3771, lon: 9.7418 },
+	'DE11577': { lat: 52.2521, lon: 10.5404 },
+	'DE16643': { lat: 52.1305, lon: 11.6269 },
+	'DE80040': { lat: 52.5338, lon: 13.2009 },
+	'NL00285': { lat: 52.388, lon: 4.6386 },
+	'NL00280': { lat: 52.0696, lon: 4.3227 },
+	'NL00530': { lat: 51.9248, lon: 4.4688 },
+	'NL00382': { lat: 51.6902, lon: 4.6635 },
+	'NL00526': { lat: 51.5403, lon: 4.4585 },
+	'BE00037': { lat: 51.2158, lon: 4.4212 },
+	'BE00455': { lat: 51.0358, lon: 3.7107 },
+	'FR02438': { lat: 50.2869, lon: 2.7818 },
+	'FR02175': { lat: 49.8636, lon: 2.3525 },
+	'FR01519': { lat: 48.8809, lon: 2.3549 },
 }
 
 const refreshGoVolta = async () => {
-	const source = 'https://govolta.nl/nl/live_calendar/beschikbaarheid?_fl=en'
+	const source = 'https://govolta.nl/en/boeken'
 	const html = await fetchText(source)
-	const encoded = html.match(/data-routes="([^"]+)"/)?.[1]
+	const encoded = html.match(/props="([^"]+)"/)?.[1]
 	if (!encoded) {
-		throw new Error('GoVolta route data not found')
+		throw new Error('GoVolta Astro island props not found')
 	}
-	const routes = JSON.parse(encoded.replaceAll('&quot;', '"').replaceAll('&amp;', '&'))
-	const connections = routes.destinations_by_departure
-	const ids = new Set([
-		...Object.keys(connections),
-		...Object.values(connections).flat(),
-	])
-	for (const id of ids) {
-		if (!GOVOLTA_META[id]) {
-			throw new Error(`Missing GoVolta station metadata: ${id}`)
+	const props = JSON.parse(encoded.replaceAll('&quot;', '"').replaceAll('&amp;', '&'))
+	const kiezer = decodeAstroValue(props.kiezer)
+	const netStations = kiezer?.netwerk?.stations
+	const netLines = kiezer?.netwerk?.lijnen
+	if (!Array.isArray(netStations) || !Array.isArray(netLines) || netStations.length === 0) {
+		throw new Error('GoVolta network data not found')
+	}
+	const byShortId = new Map()
+	const stations = []
+	for (const entry of netStations) {
+		const code = String(entry.code)
+		const coords = GOVOLTA_COORDS[code]
+		if (!coords) {
+			throw new Error(`Missing GoVolta station coordinates: ${code} (${entry.naam})`)
+		}
+		const record = {
+			id: code,
+			name: String(entry.naam).trim(),
+			lat: coords.lat,
+			lon: coords.lon,
+			country: String(entry.land || '').trim(),
+		}
+		byShortId.set(entry.id, code)
+		stations.push(record)
+	}
+	const connectionsMap = new Map()
+	for (const line of netLines) {
+		const codes = (line.stops ?? []).map(shortId => byShortId.get(shortId)).filter(Boolean)
+		for (const from of codes) {
+			const targets = connectionsMap.get(from) ?? new Set()
+			for (const to of codes) {
+				if (to !== from) {
+					targets.add(to)
+				}
+			}
+			connectionsMap.set(from, targets)
 		}
 	}
-	const stations = [...ids].map(id => ({ id, ...GOVOLTA_META[id] }))
-	const { declarations, idLiteral } = sharedIdConstants(stations, connections, station =>
-		`${station.packageSlug.toUpperCase().replaceAll(/[^A-Z0-9]/g, '_')}_ID`)
+	const connections = Object.fromEntries(
+		[...connectionsMap.entries()].map(([from, targets]) => [from, [...targets].sort()]),
+	)
 	const output = generatedHeader(source) +
-		`export interface GoVoltaStationRecord extends ProviderStation { packageSlug: string }\n\n` +
-		(declarations ? `${declarations}\n` : '') +
+		`export interface GoVoltaStationRecord extends ProviderStation { country: string }\n\n` +
 		renderStations('GOVOLTA_STATIONS', stations, station =>
-			`, packageSlug: ${jsString(station.packageSlug)}`, 'GoVoltaStationRecord', idLiteral) + '\n' +
-		renderConnections('GOVOLTA_CONNECTIONS', connections, idLiteral)
+			`, country: ${jsString(station.country)}`, 'GoVoltaStationRecord') + '\n' +
+		renderConnections('GOVOLTA_CONNECTIONS', connections)
 	writeFileSync(resolve(APP, 'src/lib/operator-govolta-stations.ts'), output)
 	return stations.length
 }
 
+const skipCd = process.argv.includes('--skip-cd')
 const [westbahn, leo, govolta, mav, regiojet, nightjet] = await Promise.all([
 	refreshWestbahn(),
 	refreshLeo(),
@@ -292,7 +313,8 @@ console.log(`Nightjet: ${nightjet.stations} stations, ${nightjet.trains} trains`
 
 // Last, and on its own: the CD sweep walks its own search prefix by prefix and
 // then crosswalks every Czech name against DB one request at a time, so it runs
-// for minutes rather than seconds. It was written together with the others and
-// then never called, which is why the shipped asset held a single station.
-const cd = await refreshCd({ log: message => console.log(message) })
-console.log(`CD: ${cd.kept} Czech stations, ${cd.dropped} unmatched`)
+// for minutes rather than seconds.
+if (!skipCd) {
+	const cd = await refreshCd({ log: message => console.log(message) })
+	console.log(`CD: ${cd.kept} Czech stations, ${cd.dropped} unmatched`)
+}

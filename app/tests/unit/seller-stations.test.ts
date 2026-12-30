@@ -76,6 +76,10 @@ describe('measured seller station aliases', () => {
 
 		const warsaw = { identifiers: ['pkp:5100065'], displayName: 'Warszawa Centralna' }
 		expect(resolvePkpRequestStation(warsaw)?.uicCode).toBe(5100065)
+		expect(measuredSellerStationAliases('8011160', 'Berlin Hbf')).toContain('pkp:8011160')
+		expect(resolvePkpRequestStation({
+			identifiers: ['pkp:8011160'], displayName: 'Berlin Hbf',
+		})?.uicCode).toBe(8011160)
 		expect(resolvePkpReturnedStation(242)?.identifiers).toContain('eva:5100065')
 		expect(resolveMavRequestStation({
 			identifiers: ['mav:008020347'], displayName: 'Muenchen Hbf',

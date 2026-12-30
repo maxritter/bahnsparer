@@ -34,6 +34,11 @@ export interface SequenceRequest {
 	number: string
 	/** EVA number of the station the traveller boards at. */
 	evaNumber: string
+	/**
+	 * Alternate station EVA numbers tried in order on 404 (e.g. a multi-level
+	 * station's parent vs deep-level EVA like Berlin Hbf 8011160 / 8098160).
+	 */
+	fallbackEvaNumbers?: readonly string[]
 	/** Scheduled departure from that station, ISO with its own offset. */
 	departure: string
 }
@@ -140,14 +145,37 @@ const stringOrNull = (value: unknown): string | null =>
 
 const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 
+/**
+ * Zone and facility markers DB attaches only to coaches that physically have
+ * them, often with `status: 'UNDEFINED'` and `amount: 0` (measured live on
+ * ICE 210 / ICE 228, 2026-12-30). `AIR_CONDITION` is intentionally absent: DB
+ * attaches it with `status: 'UNDEFINED'` to every coach.
+ */
+const UNDEFINED_PRESENT_AMENITIES = new Set([
+	'ZONE_QUIET',
+	'ZONE_FAMILY',
+	'CABIN_INFANT',
+	'SEATS_BAHN_COMFORT',
+	'TOILET_WHEELCHAIR',
+	'INFO',
+])
+
 const parseAmenity = (entry: unknown): WagonAmenity | undefined => {
 	const amenity = asRecord(entry)
-	// Only AVAILABLE counts. Every vehicle carries AIR_CONDITION with status
-	// UNDEFINED and amount 0; rendering that would state a fact DB did not.
-	if (amenity?.status !== 'AVAILABLE' || typeof amenity.type !== 'string') {
+	if (typeof amenity?.type !== 'string') {
 		return undefined
 	}
-	return AMENITIES[amenity.type]
+	const mapped = AMENITIES[amenity.type]
+	if (!mapped) {
+		return undefined
+	}
+	if (amenity.status === 'AVAILABLE') {
+		return mapped
+	}
+	if (amenity.status === 'UNDEFINED' && UNDEFINED_PRESENT_AMENITIES.has(amenity.type)) {
+		return mapped
+	}
+	return undefined
 }
 
 const parseAmenities = (raw: unknown): WagonAmenity[] => {
@@ -247,11 +275,11 @@ export interface WagenreihungApi {
 export const createWagenreihungApi = ({ transport }: { transport: Transport }): WagenreihungApi => {
 	const cache = new Map<string, CoachSequence | null>()
 
-	const sequence = async (request: SequenceRequest): Promise<CoachSequence | null> => {
+	const sequenceForEva = async (request: SequenceRequest): Promise<{ value: CoachSequence | null, notFound: boolean }> => {
 		const url = vehicleSequenceUrl(request)
 		const hit = cache.get(url)
 		if (hit !== undefined) {
-			return hit
+			return { value: hit, notFound: hit === null }
 		}
 
 		const response = await transport({
@@ -266,15 +294,30 @@ export const createWagenreihungApi = ({ transport }: { transport: Transport }): 
 		if (response.status !== 200) {
 			if (response.status === 404) {
 				cache.set(url, null)
+				return { value: null, notFound: true }
 			}
-			return null
+			return { value: null, notFound: false }
 		}
 
 		const { value, cacheable } = readSequence(response.body)
 		if (cacheable) {
 			cache.set(url, value)
 		}
-		return value
+		return { value, notFound: false }
+	}
+
+	const sequence = async (request: SequenceRequest): Promise<CoachSequence | null> => {
+		const candidates = [
+			request.evaNumber,
+			...(request.fallbackEvaNumbers ?? []).filter(eva => eva && eva !== request.evaNumber),
+		]
+		for (const evaNumber of candidates) {
+			const result = await sequenceForEva({ ...request, evaNumber })
+			if (result.value !== null || !result.notFound) {
+				return result.value
+			}
+		}
+		return null
 	}
 
 	return { sequence }

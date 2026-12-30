@@ -6,6 +6,13 @@ export interface CdReservationCheckoutHandoff {
 	destinationId: string
 	originName: string
 	destinationName: string
+	originSearchName?: string
+	destinationSearchName?: string
+	originReadyName?: string
+	destinationReadyName?: string
+	originSr70Ids?: string[]
+	destinationSr70Ids?: string[]
+	firstClass?: boolean
 	isoDay: string
 	departure: string
 	arrival: string

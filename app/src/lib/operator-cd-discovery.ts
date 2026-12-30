@@ -102,17 +102,33 @@ const discoveredDay = async (
 		.slice(0, CD_OPERATOR_MAX_CANDIDATES)
 }
 
-const pricedCandidate = (candidate: CdDiscoveredCandidate, value: unknown): CdPricedCandidate | null => {
+type PriceOutcome =
+	| { kind: 'priced', candidate: CdPricedCandidate }
+	| { kind: 'unpriced' }
+	| { kind: 'invalid' }
+
+const priceOutcome = (candidate: CdDiscoveredCandidate, value: unknown): PriceOutcome => {
 	const rawPrice = objectValue(value)
 	const priceHellers = integer(rawPrice?.iPrice)
-	if (!rawPrice || priceHellers === null || priceHellers <= 0) {
-		return null
+	if (!rawPrice || priceHellers === null) {
+		return { kind: 'invalid' }
+	}
+	// CD returns iPrice: -1 for valid timetable trains it does not price online
+	// (e.g. ALEX Muenchen -> Praha). Treat that as unpriced, not a broken payload.
+	if (priceHellers === -1) {
+		return { kind: 'unpriced' }
+	}
+	if (priceHellers <= 0) {
+		return { kind: 'invalid' }
 	}
 	return {
-		...candidate,
-		priceFlags: integer(rawPrice.iFlags),
-		priceHellers,
-		rawPrice,
+		kind: 'priced',
+		candidate: {
+			...candidate,
+			priceFlags: integer(rawPrice.iFlags),
+			priceHellers,
+			rawPrice,
+		},
 	}
 }
 
@@ -148,10 +164,10 @@ const priceGroup = async (
 	const candidates: CdPricedCandidate[] = []
 	let failure: Error | null = null
 	for (const [index, candidate] of group.entries()) {
-		const priced = pricedCandidate(candidate, result[index])
-		if (priced) {
-			candidates.push(priced)
-		} else {
+		const outcome = priceOutcome(candidate, result[index])
+		if (outcome.kind === 'priced') {
+			candidates.push(outcome.candidate)
+		} else if (outcome.kind === 'invalid') {
 			failure ??= cdError(`incomplete-response:${CONNECTIONS_PRICE}`)
 		}
 	}

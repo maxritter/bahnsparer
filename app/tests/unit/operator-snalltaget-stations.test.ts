@@ -24,6 +24,9 @@ describe('Snalltåget generated operator network', () => {
 		expect(snalltagetPairRunsOn('800010100', '860000783', '2026-09-18')).toBe(true)
 		expect(snalltagetPairRunsOn('800020400', '740000001', '2026-09-18')).toBe(true)
 		expect(snalltagetPairRunsOn('740000001', '800010100', '2026-09-18')).toBe(true)
+		expect(resolveSnalltagetOperatorStation(station('7496001', 'S\u00f6dert\u00e4lje Syd'))?.providerId).toBe('740000055')
+		expect(resolveSnalltagetOperatorStation(station('8000271', 'Neum\u00fcnster'))?.providerId).toBe('800024643')
+		expect(snalltagetPairRunsOn('800024643', '740000055', '2026-09-18')).toBe(true)
 	})
 
 	it('does not turn the route order into foreign-only or off-network coverage', () => {

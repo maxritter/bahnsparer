@@ -1,4 +1,4 @@
-// GENERATED from https://booking.europeansleeper.eu/ on 2026-08-25.
+// GENERATED from https://booking.europeansleeper.eu/ on 2026-12-30.
 // DB extIds were matched against int.bahn.de station results by exact UIC identity.
 
 import type { SellerStationIdentity } from './seller-match.js'
@@ -36,10 +36,14 @@ const STATIONS: readonly EuropeanSleeperNetworkStation[] = [
 		name: 'Antwerpen Centraal', dbNames: ['Antwerpen Centraal'], countryCode: 'BE' },
 	{ providerId: '8800410', searchId: '8800410', actualIds: ['8800410'], extId: '8800012',
 		name: 'Li\u00e8ge-Guillemins', dbNames: ['Li\u00e8ge-Guillemins'], countryCode: 'BE' },
+	{ providerId: '8800440', searchId: '8800440', actualIds: ['8800440'], extId: '8800016',
+		name: 'Verviers', dbNames: ['Verviers Central', 'Verviers-Central', 'Verviers'], countryCode: 'BE' },
 	{ providerId: '8800810', searchId: '8800810', actualIds: ['8800810'], extId: '8800025',
 		name: 'Mons', dbNames: ['Mons'], countryCode: 'BE' },
 	{ providerId: '8700015', searchId: '8700015', actualIds: ['8700015'], extId: '8700014',
 		name: 'Paris Nord', dbNames: ['Paris Nord'], countryCode: 'FR' },
+	{ providerId: '8700433', searchId: '8700433', actualIds: ['8700433'], extId: '8700176',
+		name: 'St-Quentin', dbNames: ['St-Quentin(Aisne)', 'St-Quentin', 'Saint-Quentin'], countryCode: 'FR' },
 	{ providerId: '8700021', searchId: '8700021', actualIds: ['8700021'], extId: '8700017',
 		name: 'Aulnoye Aymeries', dbNames: ['Aulnoye Aymeries', 'Aulnoye-Aymeries'], countryCode: 'FR' },
 	{ providerId: '8400526', searchId: '8400526', actualIds: ['8400526'], extId: '8400526',
@@ -72,9 +76,11 @@ const STATIONS: readonly EuropeanSleeperNetworkStation[] = [
 		name: 'Dresden Hbf', dbNames: ['Dresden Hbf'], countryCode: 'DE' },
 	{ providerId: '8001311', searchId: '8001311', actualIds: ['8001311'], extId: '8010022',
 		name: 'Bad Schandau', dbNames: ['Bad Schandau'], countryCode: 'DE' },
+	{ providerId: '8500375', searchId: '8500375', actualIds: ['8500375'], extId: '8502113',
+		name: 'Aarau', dbNames: ['Aarau'], countryCode: 'CH' },
 	{ providerId: '8500689', searchId: '8500689', actualIds: ['8500689'], extId: '8505119',
 		name: 'G\u00f6schenen', dbNames: ['G\u00f6schenen'], countryCode: 'CH' },
-	{ providerId: '8505004', searchId: '8505004', actualIds: ['8505004'], extId: '8505004',
+	{ providerId: '8500004', searchId: '8500004', actualIds: ['8500004'], extId: '8505004',
 		name: 'Arth-Goldau', dbNames: ['Arth-Goldau'], countryCode: 'CH' },
 	{ providerId: '8500521', searchId: '8500521', actualIds: ['8500521'], extId: '8505213',
 		name: 'Bellinzona', dbNames: ['Bellinzona'], countryCode: 'CH' },
@@ -111,19 +117,22 @@ const ROUTES: readonly EuropeanSleeperNetworkRoute[] = [
 	{
 		id: 'c4c37ac1-a9dc-4ffa-a9ec-1acd0a8c9c16', fromDay: '2026-09-09', untilDay: null,
 		stops: [
-			{ providerId: '8800104' }, { providerId: '8800410' },
+			{ providerId: '8800104' }, { providerId: '8800440' },
 			{ providerId: '8800210', fromDay: TIMETABLE_2027_START },
 			{ providerId: '8400131', fromDay: TIMETABLE_2027_START },
 			{ providerId: '8400206', fromDay: TIMETABLE_2027_START },
-			{ providerId: '8052101' }, { providerId: '8050500' }, { providerId: '8500689' },
-			{ providerId: '8505004' }, { providerId: '8500521' }, { providerId: '8500011' },
-			{ providerId: '8500360' }, { providerId: '8300133' }, { providerId: '8300112' },
+			{ providerId: '8052101' }, { providerId: '8050500' }, { providerId: '8500375' },
+			{ providerId: '8500004' }, { providerId: '8500689' }, { providerId: '8500521' },
+			{ providerId: '8500011' }, { providerId: '8500360' }, { providerId: '8300133' },
+			{ providerId: '8300112' },
 		],
 	},
 	{
 		id: 'c181e609-05b7-456a-bab6-4203dc2c3402', fromDay: '2026-03-26', untilDay: null,
 		stops: [
-			{ providerId: '8700015' }, { providerId: '8700021' }, { providerId: '8800810' },
+			{ providerId: '8700015' },
+			{ providerId: '8700433', fromDay: TIMETABLE_2027_START },
+			{ providerId: '8700021' }, { providerId: '8800810' },
 			{ providerId: '8800104' }, { providerId: '8800410' }, { providerId: '8020401' },
 			{ providerId: '8010110' }, { providerId: '8010100' },
 		],

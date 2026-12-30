@@ -134,7 +134,9 @@ const euroAmount = (money: RawMoney | null | undefined): number | null =>
 	money?.waehrung === 'EUR' && typeof money.betrag === 'number' ? money.betrag : null
 
 const seatBookable = (seat: RawSeatOffer): boolean =>
-	seat.reservierungVerfuegbar === true && seat.verbindungAusreserviert !== true
+	seat.reservierungVerfuegbar === true &&
+	seat.verbindungAusreserviert !== true &&
+	seat.reservierungInklusive !== true
 
 const feeBookable = (fee: RawReservationFee | null | undefined): fee is RawReservationFee =>
 	fee?.angebotsTyp === 'RESERVIERUNGSENTGELT' && fee.buchbarkeit === 'BUCHBAR' && fee.angebotAbgelaufen !== true

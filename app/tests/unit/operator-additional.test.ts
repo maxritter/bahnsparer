@@ -24,10 +24,14 @@ const transportOf = (body: unknown): { transport: Transport, requests: Array<{ u
 describe('Westbahn provider', () => {
 	it('uses the generated network and its exact connection map', () => {
 		const provider = createWestbahnProvider(transportOf({ data: [] }).transport)
-		expect(WESTBAHN_STATIONS.length).toBeGreaterThan(50)
+		expect(WESTBAHN_STATIONS.length).toBeGreaterThan(65)
 		expect(provider.serves(
 			station('Wien Hbf', 48.185181, 16.374682),
 			station('Graz', 47.073141, 15.416163),
+		)).not.toBeNull()
+		expect(provider.serves(
+			station('Passau Hbf', 48.5736, 13.4508),
+			station('Wien Westbahnhof', 48.1965, 16.3365),
 		)).not.toBeNull()
 		// Both stations are sold by Westbahn, but not as one connection in the
 		// public connectionMap. serves() must stay conservative and network-free.
@@ -179,9 +183,13 @@ describe('Leo Express provider', () => {
 		}
 	})
 
-	it('uses the generated train station source and rejects youth without age', () => {
+	it('uses the generated train station source including Bavarian stops and rejects youth without age', () => {
 		const provider = createLeoProvider(transportOf(response()).transport)
-		expect(LEO_STATIONS.length).toBeGreaterThan(150)
+		expect(LEO_STATIONS.length).toBeGreaterThan(170)
+		expect(provider.serves(
+			station('M\u00fcnchen Hbf', 48.140531, 11.560026),
+			station('Prag Hbf', 50.084446, 14.436423),
+		)).not.toBeNull()
 		expect(provider.serves(
 			station('Leipzig Hbf', 51.345445, 12.380088),
 			station('Prag Hbf', 50.084446, 14.436423),
@@ -208,43 +216,79 @@ describe('Leo Express provider', () => {
 })
 
 describe('GoVolta provider', () => {
-	it('uses only the directional stations published by the live calendar', () => {
-		const provider = createGoVoltaProvider(transportOf([]).transport)
-		expect(GOVOLTA_STATIONS.map(one => one.id).sort()).toEqual([
-			'GV_AME', 'GV_AMS', 'GV_BER_S, GV_BER_G', 'GV_DEV', 'GV_HEN',
-		])
+	it('uses all 22 bidirectional corridor stations from AMS-BER and AMS-PAR', () => {
+		const provider = createGoVoltaProvider(transportOf({ days: [] }).transport)
+		expect(GOVOLTA_STATIONS).toHaveLength(22)
+		expect(provider.serves(
+			station('Amsterdam Centraal', 52.3791, 4.9003),
+			station('Berlin-Spandau', 52.5338, 13.2009),
+		)).not.toBeNull()
 		expect(provider.serves(
 			station('Berlin Hbf', 52.525, 13.369),
 			station('Amsterdam Centraal', 52.3791, 4.9003),
-		)).toBeNull()
+		)).not.toBeNull()
 		expect(provider.serves(
-			station('Hannover Hbf', 52.376, 9.741),
-			station('Berlin Hbf', 52.525, 13.369),
+			station('Amsterdam Centraal', 52.3791, 4.9003),
+			station('Paris Nord', 48.8809, 2.3549),
+		)).not.toBeNull()
+		// Cross-corridor pair without a direct train (Berlin -> Paris) is not served.
+		expect(provider.serves(
+			station('Berlin-Spandau', 52.5338, 13.2009),
+			station('Paris Nord', 48.8809, 2.3549),
 		)).toBeNull()
 	})
 
-	it('multiplies the per-person class fare and shares one horizon request', async () => {
-		const source = transportOf([[[{
-			day: '2026-09-02', enabled: true, present: true, sold_out: false,
-			train_price: '19.0', departure_at: '2026-09-02 08:04:00 UTC',
-			arrive_at: '2026-09-02 15:09:00 UTC', departure_station: 'Amsterdam Centraal',
-			arrival_station: 'Berlin-Spandau', train: { uid: '1107' },
-			train_prices: [
-				{ comfort_class: 'gv_economy', price: 0, available: true },
-				{ comfort_class: 'gv_premium', price: 19, available: true },
-			],
-		}, {
-			day: '2026-09-03', enabled: true, present: true, sold_out: false,
-			train_price: '29.0', departure_at: '2026-09-03 08:04:00 UTC',
-			arrive_at: '2026-09-03 15:09:00 UTC', departure_station: 'Amsterdam Centraal',
-			arrival_station: 'Berlin-Spandau', train: { uid: '1108' },
-			train_prices: [{ comfort_class: 'gv_economy', price: 0, available: true }],
-		}]]])
-		const provider = createGoVoltaProvider(source.transport)
+	it('prices Economy and Comfort from /api/flow/fares/from, caches windows, and builds route-day booking links', async () => {
+		const requests: string[] = []
+		const transport: Transport = vi.fn(async request => {
+			requests.push(request.url)
+			if (request.url.includes('/api/flow/fares/from')) {
+				const url = new URL(request.url)
+				const comfort = url.searchParams.get('service_class') === 'comfort'
+				return {
+					status: 200,
+					body: JSON.stringify({
+						origin_code: 'NL84000',
+						destination_code: 'DE80040',
+						service_class: comfort ? 'comfort' : 'economy',
+						places: 2,
+						days: [
+							{
+								service_date: '2027-01-14',
+								departure_id: 'dep-14',
+								sellable: true,
+								priceable: true,
+								status: 'ok',
+								places_fit: true,
+								currency: 'EUR',
+								total_price_minor: comfort ? 6998 : 4998,
+								mandatory_charges_minor: 0,
+							},
+							{
+								service_date: '2027-01-15',
+								departure_id: 'dep-15',
+								sellable: true,
+								priceable: true,
+								status: 'ok',
+								places_fit: true,
+								currency: 'EUR',
+								total_price_minor: comfort ? 7998 : 5998,
+								mandatory_charges_minor: 200,
+							},
+						],
+					}),
+				}
+			}
+			return {
+				status: 200,
+				body: '<article data-vertrek="dep-14"><span class="sf-vk__tijd">07:00</span><span class="sf-vk__tijd">14:16</span><p class="sf-vk__stations"><span>Amsterdam Centraal</span><span>Berlin-Spandau</span></p></article>',
+			}
+		})
+		const provider = createGoVoltaProvider(transport)
 		const route = provider.serves(
 			station('Amsterdam Centraal', 52.3791, 4.9003),
 			station('Berlin Hbf', 52.525, 13.369),
-		)
+		)!
 		const options = {
 			...defaultFareOptions(),
 			firstClass: true,
@@ -253,14 +297,29 @@ describe('GoVolta provider', () => {
 				{ type: 'SENIOR' as const, bahncard: null },
 			],
 		}
-		const [premium] = await provider.day(route!, '2026-09-02', options)
-		await provider.day(route!, '2026-09-03', { ...options, firstClass: false })
-		expect(premium.price).toBe(76)
-		expect(premium.className).toBe('Premium bei GoVolta')
-		expect(source.requests).toHaveLength(1)
+		const [comfort] = await provider.day(route, '2027-01-14', options)
+		expect(comfort.price).toBe(69.98)
+		expect(comfort.className).toBe('Comfort bei GoVolta')
+		expect(comfort.departure).toBe('2027-01-14T07:00:00+01:00')
+		expect(comfort.arrival).toBe('2027-01-14T14:16:00+01:00')
+		expect(comfort.durationMs).toBe((7 * 60 + 16) * 60_000)
+
+		// Second day inside the same 60-day scan window reuses the cached horizon request.
+		const [nextComfort] = await provider.scanDay!(route, '2027-01-15', options)
+		expect(nextComfort.price).toBe(81.98)
+		expect(requests.filter(url => url.includes('/api/flow/fares/from'))).toHaveLength(1)
+
+		const [economy] = await provider.scanDay!(route, '2027-01-14', { ...options, firstClass: false })
+		expect(economy.price).toBe(49.98)
+		expect(economy.className).toBe('Economy bei GoVolta')
+
+		expect(provider.bookingLink(route, '2027-01-14', options)).toEqual({
+			href: 'https://govolta.nl/en/boeken/heen?van=NL84000&naar=DE80040&heen=2027-01-14&reizigers=2',
+			precision: 'route-day',
+		})
 	})
 
-	it('accepts human travellers by count but rejects bicycles and dogs', () => {
+	it('accepts human travellers by count up to 9 but rejects bicycles and dogs', () => {
 		const provider = createGoVoltaProvider(transportOf([]).transport)
 		expect(provider.blocks({
 			...defaultFareOptions(),

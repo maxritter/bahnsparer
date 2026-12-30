@@ -41,7 +41,7 @@ export interface RawBoardRow {
 interface RawLoad { klasse?: string, stufe?: number }
 
 interface RawHalt {
-	ort?: { name?: string, evaNr?: string, position?: { latitude?: number, longitude?: number } }
+	ort?: { name?: string, evaNr?: string, mainMastEvaNr?: string, position?: { latitude?: number, longitude?: number } }
 	abgangsDatum?: string
 	ezAbgangsDatum?: string
 	ankunftsDatum?: string
@@ -151,6 +151,7 @@ export const parseBoardRow = (raw: RawBoardRow, arrival: boolean): BoardRow => {
 export const parseHalt = (raw: RawHalt): RunStop => ({
 	name: raw.ort?.name ?? '',
 	evaNr: raw.ort?.evaNr ?? null,
+	mainMastEvaNr: raw.ort?.mainMastEvaNr ?? null,
 	arrival: raw.ankunftsDatum ?? null,
 	arrivalActual: raw.ezAnkunftsDatum && raw.ezAnkunftsDatum !== raw.ankunftsDatum ? raw.ezAnkunftsDatum : null,
 	departure: raw.abgangsDatum ?? null,

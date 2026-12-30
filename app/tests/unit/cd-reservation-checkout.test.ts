@@ -168,10 +168,9 @@ describe('CD reservation checkout handoff', () => {
 	})
 
 	it.each([
-		['first class', (value: ReservationRequest) => ({ ...value, firstClass: true })],
 		['multiple seats', (value: ReservationRequest) => ({ ...value, seats: 2 })],
 		['unsupported train', (value: ReservationRequest) => ({
-			...value, train: { ...value.train, category: 'RJX' },
+			...value, train: { ...value.train, category: 'RE' },
 		})],
 		['foreign station', (value: ReservationRequest) => ({
 			...value, train: { ...value.train, toExtId: '8503000' },
@@ -184,6 +183,36 @@ describe('CD reservation checkout handoff', () => {
 		await expect(createCdReservationBookingResolver(store)({
 			request: mutate(request()), expectedPriceCzk: 74,
 		})).resolves.toBeNull()
+	})
+
+	it('creates exact first-class and cross-border RJX/CZ checkout handoffs', async () => {
+		const firstClass = await prepare({
+			seed: 21,
+			reservationRequest: { ...request(), firstClass: true },
+			expectedPriceCzk: 75,
+		})
+		expect(firstClass.state.travelClass).toBe('first')
+		const firstBootstrap = firstClass.flow.scriptFor(ENTRY_URL, firstClass.state) ?? ''
+		expect(firstBootstrap).toContain('"firstClass":true')
+		expect(firstBootstrap).toContain("serviceClass:expected.firstClass?'Class1':'Class2'")
+
+		const rjx = await prepare({
+			seed: 22,
+			reservationRequest: {
+				train: makeLeg({
+					line: 'RJX 63', category: 'RJX', number: '63',
+					from: 'M\u00fcnchen Hbf', to: 'Wien Hbf',
+					fromExtId: '8000261', toExtId: '8103000',
+					departure: '2027-01-14T09:28:00+01:00', arrival: '2027-01-14T13:32:00+01:00',
+				}),
+				firstClass: false,
+				seats: 1,
+			},
+			expectedPriceCzk: 75,
+		})
+		const rjxBootstrap = rjx.flow.scriptFor(ENTRY_URL, rjx.state) ?? ''
+		expect(rjxBootstrap).toContain('"destinationSearchName":"Wien Hbf; Austria"')
+		expect(rjxBootstrap).toContain('"trainCategory":"RJX"')
 	})
 
 	it('accepts timezone-free DB wall time and makes the Berlin offset explicit in the handoff', async () => {
@@ -240,7 +269,7 @@ describe('CD reservation checkout flow', () => {
 		expect(() => new Function(bootstrap)).not.toThrow()
 		expect(() => new Function(ready)).not.toThrow()
 
-		expect(bootstrap).toContain("name:expected.originName+'; Germany'")
+		expect(bootstrap).toContain("expected.originSearchName||(expected.originName+'; Germany')")
 		expect(bootstrap).toContain('onlyDirectConnections:true')
 		expect(bootstrap).toContain("maxChanges:'0'")
 		expect(bootstrap).toContain('trains.length===1')
