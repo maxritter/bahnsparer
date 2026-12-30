@@ -314,4 +314,18 @@ describe('parseShopLink', () => {
 		expect(parseShopLink('https://example.com/#soid=a&zoid=b')).toBeNull()
 		expect(parseShopLink('not a url')).toBeNull()
 	})
+
+	it.each<readonly [NonNullable<FareOptions['travellers'][number]['bahncard']>, string]>([
+		['VC_AT', '13:20:KLASSENLOS:1'],
+		['KTO_AT', '13:7:KLASSE_2:1'],
+		['HT_CH', '13:21:KLASSENLOS:1'],
+		['GA_CH_2', '13:1:KLASSE_2:1'],
+		['GA_CH_1', '13:1:KLASSE_1:1'],
+		['NS40_NL', '13:22:KLASSENLOS:1'],
+		['NS100_NL', '13:34:KLASSENLOS:1'],
+	])('encodes and round-trips international discount card %s as %s', (card, expected) => {
+		const link = connectionShopLink(MUNICH, BERLIN, '2026-08-25T09:19:00+02:00', withCard(card))
+		expect(param(link, 'r')).toBe(expected)
+		expect(parseShopLink(link)?.travellers).toEqual([{ type: 'ERWACHSENER', bahncard: card }])
+	})
 })

@@ -91,6 +91,9 @@ export const ConnectionDetail = ({ connection, itinerary, profiles, firstClass, 
 				/>
 			))}
 		</ol>
+		{connection.reservationOutsidePresale && (
+			<p className="caption">Sitzplatzreservierung noch au&szlig;erhalb des Vorverkaufszeitraums.</p>
+		)}
 		<DetailNotices
 			urgent={connection.notices.filter(notice => notice.priority === 'HOCH')}
 			routine={connection.notices.filter(notice => notice.priority !== 'HOCH')}

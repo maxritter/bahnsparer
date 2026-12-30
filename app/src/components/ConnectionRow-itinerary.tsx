@@ -72,6 +72,18 @@ export const transferPredecessor = (legs: readonly Leg[], index: number): Leg | 
 	return arriving?.toExtId === stationId ? arriving : previous
 }
 
+const StopNote = ({ note }: { note: string | null | undefined }) => {
+	if (!note) {
+		return null
+	}
+	return (
+		<>
+			<span className="itinerary-rail" aria-hidden="true" />
+			<span className="itinerary-service caption itinerary-stop-note">{note}</span>
+		</>
+	)
+}
+
 const PlatformChange = ({ leg }: { leg: Leg }) => {
 	if (leg.fromPlatformActual === null || leg.fromPlatformActual === leg.fromPlatform) {
 		return null
@@ -140,6 +152,7 @@ export const ItineraryLeg = ({
 			<strong className="itinerary-stop">{leg.from}</strong>
 			<span className="itinerary-platform caption">{leg.fromPlatform && <>Gl. {leg.fromPlatform}</>}</span>
 			<PlatformChange leg={leg} />
+			<StopNote note={leg.fromStopNote} />
 			<span className="itinerary-rail" aria-hidden="true" />
 			{/*
 			  * The direction stays a line of its own only when the train goes on
@@ -159,6 +172,7 @@ export const ItineraryLeg = ({
 			<span className={`itinerary-dot${last ? '' : ' is-open'}`} aria-hidden="true" />
 			<strong className="itinerary-stop">{leg.to}</strong>
 			<span className="itinerary-platform caption">{leg.toPlatform && <>Gl. {leg.toPlatform}</>}</span>
+			<StopNote note={leg.toStopNote} />
 			{record && profileDelays && (
 				<ArrivalProfile
 					leg={leg}

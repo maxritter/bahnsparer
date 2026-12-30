@@ -90,6 +90,8 @@ export interface Wagon {
 	economyClass: boolean
 	kind: WagonKind
 	amenities: WagonAmenity[]
+	/** Exact available bicycle spaces on this carriage, when DB states a positive count. */
+	bikeSlots?: number
 	/** Not boardable - DB reports the vehicle closed. */
 	closed: boolean
 }
@@ -100,6 +102,10 @@ export interface CoachSequence {
 	/** What the timetable said, when it differs from `platform`. */
 	plannedPlatform: string | null
 	platformChanged: boolean
+	/** True when DB reports `sequenceStatus: 'DIFFERS_FROM_SCHEDULE'`. */
+	differsFromSchedule?: boolean
+	/** Known train series derived from DB group unit codes (e.g. `ICE 4`, `ICE T`), or null. */
+	trainSeries?: string | null
 	/** Carriages in platform order, first sector first. */
 	wagons: Wagon[]
 }
@@ -189,6 +195,44 @@ const parseAmenities = (raw: unknown): WagonAmenity[] => {
 	return amenities
 }
 
+const parseBikeSlots = (raw: unknown): number | undefined => {
+	let slots = 0
+	for (const entry of asArray(raw)) {
+		const amenity = asRecord(entry)
+		if (
+			amenity?.type === 'BIKE_SPACE' &&
+			amenity.status === 'AVAILABLE' &&
+			typeof amenity.amount === 'number' &&
+			amenity.amount > 0
+		) {
+			slots += amenity.amount
+		}
+	}
+	return slots > 0 ? slots : undefined
+}
+
+/** Verified DB ICE Triebzugnummer prefixes mapped to their train series. */
+const ICE_SERIES_BY_PREFIX: ReadonlyArray<readonly [RegExp, string]> = [
+	[/^ICE01\d{2}$/, 'ICE 1'],
+	[/^ICE02\d{2}$/, 'ICE 2'],
+	[/^ICE(?:03|46)\d{2}$/, 'ICE 3'],
+	[/^ICE(?:47|80)\d{2}$/, 'ICE 3neo'],
+	[/^ICE(?:11|15)\d{2}$/, 'ICE T'],
+	[/^ICE9[024]\d{2}$/, 'ICE 4'],
+]
+
+const trainSeriesOf = (groups: unknown[]): string | null => {
+	const series: string[] = []
+	for (const group of groups) {
+		const name = stringOrNull(asRecord(group)?.name)?.trim() ?? ''
+		const matched = ICE_SERIES_BY_PREFIX.find(([pattern]) => pattern.test(name))?.[1]
+		if (matched && !series.includes(matched)) {
+			series.push(matched)
+		}
+	}
+	return series.length > 0 ? series.join(' / ') : null
+}
+
 const parseWagon = (raw: unknown): Wagon | null => {
 	const vehicle = asRecord(raw)
 	const type = asRecord(vehicle?.type)
@@ -196,6 +240,7 @@ const parseWagon = (raw: unknown): Wagon | null => {
 		return null
 	}
 	const position = asRecord(vehicle.platformPosition)
+	const bikeSlots = parseBikeSlots(vehicle.amenities)
 
 	return {
 		number: numberOr(vehicle.wagonIdentificationNumber, null),
@@ -206,6 +251,7 @@ const parseWagon = (raw: unknown): Wagon | null => {
 		economyClass: type.hasEconomyClass === true,
 		kind: kindOf(typeof type.category === 'string' ? type.category : ''),
 		amenities: parseAmenities(vehicle.amenities),
+		...(bikeSlots !== undefined ? { bikeSlots } : {}),
 		closed: vehicle.status === 'CLOSED',
 	}
 }
@@ -230,13 +276,16 @@ const parseWagons = (groups: unknown[]): Wagon[] => groups
 	// cannot end up telling the traveller the wrong end of the platform.
 	.sort((left, right) => left.start - right.start)
 
-const coachSequenceOf = (body: Record<string, unknown>, wagons: Wagon[]): CoachSequence => {
+const coachSequenceOf = (body: Record<string, unknown>, groups: unknown[], wagons: Wagon[]): CoachSequence => {
 	const platform = stringOrNull(body.departurePlatform)
 	const planned = stringOrNull(body.departurePlatformSchedule)
+	const trainSeries = trainSeriesOf(groups)
 	return {
 		platform,
 		plannedPlatform: planned,
 		platformChanged: platform !== null && planned !== null && platform !== planned,
+		...(body.sequenceStatus === 'DIFFERS_FROM_SCHEDULE' ? { differsFromSchedule: true } : {}),
+		...(trainSeries ? { trainSeries } : {}),
 		wagons,
 	}
 }
@@ -252,7 +301,7 @@ const readSequence = (text: string): { value: CoachSequence | null, cacheable: b
 	}
 	const wagons = parseWagons(body.groups)
 	return {
-		value: wagons.length === 0 ? null : coachSequenceOf(body, wagons),
+		value: wagons.length === 0 ? null : coachSequenceOf(body, body.groups, wagons),
 		cacheable: true,
 	}
 }

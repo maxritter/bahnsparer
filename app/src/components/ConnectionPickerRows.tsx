@@ -184,6 +184,9 @@ export const OperatorRow = ({ trip, providerName, dbCheapest, selected, onSelect
 					<span className="operator-tag">{providerName}</span>
 					{trip.operator !== providerName && <> {'\u00b7'} f&auml;hrt als {trip.operator}</>}
 					{trip.className && <> {'\u00b7'} {trip.className}</>}
+					{(trip.seatIncluded || trip.providerId === 'flix') && (
+						<> {'\u00b7'} <span className="seat-included-tag">Sitzplatz inkl.</span></>
+					)}
 				</span>
 				<span className="connection-transfer caption">{transferLabel(trip.changes)}</span>
 				{saving !== null && saving > SAME_PRICE_TOLERANCE && (

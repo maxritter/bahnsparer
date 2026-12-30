@@ -47,13 +47,21 @@ const isOpenFor = (wagon: Wagon, firstClass: boolean): boolean =>
 
 const isText = (part: string | false | null | undefined): part is string => Boolean(part)
 
+const bikeSlotsText = (slots: number): string =>
+	`${slots} ${slots === 1 ? 'Stellplatz' : 'Stellpl\u00e4tze'}`
+
+const describeAmenity = (wagon: Wagon, amenity: WagonAmenity): string =>
+	amenity === 'bike' && wagon.bikeSlots
+		? `${AMENITY_TEXT[amenity]} (${bikeSlotsText(wagon.bikeSlots)})`
+		: AMENITY_TEXT[amenity]
+
 const describeWagon = (wagon: Wagon, klass: string | null): string => [
 	`Wagen ${wagon.number ?? 'ohne Nummer'}`,
 	WAGON_KIND_TEXT[wagon.kind],
 	klass && `${klass} Klasse`,
 	wagon.sector && `Abschnitt ${wagon.sector}`,
 	wagon.closed && 'gesperrt',
-	...wagon.amenities.map(one => AMENITY_TEXT[one]),
+	...wagon.amenities.map(one => describeAmenity(wagon, one)),
 ].filter(isText).join(' \u00b7 ')
 
 const wagonLength = (wagon: Wagon): number => Math.max(1, wagon.end - wagon.start)
@@ -63,9 +71,15 @@ const boardingSectors = (wagons: Wagon[], firstClass: boolean): string[] => [...
 	.map(wagon => wagon.sector)
 	.filter((sector): sector is string => sector !== null))]
 
-const bikeWagonNumbers = (wagons: Wagon[]): string[] => wagons
-	.filter(wagon => !wagon.closed && wagon.amenities.includes('bike') && wagon.number !== null)
-	.map(wagon => String(wagon.number))
+const bikeWagonsInfo = (wagons: Wagon[]): { numbers: string[], totalSlots: number } => {
+	const openBikeWagons = wagons.filter(wagon => !wagon.closed && wagon.amenities.includes('bike'))
+	const numbers = openBikeWagons
+		.map(wagon => wagon.number)
+		.filter((num): num is number => num !== null)
+		.map(String)
+	const totalSlots = openBikeWagons.reduce((sum, wagon) => sum + (wagon.bikeSlots ?? 0), 0)
+	return { numbers, totalSlots }
+}
 
 const WagonCell = ({ wagon, firstClass, share }: {
 	wagon: Wagon
@@ -97,16 +111,20 @@ const WagonCell = ({ wagon, firstClass, share }: {
 	)
 }
 
-const BoardingCaption = ({ sectors, bikeWagons, firstClass }: {
+const BoardingCaption = ({ sectors, bikeWagons, bikeSlots, firstClass }: {
 	sectors: string[]
 	bikeWagons: string[]
+	bikeSlots: number
 	firstClass: boolean
 }) => (
 	<p className="caption jc-boarding-sector">
 		<strong>{firstClass ? '1.' : '2.'} Klasse:</strong>{' '}
 		{sectors.length === 1 ? 'Abschnitt' : 'Abschnitte'} {naturalList(sectors)}
 		{bikeWagons.length > 0 && (
-			<> {'\u00b7'} Fahrrad in {bikeWagons.length === 1 ? 'Wagen' : 'den Wagen'} {naturalList(bikeWagons)}</>
+			<>
+				{' \u00b7 '}Fahrrad in {bikeWagons.length === 1 ? 'Wagen' : 'den Wagen'} {naturalList(bikeWagons)}
+				{bikeSlots > 0 && <> ({bikeSlotsText(bikeSlots)})</>}
+			</>
 		)}
 	</p>
 )
@@ -124,19 +142,31 @@ export const WagonCard = ({ sequence, line, firstClass }: {
 	const total = sequence.wagons.reduce((sum, wagon) => sum + wagonLength(wagon), 0)
 	const shareOf = (wagon: Wagon): number => (wagonLength(wagon) / Math.max(1, total)) * 100
 	const sectors = boardingSectors(sequence.wagons, firstClass)
+	const bikes = bikeWagonsInfo(sequence.wagons)
 	return (
 		<section className="card jc-wagons" aria-label={`Wagenreihung ${line}`}>
 			<div className="jc-wagons-head">
 				<strong>Wagenreihung {line}</strong>
-				{sequence.platform && (
+				{(sequence.platform || sequence.trainSeries) && (
 					<span className="caption">
-						Gleis {sequence.platform}
-						{sequence.platformChanged && (
-							<span className="jc-wagons-changed"> (statt {sequence.plannedPlatform})</span>
+						{sequence.trainSeries && (
+							<span className="jc-wagons-series">{sequence.trainSeries}</span>
+						)}
+						{sequence.trainSeries && sequence.platform && ' \u00b7 '}
+						{sequence.platform && (
+							<>
+								Gleis {sequence.platform}
+								{sequence.platformChanged && (
+									<span className="jc-wagons-changed"> (statt {sequence.plannedPlatform})</span>
+								)}
+							</>
 						)}
 					</span>
 				)}
 			</div>
+			{sequence.differsFromSchedule && (
+				<p className="caption jc-wagons-deviated">Ge&auml;nderte Wagenreihung</p>
+			)}
 			<ol className="jc-wagon-row">
 				{sequence.wagons.map((wagon, index) => (
 					<WagonCell
@@ -162,7 +192,8 @@ export const WagonCard = ({ sequence, line, firstClass }: {
 			{sectors.length > 0 && (
 				<BoardingCaption
 					sectors={sectors}
-					bikeWagons={bikeWagonNumbers(sequence.wagons)}
+					bikeWagons={bikes.numbers}
+					bikeSlots={bikes.totalSlots}
 					firstClass={firstClass}
 				/>
 			)}

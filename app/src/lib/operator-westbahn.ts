@@ -100,6 +100,7 @@ const classTrips = (item: PricedRawTrip, route: WestbahnRoute, options: FareOpti
 			departureStopId: route.from.id,
 			arrivalStopId: route.to.id,
 			className: `${travelClass.label} bei Westbahn`,
+			seatIncluded: true,
 		})
 	}
 	return trips

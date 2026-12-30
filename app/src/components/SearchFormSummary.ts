@@ -9,6 +9,18 @@ const SEPARATOR = ' \u00b7 '
 
 const joinParts = (parts: Array<string | null | undefined | false>): string => parts.filter(Boolean).join(SEPARATOR)
 
+const CARD_SUMMARY_NAME: Record<string, string> = {
+	VC_AT: 'Vorteilscard',
+	KTO_AT: 'KlimaTicket \u00d6',
+	HT_CH: 'Halbtax',
+	GA_CH: 'SBB GA',
+	NS40_NL: 'NS 40 %',
+	NS100_NL: 'NS 100 %',
+}
+
+const cardSummaryName = (kind: string): string =>
+	CARD_SUMMARY_NAME[kind] ?? kind.replace(/^BCB(\d+)$/, 'BC Business $1').replace(/^BC(\d+)$/, 'BC $1')
+
 /** "BC 25", "2 mit BC 50" or "2 mit BahnCard" - the party's cards in two words. */
 export const bahnCardSummary = (travellers: Traveller[]): string | null => {
 	const cards = travellers.flatMap(traveller => (traveller.bahncard ? [traveller.bahncard] : []))
@@ -17,9 +29,10 @@ export const bahnCardSummary = (travellers: Traveller[]): string | null => {
 	}
 	// The class the card was bought for does not change what it is called.
 	const kinds = [...new Set(cards.map(card => card.replace(/_[12]$/, '')))]
+	const allDbCards = cards.every(card => card.startsWith('BC'))
 	const name = kinds.length === 1
-		? kinds[0].replace(/^BCB(\d+)$/, 'BC Business $1').replace(/^BC(\d+)$/, 'BC $1')
-		: 'BahnCard'
+		? cardSummaryName(kinds[0])
+		: (allDbCards ? 'BahnCard' : 'Erm\u00e4\u00dfigung')
 	return cards.length === travellers.length && kinds.length === 1 ? name : `${cards.length} mit ${name}`
 }
 

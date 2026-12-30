@@ -4,7 +4,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ConnectionOptions } from '../../src/components/ConnectionOptions.js'
 import { TravellerEditor } from '../../src/components/TravellerEditor.js'
-import { BAHNCARD_ORDER, CAN_HOLD_BAHNCARD, SELECTABLE_TRAVELLERS } from '../../src/lib/labels.js'
+import { BAHNCARD_ORDER, CAN_HOLD_BAHNCARD, INTERNATIONAL_CARD_ORDER, SELECTABLE_TRAVELLERS } from '../../src/lib/labels.js'
 import { defaultFareOptions, noFilters, REGIONAL_PRODUCTS, canHoldDeutschlandTicket, type FareOptions, type FareFilters, type Traveller } from '../../src/lib/types.js'
 import type { DbApi } from '../../src/lib/db-api.js'
 import type { OperatorProvider } from '../../src/lib/operators.js'
@@ -41,10 +41,10 @@ describe('complete native traveller fields', () => {
 		}
 	})
 
-	it('edits every supported BahnCard without changing the other person', async () => {
+	it('edits every supported BahnCard and international card without changing the other person', async () => {
 		const user = userEvent.setup()
 		render(<TravellerHarness />)
-		for (const card of BAHNCARD_ORDER) {
+		for (const card of [...BAHNCARD_ORDER, ...INTERNATIONAL_CARD_ORDER]) {
 			await user.selectOptions(screen.getByLabelText('BahnCard f\u00fcr Person 1'), card)
 			expect(people()[0].bahncard).toBe(card)
 			expect(people()[1]).toEqual(adult())

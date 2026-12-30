@@ -47,6 +47,9 @@ export type TravellerType = 'ERWACHSENER' | 'SENIOR' | 'JUGENDLICHER' | 'KIND' |
 export type BahnCard =
 	| 'BC25_2' | 'BC25_1' | 'BC50_2' | 'BC50_1'
 	| 'BCB25_2' | 'BCB25_1' | 'BCB50_2' | 'BCB50_1'
+	| 'VC_AT' | 'KTO_AT'
+	| 'HT_CH' | 'GA_CH_2' | 'GA_CH_1'
+	| 'NS40_NL' | 'NS100_NL'
 
 export interface Traveller {
 	type: TravellerType
@@ -188,6 +191,12 @@ export interface FareOffer {
 	bahncardRequirement?: string
 	/** True for the BahnCard products DB advertises alongside the fares. */
 	isBahnCardOffer: boolean
+	/** DB flags seat reservation as mandatory on this offer. */
+	reservationRequired?: boolean
+	/** DB flags seat reservation as included in this offer (e.g. 1st-class Flexpreis). */
+	reservationIncluded?: boolean
+	/** DB flags all seat reservation contingencies for this offer as sold out. */
+	reservationSoldOut?: boolean
 }
 
 export interface FareQuoteItinerary {
@@ -436,6 +445,12 @@ export interface Leg {
 	operator?: string | null
 	/** DB explicitly states that this train offers only second class. */
 	firstClassUnavailable?: boolean
+	/** DB flags seat reservation as mandatory on this leg (`RP`). */
+	reservationRequired?: boolean
+	/** Stop-level boarding/alighting restriction at the boarding stop (e.g. "Haelt nur zum Einsteigen"). */
+	fromStopNote?: string | null
+	/** Stop-level boarding/alighting restriction at the alighting stop. */
+	toStopNote?: string | null
 	occupancy: Occupancy | null
 	cancelled: boolean
 }
@@ -532,6 +547,8 @@ export interface Connection {
 	 */
 	hasPartialPrice: boolean
 	cancelled: boolean
+	/** DB flags seat reservation as outside the presale window for this journey. */
+	reservationOutsidePresale?: boolean
 	/** Last day of the timetable period this journey belongs to, if stated. */
 	lastBookableDay?: string
 	/**

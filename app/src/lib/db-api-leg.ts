@@ -3,7 +3,7 @@
 // db-api-journey.ts.
 
 import { uicFromLid } from './provider-network.js'
-import type { RawAttribute, RawLoad, RawSection, RawTime } from './db-api-raw.js'
+import type { RawAttribute, RawHalt, RawLoad, RawSection, RawTime } from './db-api-raw.js'
 import type { Leg, Occupancy, Realtime } from './types.js'
 
 /**
@@ -17,7 +17,19 @@ const AMENITY_LABELS: Record<string, string> = {
 	FAHRRADMITNAHME: 'Fahrrad',
 	BARRIEREFREI: 'Barrierefrei',
 	SPRINTER: 'Sprinter',
+	WLAN: 'WLAN',
 }
+
+/** Selected DB attribute keys under `kategorie: 'INFORMATION'` worth surfacing. */
+const AMENITY_BY_KEY: Record<string, string> = {
+	CK: 'Komfort Check-in',
+	WV: 'WLAN',
+}
+
+const STOP_RESTRICTION_KEYS = new Set([
+	'text.realtime.stop.exit.disabled',
+	'text.realtime.stop.entry.disabled',
+])
 
 const amenitiesOf = (attributes: RawAttribute[] | undefined): string[] => {
 	if (!attributes) {
@@ -25,12 +37,22 @@ const amenitiesOf = (attributes: RawAttribute[] | undefined): string[] => {
 	}
 	const labels: string[] = []
 	for (const attribute of attributes) {
-		const label = AMENITY_LABELS[attribute.kategorie ?? '']
+		const label = AMENITY_LABELS[attribute.kategorie ?? ''] ?? AMENITY_BY_KEY[attribute.key ?? '']
 		if (label && !labels.includes(label)) {
 			labels.push(label)
 		}
 	}
 	return labels
+}
+
+const reservationRequiredOf = (attributes: RawAttribute[] | undefined): boolean =>
+	attributes?.some(attribute =>
+		attribute.key === 'RP' || attribute.kategorie === 'RESERVIERUNGSPFLICHT') ?? false
+
+const stopRestrictionOf = (halt: RawHalt | undefined): string | null => {
+	const note = halt?.risNotizen?.find(item =>
+		STOP_RESTRICTION_KEYS.has(item.key ?? '') && typeof item.value === 'string' && item.value.trim().length > 0)
+	return note?.value?.trim() ?? null
 }
 
 const operatorOf = (attributes: RawAttribute[] | undefined): string | null =>
@@ -109,6 +131,9 @@ export const parseLeg = (section: RawSection): Leg => ({
 	amenities: amenitiesOf(section.verkehrsmittel?.zugattribute),
 	operator: operatorOf(section.verkehrsmittel?.zugattribute),
 	firstClassUnavailable: firstClassUnavailable(section.verkehrsmittel?.zugattribute),
+	...(reservationRequiredOf(section.verkehrsmittel?.zugattribute) ? { reservationRequired: true } : {}),
+	...(stopRestrictionOf(section.halte?.[0]) ? { fromStopNote: stopRestrictionOf(section.halte?.[0]) } : {}),
+	...(stopRestrictionOf(lastOf(section.halte)) ? { toStopNote: stopRestrictionOf(lastOf(section.halte)) } : {}),
 	occupancy: occupancyOf(section.auslastungsmeldungen),
 	cancelled: section.originCancelled === true || section.destinationCancelled === true,
 })

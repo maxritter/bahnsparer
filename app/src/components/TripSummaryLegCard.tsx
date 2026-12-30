@@ -70,6 +70,7 @@ const OperatorLeg = ({ leg, trip, context, needsOperatorCompletion, sellerRegist
 			{', '}{trip.changes === 0 ? 'direkt' : `${trip.changes} Umstiege`}
 			{trip.departureStation.length > 0 && <>{' \u00b7 ab '}{trip.departureStation}</>}
 			{trip.className && <>{' \u00b7 '}{trip.className}</>}
+			{(trip.seatIncluded || trip.providerId === 'flix') && <>{' \u00b7 '}Sitzplatz inkl.</>}
 		</p>
 		{trip.priceApproximation && (
 			<p className="caption">

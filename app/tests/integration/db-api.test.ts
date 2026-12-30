@@ -839,3 +839,76 @@ describe('fareLadder with a FlixTrain carrier chain', () => {
 		expect(offers.find(offer => offer.name === 'Nicht flexibel')?.partial).toBe(true)
 	})
 })
+
+describe('live onboard, stop-restriction and reservation flags', () => {
+	it('parses Komfort Check-in, WLAN, mandatory reservation, boarding-only stop and presale window', async () => {
+		const response = JSON.stringify({
+			verbindungen: [{
+				ctxRecon: 'ctx-flags',
+				umstiegsAnzahl: 0,
+				verbindungsDauerInSeconds: 14400,
+				isReservierungAusserhalbVorverkaufszeitraum: true,
+				angebotsPreis: { betrag: 75.99 },
+				angebotsPreisKlasse: 'KLASSE_2',
+				verbindungsAbschnitte: [{
+					startHalt: { name: 'Berlin S\u00fcdkreuz', extId: '8011113', abfahrt: { sollzeit: '2027-01-14T08:42:00+01:00' } },
+					zielHalt: { name: 'M\u00fcnchen Hbf', extId: '8000261', ankunft: { sollzeit: '2027-01-14T12:42:00+01:00' } },
+					verkehrsmittel: {
+						name: 'ICE 1005', nummer: '1005', produktGattung: 'ICE', kategorie: 'ICE',
+						zugattribute: [
+							{ kategorie: 'INFORMATION', key: 'CK', value: 'Komfort Check-in verf\u00fcgbar' },
+							{ kategorie: 'INFORMATION', key: 'WV', value: 'WLAN verf\u00fcgbar' },
+							{ kategorie: 'RESERVIERUNG', key: 'RP', value: 'Reservierungspflicht' },
+						],
+					},
+					halte: [
+						{
+							id: 'A=1@O=Berlin S\u00fcdkreuz@L=8011113@',
+							extId: '8011113',
+							name: 'Berlin S\u00fcdkreuz',
+							risNotizen: [{ key: 'text.realtime.stop.exit.disabled', value: 'H\u00e4lt nur zum Einsteigen' }],
+						},
+						{ id: 'A=1@O=M\u00fcnchen Hbf@L=8000261@', extId: '8000261', name: 'M\u00fcnchen Hbf' },
+					],
+				}],
+			}],
+		})
+		const api = createDbApi({ transport: transportReturning(200, response) })
+		const [connection] = await api.journeysAt('from', 'to', '2027-01-14T08:00:00', OPTIONS)
+
+		expect(connection.reservationOutsidePresale).toBe(true)
+		expect(connection.legs[0].amenities).toEqual(['Komfort Check-in', 'WLAN'])
+		expect(connection.legs[0].reservationRequired).toBe(true)
+		expect(connection.legs[0].fromStopNote).toBe('H\u00e4lt nur zum Einsteigen')
+		expect(connection.legs[0].toStopNote).toBeUndefined()
+	})
+
+	it('parses reservierungspflicht, reservierungInklusive and verbindungAusreserviert on recon offers', async () => {
+		const response = JSON.stringify({
+			verbindungen: [{
+				reiseAngebote: [
+					{
+						name: 'Flexpreis',
+						klasse: 'KLASSE_1',
+						preis: { betrag: 240 },
+						teilpreis: false,
+						hinfahrt: { sitzplatzAngebote: [{ reservierungInklusive: true, reservierungspflicht: false, verbindungAusreserviert: false }] },
+					},
+					{
+						name: 'Super Sparpreis',
+						klasse: 'KLASSE_2',
+						preis: { betrag: 59.99 },
+						teilpreis: false,
+						hinfahrt: { sitzplatzAngebote: [{ reservierungInklusive: false, reservierungspflicht: true, verbindungAusreserviert: true }] },
+					},
+				],
+			}],
+		})
+		const api = createDbApi({ transport: transportReturning(200, response) })
+		const offers = await api.fareLadder('ctx', '2027-01-14T08:00:00', defaultFareOptions())
+
+		expect(offers[0]).toMatchObject({ name: 'Flexpreis', reservationIncluded: true })
+		expect(offers[0].reservationSoldOut).toBeUndefined()
+		expect(offers[1]).toMatchObject({ name: 'Super Sparpreis', reservationRequired: true, reservationSoldOut: true })
+	})
+})

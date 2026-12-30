@@ -718,3 +718,30 @@ describe('a personal DB voucher on the row', () => {
 		cleanup()
 	})
 })
+
+describe('onboard, reservation and stop-restriction badges', () => {
+	it('renders mandatory reservation, Wi-Fi, Komfort Check-in, boarding-only stop and presale notice', () => {
+		const connection: Connection = {
+			...transferViaWalk(),
+			changes: 0,
+			reservationOutsidePresale: true,
+			legs: [leg({
+				line: 'ICE 1005',
+				from: 'Berlin S\u00fcdkreuz',
+				to: 'M\u00fcnchen Hbf',
+				departure: '2027-01-14T08:42:00+01:00',
+				arrival: '2027-01-14T12:40:00+01:00',
+				amenities: ['Bordrestaurant', 'Komfort Check-in', 'WLAN'],
+				reservationRequired: true,
+				fromStopNote: 'H\u00e4lt nur zum Einsteigen',
+			})],
+		}
+		renderRow(connection)
+		expect(screen.getAllByText('Reservierungspflicht').length).toBeGreaterThanOrEqual(2)
+		expect(screen.getByText('Komfort Check-in')).toBeTruthy()
+		expect(screen.getByText('WLAN')).toBeTruthy()
+		expect(screen.getByText('H\u00e4lt nur zum Einsteigen')).toBeTruthy()
+		expect(screen.getByText(/au\u00dferhalb des Vorverkaufszeitraums/)).toBeTruthy()
+		cleanup()
+	})
+})

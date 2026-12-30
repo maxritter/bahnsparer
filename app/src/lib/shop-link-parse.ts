@@ -46,6 +46,13 @@ const CARD_BY_CODE: Record<string, BahnCard> = {
 	'19|KLASSE_1': 'BCB25_1',
 	'18|KLASSE_2': 'BCB50_2',
 	'18|KLASSE_1': 'BCB50_1',
+	'20|KLASSENLOS': 'VC_AT',
+	'7|KLASSE_2': 'KTO_AT',
+	'21|KLASSENLOS': 'HT_CH',
+	'1|KLASSE_2': 'GA_CH_2',
+	'1|KLASSE_1': 'GA_CH_1',
+	'22|KLASSENLOS': 'NS40_NL',
+	'34|KLASSENLOS': 'NS100_NL',
 }
 
 const RETURN_DAY = /^\d{4}-\d{2}-\d{2}/

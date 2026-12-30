@@ -24,8 +24,8 @@ export const jsonHeaders = (): Record<string, string> => ({
 export const toShortLid = (id: string): string =>
 	id.replaceAll(/@p=\d+/g, '').replaceAll(/@i=[^@]*/g, '')
 
-/** API discount code and the class the card was bought for. */
-const BAHNCARD_CODES: Record<BahnCard, { art: string, klasse: 'KLASSE_1' | 'KLASSE_2' }> = {
+/** API discount code and the class the card was bought for (from DB stammdaten). */
+const BAHNCARD_CODES: Record<BahnCard, { art: string, klasse: 'KLASSE_1' | 'KLASSE_2' | 'KLASSENLOS' }> = {
 	BC25_2: { art: 'BAHNCARD25', klasse: 'KLASSE_2' },
 	BC25_1: { art: 'BAHNCARD25', klasse: 'KLASSE_1' },
 	BC50_2: { art: 'BAHNCARD50', klasse: 'KLASSE_2' },
@@ -34,6 +34,13 @@ const BAHNCARD_CODES: Record<BahnCard, { art: string, klasse: 'KLASSE_1' | 'KLAS
 	BCB25_1: { art: 'BAHNCARDBUSINESS25', klasse: 'KLASSE_1' },
 	BCB50_2: { art: 'BAHNCARDBUSINESS50', klasse: 'KLASSE_2' },
 	BCB50_1: { art: 'BAHNCARDBUSINESS50', klasse: 'KLASSE_1' },
+	VC_AT: { art: 'A-VORTEILSCARD', klasse: 'KLASSENLOS' },
+	KTO_AT: { art: 'KLIMATICKET_OE', klasse: 'KLASSE_2' },
+	HT_CH: { art: 'CH-HALBTAXABO_OHNE_RAILPLUS', klasse: 'KLASSENLOS' },
+	GA_CH_2: { art: 'CH-GENERAL-ABONNEMENT', klasse: 'KLASSE_2' },
+	GA_CH_1: { art: 'CH-GENERAL-ABONNEMENT', klasse: 'KLASSE_1' },
+	NS40_NL: { art: 'NL-40_OHNE_RAILPLUS', klasse: 'KLASSENLOS' },
+	NS100_NL: { art: 'NL-100', klasse: 'KLASSENLOS' },
 }
 
 interface RequestTraveller {

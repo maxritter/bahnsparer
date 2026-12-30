@@ -63,9 +63,9 @@ const TRAVELLER_CODES: Record<TravellerType, number> = {
 	HUND: 14,
 }
 
-/** Discount codes. Verified: 16 "keine Ermaessigung", 17 "BahnCard 25", 23 "BahnCard 50". */
+/** Discount codes from DB stammdaten (`ermaessigungsArten[].id`), verified against bahn.de's URL decoder. */
 const NO_DISCOUNT = 16
-const BAHNCARD_CODES: Record<BahnCard, { code: number, klasse: 'KLASSE_1' | 'KLASSE_2' }> = {
+const BAHNCARD_CODES: Record<BahnCard, { code: number, klasse: 'KLASSE_1' | 'KLASSE_2' | 'KLASSENLOS' }> = {
 	BC25_2: { code: 17, klasse: 'KLASSE_2' },
 	BC25_1: { code: 17, klasse: 'KLASSE_1' },
 	BC50_2: { code: 23, klasse: 'KLASSE_2' },
@@ -74,6 +74,13 @@ const BAHNCARD_CODES: Record<BahnCard, { code: number, klasse: 'KLASSE_1' | 'KLA
 	BCB25_1: { code: 19, klasse: 'KLASSE_1' },
 	BCB50_2: { code: 18, klasse: 'KLASSE_2' },
 	BCB50_1: { code: 18, klasse: 'KLASSE_1' },
+	VC_AT: { code: 20, klasse: 'KLASSENLOS' },
+	KTO_AT: { code: 7, klasse: 'KLASSE_2' },
+	HT_CH: { code: 21, klasse: 'KLASSENLOS' },
+	GA_CH_2: { code: 1, klasse: 'KLASSE_2' },
+	GA_CH_1: { code: 1, klasse: 'KLASSE_1' },
+	NS40_NL: { code: 22, klasse: 'KLASSENLOS' },
+	NS100_NL: { code: 34, klasse: 'KLASSENLOS' },
 }
 
 /** The station fields a shop link needs. `id` must be a short location id. */

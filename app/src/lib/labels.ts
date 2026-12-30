@@ -68,10 +68,26 @@ export const BAHNCARD_LABELS: Record<BahnCard, string> = {
 	BCB25_1: 'BC Business 25, 1. Kl.',
 	BCB50_2: 'BC Business 50, 2. Kl.',
 	BCB50_1: 'BC Business 50, 1. Kl.',
+	VC_AT: '\u00d6BB Vorteilscard',
+	KTO_AT: 'KlimaTicket \u00d6',
+	HT_CH: 'SBB Halbtax',
+	GA_CH_2: 'SBB GA, 2. Kl.',
+	GA_CH_1: 'SBB GA, 1. Kl.',
+	NS40_NL: 'NS 40 %',
+	NS100_NL: 'NS 100 %',
 }
 
 export const BAHNCARD_ORDER: BahnCard[] =
 	['BC25_2', 'BC25_1', 'BC50_2', 'BC50_1', 'BCB25_2', 'BCB25_1', 'BCB50_2', 'BCB50_1']
+
+/** International rail discount cards verified live against DB stammdaten and bahn.de. */
+export const INTERNATIONAL_CARD_ORDER: BahnCard[] =
+	['VC_AT', 'KTO_AT', 'HT_CH', 'GA_CH_2', 'GA_CH_1', 'NS40_NL', 'NS100_NL']
+
+export const ALL_DISCOUNT_CARDS: BahnCard[] = [...BAHNCARD_ORDER, ...INTERNATIONAL_CARD_ORDER]
+
+export const isDiscountCard = (value: unknown): value is BahnCard =>
+	typeof value === 'string' && Object.prototype.hasOwnProperty.call(BAHNCARD_LABELS, value)
 
 export const PRODUCT_LABELS: Record<ProductKey, string> = {
 	ICE: 'ICE',

@@ -22,6 +22,8 @@ export interface OperatorDaySummary {
 	operators: string[]
 	departureStation: string | null
 	arrivalStation: string | null
+	/** True when the quoted operator fare already includes a seat reservation. */
+	seatIncluded?: boolean
 }
 
 export type OperatorComparison =
