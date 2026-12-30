@@ -6,11 +6,11 @@ import {
 	type SearchWindow,
 } from './lib/calendar.js'
 import { operatorTripMatchesFilters } from './lib/filters.js'
-import type { OperatorTrip } from './lib/operators.js'
+import { cheapestTrip, type OperatorTrip } from './lib/operators.js'
 import { optionsFromSettings, type DayViewPreference } from './lib/settings.js'
 import { emptyAppState } from './lib/storage.js'
 import type { FareFilters, FareOptions, Station } from './lib/types.js'
-import type { Direction, Leg, SearchedLeg } from './App-search.js'
+import type { Direction, Leg, OperatorFareCandidates, SearchedLeg } from './App-search.js'
 
 /** The query a completed search answered, frozen so later edits cannot relabel its results. */
 export interface SearchedQuery {
@@ -36,11 +36,22 @@ export interface SearchedQuery {
 
 export type OperatorFares = Record<Leg, Record<string, OperatorTrip>>
 
-const visibleOperatorFares = (operatorFares: OperatorFares, filters: FareFilters): OperatorFares => {
-	const visible = (which: Leg): Record<string, OperatorTrip> => Object.fromEntries(
-		Object.entries(operatorFares[which]).filter(([, trip]) =>
-			!filters.hiddenOperators.includes(trip.providerId) && operatorTripMatchesFilters(trip, filters)),
-	)
+/** Recomputes the winning provider trip per day from all retained candidates under active filters. */
+export const visibleOperatorFares = (
+	candidates: OperatorFareCandidates,
+	filters: FareFilters,
+): OperatorFares => {
+	const visible = (which: Leg): Record<string, OperatorTrip> => {
+		const winners: Record<string, OperatorTrip> = {}
+		for (const [isoDay, trips] of Object.entries(candidates[which])) {
+			const best = cheapestTrip(trips.filter(trip =>
+				!filters.hiddenOperators.includes(trip.providerId) && operatorTripMatchesFilters(trip, filters)))
+			if (best) {
+				winners[isoDay] = best
+			}
+		}
+		return winners
+	}
 	return { outbound: visible('outbound'), inbound: visible('inbound') }
 }
 
@@ -98,13 +109,12 @@ export const useSearchState = () => {
 	const [progress, setProgress] = useState<SearchProgress | null>(null)
 	const [horizon, setHorizon] = useState<string | null>(null)
 	/**
-	 * Per leg, per ISO day: the complete provider fare that currently wins.
+	 * Per leg, per ISO day: every endpoint-comparable provider trip scanned so far.
 	 *
-	 * Filled after the DB scan rather than during it, so the two never contend
-	 * for attention or interleave their progress - and so a provider failure can
-	 * never take the fare calendar down with it.
+	 * Retained beyond the initial cheapest trip so tightening or relaxing Tag
+	 * filters can re-pick a later eligible departure locally without re-scanning.
 	 */
-	const [operatorFares, setOperatorFares] = useState<OperatorFares>({ outbound: {}, inbound: {} })
+	const [operatorFares, setOperatorFares] = useState<OperatorFareCandidates>({ outbound: {}, inbound: {} })
 	const shownOperatorFares = useMemo(
 		() => visibleOperatorFares(operatorFares, filters),
 		[operatorFares, filters],

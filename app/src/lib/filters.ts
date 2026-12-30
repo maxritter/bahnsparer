@@ -22,6 +22,7 @@ import { withoutUnconfirmedFlixHeadlines } from './flix-db-fares.js'
 
 export {
 	delayLabel,
+	euroCents,
 	formatClock,
 	formatDuration,
 	formatDurationCell,

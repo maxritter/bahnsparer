@@ -3,6 +3,7 @@
 // runs in the Background Runner too, so no Intl, URL or DOM.
 
 import { SIGNIFICANT_PRICE_GAP_RATIO, type BookingGuidance } from './booking-guidance.js'
+import { euroCents } from './filters-format.js'
 import type { OperatorPriceApproximation, OperatorTrip } from './operators.js'
 
 /**
@@ -171,7 +172,7 @@ export const priceAlertReason = (input: PriceAlertInput, announced: AnnouncedPri
 		return 'rise'
 	}
 
-	const underThreshold = threshold !== null && price <= threshold
+	const underThreshold = threshold !== null && euroCents(price) <= euroCents(threshold)
 	// A limit is a statement about which prices are worth a message, so a
 	// new low still above it is not one. Without a limit every new low is
 	// exactly what the watch is for.

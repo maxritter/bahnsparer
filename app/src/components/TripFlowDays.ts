@@ -60,9 +60,22 @@ export const cellOn = (leg: FlowLeg, isoDay: string | undefined): CalendarCell |
 
 type PickedDays = Partial<Record<LegKey, string>>
 
-const validPickedDay = (leg: FlowLeg, pickedDay: PickedDays): string | undefined => {
+/** Whether a day can stay picked: open, unblocked, and priced or loadable in the picker. */
+export const isAvailableDay = (cell: CalendarCell, provider: OperatorTrip | undefined): boolean =>
+	isOpenDay(cell) && !cell.blocked && (
+		typeof cell.price === 'number'
+		|| provider !== undefined
+		|| cell.fromCache === true
+		|| cell.fareUnavailable === true
+	)
+
+export const validPickedDay = (leg: FlowLeg, pickedDay: PickedDays): string | undefined => {
 	const picked = pickedDay[leg.key]
-	return leg.cells.some(cell => cell.isoDay === picked && isOpenDay(cell)) ? picked : undefined
+	if (picked === undefined) {
+		return undefined
+	}
+	const cell = leg.cells.find(candidate => candidate.isoDay === picked)
+	return cell !== undefined && isAvailableDay(cell, leg.operatorFares?.[picked]) ? picked : undefined
 }
 
 const notBefore = (day: string | undefined, earliest: string | undefined): string | undefined =>

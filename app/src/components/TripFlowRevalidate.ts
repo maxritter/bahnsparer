@@ -1,5 +1,5 @@
 import { useEffect, type Dispatch, type SetStateAction } from 'react'
-import { cheapestUnderFilters } from '../lib/filters.js'
+import { cheapestUnderFilters, operatorTripMatchesFilters } from '../lib/filters.js'
 import type { OperatorTrip } from '../lib/operators.js'
 import type { CalendarCell, Connection, FareFilters, FareInterval } from '../lib/types.js'
 import { isInspectableFlix, pickerConnectionPass } from './ConnectionPickerFlix.js'
@@ -167,7 +167,9 @@ export const useProviderExclusion = ({
 	useEffect(() => {
 		const excluded = legs.filter(leg => {
 			const trip = chosenTrip[leg.key]
-			return trip !== undefined && filters.hiddenOperators.includes(trip.providerId)
+			return trip !== undefined && (
+				filters.hiddenOperators.includes(trip.providerId) || !operatorTripMatchesFilters(trip, filters)
+			)
 		})
 		if (excluded.length === 0) {
 			return

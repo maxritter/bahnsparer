@@ -17,11 +17,11 @@ const classNames = (...parts: Array<string | false>): string => parts.filter(Boo
  * The answer to "muss ich noch etwas tun?" said where the travel day
  * starts: nothing - the app follows by itself (2a, 2026-09 design).
  */
-export const AutoNote = ({ native }: { native: boolean }) => (
+export const AutoNote = ({ canNotify }: { canNotify: boolean }) => (
 	<p className="caption jc-auto-note">
 		<span className="journey-live-dot" aria-hidden="true" />
 		<span>
-			{native
+			{canNotify
 				? 'Bahnsparer begleitet von selbst und meldet sich bei Versp\u00e4tung oder Ausfall \u2013 auch im Hintergrund.'
 				: 'Bahnsparer zeigt hier Live-Zeiten, sobald DB sie liefert.'}
 		</span>
@@ -112,10 +112,10 @@ export const AdoptedCard = ({ adoptedLeg, rescue, canRepick, onRepick }: {
 	</section>
 )
 
-export const DelayNotice = ({ native }: { native: boolean }) => (
+export const DelayNotice = ({ canNotify }: { canNotify: boolean }) => (
 	<p className="notice">
 		<InfoIcon />
-		{native
+		{canNotify
 			? <>Ab +5 min meldet sich Bahnsparer von selbst &ndash; auch im Hintergrund.</>
 			: <>Ab +5 min zeigt Bahnsparer die &Auml;nderung hier.</>}
 	</p>

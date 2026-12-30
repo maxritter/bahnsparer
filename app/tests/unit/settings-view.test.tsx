@@ -630,15 +630,37 @@ describe('every search default writes its Settings field', () => {
 		expect(within(sheet).queryByRole('checkbox', { name: /^iCloud-Sync/ }) !== null).toBe(platform === 'ios')
 	})
 
-	it('native: the row counts stored vouchers instead of the connection and never calls them valid', () => {
-		const sync: SyncSettingsProps = {
+	it('native: the row counts stored vouchers when signed out, and preserves connected or error DB status alongside them', () => {
+		const baseSync: SyncSettingsProps = {
 			platform: 'android', iCloud: { enabled: false, phase: 'idle', lastSyncedAt: null, message: null },
 			db: { phase: 'signedOut', identity: null, summary: null, message: null },
 			onEnableICloud: vi.fn(), onRetryICloud: vi.fn(), onDbLogin: vi.fn(), onDbRefresh: vi.fn(), onDbLogout: vi.fn(),
 		}
-		renderSettings({ platform: 'android', sync, vouchers: [{ amount: 20, minimum: 49.99 }, { amount: 10, minimum: 29.99 }] })
+		const vouchers = [{ amount: 20, minimum: 49.99 }, { amount: 10, minimum: 29.99 }]
+		renderSettings({ platform: 'android', sync: baseSync, vouchers })
 		expect(rowValue('DB-Konto & Gutscheine')).toBe('2 Gutscheine gespeichert')
 		expect(row('DB-Konto & Gutscheine').textContent).toMatch(/Verbinden/)
+		cleanup()
+
+		renderSettings({
+			platform: 'android',
+			sync: { ...baseSync, db: { phase: 'signedIn', identity: 'max@example.com', summary: null, message: null } },
+			vouchers,
+		})
+		expect(rowValue('DB-Konto & Gutscheine')).toBe('max@example.com · verbunden · 2 Gutscheine gespeichert')
+		cleanup()
+
+		renderSettings({
+			platform: 'android',
+			sync: { ...baseSync, db: { phase: 'error', identity: null, summary: null, message: null } },
+			vouchers: [vouchers[0]],
+		})
+		expect(rowValue('DB-Konto & Gutscheine')).toBe('Anmeldung fehlgeschlagen · 1 Gutschein gespeichert')
+		cleanup()
+
+		// Desktop shows the stored voucher count when present too.
+		renderSettings({ vouchers })
+		expect(rowValue('DB-Gutscheine')).toBe('2 Gutscheine gespeichert')
 	})
 
 	// mydealz request, 2026-09-08: the personal codes DB mails out.

@@ -2169,15 +2169,23 @@ test('the Tag step filters the loaded days without a new request', async ({ page
 	// The calendar recomputed from the loaded days; DB heard nothing.
 	expect(fareRequests.length).toBe(before)
 
+	// Pick a day explicitly before filtering everything away, so we prove pickedDay
+	// is revalidated and forward navigation cannot stay enabled for an unavailable day.
+	await page.locator('button.fare-cell.is-tappable').first().click()
+	const forwardButton = page.locator('.trip-nav button')
+	await expect(forwardButton).toBeEnabled()
+
 	await trigger.click()
 	await earliest.fill('23:00')
 	await earliest.blur()
 	await sheet.getByRole('button', { name: 'Anwenden', exact: true }).click()
 	await expect(page.getByText('Keine Verbindung im Zeitraum passt zu den gew\u00e4hlten Filtern.')).toBeVisible()
+	await expect(forwardButton).toBeDisabled()
 
 	await dayFilters.getByRole('button', { name: 'Abfahrt ab 23:00 entfernen' }).click()
 	await expect(trigger).toHaveAttribute('aria-label', 'Filter')
 	await expect(page.getByText('Keine Verbindung im Zeitraum passt zu den gew\u00e4hlten Filtern.')).toHaveCount(0)
+	await expect(forwardButton).toBeEnabled()
 })
 
 /**
@@ -3189,6 +3197,29 @@ test('a chosen first-class comparison is the only row marked, in its own class',
 	await afterBooking.getByRole('button', { name: 'Mit diesem Limit beobachten' }).click()
 	await expect(watchSwitch).toBeChecked()
 	await expect.poll(storedWatches).toBe(1)
+
+	// Reopening Aendern on an active watch and cancelling must keep the persisted alert intact.
+	const storedThresholds = async (): Promise<Array<number | null>> => page.evaluate(() => {
+		const stored = JSON.parse(localStorage.getItem('bahnsparer.watches') ?? '[]') as Array<{ threshold: number | null }>
+		return stored.map(entry => entry.threshold)
+	})
+	const originalThresholds = await storedThresholds()
+	await afterBooking.getByRole('button', { name: '\u00c4ndern' }).click()
+	await expect.poll(storedWatches).toBe(1)
+	const limitInput = afterBooking.getByLabel(/Preislimit/)
+	await limitInput.fill('9.50')
+	await afterBooking.getByRole('button', { name: 'Abbrechen' }).click()
+	await expect(watchSwitch).toBeChecked()
+	await expect.poll(storedWatches).toBe(1)
+	expect(await storedThresholds()).toEqual(originalThresholds)
+
+	// Confirming a limit edit updates the existing watch in place without duplicating it.
+	await afterBooking.getByRole('button', { name: '\u00c4ndern' }).click()
+	await afterBooking.getByLabel(/Preislimit/).fill('9.50')
+	await afterBooking.getByRole('button', { name: 'Speichern' }).click()
+	await expect(watchSwitch).toBeChecked()
+	await expect.poll(storedWatches).toBe(1)
+	await expect.poll(storedThresholds).toEqual([9.5])
 
 	await afterBooking.getByRole('checkbox', { name: 'Fahrt verfolgen' }).check()
 	await expect.poll(async () => page.evaluate(() => {

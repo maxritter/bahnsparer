@@ -106,7 +106,8 @@ const addThresholdWatch = async (context: OfferContext, offer: WatchOffer | null
 
 /**
  * A watch on ONE travel day per direction. The overview can hand in its
- * explicit limit; the connection list keeps its existing no-limit shortcut.
+ * explicit limit; when this session already laid an alarm on that day,
+ * changing the limit updates it in place instead of deleting or duplicating it.
  */
 const addDayWatches = async (
 	context: OfferContext, offer: WatchOffer | null, days: Array<{ leg: Leg, isoDay: string, threshold?: number }>,
@@ -115,8 +116,30 @@ const addDayWatches = async (
 	if (!offer || days.length === 0) {
 		return
 	}
+	const { watchesRef } = context.store
+	const updates = new Map<string, number | null>()
+	const fresh: Array<{ leg: Leg, isoDay: string, threshold?: number }> = []
+	for (const day of days) {
+		const existing = sessionWatchesOnDay(watchesRef.current, context.sessionWatchIds, offer.searched, day)
+		if (existing.length > 0) {
+			for (const watch of existing) {
+				updates.set(watch.id, day.threshold ?? null)
+			}
+		} else {
+			fresh.push(day)
+		}
+	}
+	if (updates.size > 0) {
+		const updated = watchesRef.current.map(watch =>
+			updates.has(watch.id) ? { ...watch, threshold: updates.get(watch.id) ?? null } : watch)
+		await context.watchList.persistWatches(updated)
+	}
+	if (fresh.length === 0) {
+		ui.setStatus(watchedStatus(days, false))
+		return
+	}
 	await ui.askForNotifications(ui.permission)
-	const added = days.map(({ leg, isoDay, threshold }) =>
+	const added = fresh.map(({ leg, isoDay, threshold }) =>
 		watchOn(offer, leg, { threshold: threshold ?? null, days: 1, dates: [isoDay] }))
 	for (const watch of added) {
 		context.sessionWatchIds.current.add(watch.id)

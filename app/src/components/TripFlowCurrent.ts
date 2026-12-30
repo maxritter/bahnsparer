@@ -48,13 +48,17 @@ export const isStuckInCalendar = (
 	earliest: number | null,
 	rules: ChoiceRules,
 ): boolean => {
-	if (leg === undefined || providerFare !== null || typeof cell?.price !== 'number') {
+	if (leg === undefined || cell === undefined || providerFare !== null) {
 		return false
 	}
 	// A cached day has prices but no trains until its one request lands;
-	// judging it now would call every restored day unbookable.
-	if (cell.fromCache === true) {
+	// judging it now would call every restored day unbookable. A
+	// fareUnavailable day still opens its trains in the picker.
+	if (cell.fromCache === true || cell.fareUnavailable === true) {
 		return false
+	}
+	if (typeof cell.price !== 'number') {
+		return true
 	}
 	return filterConnections(
 		rules.visibleIntervals(cell.intervals ?? []), rules.filters, rules.firstClass, rules.punctualOf,

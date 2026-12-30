@@ -1030,4 +1030,49 @@ describe("the Wagenreihung request", () => {
 		expect(screen.queryByText(/vor der Abfahrt/)).toBeNull();
 		unmount();
 	});
+
+	it("never promises background notifications on native when notification permission is blocked", async () => {
+		const one = leg();
+		resolveJourneyLive.mockResolvedValue({
+			delays: [{ arrivalDelayMin: 12 }],
+			runs: [run(one)],
+			hasCoachSequence: [false],
+		});
+		const delayed = render(
+			<JourneyCompanionView
+				legs={[one]}
+				vendoApi={{} as never}
+				api={{} as never}
+				options={defaultFareOptions()}
+				title="Live-Begleitung"
+				native
+				notificationsBlocked
+				onClose={vi.fn()}
+			/>,
+		);
+		expect(await screen.findByText(/Ab \+5 min zeigt Bahnsparer die \u00c4nderung hier\./)).toBeTruthy();
+		expect(screen.queryByText(/meldet sich Bahnsparer von selbst/)).toBeNull();
+		delayed.unmount();
+
+		resolveJourneyLive.mockResolvedValue({
+			delays: [{ arrivalDelayMin: 0 }],
+			runs: [run(one)],
+			hasCoachSequence: [false],
+		});
+		const onTime = render(
+			<JourneyCompanionView
+				legs={[one]}
+				vendoApi={{} as never}
+				api={{} as never}
+				options={defaultFareOptions()}
+				title="Live-Begleitung"
+				native
+				notificationsBlocked
+				onClose={vi.fn()}
+			/>,
+		);
+		expect(await screen.findByText(/Bahnsparer zeigt hier Live-Zeiten, sobald DB sie liefert\./)).toBeTruthy();
+		expect(screen.queryByText(/auch im Hintergrund/)).toBeNull();
+		onTime.unmount();
+	});
 });

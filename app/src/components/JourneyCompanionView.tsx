@@ -59,8 +59,9 @@ const msUntilDeparture = (legs: Leg[]): number =>
 	legs.length > 0 ? new Date(legs[0].departure).getTime() - Date.now() : Number.POSITIVE_INFINITY
 
 export const JourneyCompanionView = ({
-	legs, bookedLegs, vendoApi, wagenreihungApi, api, options, title, native = false, onClose, onTakeAlternative,
-	inline = false, onLiveArrival, reservations, onRegisterBack, journeyId, deutschlandTicketForAll = false,
+	legs, bookedLegs, vendoApi, wagenreihungApi, api, options, title, native = false, notificationsBlocked = false,
+	onClose, onTakeAlternative, inline = false, onLiveArrival, reservations, onRegisterBack, journeyId,
+	deutschlandTicketForAll = false,
 }: {
 	legs: Leg[]
 	/** The route as booked, once `legs` follows an adopted alternative (F10). */
@@ -74,6 +75,8 @@ export const JourneyCompanionView = ({
 	title: string
 	/** Android or iOS: the only platforms with local notifications. */
 	native?: boolean
+	/** True when OS notification permission is not granted on native, so no background alert may be promised. */
+	notificationsBlocked?: boolean
 	onClose: () => void
 	/** Hosted in the Fahrten list card, not in an overlay: the head collapses with a chevron, not a cross. */
 	inline?: boolean
@@ -97,6 +100,7 @@ export const JourneyCompanionView = ({
 	deutschlandTicketForAll?: boolean
 }) => {
 	const locale = useAppLocale()
+	const canNotify = native && !notificationsBlocked
 	const msToDeparture = msUntilDeparture(legs)
 	const nearTerm = msToDeparture < NEAR_TERM_MS
 	/** Worth asking at all - by board when near, by search when further out. */
@@ -256,7 +260,7 @@ export const JourneyCompanionView = ({
 					}}
 				/>
 
-				{showsAutoNoteFor(progress.phase, facts, native) && <AutoNote native={native} />}
+				{showsAutoNoteFor(progress.phase, facts, canNotify) && <AutoNote canNotify={canNotify} />}
 
 				<ProgressStrip stops={progressStripOf(train, legs)} />
 
@@ -277,7 +281,7 @@ export const JourneyCompanionView = ({
 				/>
 
 				{!urgentTransferShown && showsDelayNotice(destinationDelay, finalCancelled, progress.phase === 'arrived') && (
-					<DelayNotice native={native} />
+					<DelayNotice canNotify={canNotify} />
 				)}
 
 				<ZugbindungNotice

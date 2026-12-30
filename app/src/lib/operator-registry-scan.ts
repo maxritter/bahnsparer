@@ -103,6 +103,8 @@ export interface OperatorDayScanOptions {
 	accept?: (trip: OperatorTrip) => boolean
 	/** Fires whenever a provider becomes the cheapest known answer for that day. */
 	onDay?: (isoDay: string, trip: OperatorTrip) => void
+	/** Fires with every accepted trip a provider returned for that day, before choosing one winner. */
+	onDayTrips?: (isoDay: string, trips: OperatorTrip[]) => void
 	/** A rejected provider/day remains unknown and may be retried by the caller. */
 	onFailure?: (isoDay: string, providerId: string) => void
 	signal?: { aborted: boolean }
@@ -117,6 +119,7 @@ interface ProviderScan {
 	options: FareOptions
 	accept: (trip: OperatorTrip) => boolean
 	onDay?: (isoDay: string, trip: OperatorTrip) => void
+	onDayTrips?: (isoDay: string, trips: OperatorTrip[]) => void
 	onFailure?: (isoDay: string, providerId: string) => void
 	signal?: { aborted: boolean }
 	bestByDay: Record<string, OperatorTrip>
@@ -151,7 +154,11 @@ const scanProviderDay = async (scan: ProviderScan, isoDay: string): Promise<void
 	if (trips === null || scan.signal?.aborted) {
 		return
 	}
-	const best = cheapestTrip(allowedTrips(trips, scan.options).filter(trip => scan.accept(trip)))
+	const accepted = allowedTrips(trips, scan.options).filter(trip => scan.accept(trip))
+	if (accepted.length > 0) {
+		scan.onDayTrips?.(isoDay, accepted)
+	}
+	const best = cheapestTrip(accepted)
 	if (best) {
 		recordCheaper(scan, isoDay, best)
 	}
@@ -172,6 +179,7 @@ export const scanOperatorDays = async (
 	{
 		accept = () => true,
 		onDay,
+		onDayTrips,
 		onFailure,
 		signal,
 		defaultPolicy = { concurrency: 1, spacingMs: 1000 },
@@ -186,6 +194,7 @@ export const scanOperatorDays = async (
 			options,
 			accept,
 			onDay,
+			onDayTrips,
 			onFailure,
 			signal,
 			bestByDay,

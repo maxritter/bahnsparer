@@ -7,6 +7,9 @@ import type { Connection, Occupancy } from './types.js'
 
 export const MINUTE_MS = 60_000
 
+/** Rounded integer cents, matching the two-decimal euro figure shown in the UI. */
+export const euroCents = (euro: number): number => Math.round(euro * 100)
+
 /** Minutes after local Berlin midnight for an ISO timestamp. */
 export const minutesIntoDay = (iso: string): number => {
 	return parseTimeOfDay(hhmm(iso)) ?? Number.NaN

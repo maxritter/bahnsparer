@@ -15,7 +15,7 @@ import type { SellerQuoteRegistry } from '../lib/seller-registry.js'
 import type { Connection, FareFilters, FareInterval, FareOptions } from '../lib/types.js'
 import { useTripChoices } from './TripFlowChoices.js'
 import {
-	currentStepOf, isFixedDayUnavailable, isStuck, isStuckInCalendar, usePickerAvailability,
+	currentStepOf, isFixedDayUnavailable, isPickerReady, isStuck, isStuckInCalendar, usePickerAvailability,
 } from './TripFlowCurrent.js'
 import { cellsWithProviderFares } from './TripFlowDays.js'
 import { useReviewMilestone, useWideFold } from './TripFlowEffects.js'
@@ -281,13 +281,13 @@ export const TripFlow = (props: TripFlowProps) => {
 				/>
 			)}
 
-			{stuck && !(showsTrains && inboundOnScreen) && <StuckNotice inbound={inboundOnScreen} />}
+			{stuck && !fixedDayUnavailable && !(showsTrains && inboundOnScreen) && <StuckNotice inbound={inboundOnScreen} />}
 
 		</section>
 		{current.kind !== 'summary' && !fixedDayUnavailable && (
 			<TripNav
 				label={forwardLabelOf({ current, next: steps[forwardStep], combined, currentDay: here.day })}
-				disabled={here.day === undefined || (stuck && showsTrains)}
+				disabled={here.day === undefined || !isPickerReady(here.cell, here.providerFare) || (stuck && showsTrains)}
 				onForward={() => goTo(forwardStep)}
 			/>
 		)}

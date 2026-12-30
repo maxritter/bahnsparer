@@ -1,4 +1,4 @@
-import { formatEuro } from '../lib/filters.js'
+import { euroCents, formatEuro } from '../lib/filters.js'
 import { shortDate } from '../lib/labels.js'
 import { heldLabel, rateLabel, sinceLabel } from '../lib/watch-view.js'
 import type { Watch } from '../lib/types.js'
@@ -79,11 +79,15 @@ const LimitGap = ({ price, threshold }: { price: number, threshold: number | nul
 	if (threshold === null) {
 		return null
 	}
+	const diffCents = euroCents(price) - euroCents(threshold)
+	if (diffCents === 0) {
+		return <span className="caption watch-gap">Genau dein Limit</span>
+	}
 	return (
 		<span className="caption watch-gap">
-			{price > threshold
-				? <>Noch {formatEuro(price - threshold)}&nbsp;&euro; &uuml;ber deinem Limit</>
-				: <>{formatEuro(threshold - price)}&nbsp;&euro; unter deinem Limit</>}
+			{diffCents > 0
+				? <>Noch {formatEuro(diffCents / 100)}&nbsp;&euro; &uuml;ber deinem Limit</>
+				: <>{formatEuro(-diffCents / 100)}&nbsp;&euro; unter deinem Limit</>}
 		</span>
 	)
 }

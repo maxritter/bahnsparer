@@ -9,7 +9,7 @@ import type { OperatorTrip } from './lib/operators.js'
 import type { AppState } from './lib/storage.js'
 import type { CalendarCell, FareFilters } from './lib/types.js'
 import { onBlocked, transport } from './App-platform.js'
-import { cacheableDays, withOperatorFare } from './App-search.js'
+import { cacheableDays, withOperatorFares } from './App-search.js'
 import type { OperatorFares, SearchedQuery, SearchState } from './App-search-state.js'
 
 const cellsWithOperatorFares = (
@@ -66,7 +66,7 @@ export const useSearchComparison = ({ search, operators, cache, setAppState, app
 		api: comparisonApi, operators, filters, cache, horizon,
 		applyCell: (cell, firstClass) => applyVisibleCell(cell, search.filtersRef.current, firstClass),
 		onCache: (key, cells, at) => cacheComparisonDays(setAppState, searched, key, cells, at),
-		onProvider: (leg, day, trip) => search.setOperatorFares(withOperatorFare(leg, day, trip)),
+		onProvider: (leg, day, trips) => search.setOperatorFares(withOperatorFares(leg, day, trips)),
 	})
 	const comparisonCells = useMemo(() => ({
 		outbound: maskComparisonCells(outbound.cells, comparison.weekdays.outbound),

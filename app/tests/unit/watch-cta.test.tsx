@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { defaultWatchThreshold, ThresholdWatch, type ThresholdRoute } from '../../src/components/WatchCta.js'
+import {
+	defaultWatchThreshold, NamedDayWatch, NamedDayWatchSwitch, ThresholdWatch,
+	type ThresholdRoute, type WatchDay,
+} from '../../src/components/WatchCta.js'
+import { parsedThreshold } from '../../src/components/WatchCta-model.js'
 
 const stats = (cheapest: number, cheapestDay: string) => ({
 	cheapest,
@@ -106,5 +110,103 @@ describe('price-watch handoff from the calendar', () => {
 	it('preserves cents when deriving the default limit', () => {
 		expect(defaultWatchThreshold(39.99)).toBe('38.99')
 		expect(defaultWatchThreshold(1)).toBe('0.01')
+	})
+
+	it('rejects sub-cent and more than two decimal places in parsedThreshold', () => {
+		expect(parsedThreshold('0')).toBeNull()
+		expect(parsedThreshold('0.00')).toBeNull()
+		expect(parsedThreshold('0.001')).toBeNull()
+		expect(parsedThreshold('0.009')).toBeNull()
+		expect(parsedThreshold('12.345')).toBeNull()
+		expect(parsedThreshold('-5')).toBeNull()
+		expect(parsedThreshold('0.01')).toBe(0.01)
+		expect(parsedThreshold('29,99')).toBe(29.99)
+		expect(parsedThreshold('30')).toBe(30)
+	})
+})
+
+describe('named-day watch switch limit editing', () => {
+	const oneWay: WatchDay[] = [{
+		leg: 'outbound', isoDay: '2026-08-26', price: 39.99,
+		from: 'M\u00fcnchen Hbf', to: 'Hamburg Hbf', watched: false,
+	}]
+	const roundTrip: WatchDay[] = [
+		oneWay[0],
+		{
+			leg: 'inbound', isoDay: '2026-09-01', price: 63.99,
+			from: 'Hamburg Hbf', to: 'M\u00fcnchen Hbf', watched: false,
+		},
+	]
+
+	it('preserves active alerts on Aendern -> Abbrechen, updates in place on Speichern, and restores keyboard focus', async () => {
+		const user = userEvent.setup()
+		const onWatch = vi.fn(async () => undefined)
+		const onUnwatch = vi.fn(async () => undefined)
+		render(
+			<NamedDayWatchSwitch.Provider value>
+				<NamedDayWatch days={oneWay} title={null} onWatch={onWatch} onUnwatch={onUnwatch} />
+			</NamedDayWatchSwitch.Provider>,
+		)
+
+		const toggle = screen.getByRole('checkbox', { name: 'Preis beobachten' }) as HTMLInputElement
+		await user.click(toggle)
+		await waitFor(() => expect(toggle.checked).toBe(true))
+		expect(onWatch).toHaveBeenCalledExactlyOnceWith(oneWay[0], 38.99)
+
+		// Opening Aendern must NOT delete the active alert; focus moves to the first input.
+		await user.click(screen.getByRole('button', { name: '\u00c4ndern' }))
+		expect(onUnwatch).not.toHaveBeenCalled()
+		const input = screen.getByLabelText('Preislimit f\u00fcr Diese Fahrt in Euro') as HTMLInputElement
+		expect(document.activeElement).toBe(input)
+
+		// Sub-cent input is rejected and disables confirmation.
+		await user.clear(input)
+		await user.type(input, '0.001')
+		expect((screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement).disabled).toBe(true)
+
+		// Abbrechen discards only the draft, keeps the watch active, and returns focus to Aendern.
+		await user.clear(input)
+		await user.type(input, '25.00')
+		await user.click(screen.getByRole('button', { name: 'Abbrechen' }))
+		expect(onUnwatch).not.toHaveBeenCalled()
+		expect(onWatch).toHaveBeenCalledTimes(1)
+		expect((screen.getByRole('checkbox', { name: 'Preis beobachten' }) as HTMLInputElement).checked).toBe(true)
+		expect(screen.getByText('Beobachtet ab 38,99 \u20ac')).toBeTruthy()
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: '\u00c4ndern' }))
+
+		// Confirming updates the active alert threshold without unwatching and returns focus to the switch.
+		await user.click(screen.getByRole('button', { name: '\u00c4ndern' }))
+		const reopenedInput = screen.getByLabelText('Preislimit f\u00fcr Diese Fahrt in Euro') as HTMLInputElement
+		await user.clear(reopenedInput)
+		await user.type(reopenedInput, '25.00')
+		await user.click(screen.getByRole('button', { name: 'Speichern' }))
+		await waitFor(() => expect(screen.getByText('Beobachtet ab 25,00 \u20ac')).toBeTruthy())
+		expect(onUnwatch).not.toHaveBeenCalled()
+		expect(onWatch).toHaveBeenNthCalledWith(2, oneWay[0], 25)
+		expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Preis beobachten' }))
+	})
+
+	it('disables every limit editor input while any leg is saving', async () => {
+		const user = userEvent.setup()
+		let finishFirst!: () => void
+		const onWatch = vi.fn(() => new Promise<void>(resolve => { finishFirst = resolve }))
+		render(
+			<NamedDayWatchSwitch.Provider value>
+				<NamedDayWatch days={roundTrip} title={null} onWatch={onWatch} onUnwatch={vi.fn()} />
+			</NamedDayWatchSwitch.Provider>,
+		)
+
+		await user.click(screen.getByRole('button', { name: '\u00c4ndern' }))
+		await user.click(screen.getByRole('button', { name: 'Mit diesen Limits beobachten' }))
+
+		const outboundInput = screen.getByLabelText('Preislimit f\u00fcr Hinfahrt in Euro') as HTMLInputElement
+		const inboundInput = screen.getByLabelText('Preislimit f\u00fcr R\u00fcckfahrt in Euro') as HTMLInputElement
+		expect(outboundInput.disabled).toBe(true)
+		expect(inboundInput.disabled).toBe(true)
+
+		finishFirst()
+		await waitFor(() => expect(onWatch).toHaveBeenCalledTimes(2))
+		finishFirst()
+		await waitFor(() => expect(screen.queryByRole('button', { name: 'Abbrechen' })).toBeNull())
 	})
 })

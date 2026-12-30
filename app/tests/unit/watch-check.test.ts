@@ -117,6 +117,19 @@ describe('checkWatches', () => {
 		expect(alerts).toHaveLength(0)
 	})
 
+	it('compares threshold in rounded integer cents at FX boundaries', async () => {
+		const reached = await checkWatches(apiReturning({}, 20.9018), [watch({ threshold: 20.9 })], {
+			daysPerRun: 1, spacingMs: 0, now: NOW,
+		})
+		expect(reached.alerts).toHaveLength(1)
+		expect(reached.alerts[0].reason).toBe('threshold')
+
+		const above = await checkWatches(apiReturning({}, 20.906), [watch({ threshold: 20.9 })], {
+			daysPerRun: 1, spacingMs: 0, now: NOW,
+		})
+		expect(above.alerts).toHaveLength(0)
+	})
+
 	it('alerts exactly at the threshold', async () => {
 		const api = apiReturning({}, 30)
 		const { alerts } = await checkWatches(api, [watch({ threshold: 30 })], { daysPerRun: 1, spacingMs: 0, now: NOW })

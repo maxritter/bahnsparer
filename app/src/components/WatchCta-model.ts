@@ -15,9 +15,15 @@ export const defaultWatchThreshold = (price: number | null): string =>
 		? Math.max(0.01, Math.round((price - 1) * 100) / 100).toFixed(2)
 		: '')
 
+const THRESHOLD_PATTERN = /^\d+(?:[.,]\d{1,2})?$/
+
 export const parsedThreshold = (value: string): number | null => {
-	const parsed = Number(value.replace(',', '.'))
-	return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+	const trimmed = value.trim()
+	if (!THRESHOLD_PATTERN.test(trimmed)) {
+		return null
+	}
+	const cents = Math.round(Number(trimmed.replace(',', '.')) * 100)
+	return Number.isFinite(cents) && cents >= 1 ? cents / 100 : null
 }
 
 /** The parsed limit stored for one direction, or null while it is missing or invalid. */
