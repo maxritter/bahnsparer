@@ -81,14 +81,25 @@ const SECOND_CLASSES = [{ key: 'standard', label: 'Standard' }, { key: 'comfort'
 
 type PricedRawTrip = RawTrip & { departure: string, arrival: string, prices: RawPrice[] }
 
-const hasAvailableSeats = (seatsAvailable: RawTrip['seatsAvailable'], partySize: number): boolean =>
-	seatsAvailable === undefined || seatsAvailable === null ||
-	(typeof seatsAvailable === 'number' && Number.isFinite(seatsAvailable) && seatsAvailable >= partySize && seatsAvailable > 0)
+const enoughReportedSeats = (seatsAvailable: number, partySize: number): boolean =>
+	Number.isFinite(seatsAvailable) && seatsAvailable >= partySize && seatsAvailable > 0
+
+const hasAvailableSeats = (seatsAvailable: RawTrip['seatsAvailable'], partySize: number): boolean => {
+	if (seatsAvailable === undefined || seatsAvailable === null) {
+		return true
+	}
+	return typeof seatsAvailable === 'number' && enoughReportedSeats(seatsAvailable, partySize)
+}
+
+const hasScheduleAndPrices = (item: RawTrip): item is PricedRawTrip =>
+	Boolean(item.departure && item.arrival && Array.isArray(item.prices))
+
+const isActiveTrain = (item: RawTrip): boolean =>
+	item.departed !== true && item.sev !== true
 
 const isPricedTrip = (item: RawTrip, partySize: number): item is PricedRawTrip =>
-	Boolean(item.departure && item.arrival && Array.isArray(item.prices)) &&
-	item.departed !== true &&
-	item.sev !== true &&
+	hasScheduleAndPrices(item) &&
+	isActiveTrain(item) &&
 	hasAvailableSeats(item.seatsAvailable, partySize)
 
 const freeOnlineSeatEligible = (departure: string): boolean => {

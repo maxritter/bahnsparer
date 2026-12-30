@@ -14,6 +14,71 @@ import { PlusIcon } from './Icons.js'
 import { Sheet } from './Sheet.js'
 import { StationInput } from './StationInput.js'
 
+const initialWatchDays = (earliestDay: string): WatchDaysValue => ({
+	mode: 'day',
+	day: earliestDay,
+	returnDay: addDays(earliestDay, 1),
+	from: earliestDay,
+	until: addDays(earliestDay, 6),
+	alsoReturn: false,
+})
+
+const timeWindowFromFilters = (filters: FareFilters): WatchTimeWindow => ({
+	departureAfterMinutes: filters.departureAfterMinutes,
+	departureBeforeMinutes: filters.departureBeforeMinutes,
+	arrivalAfterMinutes: filters.arrivalAfterMinutes,
+	arrivalBeforeMinutes: filters.arrivalBeforeMinutes,
+})
+
+const useWatchTimeWindow = (filters: FareFilters) => {
+	const [times, setTimes] = useState<WatchTimeWindow>(() => timeWindowFromFilters(filters))
+	const timeValidity = useRef({ departure: true, arrival: true })
+	const [timesValid, setTimesValid] = useState(true)
+	const reportTimeValidity = useCallback((key: 'departure' | 'arrival', valid: boolean): void => {
+		timeValidity.current = { ...timeValidity.current, [key]: valid }
+		setTimesValid(timeValidity.current.departure && timeValidity.current.arrival)
+	}, [])
+	const reportDepartureValidity = useCallback(
+		(valid: boolean) => reportTimeValidity('departure', valid),
+		[reportTimeValidity],
+	)
+	const reportArrivalValidity = useCallback(
+		(valid: boolean) => reportTimeValidity('arrival', valid),
+		[reportTimeValidity],
+	)
+	const updateTimes = (patch: Partial<WatchTimeWindow>): void => {
+		setTimes(current => ({ ...current, ...patch }))
+	}
+	const resetTimes = (): void => {
+		setTimes(timeWindowFromFilters(filters))
+		timeValidity.current = { departure: true, arrival: true }
+		setTimesValid(true)
+	}
+	return {
+		times, timesValid, reportDepartureValidity, reportArrivalValidity, updateTimes, resetTimes,
+	}
+}
+
+const WatchSheetFooter = ({
+	error, formId, timesValid, alsoReturn, onClose,
+}: {
+	error: string | null
+	formId: string
+	timesValid: boolean
+	alsoReturn: boolean
+	onClose: () => void
+}) => (
+	<>
+		{error && <p className="error" role="alert">{error}</p>}
+		<div className="add-sheet-actions">
+			<button type="submit" form={formId} className="is-primary" disabled={!timesValid}>
+				{alsoReturn ? 'Beide Richtungen beobachten' : 'Preisalarm anlegen'}
+			</button>
+			<button type="button" onClick={onClose}>Abbrechen</button>
+		</div>
+	</>
+)
+
 /** Start a price watch without walking through the price calendar first. */
 export const AddWatchForm = ({
 	api, vendoApi, options, filters, earliestDay, latestDay, defaultOpen, newId, onCreate,
@@ -32,43 +97,16 @@ export const AddWatchForm = ({
 	const formId = useId()
 	const [origin, setOrigin] = useState<Station | null>(null)
 	const [destination, setDestination] = useState<Station | null>(null)
-	const [days, setDays] = useState<WatchDaysValue>(() => ({
-		mode: 'day',
-		day: earliestDay,
-		returnDay: addDays(earliestDay, 1),
-		from: earliestDay,
-		until: addDays(earliestDay, 6),
-		alsoReturn: false,
-	}))
+	const [days, setDays] = useState<WatchDaysValue>(() => initialWatchDays(earliestDay))
 	const [threshold, setThreshold] = useState('')
 	const [error, setError] = useState<string | null>(null)
 	const [link, setLink] = useState('')
 	const [linkError, setLinkError] = useState<string | null>(null)
 	const [linkStatus, setLinkStatus] = useState<string | null>(null)
 	const [importedOptions, setImportedOptions] = useState<FareOptions | null>(null)
-	const [times, setTimes] = useState<WatchTimeWindow>(() => ({
-		departureAfterMinutes: filters.departureAfterMinutes,
-		departureBeforeMinutes: filters.departureBeforeMinutes,
-		arrivalAfterMinutes: filters.arrivalAfterMinutes,
-		arrivalBeforeMinutes: filters.arrivalBeforeMinutes,
-	}))
-	const timeValidity = useRef({ departure: true, arrival: true })
-	const [timesValid, setTimesValid] = useState(true)
-	const reportTimeValidity = useCallback((key: 'departure' | 'arrival', valid: boolean): void => {
-		timeValidity.current = { ...timeValidity.current, [key]: valid }
-		setTimesValid(timeValidity.current.departure && timeValidity.current.arrival)
-	}, [])
-	const reportDepartureValidity = useCallback(
-		(valid: boolean) => reportTimeValidity('departure', valid),
-		[reportTimeValidity],
-	)
-	const reportArrivalValidity = useCallback(
-		(valid: boolean) => reportTimeValidity('arrival', valid),
-		[reportTimeValidity],
-	)
-	const updateTimes = (patch: Partial<WatchTimeWindow>): void => {
-		setTimes(current => ({ ...current, ...patch }))
-	}
+	const {
+		times, timesValid, reportDepartureValidity, reportArrivalValidity, updateTimes, resetTimes,
+	} = useWatchTimeWindow(filters)
 
 	/*
 	 * How far ahead a watch may reach: DB's own sales horizon when a search has
@@ -157,14 +195,7 @@ export const AddWatchForm = ({
 				aria-label="Preisalarm hinzuf&uuml;gen"
 				aria-haspopup="dialog"
 				onClick={() => {
-					setTimes({
-						departureAfterMinutes: filters.departureAfterMinutes,
-						departureBeforeMinutes: filters.departureBeforeMinutes,
-						arrivalAfterMinutes: filters.arrivalAfterMinutes,
-						arrivalBeforeMinutes: filters.arrivalBeforeMinutes,
-					})
-					timeValidity.current = { departure: true, arrival: true }
-					setTimesValid(true)
+					resetTimes()
 					setOpen(true)
 				}}
 			>
@@ -179,15 +210,13 @@ export const AddWatchForm = ({
 				title="Preisalarm hinzuf&uuml;gen"
 				onClose={close}
 				footer={(
-					<>
-						{error && <p className="error" role="alert">{error}</p>}
-						<div className="add-sheet-actions">
-							<button type="submit" form={formId} className="is-primary" disabled={!timesValid}>
-								{days.alsoReturn ? 'Beide Richtungen beobachten' : 'Preisalarm anlegen'}
-							</button>
-							<button type="button" onClick={close}>Abbrechen</button>
-						</div>
-					</>
+					<WatchSheetFooter
+						error={error}
+						formId={formId}
+						timesValid={timesValid}
+						alsoReturn={days.alsoReturn}
+						onClose={close}
+					/>
 				)}
 			>
 			<form id={formId} className="add-form" onSubmit={submit}>
