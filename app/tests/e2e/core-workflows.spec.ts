@@ -2878,7 +2878,7 @@ test('Fahrten opens the live companion and reads the transfer', async ({ page })
 
 	// Closing is remembered: the collapsed card carries the running state and
 	// the way back reads "Live ansehen" - viewing, not arming.
-	await companion.getByRole('button', { name: 'Schlie\u00dfen' }).click()
+	await companion.getByRole('button', { name: 'Zuklappen' }).click()
 	await expect(companion).toBeHidden()
 	await expect(page.getByText('Heute unterwegs').first()).toBeVisible()
 	const reopen = page.getByRole('button', { name: 'Live ansehen' }).first()
@@ -2988,6 +2988,9 @@ test('the live companion shows the run, the booked seat and the ride buttons', a
 	await expect(progress.locator('.jc-progress-dot.is-current')).toHaveCount(1)
 	// The destination is named once, by the strip's last label - not twice.
 	await expect(progress.getByText('Hannover Hbf')).toHaveCount(1)
+
+	// The trains sit inside the disclosure's own inset, flush with its head.
+	await expect(companion.locator('.jc-legs-disclosure > .jc-legs')).toHaveCSS('padding-left', '12px')
 
 	// Riding, the two actions are identifiable buttons under the live facts.
 	const quiet = companion.locator('.jc-tool-actions')
@@ -3177,7 +3180,13 @@ test('a chosen first-class comparison is the only row marked, in its own class',
 	await afterBooking.getByRole('button', { name: 'Rückgängig' }).click()
 	await expect(watchSwitch).not.toBeChecked()
 	await expect.poll(storedWatches).toBe(0)
-	await watchSwitch.check()
+	// Editing the limit has exactly one way to activate: the checkbox steps aside.
+	await afterBooking.getByRole('button', { name: '\u00c4ndern' }).click()
+	await expect(watchSwitch).toHaveCount(0)
+	await afterBooking.getByRole('button', { name: 'Abbrechen' }).click()
+	await expect(watchSwitch).not.toBeChecked()
+	await afterBooking.getByRole('button', { name: '\u00c4ndern' }).click()
+	await afterBooking.getByRole('button', { name: 'Mit diesem Limit beobachten' }).click()
 	await expect(watchSwitch).toBeChecked()
 	await expect.poll(storedWatches).toBe(1)
 

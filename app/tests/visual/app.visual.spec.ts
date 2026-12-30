@@ -397,6 +397,10 @@ const SEARCH_STATIONS = {
 		id: 'A=1@O=Fulda@X=9684262@Y=50554730@U=80@L=8000115@',
 		extId: '8000115', name: 'Fulda', lat: 50.55473, lon: 9.684262, products: ['ICE', 'IC'],
 	},
+	Hann: {
+		id: 'A=1@O=Hannover Hbf@X=9741017@Y=52376764@U=80@L=8000152@',
+		extId: '8000152', name: 'Hannover Hbf', lat: 52.376764, lon: 9.741017, products: ['ICE', 'IC'],
+	},
 }
 
 const visualCachedDay = (isoDay: string): CachedDay => ({
@@ -989,6 +993,7 @@ test.beforeEach(async ({ page }, testInfo) => {
 		testInfo.title.includes('D-Ticket calendar') ||
 		testInfo.title.includes('D-Ticket price source') ||
 		testInfo.title.includes('station picker') ||
+		testInfo.title.includes('options sheets') ||
 		testInfo.title.includes('Tag step') ||
 		testInfo.title.includes('day comparison view') ||
 		testInfo.title.includes('every long-distance train') ||
@@ -1167,7 +1172,7 @@ test('English primary screens fit every supported layout', async ({ page }) => {
 
 	await page.getByRole('tab', { name: 'Profile' }).click()
 	await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible()
-	await expect(page.getByRole('button', { name: /DB account.*Manage vouchers/ })).toBeVisible()
+	await expect(page.getByRole('button', { name: /DB vouchers.*Manage vouchers/ })).toBeVisible()
 	await expect(page.getByRole('region', { name: 'Support Bahnsparer' })).toContainText('Recommendations help.')
 	await expect(page.getByRole('button', { name: /^Guide/ })).toBeVisible()
 	await expect(page.getByRole('button', { name: /^Repeat tour/ })).toBeVisible()
@@ -2432,11 +2437,12 @@ test('reworked trip overview follows the decision order', async ({ page }) => {
 	await watch.scrollIntoViewIfNeeded()
 	await expect(watch).toBeVisible()
 	await expect(actions.getByRole('checkbox', { name: 'Fahrten verfolgen' })).toBeVisible()
-	await expect(actions.getByText(/je Richtung ein Alarm/)).toBeVisible()
+	await expect(actions.getByText(/Je Richtung ein Alarm · Limit \d+,\d\d/)).toBeVisible()
 	await actions.getByRole('button', { name: 'Ändern' }).click()
+	await expect(watch).toHaveCount(0)
 	await expect(actions.getByLabel(/Preislimit für Hinfahrt/)).toBeVisible()
 	await expect(actions.getByLabel(/Preislimit für Rückfahrt/)).toBeVisible()
-	await expect(page.getByText(/Limit \d+,\d\d/).first()).toBeVisible()
+	await expect(actions.getByRole('button', { name: 'Mit diesen Limits beobachten' })).toBeVisible()
 	await page.locator('.trip-next-actions').evaluate(element => element.scrollIntoView({ block: 'start' }))
 	await expectSafeScreenshot(page, 'uebersicht-buchung.png')
 	const journeys = actions.getByRole('checkbox', { name: 'Fahrten verfolgen' })
@@ -2875,9 +2881,9 @@ test('the travel day opens the live companion by itself', async ({ page }, testI
 	await expect(embedded.getByRole('heading', { name: 'Berlin Hbf → München Hbf' })).toBeVisible()
 	const plannedArrival = embedded.getByRole('group', { name: 'Geplante Ankunft in München Hbf' })
 	await expect(plannedArrival).toContainText('22:03')
-	// The promise stands inside the opened companion too, above the reminder -
-	// in the browser as the honest mobile-only variant.
-	await expect(embedded.getByText(/Bahnsparer zeigt hier Live-Zeiten, sobald DB sie liefert/)).toBeVisible()
+	// The arrival tile names the missing DB time once; no second line repeats it.
+	await expect(embedded.getByText(/DB-Zeit folgt vor der Abfahrt/)).toBeVisible()
+	await expect(embedded.getByText(/Bahnsparer zeigt hier Live-Zeiten, sobald DB sie liefert/)).toHaveCount(0)
 	await expect(embedded.getByRole('button', { name: 'Ankunft teilen' })).toBeVisible()
 	// The trains stay flat evidence behind their disclosure (2026-08 design).
 	await embedded.getByText('Alle Züge und Gleise').click()

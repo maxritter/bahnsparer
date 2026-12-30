@@ -1308,7 +1308,7 @@ describe('the decision hierarchy', () => {
 		expect(within(actions).queryByRole('button', { name: '\u00c4ndern' })).toBeNull()
 
 		const follow = within(actions).getByRole('checkbox', { name: 'Fahrt verfolgen' }) as HTMLInputElement
-		expect(within(actions).getByText('Live-Zeiten, Gleise, Entsch\u00e4digung')).toBeTruthy()
+		expect(within(actions).getByText('Speichert unter Fahrten: Live-Zeiten, Gleise, Entsch\u00e4digung')).toBeTruthy()
 		expect(follow.checked).toBe(false)
 		await userEvent.click(follow)
 		expect(onTrackJourney).toHaveBeenCalledTimes(1)
@@ -1345,23 +1345,55 @@ describe('the decision hierarchy', () => {
 
 		const actions = screen.getByRole('group', { name: 'Nach dem Buchen' })
 		const watch = within(actions).getByRole('checkbox', { name: 'Preise beobachten' }) as HTMLInputElement
-		expect(within(actions).getByText('je Richtung ein Alarm, Limit 39,00 \u20ac / 29,00 \u20ac')).toBeTruthy()
+		expect(within(actions).getByText('Je Richtung ein Alarm \u00b7 Limit 39,00 \u20ac / 29,00 \u20ac')).toBeTruthy()
 		// Nothing opens on its own; Aendern shows the existing limit editing.
 		expect(screen.queryByLabelText('Preislimit f\u00fcr R\u00fcckfahrt in Euro')).toBeNull()
 		await userEvent.click(within(actions).getByRole('button', { name: '\u00c4ndern' }))
+		// While editing there is one way to activate: no checkbox, no per-day button.
+		expect(within(actions).queryByRole('checkbox', { name: 'Preise beobachten' })).toBeNull()
+		expect(within(actions).queryByRole('button', { name: /^(Hinfahrt|R\u00fcckfahrt) beobachten$/ })).toBeNull()
 		const inbound = screen.getByLabelText('Preislimit f\u00fcr R\u00fcckfahrt in Euro')
 		await userEvent.clear(inbound)
+		expect(within(actions).getByRole('alert').textContent).toBe('Bitte g\u00fcltige Preislimits gr\u00f6\u00dfer als 0 \u20ac eingeben.')
+		expect((within(actions).getByRole('button', { name: 'Mit diesen Limits beobachten' }) as HTMLButtonElement).disabled)
+			.toBe(true)
 		await userEvent.type(inbound, '25')
-		expect(within(actions).getByText('je Richtung ein Alarm, Limit 39,00 \u20ac / 25,00 \u20ac')).toBeTruthy()
-		expect(within(actions).queryByRole('button', { name: /beobachten/ })).toBeNull()
-		await userEvent.click(within(actions).getByRole('button', { name: 'Fertig' }))
-
-		await userEvent.click(watch)
+		await userEvent.click(within(actions).getByRole('button', { name: 'Mit diesen Limits beobachten' }))
 		await waitFor(() => expect(onWatch).toHaveBeenCalledTimes(2))
 		expect(onWatch).toHaveBeenNthCalledWith(1, expect.objectContaining({ leg: 'outbound' }), 39)
 		expect(onWatch).toHaveBeenNthCalledWith(2, expect.objectContaining({ leg: 'inbound' }), 25)
-		await waitFor(() => expect(watch.checked).toBe(true))
-		expect(watch.disabled).toBe(true)
+		const done = within(actions).getByRole('checkbox', { name: 'Preise beobachten' }) as HTMLInputElement
+		await waitFor(() => expect(done.checked).toBe(true))
+		expect(done.disabled).toBe(true)
+		expect(watch.isConnected).toBe(false)
+	})
+
+	it('puts the limits back when the limit editing is cancelled', async () => {
+		const onWatch = vi.fn(async () => undefined)
+		render(
+			<TripSummary
+				legs={[outboundLeg()]}
+				api={api()}
+				vendoApi={makeVendoApi()}
+				operators={[]}
+				hiddenOperators={[]}
+				options={defaultFareOptions()}
+				ownsDeutschlandTicket={false}
+				nights={null}
+				onEdit={vi.fn()}
+				watchOffer={<NamedDayWatch days={[watchDay()]} title={null} onWatch={onWatch} />}
+			/>,
+		)
+		const actions = screen.getByRole('group', { name: 'Nach dem Buchen' })
+		await userEvent.click(within(actions).getByRole('button', { name: '\u00c4ndern' }))
+		const limit = screen.getByLabelText(/^Preislimit f\u00fcr /) as HTMLInputElement
+		await userEvent.clear(limit)
+		await userEvent.type(limit, '12')
+		await userEvent.click(within(actions).getByRole('button', { name: 'Abbrechen' }))
+		expect(screen.queryByLabelText(/^Preislimit f\u00fcr /)).toBeNull()
+		expect(within(actions).getByText('Limit 39,00 \u20ac')).toBeTruthy()
+		expect(within(actions).getByRole('checkbox', { name: 'Preis beobachten' })).toBeTruthy()
+		expect(onWatch).not.toHaveBeenCalled()
 	})
 
 	it('takes a journey and an alarm laid in this session back with the same switch', async () => {
@@ -1400,7 +1432,7 @@ describe('the decision hierarchy', () => {
 		await userEvent.click(within(actions).getByRole('button', { name: 'Rückgängig' }))
 		expect(onUntrackJourney).toHaveBeenCalledWith(outboundLeg().connection)
 		expect(follow.checked).toBe(false)
-		expect(within(actions).getByText('Live-Zeiten, Gleise, Entschädigung')).toBeTruthy()
+		expect(within(actions).getByText('Speichert unter Fahrten: Live-Zeiten, Gleise, Entschädigung')).toBeTruthy()
 
 		const watch = within(actions).getByRole('checkbox', { name: 'Preis beobachten' }) as HTMLInputElement
 		await userEvent.click(watch)

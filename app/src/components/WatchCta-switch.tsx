@@ -1,9 +1,11 @@
+import { useRef } from 'react'
 import { formatEuro } from '../lib/filters.js'
 import { WatchDayRow } from './WatchCta-day-row.js'
 import { limitFor, type WatchDay } from './WatchCta-model.js'
 import type { NamedDayWatchState } from './WatchCta-state.js'
 
 const SEPARATOR = ' \u00b7 '
+const INVALID_LIMIT = 'Bitte g\u00fcltige Preislimits gr\u00f6\u00dfer als 0 \u20ac eingeben.'
 
 /** Every day's limit in euro, one figure when all match, or null while one is missing. */
 const limitFiguresOf = (days: WatchDay[], limits: Record<string, string>): string | null => {
@@ -54,16 +56,11 @@ const UndoActions = ({ onChange, onUndo }: { onChange: () => void, onUndo: () =>
 	</>
 )
 
-const EditToggle = ({ editing, onToggle }: { editing: boolean, onToggle: () => void }) => (
+const ChangeLimit = ({ onOpen }: { onOpen: () => void }) => (
 	<>
 		{SEPARATOR}
-		<button
-			type="button"
-			className="link-button caption"
-			aria-expanded={editing}
-			onClick={onToggle}
-		>
-			{editing ? 'Fertig' : <>&Auml;ndern</>}
+		<button type="button" className="link-button caption" aria-expanded={false} onClick={onOpen}>
+			&Auml;ndern
 		</button>
 	</>
 )
@@ -100,22 +97,49 @@ const unwatchAll = async (
 	}
 }
 
-/** The open limits under the switch: one input per day, no Beobachten of their own. */
-const SwitchLimitEditor = ({ days, state }: { days: WatchDay[], state: NamedDayWatchState }) => (
-	<ul className="watch-day-list">
-		{days.map(day => (
-			<WatchDayRow
-				key={day.leg + '-' + day.isoDay}
-				day={day}
-				roundTrip={days.length > 1}
-				value={state.limits[day.leg] ?? ''}
-				disabled={day.watched || state.added.has(day.leg)}
-				busy={state.busy === day.leg}
-				editor
-				onChange={value => state.setLimit(day.leg, value)}
-			/>
-		))}
-	</ul>
+/**
+ * The open limits in place of the switch: one input per day and exactly one way
+ * to activate them, the outlined button below. No checkbox, no Beobachten per row.
+ */
+const SwitchLimitEditor = ({ days, state, title, ready, onActivate, onCancel }: {
+	days: WatchDay[]
+	state: NamedDayWatchState
+	title: string
+	ready: boolean
+	onActivate: () => void
+	onCancel: () => void
+}) => (
+	<>
+		<strong className="watch-switch-title">{title}</strong>
+		<ul className="watch-day-list">
+			{days.map(day => (
+				<WatchDayRow
+					key={day.leg + '-' + day.isoDay}
+					day={day}
+					roundTrip={days.length > 1}
+					value={state.limits[day.leg] ?? ''}
+					disabled={day.watched || state.added.has(day.leg)}
+					busy={state.busy === day.leg}
+					editor
+					onChange={value => state.setLimit(day.leg, value)}
+				/>
+			))}
+		</ul>
+		{!ready && <p className="error" role="alert">{INVALID_LIMIT}</p>}
+		<div className="watch-switch-actions">
+			<button
+				type="button"
+				className="watch-switch-activate"
+				disabled={!ready || state.busy !== null}
+				onClick={onActivate}
+			>
+				{days.length > 1 ? 'Mit diesen Limits beobachten' : 'Mit diesem Limit beobachten'}
+			</button>
+			<button type="button" className="text-action" disabled={state.busy !== null} onClick={onCancel}>
+				Abbrechen
+			</button>
+		</div>
+	</>
 )
 
 /**
@@ -134,20 +158,51 @@ export const NamedDayWatchSwitchRow = ({ days, switchId, state, onUnwatch }: {
 }) => {
 	const { limits, busy, added, editing, setEditing } = state
 	const roundTrip = days.length > 1
+	const title = roundTrip ? 'Preise beobachten' : 'Preis beobachten'
 	const pending = days.filter(day => !day.watched && !added.has(day.leg))
 	const done = pending.length === 0
 	const undoable = onUnwatch !== undefined && added.size > 0
 	const ready = pending.every(day => limitFor(limits, day.leg) !== null)
 	const idle = busy === null
 	const locked = done ? !undoable : !ready
+	// What the limits were when the editor opened, so Abbrechen can put them back.
+	const opened = useRef(limits)
 	const toggle = (): void => {
 		void (done ? unwatchAll(state, days, onUnwatch) : watchAll(state, pending, ready))
 	}
+	const openEditor = (): void => {
+		opened.current = limits
+		setEditing(true)
+	}
+	const activate = (): void => {
+		void watchAll(state, pending, ready).then(() => setEditing(false))
+	}
+	const cancel = (): void => {
+		for (const day of days) {
+			state.setLimit(day.leg, opened.current[day.leg] ?? '')
+		}
+		setEditing(false)
+	}
 	const reopen = (): void => {
-		void unwatchAll(state, days, onUnwatch).then(() => setEditing(true))
+		void unwatchAll(state, days, onUnwatch).then(openEditor)
 	}
 	const undo = (): void => {
 		void unwatchAll(state, days, onUnwatch)
+	}
+
+	if (editing && !done) {
+		return (
+			<div className="watch-switch is-editing">
+				<SwitchLimitEditor
+					days={days}
+					state={state}
+					title={title}
+					ready={ready}
+					onActivate={activate}
+					onCancel={cancel}
+				/>
+			</div>
+		)
 	}
 
 	return (
@@ -162,18 +217,17 @@ export const NamedDayWatchSwitchRow = ({ days, switchId, state, onUnwatch }: {
 					onChange={toggle}
 				/>
 				<span className="switch-row-copy">
-					<label htmlFor={switchId}>{roundTrip ? 'Preise beobachten' : 'Preis beobachten'}</label>
+					<label htmlFor={switchId}>{title}</label>
 					<span className="caption">
 						<span id={`${switchId}-note`}>
-							{roundTrip && !undoable && <>je Richtung ein Alarm, </>}
+							{roundTrip && !undoable && !done && idle && <>Je Richtung ein Alarm{SEPARATOR}</>}
 							{switchNote({ busy: !idle, done, undoable, limitFigures: limitFiguresOf(days, limits) })}
 						</span>
-						{!done && <EditToggle editing={editing} onToggle={() => setEditing(current => !current)} />}
+						{!done && <ChangeLimit onOpen={openEditor} />}
 						{undoable && idle && <UndoActions onChange={reopen} onUndo={undo} />}
 					</span>
 				</span>
 			</div>
-			{editing && !done && <SwitchLimitEditor days={days} state={state} />}
 		</div>
 	)
 }

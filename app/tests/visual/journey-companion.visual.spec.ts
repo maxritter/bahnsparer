@@ -268,7 +268,7 @@ test("a delayed train strikes the booked time and marks the tight change", async
 	).toBeVisible();
 	await expect(
 		page.getByText(/Ab \+5 min meldet sich Bahnsparer von selbst/),
-	).toBeVisible();
+	).toHaveCount(0);
 	// The reminder is one line that armed itself (store review, 2026-09-08),
 	// and the RE-behind-the-ICE dependency is named on the tight transfer.
 	await expect(page.getByRole("button", { name: /Ausstiegserinnerung 5 Minuten vor Ankunft/ })).toBeVisible();

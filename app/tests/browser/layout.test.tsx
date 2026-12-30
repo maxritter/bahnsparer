@@ -1450,6 +1450,8 @@ describe('narrow-screen layout guard', () => {
 		// "Aendern" opens the limit field under the row and nothing spills.
 		await userEvent.click(within(nextActions).getByRole('button', { name: /\u00c4ndern/ }))
 		expect(within(nextActions).getAllByLabelText(/Preislimit/).length).toBeGreaterThanOrEqual(1)
+		expect(within(nextActions).queryByRole('checkbox', { name: /Preis beobachten/ })).toBeNull()
+		expect(within(nextActions).getByRole('button', { name: /^Mit diesem? Limits? beobachten$/ })).toBeTruthy()
 		expect(layoutOverflows(surface)).toEqual([])
 
 		await screen.findByText('Deutschlandticket', { selector: '.check-label' })

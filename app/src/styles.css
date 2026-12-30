@@ -313,7 +313,7 @@ fieldset {
 	stroke-width: 2.5;
 }
 
-/* ---------- journey companion (Reise verfolgen) ---------- */
+/* ---------- journey companion (Live ansehen) ---------- */
 
 .jc-overlay {
 	position: fixed;
@@ -762,6 +762,10 @@ fieldset {
 
 .jc-legs-disclosure .jc-legs {
 	padding-bottom: var(--space-2);
+}
+/* Inline in Fahrten the legs align with the disclosure head above them. */
+.journey-live .jc-legs-disclosure > .jc-legs {
+	padding-inline: var(--space-3);
 }
 
 /* Desktop (FD1): tile and urgent action left, stops and carriage order right.
@@ -6125,6 +6129,31 @@ input[type="checkbox"] {
 .watch-switch > .watch-day-list {
 	padding-bottom: var(--space-2);
 }
+/* The open limit editor replaces the switch row: its title, the inputs and one
+	outlined way to activate them, so Bei bahn.de buchen stays the only filled button. */
+.watch-switch-title {
+	display: block;
+	padding-top: var(--space-2);
+	font-size: calc(var(--text-base) * 0.9375);
+}
+.watch-switch-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
+	padding-bottom: var(--space-2);
+}
+.watch-switch-activate {
+	min-height: 44px;
+	color: var(--ink);
+	background: transparent;
+	border: 1px solid var(--ink);
+	font-weight: 600;
+}
+.watch-switch-activate:disabled {
+	color: var(--ink-muted);
+	border-color: var(--line);
+}
 /* Says once what unticking does; a switch is not read as a withdrawal by
 	everyone (Entwurf E2, 2026-09-07). */
 .trip-next-note {
@@ -8351,6 +8380,17 @@ input[type="checkbox"] {
 .sheet-head .sheet-done svg {
 	width: 18px;
 	height: 18px;
+}
+/* At 200 % text on 320 px a compound title like DB-Gutscheine sits beside the
+	wide Fertig pill; wrap the head rather than splitting the word mid-syllable. */
+.settings .sheet-head {
+	flex-wrap: wrap;
+}
+.settings .sheet-head h2 {
+	overflow-wrap: normal;
+}
+.settings .sheet-head .sheet-done {
+	margin-left: auto;
 }
 
 .sheet-body {
