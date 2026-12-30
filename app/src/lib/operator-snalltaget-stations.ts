@@ -1,4 +1,4 @@
-// GENERATED from https://apiv2.snalltaget.se/navigation/stops on 2026-08-25.
+// GENERATED from https://apiv2.snalltaget.se/navigation/stops on 2026-12-30.
 // Route order and 2026 start date come from https://www.snalltaget.se/en/berlin.
 
 import type { SellerStationIdentity } from './seller-match.js'
@@ -24,6 +24,8 @@ const STATIONS: readonly SnalltagetNetworkStation[] = [
 		name: 'Berlin Hbf', dbNames: ['Berlin Hbf'], countryCode: 'DE' },
 	{ providerId: '800020400', searchValue: 'Hamburg', uicCode: '800020400', extId: '8002549',
 		name: 'Hamburg Hbf', dbNames: ['Hamburg Hbf'], countryCode: 'DE' },
+	{ providerId: '800024643', searchValue: '800024643', uicCode: '800024643', extId: '8000271',
+		name: 'Neum\u00fcnster', dbNames: ['Neum\u00fcnster', 'Neumuenster'], countryCode: 'DE' },
 	{ providerId: '860000783', searchValue: 'K\u00f6penhamn', uicCode: '860000783', extId: '8613687',
 		name: 'K\u00f8benhavn Syd', dbNames: ['Koebenhavn Syd', 'K\u00f8benhavn Syd'], countryCode: 'DK' },
 	{ providerId: '740000003', searchValue: 'Malm\u00f6 C', uicCode: '740000003', extId: '7400004',
@@ -42,13 +44,15 @@ const STATIONS: readonly SnalltagetNetworkStation[] = [
 		name: 'Link\u00f6ping C', dbNames: ['Link\u00f6ping Central', 'Link\u00f6ping C'], countryCode: 'SE' },
 	{ providerId: '740000007', searchValue: '740000007', uicCode: '740000007', extId: '7400007',
 		name: 'Norrk\u00f6ping C', dbNames: ['Norrk\u00f6ping Central', 'Norrk\u00f6ping C'], countryCode: 'SE' },
+	{ providerId: '740000055', searchValue: '740000055', uicCode: '740000055', extId: '7496001',
+		name: 'S\u00f6dert\u00e4lje Syd', dbNames: ['S\u00f6dert\u00e4lje Syd', 'Soedertaelje Syd'], countryCode: 'SE' },
 	{ providerId: '740000001', searchValue: '740000001', uicCode: '740000001', extId: '7400002',
 		name: 'Stockholm C', dbNames: ['Stockholm Central', 'Stockholm C'], countryCode: 'SE' },
 ]
 
 const NIGHT_ROUTE_FROM_DAY = '2026-03-27'
 const NIGHT_ROUTE: ReadonlySet<string> = new Set([
-	'800001305', '800010100', '800020400', '860000783', '740000003', '740000120',
+	'800001305', '800010100', '800020400', '800024643', '860000783', '740000003', '740000120',
 	'740000260', '740000006', '740000004', '740000140', '740000009', '740000007',
 	'740000055', '740000001',
 ])

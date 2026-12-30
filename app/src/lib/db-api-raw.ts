@@ -55,6 +55,7 @@ export interface RawReservationFee {
 export interface RawSeatOffer {
 	reservierungVerfuegbar?: boolean
 	verbindungAusreserviert?: boolean
+	reservierungInklusive?: boolean
 	angebot?: RawReservationFee | null
 }
 

@@ -15,7 +15,10 @@ const SOURCE = 'https://jegy-a.mav.hu/IK_API_PROD/api/OfferRequestApi/GetStation
 const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ' +
 	'(KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36'
 
-const INTERNATIONAL = /^00(5[1-6]|7\d|8\d|9[0-4])\d{5}$/
+// DACH, Hungary and neighbouring Central/Eastern European corridors MAV sells
+// international rail tickets on (excludes distant European timetable entries
+// like UK/ES/SE/PT that MAV does not ticket, keeping the shipped asset lean).
+const INTERNATIONAL = /^00(5[1-6]|72|78|79|80|81|83|85)\d{5}$/
 
 export const refreshMav = async () => {
 	const response = await fetch(SOURCE, {

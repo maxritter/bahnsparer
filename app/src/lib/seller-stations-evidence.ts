@@ -24,7 +24,7 @@ const STOCKHOLM_ALIASES = ['snalltaget:740000001']
 
 export const STATIONS: readonly StationEvidence[] = [
 	{ extId: '8011160', names: [BERLIN_HBF], aliases: [
-		'cd:8098160', 'european-sleeper:8010100', 'snalltaget:800010100',
+		'cd:8098160', 'pkp:8011160', 'european-sleeper:8010100', 'snalltaget:800010100',
 	] },
 	{ extId: '8098160', names: [BERLIN_HBF, 'Berlin Hbf (tief)'], aliases: ['cd:8098160'] },
 	{ extId: '5400014', names: ['Praha hl.n.'], aliases: ['cd:5457076'] },

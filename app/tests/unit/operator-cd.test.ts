@@ -3,6 +3,7 @@ import {
 	CD_OPERATOR_DAY_ANCHOR_HOURS, CD_OPERATOR_MAX_CANDIDATES, createCdOperator,
 	type CdOperatorOptions,
 } from '../../src/lib/operator-cd.js'
+import { resolveCdOperatorRoute } from '../../src/lib/operator-cd-stations.js'
 import { createAutomatedSellerBookingLink } from '../../src/lib/seller-checkout-link.js'
 import { cdWebInputCheck } from '../../src/lib/seller-cd-checkout-web-input.js'
 import type { EcbRateProvider } from '../../src/lib/seller-fx.js'
@@ -377,6 +378,29 @@ describe('\u010cD independent journey seller', () => {
 		})) })
 		const thirdRoute = forgedCheckout.operator.serves(BERLIN, PRAGUE)
 		expect(await forgedCheckout.operator.day(thirdRoute!, '2026-10-15', defaultFareOptions())).toEqual([])
+	})
+
+	it('returns no trips rather than throwing when every connection is unpriced (iPrice: -1)', async () => {
+		const { operator, resolveFareEvidence } = operatorOf({
+			pricesFor: ids => ids.map(() => ({ iPrice: -1, iFlags: 0 })),
+		})
+		const route = operator.serves(BERLIN, PRAGUE)
+
+		await expect(operator.day(route!, '2026-10-15', defaultFareOptions())).resolves.toEqual([])
+		expect(resolveFareEvidence).not.toHaveBeenCalled()
+	})
+
+	it('resolves German exonyms for Czech stations using the generated Czech station map', () => {
+		const brnoRoute = resolveCdOperatorRoute(
+			{ id: '8000261', extId: '8000261', name: 'M\u00fcnchen Hbf' },
+			{ id: '5400001', extId: '5400001', name: 'Br\u00fcnn Hbf' },
+		)
+		const plzenRoute = resolveCdOperatorRoute(
+			{ id: '8000261', extId: '8000261', name: 'M\u00fcnchen Hbf' },
+			{ id: '5400012', extId: '5400012', name: 'Pilsen Hbf' },
+		)
+		expect(brnoRoute?.destination.searchName).toBe('Brno hl.n.')
+		expect(plzenRoute?.destination.searchName).toBe('Plze\u0148 hl.n.')
 	})
 
 	it('fails closed when CD omits a requested connection price', async () => {

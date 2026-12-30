@@ -9,9 +9,12 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { curlJson, wait } from './http.mjs'
+import { wait } from './http.mjs'
 import { comparableName } from './db-crosswalk.mjs'
 import { jsString } from './render.mjs'
+
+const DB_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ' +
+	'(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 
 const APP = resolve(import.meta.dirname, '..', '..')
 const CD_API = 'https://ipws.cdis.cz/IP.svc/SearchGlobalListItemInfoExt'
@@ -104,9 +107,14 @@ const czechStations = async ({ onProgress } = {}) => {
 
 const dbStation = async name => {
 	const query = encodeURIComponent(name)
-	const results = await curlJson(
+	const response = await fetch(
 		`https://int.bahn.de/web/api/reiseloesung/orte?suchbegriff=${query}&typ=ALL&limit=4`,
+		{ headers: { Accept: 'application/json', 'User-Agent': DB_UA } },
 	)
+	if (!response.ok) {
+		return null
+	}
+	const results = await response.json()
 	if (!Array.isArray(results)) {
 		return null
 	}

@@ -26,7 +26,7 @@ describe('vendo trainRun', () => {
 			himNotizen: [{ text: 'Bauarbeiten zwischen Demmin und Rakow', priority: 'HOCH' }],
 			halte: [
 				{
-					ort: { name: 'Grimmen', evaNr: '8012345' },
+					ort: { name: 'Grimmen', evaNr: '8012345', mainMastEvaNr: '8012000' },
 					abgangsDatum: '2026-08-12T13:24:00+02:00',
 					ezAbgangsDatum: '2026-08-12T13:30:00+02:00',
 					gleis: '2',
@@ -43,6 +43,8 @@ describe('vendo trainRun', () => {
 		expect(run.line).toBe('RE5')
 		expect(run.stops).toHaveLength(2)
 		expect(run.stops[0].name).toBe('Grimmen')
+		expect(run.stops[0].evaNr).toBe('8012345')
+		expect(run.stops[0].mainMastEvaNr).toBe('8012000')
 		expect(run.stops[0].delayMinutes).toBe(6) // 13:24 -> 13:30
 		expect(run.stops[0].platform).toBe('2')
 		expect(run.stops[0].platformActual).toBeNull() // gleis === ezGleis, no change
@@ -140,17 +142,19 @@ describe('vendo request contract', () => {
 })
 
 describe('vendo error paths', () => {
-	it('throws BlockedError on a 403 OPS_BLOCKED', async () => {
-		const api = createVendoApi({ transport: canned('{"code":"OPS_BLOCKED"}', 403) })
-		await expect(api.departures('8011160')).rejects.toThrow(/OPS_BLOCKED/)
+	it('throws BlockedError on a 403 or 452 OPS_BLOCKED', async () => {
+		const api403 = createVendoApi({ transport: canned('{"code":"OPS_BLOCKED"}', 403) })
+		await expect(api403.departures('8011160')).rejects.toThrow(/OPS_BLOCKED/)
+		const api452 = createVendoApi({ transport: canned('{"code":"OPS_BLOCKED"}', 452) })
+		await expect(api452.departures('8011160')).rejects.toThrow(/OPS_BLOCKED/)
 	})
 
-	it('clears a stored block once and retries before giving up', async () => {
+	it.each([403, 452])('clears a stored %i OPS_BLOCKED block once and retries before giving up', async status => {
 		let calls = 0
 		const transport: Transport = async () => {
 			calls++
 			return calls === 1
-				? { status: 403, body: '{"code":"OPS_BLOCKED"}' }
+				? { status, body: '{"code":"OPS_BLOCKED"}' }
 				: { status: 200, body: '{"bahnhofstafelAbfahrtPositionen":[]}' }
 		}
 		let cleared = 0

@@ -35,7 +35,7 @@ export const MAV_BOOTSTRAP_BODY = `
 		isOneWayTicket:true,isTravelEndTime:false,isSupplementaryTicketsOnly:false,
 		hasHungaryPass:false,travelStartDate:expected.firstDeparture,
 		travelReturnDate:expected.travelReturnDate,selectedServices:[50],
-		selectedSearchServices:['BUDAPESTI_HELYI_KOZLEKEDESSEL'],eszkozSzamok:[],
+		selectedSearchServices:[],eszkozSzamok:[],
 		isOfDetailedSearch:false,isFromTimeTable:false
 	};
 	const [stationData, customerData, serviceData, offerData] = await Promise.all([
@@ -97,9 +97,7 @@ export const MAV_BOOTSTRAP_BODY = `
 	const customers = customerTypes.filter(item => object(item) && text(item.key) === '44');
 	const services = Array.isArray(serviceData.services) ? serviceData.services.filter(item =>
 		object(item) && item.code === 50 && text(item.classCode) === '2') : [];
-	const searchServices = Array.isArray(serviceData.searchServices) ? serviceData.searchServices.filter(item =>
-		object(item) && text(item.value) === 'BUDAPESTI_HELYI_KOZLEKEDESSEL') : [];
-	if (customers.length !== 1 || services.length !== 1 || searchServices.length !== 1) throw new Error('party');
+	if (customers.length !== 1 || services.length !== 1) throw new Error('party');
 	const uuid = crypto.randomUUID();
 	const passenger = {bornDate:'',discounts:[],handleParameter:'I',isNew:true,key:'44',
 		customerType:customers[0],customeryTypeKey:'',temporaryId:uuid,passengerId:0};
@@ -114,7 +112,7 @@ export const MAV_BOOTSTRAP_BODY = `
 	},passengers:[passenger],ticketPassengers:[passenger],travelTime:{isReturnTicket:false,
 		travelStartDate:expected.firstDeparture,originalTravelStartDate:expected.firstDeparture,
 		returnTravelDate:expected.travelReturnDate},selectedServices:[services[0]],
-		selectedSearchServices:[searchServices[0]],markedModalities:[100],isInternationalSearch:true,
+		selectedSearchServices:[],markedModalities:[100],isInternationalSearch:true,
 		isOneWayTicket:true,isTravelEndTime:false,isSupplementaryTicketsOnly:false,hasHungaryPass:false,
 		isHungaryPass:false,isOfDetailedSearch:false,isFromTimeTable:false,
 		isCurrentlyOnReturnPurchase:false},odautiEszkozSzamok:trainDetails.map(item => item.trainId),

@@ -75,7 +75,7 @@ describe.skipIf(!live)('live operator sources', () => {
 	it('prices Leo mixed travellers, bicycle, Economy and Business on an exact day', async () => {
 		const provider = createLeoProvider(transport)
 		const route = provider.serves(
-			station('8002041', 'Frankfurt (Main) Sued', 50.09958, 8.686303),
+			station('8000261', 'M\u00fcnchen Hbf', 48.140531, 11.560026),
 			station('5457076', 'Prag Hbf', 50.084446, 14.436423),
 		)
 		expect(route).not.toBeNull()
@@ -100,7 +100,7 @@ describe.skipIf(!live)('live operator sources', () => {
 		expect(business.some(trip => trip.className?.includes('Business'))).toBe(true)
 	})
 
-	it('reads GoVolta Economy and Premium from one cached selling horizon', async () => {
+	it('reads GoVolta Economy and Comfort from the live flow API across cached horizon windows', async () => {
 		let calls = 0
 		const provider = createGoVoltaProvider(async request => {
 			calls++
@@ -108,7 +108,7 @@ describe.skipIf(!live)('live operator sources', () => {
 		})
 		const route = provider.serves(
 			station('8400058', 'Amsterdam Centraal', 52.3791, 4.9003),
-			station('8098160', 'Berlin Hbf', 52.525, 13.369),
+			station('8010404', 'Berlin-Spandau', 52.5338, 13.2009),
 		)
 		expect(route).not.toBeNull()
 		const party = withTravellers([
@@ -119,14 +119,14 @@ describe.skipIf(!live)('live operator sources', () => {
 		])
 		let day = ''
 		let economy = [] as Awaited<ReturnType<typeof provider.day>>
-		for (let offset = 1; offset <= 180 && economy.length === 0; offset++) {
+		for (let offset = 1; offset <= 30 && economy.length === 0; offset++) {
 			day = future(offset)
-			economy = await provider.day(route!, day, party)
+			economy = await provider.scanDay!(route!, day, party)
 		}
-		expect(economy.some(trip => trip.className === 'Economy bei GoVolta')).toBe(true)
-		const premium = await provider.day(route!, day, { ...party, firstClass: true })
-		expect(premium.some(trip => trip.className === 'Premium bei GoVolta')).toBe(true)
-		expect(calls).toBe(1)
+		expect(economy.some(trip => trip.className === 'Economy bei GoVolta' && trip.price > 0)).toBe(true)
+		const comfort = await provider.scanDay!(route!, day, { ...party, firstClass: true })
+		expect(comfort.some(trip => trip.className === 'Comfort bei GoVolta' && trip.price > 0)).toBe(true)
+		expect(calls).toBe(2)
 	}, 30_000)
 
 	it('prices two RegioJet cross-border corridors and confirms the shown fare is bookable', async () => {

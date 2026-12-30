@@ -5,10 +5,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DbApi } from '../lib/db-api.js'
-import type { TrainRun, VendoApi } from '../lib/db-vendo.js'
+import type { RunStop, TrainRun, VendoApi } from '../lib/db-vendo.js'
 import { loadDelayTable, type DelayTable } from '../lib/delay-table.js'
 import { resolveJourneyLive } from '../lib/journey-resolve.js'
 import type { LegDelays } from '../lib/journey-track.js'
+import { indexOfStopByName } from '../lib/live-trip.js'
 import { loadLiveArrivalModel, loadScoreModel, type LiveArrivalModel, type ScoreModel } from '../lib/score.js'
 import type { FareOptions, Leg } from '../lib/types.js'
 import type { CoachSequence, WagenreihungApi } from '../lib/wagenreihung.js'
@@ -135,6 +136,65 @@ export type JourneyLive = LiveState & {
 	reset: () => void
 }
 
+/**
+ * Boarding-stop EVA numbers learned from resolved Vendo runs, keyed by leg.
+ * Lets `useCoachSequence` prefer the deep-level EVA (e.g. Berlin Hbf tief
+ * 8098160 over main-mast 8011160) even when the caller passes only `boardingLeg`.
+ */
+const resolvedBoardingEvas = new Map<string, string>()
+
+const legEvaKey = (leg: Leg): string =>
+	`${leg.fromExtId ?? ''}|${leg.number ?? ''}|${leg.departure}`
+
+const boardingStopOf = (run: TrainRun | null | undefined, leg: Leg): RunStop | null => {
+	if (!run || run.stops.length === 0) {
+		return null
+	}
+	if (leg.fromExtId) {
+		const exactEva = run.stops.find(stop => stop.evaNr === leg.fromExtId)
+		if (exactEva) {
+			return exactEva
+		}
+		const byMainMast = run.stops.find(stop => stop.mainMastEvaNr === leg.fromExtId)
+		if (byMainMast) {
+			return byMainMast
+		}
+	}
+	const byName = indexOfStopByName(run.stops, leg.from)
+	if (byName >= 0) {
+		return run.stops[byName] ?? null
+	}
+	const depMinute = leg.departure.slice(0, 16)
+	return run.stops.find(stop => stop.departure?.slice(0, 16) === depMinute) ?? null
+}
+
+/**
+ * Station EVA numbers to query for a boarding leg's carriage order, preferring
+ * the matched run stop's `evaNr` (e.g. Berlin Hbf tief 8098160) and falling
+ * back to `leg.fromExtId` (8011160).
+ */
+export const boardingEvaNumbers = (leg: Leg, activeRun?: TrainRun | null): string[] => {
+	const stopEva = boardingStopOf(activeRun, leg)?.evaNr ?? resolvedBoardingEvas.get(legEvaKey(leg)) ?? null
+	const candidates = [stopEva, leg.fromExtId].filter((value): value is string => Boolean(value))
+	return [...new Set(candidates)]
+}
+
+const rememberBoardingEvas = (legs: Leg[], runs: Array<TrainRun | null>): void => {
+	for (let index = 0; index < legs.length; index++) {
+		const leg = legs[index]
+		const stopEva = boardingStopOf(runs[index], leg)?.evaNr
+		if (leg && stopEva) {
+			if (resolvedBoardingEvas.size >= 64) {
+				const oldest = resolvedBoardingEvas.keys().next().value
+				if (oldest !== undefined) {
+					resolvedBoardingEvas.delete(oldest)
+				}
+			}
+			resolvedBoardingEvas.set(legEvaKey(leg), stopEva)
+		}
+	}
+}
+
 /** Live delays and runs for `legs`, polled while the trip is within reach. */
 export const useJourneyLive = ({ vendoApi, legs, api, options, nearTerm, liveTerm }: {
 	vendoApi: VendoApi
@@ -165,6 +225,7 @@ export const useJourneyLive = ({ vendoApi, legs, api, options, nearTerm, liveTer
 		}
 		if (liveAnswered(resolved)) {
 			lastRuns.current = resolved.runs.map((run, index) => run ?? lastRuns.current[index] ?? null)
+			rememberBoardingEvas(legs, lastRuns.current)
 		}
 		setState(previous => nextLiveState(previous, resolved, Date.now()))
 	}, [vendoApi, legs, api, options])
@@ -208,22 +269,28 @@ export const useCoachSequence = (
 	wagenreihungApi: WagenreihungApi | undefined,
 	boardingHasSequence: boolean,
 	boardingLeg: Leg | null,
+	activeRun?: TrainRun | null,
 ): CoachSequence | null => {
 	const [sequence, setSequence] = useState<CoachSequence | null>(null)
+	const evaNumbers = boardingLeg ? boardingEvaNumbers(boardingLeg, activeRun) : []
+	const primaryEva = evaNumbers[0] ?? null
+	const fallbackKey = evaNumbers.slice(1).join(',')
 	useEffect(() => {
 		setSequence(null)
 		if (!boardingHasSequence) {
 			return
 		}
-		if (!wagenreihungApi || !boardingLeg?.fromExtId || !boardingLeg.number) {
+		if (!wagenreihungApi || !primaryEva || !boardingLeg?.number) {
 			return
 		}
+		const fallbackEvaNumbers = fallbackKey ? fallbackKey.split(',') : undefined
 		let cancelled = false
 		void wagenreihungApi
 			.sequence({
 				category: boardingLeg.category ?? boardingLeg.product,
 				number: boardingLeg.number,
-				evaNumber: boardingLeg.fromExtId,
+				evaNumber: primaryEva,
+				fallbackEvaNumbers,
 				departure: boardingLeg.departure,
 			})
 			.then(found => {
@@ -237,7 +304,7 @@ export const useCoachSequence = (
 		return () => {
 			cancelled = true
 		}
-	}, [wagenreihungApi, boardingHasSequence, boardingLeg?.fromExtId, boardingLeg?.number, boardingLeg?.departure])
+	}, [wagenreihungApi, boardingHasSequence, primaryEva, fallbackKey, boardingLeg?.number, boardingLeg?.departure])
 	return sequence
 }
 

@@ -247,6 +247,7 @@ describe('M\u00c1V independent operator', () => {
 			startStationCode: '008020347',
 			innerStationsCodes: [],
 			endStationCode: '005510017',
+			selectedSearchServices: [],
 			travelStartDate: '2026-09-18T00:00:00+02:00',
 			travelReturnDate: '2026-09-18T00:30:00+02:00',
 		})

@@ -9,7 +9,7 @@ import {
 	parseAutomatedSellerCheckoutLink, type AutomatedSellerCheckoutState,
 } from './seller-checkout-link.js'
 import {
-	exactConnection, exactReservation, formBody, germanStation, searchBody,
+	exactConnection, exactReservation, formBody, searchBody, supportedCdStationPair,
 	type CdConnectionModel, type CdJourneyModel,
 } from './cd-reservation-provider-parse.js'
 import {
@@ -24,7 +24,7 @@ import type { Transport, TransportRequest } from './types.js'
 
 const CD_ORIGIN = 'https://www.cd.cz'
 export const CD_RESERVATION_URL = `${CD_ORIGIN}/en/spojeni-a-jizdenka/`
-const CD_CATEGORIES = new Set(['ICE', 'IC', 'EC', 'RJ'])
+const CD_CATEGORIES = new Set(['ICE', 'IC', 'EC', 'RJ', 'RJX'])
 
 const JSON_ACCEPT = 'application/json, text/javascript, */*; q=0.01'
 const XHR = 'XMLHttpRequest'
@@ -47,19 +47,18 @@ const unavailable = (): ReservationProviderQuote => ({ kind: 'unavailable' })
 
 const isCdCategory = (category: string | null): boolean => category !== null && CD_CATEGORIES.has(category)
 
-const isSingleSecondClassSeat = (request: ReservationRequest): boolean =>
-	!request.firstClass && request.seats === 1
+const isSingleSeat = (request: ReservationRequest): boolean => request.seats === 1
 
 const supportsCdReservation = (request: ReservationRequest): boolean =>
-	isSingleSecondClassSeat(request) && isCdCategory(request.train.category) &&
-	germanStation(request.train.fromExtId) && germanStation(request.train.toExtId)
+	isSingleSeat(request) && isCdCategory(request.train.category) &&
+	supportedCdStationPair(request.train.fromExtId, request.train.toExtId)
 
 const isAutomatedFareBooking = (booking: ReservationBooking | null): booking is ReservationBooking =>
 	booking !== null && booking.precision === 'fare' && booking.automation === 'same-origin-webview'
 
-const isCdSeatState = (state: AutomatedSellerCheckoutState): boolean =>
+const isCdSeatState = (state: AutomatedSellerCheckoutState, request: ReservationRequest): boolean =>
 	state.providerId === CD_RESERVATION_CHECKOUT_ID && Boolean(state.handoffToken) &&
-	state.travelClass === 'second' && state.fareId === 'seat-reservation'
+	state.travelClass === (request.firstClass ? 'first' : 'second') && state.fareId === 'seat-reservation'
 
 const stateMatchesRoute = (state: AutomatedSellerCheckoutState, request: ReservationRequest): boolean =>
 	state.originId === request.train.fromExtId && state.destinationId === request.train.toExtId &&
@@ -84,7 +83,7 @@ const bookingMatchesRequest = (
 		return false
 	}
 	const state = parseAutomatedSellerCheckoutLink(booking.url)
-	return state !== null && isCdSeatState(state) && stateMatchesRoute(state, request) &&
+	return state !== null && isCdSeatState(state, request) && stateMatchesRoute(state, request) &&
 		stateMatchesTrain(state, request)
 }
 

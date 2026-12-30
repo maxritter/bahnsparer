@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { seatReservationRequest, seatReservationRequests } from '../../src/lib/seat-reservation.js'
+import { fareIncludesSeat, seatReservationRequest, seatReservationRequests } from '../../src/lib/seat-reservation.js'
 import type { Connection, Leg } from '../../src/lib/types.js'
 
 const leg = (over: Partial<Leg> = {}): Leg => ({
@@ -67,6 +67,16 @@ describe('seatReservationRequests', () => {
 		expect(seatReservationRequests(connection([leg()], { cancelled: true }), false)).toEqual([])
 		expect(seatReservationRequests(connection([leg({ toExtId: null })]), false)).toEqual([])
 		expect(seatReservationRequests(null, false)).toEqual([])
+	})
+
+	it('suppresses standalone seat requests when a fare already includes a seat (e.g. 1st-class Flexpreis)', () => {
+		expect(fareIncludesSeat({ name: 'Flexpreis', firstClass: true, conditions: [] })).toBe(true)
+		expect(fareIncludesSeat({ name: 'Super Sparpreis', firstClass: true, conditions: [] })).toBe(false)
+		expect(fareIncludesSeat({ name: 'Flexpreis', firstClass: false, conditions: [] })).toBe(false)
+		expect(fareIncludesSeat({
+			name: 'Sparpreis', firstClass: false, conditions: ['Sitzplatzreservierung inklusive'],
+		})).toBe(true)
+		expect(seatReservationRequests(connection([leg()]), true, { seatIncluded: true })).toEqual([])
 	})
 
 	it('still exposes the single direct-train request the live suite relies on', () => {

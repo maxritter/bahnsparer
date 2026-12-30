@@ -188,13 +188,110 @@ describe('\u010cD reservation provider', () => {
 		expect(transport).toHaveBeenCalledTimes(7)
 	})
 
-	it('does not claim support for first class, transfers, or non-German segments', () => {
+	it('supports 1st-class ICE standalone reservations with Class1 search and first-class handoff', async () => {
+		const firstClassRequest: ReservationRequest = { ...request, firstClass: true }
+		const { transport, requests } = successfulCdTransport()
+		const provider = cdProvider(transport)
+
+		expect(provider.supports(firstClassRequest)).toBe(true)
+		await expect(provider.quote(firstClassRequest)).resolves.toMatchObject({
+			kind: 'available',
+			price: { amount: 74, currency: 'CZK' },
+			booking: { precision: 'fare', automation: 'same-origin-webview' },
+		})
+		expect(JSON.parse(requests[1].body ?? '{}')).toMatchObject({
+			services: { serviceClass: 'Class1' },
+		})
+	})
+
+	it('supports cross-border DE<->AT RJX and DE<->CZ RJ trains with trailing train name suffixes', async () => {
+		const mucWien: ReservationRequest = {
+			train: makeLeg({
+				line: 'RJX 63',
+				category: 'RJX',
+				number: '63',
+				from: 'M\u00fcnchen Hbf',
+				to: 'Wien Hbf',
+				fromExtId: '8000261',
+				toExtId: '8103000',
+				departure: '2027-01-14T09:28:00+01:00',
+				arrival: '2027-01-14T13:32:00+01:00',
+			}),
+			firstClass: false,
+			seats: 1,
+		}
+		const { transport: atTransport, requests: atRequests } = successfulCdTransport(
+			{
+				trainNum: '63', trainTypeAndNum: 'rjx 63',
+				from: 'M\u00fcnchen Hbf', fromSR70: 8000261,
+				to: 'Wien Hbf', toSr70: 8103000,
+				depDate: '14.1.2027', depTime: '09:28', arrDate: '14.1.2027', arrTime: '13:32',
+			},
+			{ train: 'rjx 63', from: 'M\u00fcnchen Hbf', to: 'Wien Hbf', departure: '09:28', arrival: '13:32' },
+		)
+		const atProvider = cdProvider(atTransport)
+		expect(atProvider.supports(mucWien)).toBe(true)
+		await expect(atProvider.quote(mucWien)).resolves.toMatchObject({
+			kind: 'available',
+			price: { amount: 74, currency: 'CZK' },
+		})
+		expect(JSON.parse(atRequests[1].body ?? '{}')).toMatchObject({
+			stations: {
+				from: { name: 'M\u00fcnchen Hbf; Germany' },
+				to: { name: 'Wien Hbf; Austria' },
+			},
+		})
+
+		const berPraha: ReservationRequest = {
+			train: makeLeg({
+				line: 'RJ 173',
+				category: 'RJ',
+				number: '173',
+				from: 'Berlin Hbf',
+				to: 'Prag Hbf',
+				fromExtId: '8011160',
+				toExtId: '5400014',
+				departure: '2027-01-14T09:28:00+01:00',
+				arrival: '2027-01-14T13:25:00+01:00',
+			}),
+			firstClass: false,
+			seats: 1,
+		}
+		const { transport: czTransport, requests: czRequests } = successfulCdTransport(
+			{
+				trainNum: '173', trainTypeAndNum: 'rj 173 Berliner (Ex5)',
+				from: 'Berlin Hbf (tief)', fromSR70: 8098160,
+				to: 'Praha hl.n.', toSr70: 5457076,
+				depDate: '14.1.2027', depTime: '09:28', arrDate: '14.1.2027', arrTime: '13:25',
+			},
+			{ train: 'rj 173 Berliner', from: 'Berlin Hbf (tief)', to: 'Praha hl.n.', departure: '09:28', arrival: '13:25' },
+		)
+		const czProvider = cdProvider(czTransport)
+		expect(czProvider.supports(berPraha)).toBe(true)
+		await expect(czProvider.quote(berPraha)).resolves.toMatchObject({
+			kind: 'available',
+			price: { amount: 74, currency: 'CZK' },
+		})
+		expect(JSON.parse(czRequests[1].body ?? '{}')).toMatchObject({
+			stations: {
+				from: { name: 'Berlin Hbf; Germany' },
+				to: { name: 'Praha hl.n.' },
+			},
+		})
+	})
+
+	it('does not match a longer train number prefix or unsupported foreign countries', async () => {
 		const provider = cdProvider(vi.fn())
-		expect(provider.supports({ ...request, firstClass: true })).toBe(false)
+		expect(provider.supports({ ...request, seats: 2 })).toBe(false)
 		expect(provider.supports({
 			...request,
 			train: { ...request.train, toExtId: '8503000' },
 		})).toBe(false)
+		const { transport } = successfulCdTransport(
+			{ trainNum: '11310', trainTypeAndNum: 'ICE 11310' },
+			{ train: 'ICE 11310' },
+		)
+		await expect(cdProvider(transport).quote(request)).resolves.toEqual({ kind: 'unavailable' })
 	})
 })
 

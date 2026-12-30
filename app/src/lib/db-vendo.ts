@@ -120,6 +120,8 @@ export interface BoardRow {
 export interface RunStop {
 	name: string
 	evaNr: string | null
+	/** Parent station EVA when DB separates levels (e.g. Berlin Hbf 8011160 vs tief 8098160). */
+	mainMastEvaNr?: string | null
 	arrival: string | null
 	arrivalActual: string | null
 	departure: string | null
@@ -239,7 +241,7 @@ const fetchRun = async (call: VendoCall, zuglaufId: string): Promise<TrainRun> =
 }
 
 const vendoBlocked = (response: TransportResponse): boolean =>
-	response.status === 403 && response.body.includes('OPS_BLOCKED')
+	(response.status === 403 || response.status === 452) && response.body.includes('OPS_BLOCKED')
 
 export const createVendoApi = ({ transport, meter, retries = 3, onBlocked }: {
 	transport: Transport

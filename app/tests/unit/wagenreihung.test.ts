@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
+import { boardingEvaNumbers } from '../../src/components/JourneyCompanionHooks.js'
+import type { TrainRun } from '../../src/lib/db-vendo.js'
 import { createWagenreihungApi, vehicleSequenceUrl } from '../../src/lib/wagenreihung.js'
 import type { Transport } from '../../src/lib/types.js'
+import { makeLeg } from '../support/factories.js'
 
 /**
  * Trimmed from a real 200 for ICE 604 out of Berlin Hbf on 2026-08-17, captured
@@ -135,15 +138,95 @@ describe('createWagenreihungApi', () => {
 		expect((await createWagenreihungApi({ transport }).sequence(REQUEST))?.platformChanged).toBe(false)
 	})
 
-	it('keeps only amenities the response marks AVAILABLE', async () => {
-		// Every vehicle carries AIR_CONDITION with status UNDEFINED and amount 0.
-		// Rendering that as "Klimaanlage" would promise a fact nobody stated.
-		const { transport } = transportOf(200, RAW)
+	it('keeps zone/facility markers DB sends with status UNDEFINED while still excluding AIR_CONDITION', async () => {
+		// Live ICEs send AIR_CONDITION with status UNDEFINED on every coach (ignored),
+		// but also send ZONE_QUIET, ZONE_FAMILY, CABIN_INFANT, SEATS_BAHN_COMFORT,
+		// TOILET_WHEELCHAIR and INFO with status UNDEFINED only on coaches that have them.
+		const liveAmenities = structuredClone(RAW) as typeof RAW
+		liveAmenities.groups[0].vehicles[0].amenities = [
+			{ amount: 0, status: 'UNDEFINED', type: 'AIR_CONDITION' },
+			{ amount: 8, status: 'AVAILABLE', type: 'BIKE_SPACE' },
+			{ amount: 0, status: 'UNDEFINED', type: 'BIKE_SPACE' },
+			{ amount: 0, status: 'NOT_AVAILABLE', type: 'ZONE_QUIET' },
+		]
+		liveAmenities.groups[0].vehicles[1].amenities = [
+			{ amount: 0, status: 'UNDEFINED', type: 'AIR_CONDITION' },
+			{ amount: 0, status: 'UNDEFINED', type: 'ZONE_QUIET' },
+			{ amount: 0, status: 'UNDEFINED', type: 'ZONE_FAMILY' },
+			{ amount: 0, status: 'UNDEFINED', type: 'CABIN_INFANT' },
+			{ amount: 0, status: 'UNDEFINED', type: 'SEATS_BAHN_COMFORT' },
+			{ amount: 0, status: 'UNDEFINED', type: 'TOILET_WHEELCHAIR' },
+			{ amount: 0, status: 'UNDEFINED', type: 'INFO' },
+		]
+		const { transport } = transportOf(200, liveAmenities)
 		const sequence = await createWagenreihungApi({ transport }).sequence(REQUEST)
 
 		expect(sequence?.wagons[0].amenities).toEqual(['bike'])
-		expect(sequence?.wagons[1].amenities).toEqual(['quiet'])
+		expect(sequence?.wagons[1].amenities).toEqual([
+			'quiet', 'family', 'infant', 'comfort', 'wheelchairToilet', 'info',
+		])
 		expect(sequence?.wagons[2].amenities).toEqual([])
+	})
+
+	it('falls back to alternate EVA numbers on 404 (e.g. Berlin Hbf 8011160 -> tief 8098160)', async () => {
+		const seen: string[] = []
+		const transport: Transport = async ({ url }) => {
+			seen.push(url)
+			if (url.includes('evaNumber=8011160')) {
+				return { status: 404, body: '' }
+			}
+			return { status: 200, body: JSON.stringify(RAW) }
+		}
+		const api = createWagenreihungApi({ transport })
+		const sequence = await api.sequence({
+			...REQUEST,
+			evaNumber: '8011160',
+			fallbackEvaNumbers: ['8098160'],
+		})
+
+		expect(sequence).not.toBeNull()
+		expect(sequence?.wagons).toHaveLength(4)
+		expect(seen).toHaveLength(2)
+		expect(seen[0]).toContain('evaNumber=8011160')
+		expect(seen[1]).toContain('evaNumber=8098160')
+	})
+
+	it('prefers the boarding stop evaNr from activeRun when mainMastEvaNr matches leg.fromExtId', () => {
+		const leg = makeLeg({
+			line: 'ICE 1507',
+			number: '1507',
+			from: 'Berlin Hbf',
+			fromExtId: '8011160',
+			departure: '2026-12-30T10:25:00+01:00',
+		})
+		const run: TrainRun = {
+			line: 'ICE 1507',
+			number: '1507',
+			category: 'ICE',
+			destination: 'M\u00fcnchen Hbf',
+			notices: [],
+			polyline: [],
+			stops: [{
+				name: 'Berlin Hbf (tief)',
+				evaNr: '8098160',
+				mainMastEvaNr: '8011160',
+				arrival: null,
+				arrivalActual: null,
+				departure: '2026-12-30T10:25:00+01:00',
+				departureActual: null,
+				platform: '4',
+				platformActual: null,
+				cancelled: false,
+				additional: false,
+				occupancy: null,
+				delayMinutes: 0,
+				lat: null,
+				lon: null,
+			}],
+		}
+
+		expect(boardingEvaNumbers(leg, run)).toEqual(['8098160', '8011160'])
+		expect(boardingEvaNumbers(leg, null)).toEqual(['8011160'])
 	})
 
 	it('names the carriage kind, and marks one that is not boardable', async () => {

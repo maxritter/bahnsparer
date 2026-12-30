@@ -58,7 +58,7 @@ const requestBody = (
 		travelStartDate: start,
 		travelReturnDate: `${isoDay}T00:30:00${centralEuropeanOffset(isoDay)}`,
 		selectedServices: [50],
-		selectedSearchServices: ['BUDAPESTI_HELYI_KOZLEKEDESSEL'],
+		selectedSearchServices: [],
 		eszkozSzamok: [],
 		isOfDetailedSearch: false,
 		isFromTimeTable: false,

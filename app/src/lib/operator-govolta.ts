@@ -1,3 +1,4 @@
+import { addDays } from './calendar.js'
 import { resolveProviderStation } from './operator-route.js'
 import {
 	GOVOLTA_CONNECTIONS, GOVOLTA_STATIONS, type GoVoltaStationRecord,
@@ -9,29 +10,45 @@ import type { FareOptions, Station, Transport } from './types.js'
 
 export const GOVOLTA_ID = 'govolta'
 
+const GOVOLTA_ORIGIN = 'https://govolta.nl'
+const HORIZON_SPAN_DAYS = 59
+const MAX_PASSENGERS = 9
+
+type GoVoltaServiceClass = 'economy' | 'comfort'
+
 interface GoVoltaRoute extends OperatorRoute {
 	from: GoVoltaStationRecord
 	to: GoVoltaStationRecord
 }
 
-interface RawClass {
-	comfort_class?: string
-	price?: number
-	available?: boolean
+interface RawFlowDay {
+	service_date?: string
+	departure_id?: string | null
+	sellable?: boolean
+	priceable?: boolean
+	status?: string | null
+	places_fit?: boolean
+	currency?: string | null
+	total_price_minor?: number | null
+	mandatory_charges_minor?: number | null
 }
 
-interface RawDay {
-	day?: string
-	enabled?: boolean
-	present?: boolean
-	sold_out?: boolean
-	train_price?: string | number | null
-	train_prices?: RawClass[]
-	departure_at?: string | null
-	arrive_at?: string | null
-	departure_station?: string | null
-	arrival_station?: string | null
-	train?: { uid?: string } | null
+interface RawFlowResponse {
+	days?: RawFlowDay[]
+}
+
+interface HorizonWindow {
+	from: string
+	to: string
+	days: Promise<Map<string, RawFlowDay>>
+}
+
+interface DayTimes {
+	departure: string
+	arrival: string
+	durationMs: number
+	departureStation: string | null
+	arrivalStation: string | null
 }
 
 const isRoute = (route: OperatorRoute): route is GoVoltaRoute => route.providerId === GOVOLTA_ID
@@ -43,47 +60,27 @@ const passengerCount = (options: FareOptions): number | null => {
 	) {
 		return null
 	}
-	return options.travellers.length > 0 ? options.travellers.length : null
+	const count = options.travellers.length
+	return count > 0 && count <= MAX_PASSENGERS ? count : null
 }
 
-const collectDays = (value: unknown, target: RawDay[]): void => {
-	if (Array.isArray(value)) {
-		for (const entry of value) {
-			collectDays(entry, target)
-		}
-		return
-	}
-	if (typeof value !== 'object' || value === null) {
-		return
-	}
-	const record = value as Record<string, unknown>
-	if (typeof record.day === 'string') {
-		target.push(record)
-	}
+const serviceClassOf = (firstClass: boolean): GoVoltaServiceClass =>
+	firstClass ? 'comfort' : 'economy'
+
+const lastSunday = (year: number, month: number): number => {
+	const lastDay = new Date(Date.UTC(year, month + 1, 0))
+	return lastDay.getUTCDate() - lastDay.getUTCDay()
 }
 
-const utcInstant = (value: string): string => value.replace(' UTC', 'Z').replace(' ', 'T')
-
-interface BookableDay extends RawDay {
-	departure_at: string
-	arrive_at: string
-	train_price: string | number
+const centralEuropeanOffset = (isoDay: string): '+01:00' | '+02:00' => {
+	const year = Number(isoDay.slice(0, 4))
+	const marchChange = `${year}-03-${String(lastSunday(year, 2)).padStart(2, '0')}`
+	const octoberChange = `${year}-10-${String(lastSunday(year, 9)).padStart(2, '0')}`
+	return isoDay > marchChange && isoDay <= octoberChange ? '+02:00' : '+01:00'
 }
 
-const isOpenDay = (day: RawDay): boolean =>
-	day.enabled === true && day.present === true && day.sold_out !== true
-
-const hasTimesAndPrice = (day: RawDay): boolean =>
-	Boolean(day.departure_at) && Boolean(day.arrive_at) &&
-	day.train_price !== null && day.train_price !== undefined
-
-const isBookableDay = (day: RawDay | undefined): day is BookableDay =>
-	day !== undefined && isOpenDay(day) && hasTimesAndPrice(day)
-
-const availableClass = (day: RawDay, firstClass: boolean): RawClass | undefined => {
-	const wanted = firstClass ? 'gv_premium' : 'gv_economy'
-	return day.train_prices?.find(one => one.comfort_class === wanted && one.available === true)
-}
+const localInstant = (isoDay: string, hhmm: string): string =>
+	`${isoDay}T${hhmm}:00${centralEuropeanOffset(isoDay)}`
 
 const goVoltaRoute = (origin: Station, destination: Station): OperatorRoute | null => {
 	const from = resolveProviderStation(origin, GOVOLTA_STATIONS, 12) as GoVoltaStationRecord | null
@@ -114,84 +111,240 @@ const blockReason = (options: FareOptions): string => {
 const loadHorizon = async (
 	transport: Transport,
 	route: GoVoltaRoute,
+	serviceClass: GoVoltaServiceClass,
+	fromDay: string,
+	toDay: string,
 	passengers: number,
-): Promise<RawDay[]> => {
+): Promise<Map<string, RawFlowDay>> => {
+	// Hand-built rather than URLSearchParams: this module is loaded in the
+	// Background Runner, whose JS runtime ships only a minimal Web API subset.
 	const query = [
-		`passengers_count=${passengers}`,
-		`departures%5B%5D=${encodeURIComponent(route.from.id)}`,
+		`origin=${encodeURIComponent(route.from.id)}`,
 		`destination=${encodeURIComponent(route.to.id)}`,
-		'product=beschikbaarheid', 'country_code=nl', 'trip_length=3', 'order_sum=0',
+		`service_class=${encodeURIComponent(serviceClass)}`,
+		`from=${encodeURIComponent(fromDay)}`,
+		`to=${encodeURIComponent(toDay)}`,
+		`places=${passengers}`,
 	].join('&')
 	const response = await transport({
-		url: `https://govolta.nl/api/live_calendar?${query}`,
-		method: 'GET', headers: { Accept: 'application/json' }, body: null,
+		url: `${GOVOLTA_ORIGIN}/api/flow/fares/from?${query}`,
+		method: 'GET',
+		headers: { Accept: 'application/json' },
+		body: null,
 	})
 	if (response.status !== 200) {
 		throw new Error(`GoVolta -> HTTP ${response.status}`)
 	}
-	const days: RawDay[] = []
-	collectDays(JSON.parse(response.body) as unknown, days)
-	return days
+	const parsed = JSON.parse(response.body) as RawFlowResponse
+	const byDay = new Map<string, RawFlowDay>()
+	for (const entry of parsed.days ?? []) {
+		if (typeof entry.service_date === 'string') {
+			byDay.set(entry.service_date, entry)
+		}
+	}
+	return byDay
 }
 
-const dayTrips = (
+const bookingHref = (route: GoVoltaRoute, isoDay: string, passengers: number): string => {
+	const query = [
+		`van=${encodeURIComponent(route.from.id)}`,
+		`naar=${encodeURIComponent(route.to.id)}`,
+		`heen=${encodeURIComponent(isoDay)}`,
+		`reizigers=${passengers}`,
+	].join('&')
+	return `${GOVOLTA_ORIGIN}/en/boeken/heen?${query}`
+}
+
+const parseHeenTimes = (html: string, isoDay: string, departureId: string | null): DayTimes | null => {
+	const articles = [...html.matchAll(/<article[^>]*data-vertrek="([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)]
+	const matched = (departureId ? articles.find(article => article[1] === departureId) : null) ?? articles[0]
+	if (!matched) {
+		return null
+	}
+	const body = matched[2] ?? ''
+	const times = [...body.matchAll(/class="sf-vk__tijd">(\d{2}:\d{2})</g)].map(match => match[1])
+	if (times.length < 2) {
+		return null
+	}
+	const [depClock, arrClock] = times
+	const departure = localInstant(isoDay, depClock)
+	const arrivalDay = arrClock < depClock ? addDays(isoDay, 1) : isoDay
+	const arrival = localInstant(arrivalDay, arrClock)
+	const durationMs = Date.parse(arrival) - Date.parse(departure)
+	if (!Number.isFinite(durationMs) || durationMs <= 0) {
+		return null
+	}
+	const stationBlock = /class="sf-vk__stations">([\s\S]*?)<\/p>/.exec(body)?.[1] ?? ''
+	const stations = [...stationBlock.matchAll(/<span>([^<]+)<\/span>/g)].map(match => match[1].trim())
+	return {
+		departure,
+		arrival,
+		durationMs,
+		departureStation: stations[0] || null,
+		arrivalStation: stations[1] || null,
+	}
+}
+
+const loadDayTimes = async (
+	transport: Transport,
+	route: GoVoltaRoute,
+	isoDay: string,
+	passengers: number,
+	departureId: string | null,
+): Promise<DayTimes | null> => {
+	try {
+		const response = await transport({
+			url: bookingHref(route, isoDay, passengers),
+			method: 'GET',
+			headers: { Accept: 'text/html' },
+			body: null,
+		})
+		if (response.status !== 200) {
+			return null
+		}
+		return parseHeenTimes(response.body, isoDay, departureId)
+	} catch {
+		return null
+	}
+}
+
+const fareEuro = (day: RawFlowDay | undefined): number | null => {
+	if (
+		!day ||
+		day.sellable !== true ||
+		day.priceable !== true ||
+		day.status !== 'ok' ||
+		day.places_fit !== true ||
+		day.currency !== 'EUR'
+	) {
+		return null
+	}
+	const total = day.total_price_minor
+	const charges = day.mandatory_charges_minor ?? 0
+	if (typeof total !== 'number' || !Number.isFinite(total) || total <= 0) {
+		return null
+	}
+	if (typeof charges !== 'number' || !Number.isFinite(charges) || charges < 0) {
+		return null
+	}
+	return Number(((total + charges) / 100).toFixed(2))
+}
+
+const buildTrip = (
 	route: GoVoltaRoute,
 	isoDay: string,
 	options: FareOptions,
-	passengers: number,
-	found: RawDay | undefined,
-): OperatorTrip[] => {
-	if (!isBookableDay(found)) {
-		return []
-	}
-	const travelClass = availableClass(found, options.firstClass)
-	if (!travelClass) {
-		return []
-	}
-	const base = Number(found.train_price)
-	const supplement = Number(travelClass.price ?? 0)
-	if (!Number.isFinite(base) || !Number.isFinite(supplement)) {
-		return []
-	}
-	const departure = utcInstant(found.departure_at)
-	const arrival = utcInstant(found.arrive_at)
-	return [{
-		id: found.train?.uid ?? `${route.from.id}-${route.to.id}-${isoDay}`,
-		providerId: GOVOLTA_ID,
-		operator: 'GoVolta',
-		departure,
-		arrival,
-		durationMs: Math.max(0, Date.parse(arrival) - Date.parse(departure)),
-		price: Number(((base + supplement) * passengers).toFixed(2)),
-		changes: 0,
-		departureStation: found.departure_station ?? route.from.name,
-		arrivalStation: found.arrival_station ?? route.to.name,
-		departureStopId: route.from.id,
-		arrivalStopId: route.to.id,
-		className: options.firstClass ? 'Premium bei GoVolta' : 'Economy bei GoVolta',
-	}]
-}
-
-const bookingLink = (route: OperatorRoute): OperatorBookingLink => ({
-	href: isRoute(route) ? `https://govolta.nl/nl/package/${route.to.packageSlug}` : '',
-	precision: 'destination',
+	found: RawFlowDay,
+	price: number,
+	times: DayTimes | null,
+): OperatorTrip => ({
+	id: found.departure_id ?? `${route.from.id}-${route.to.id}-${isoDay}`,
+	providerId: GOVOLTA_ID,
+	operator: 'GoVolta',
+	departure: times?.departure ?? '',
+	arrival: times?.arrival ?? '',
+	durationMs: times?.durationMs ?? 0,
+	price,
+	changes: 0,
+	departureStation: times?.departureStation ?? route.from.name,
+	arrivalStation: times?.arrivalStation ?? route.to.name,
+	departureStopId: route.from.id,
+	arrivalStopId: route.to.id,
+	className: options.firstClass ? 'Comfort bei GoVolta' : 'Economy bei GoVolta',
 })
 
+const bookingLink = (
+	route: OperatorRoute,
+	isoDay: string,
+	options: FareOptions,
+): OperatorBookingLink => {
+	if (!isRoute(route)) {
+		return { href: '', precision: 'route-day' }
+	}
+	const passengers = passengerCount(options) ?? 1
+	return {
+		href: bookingHref(route, isoDay, passengers),
+		precision: 'route-day',
+	}
+}
+
 export const createGoVoltaProvider = (transport: Transport): OperatorProvider => {
-	const horizon = new Map<string, Promise<RawDay[]>>()
-	const horizonDays = (route: GoVoltaRoute, passengers: number): Promise<RawDay[]> => {
-		const key = `${route.from.id}|${route.to.id}|${passengers}`
-		const cached = horizon.get(key)
+	const windows = new Map<string, HorizonWindow[]>()
+	const timesCache = new Map<string, Promise<DayTimes | null>>()
+
+	const horizonDay = async (
+		route: GoVoltaRoute,
+		isoDay: string,
+		serviceClass: GoVoltaServiceClass,
+		passengers: number,
+	): Promise<RawFlowDay | undefined> => {
+		const key = `${route.from.id}|${route.to.id}|${serviceClass}|${passengers}`
+		const list = windows.get(key) ?? []
+		const existing = list.find(window => isoDay >= window.from && isoDay <= window.to)
+		if (existing) {
+			return (await existing.days).get(isoDay)
+		}
+		const toDay = addDays(isoDay, HORIZON_SPAN_DAYS)
+		const entry: HorizonWindow = {
+			from: isoDay,
+			to: toDay,
+			days: loadHorizon(transport, route, serviceClass, isoDay, toDay, passengers),
+		}
+		entry.days = entry.days.catch(error => {
+			const current = windows.get(key)
+			if (current) {
+				const idx = current.indexOf(entry)
+				if (idx >= 0) {
+					current.splice(idx, 1)
+				}
+			}
+			throw error
+		})
+		list.push(entry)
+		windows.set(key, list)
+		return (await entry.days).get(isoDay)
+	}
+
+	const dayTimes = (
+		route: GoVoltaRoute,
+		isoDay: string,
+		passengers: number,
+		departureId: string | null,
+	): Promise<DayTimes | null> => {
+		const key = `${route.from.id}|${route.to.id}|${isoDay}|${passengers}|${departureId ?? ''}`
+		const cached = timesCache.get(key)
 		if (cached !== undefined) {
 			return cached
 		}
-		const request = loadHorizon(transport, route, passengers).catch(error => {
-			horizon.delete(key)
-			throw error
-		})
-		horizon.set(key, request)
+		const request = loadDayTimes(transport, route, isoDay, passengers, departureId)
+		timesCache.set(key, request)
 		return request
 	}
+
+	const quoteDay = async (
+		route: OperatorRoute,
+		isoDay: string,
+		options: FareOptions,
+		withTimes: boolean,
+	): Promise<OperatorTrip[]> => {
+		if (!isRoute(route)) {
+			return []
+		}
+		const passengers = passengerCount(options)
+		if (passengers === null) {
+			return []
+		}
+		const found = await horizonDay(route, isoDay, serviceClassOf(options.firstClass), passengers)
+		const price = fareEuro(found)
+		if (!found || price === null) {
+			return []
+		}
+		const times = withTimes
+			? await dayTimes(route, isoDay, passengers, found.departure_id ?? null)
+			: null
+		return [buildTrip(route, isoDay, options, found, price, times)]
+	}
+
 	return {
 		id: GOVOLTA_ID,
 		name: 'GoVolta',
@@ -203,16 +356,12 @@ export const createGoVoltaProvider = (transport: Transport): OperatorProvider =>
 
 		blockReason,
 
-		async day (route, isoDay, options): Promise<OperatorTrip[]> {
-			if (!isRoute(route)) {
-				return []
-			}
-			const passengers = passengerCount(options)
-			if (passengers === null) {
-				return []
-			}
-			const found = (await horizonDays(route, passengers)).find(entry => entry.day === isoDay)
-			return dayTrips(route, isoDay, options, passengers, found)
+		day (route, isoDay, options): Promise<OperatorTrip[]> {
+			return quoteDay(route, isoDay, options, true)
+		},
+
+		scanDay (route, isoDay, options): Promise<OperatorTrip[]> {
+			return quoteDay(route, isoDay, options, false)
 		},
 
 		bookingLink,

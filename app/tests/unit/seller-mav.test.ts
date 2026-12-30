@@ -295,7 +295,7 @@ describe('MAV seller quote', () => {
 			travelStartDate: '2026-10-15T13:28:00+02:00',
 			travelReturnDate: '2026-10-15T13:58:00+02:00',
 			selectedServices: [50],
-			selectedSearchServices: ['BUDAPESTI_HELYI_KOZLEKEDESSEL'],
+			selectedSearchServices: [],
 			eszkozSzamok: [],
 			isOfDetailedSearch: false,
 			isFromTimeTable: false,

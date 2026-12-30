@@ -49,7 +49,7 @@ export const requestBody = (prepared: PreparedRequest): Record<string, unknown> 
 		travelStartDate: prepared.departure,
 		travelReturnDate,
 		selectedServices: [50],
-		selectedSearchServices: ['BUDAPESTI_HELYI_KOZLEKEDESSEL'],
+		selectedSearchServices: [],
 		eszkozSzamok: [],
 		isOfDetailedSearch: false,
 		isFromTimeTable: false,

@@ -1,8 +1,20 @@
 import type { ReservationRequest } from './reservation-providers.js'
-import type { Connection, Leg } from './types.js'
+import type { Connection, FareOffer, Leg } from './types.js'
 import { sellerExplicitInstant } from './seller-request.js'
 
 const RESERVABLE_CATEGORIES = new Set(['ICE', 'IC', 'EC', 'RJ', 'RJX'])
+
+const SEAT_INCLUDED_CONDITION = /sitzplatz(?:reservierung)?\s+inkl|inkl\.?\s+sitzplatz/i
+
+/** True when a DB fare already includes a seat reservation (e.g. 1st-class Flexpreis). */
+export const fareIncludesSeat = (
+	offer: Pick<FareOffer, 'name' | 'firstClass' | 'conditions'>,
+): boolean => {
+	if (offer.conditions.some(text => SEAT_INCLUDED_CONDITION.test(text))) {
+		return true
+	}
+	return offer.firstClass && /\bflexpreis\b/i.test(offer.name)
+}
 
 const isReservableTrain = (train: Leg): boolean =>
 	train.product !== 'WALK' && Boolean(train.number) &&
@@ -30,8 +42,9 @@ const requestFor = (train: Leg, firstClass: boolean): ReservationRequest | null 
 export const seatReservationRequests = (
 	connection: Connection | null,
 	firstClass: boolean,
+	options?: { seatIncluded?: boolean },
 ): ReservationRequest[] => {
-	if (!connection || connection.cancelled) {
+	if (!connection || connection.cancelled || options?.seatIncluded === true) {
 		return []
 	}
 	const requests: ReservationRequest[] = []
