@@ -48,6 +48,7 @@ export const sellerRegistry = createSellerQuoteRegistry(transport, {
 	europeanSleeperBooking: checkoutInfrastructure.europeanSleeperBooking,
 	snalltagetBooking: checkoutInfrastructure.snalltagetBooking,
 	pkpBooking: checkoutInfrastructure.pkpBooking,
+	trenitaliaBooking: checkoutInfrastructure.trenitaliaBooking,
 })
 // DB's bot manager stores a block in a cookie this device keeps for up to a
 // year, so a blocked app stayed blocked through every relaunch. ONE recovery

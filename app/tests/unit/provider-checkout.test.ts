@@ -21,7 +21,7 @@ describe('provider checkout infrastructure', () => {
 			'cdBooking', 'cdFareEvidence', 'cdReservationBooking',
 			'europeanSleeperBooking', 'mavBooking', 'mavReservationBooking',
 			'oebbFallbackFares', 'oebbReservationBooking', 'pkpBooking',
-			'runtime', 'snalltagetBooking',
+			'runtime', 'snalltagetBooking', 'trenitaliaBooking',
 		].sort())
 		for (const [key, value] of Object.entries(installed)) {
 			expect(value, key).not.toBeNull()

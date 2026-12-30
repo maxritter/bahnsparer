@@ -1,5 +1,5 @@
 // Parsing of Trenitalia's ticket/solutions response into exact candidates.
-// Final fares are read in seller-trenitalia-fare.ts.
+// Final fares and live cart proofs are read in seller-trenitalia-fare.ts.
 
 import type { SellerItinerary, SellerStationIdentity } from './seller-match.js'
 import type { SellerFareTerms, SellerOperatorIdentity } from './seller-quotes.js'
@@ -11,7 +11,7 @@ export interface RawMoney {
 	indicative?: boolean
 }
 
-interface RawTrain {
+export interface RawTrain {
 	description?: string
 	trainCategory?: string
 	acronym?: string
@@ -19,7 +19,7 @@ interface RawTrain {
 	name?: string
 }
 
-interface RawNode {
+export interface RawNode {
 	id?: string
 	origin?: string
 	destination?: string
@@ -38,15 +38,16 @@ export interface RawOffer {
 	status?: string
 	selected?: boolean
 	selecteable?: boolean
+	offerKeys?: string[]
 }
 
-interface RawService {
+export interface RawService {
 	id?: number
 	name?: string
 	offers?: RawOffer[]
 }
 
-interface RawGrid {
+export interface RawGrid {
 	id?: string
 	selectedOfferId?: number
 	selectedServiceId?: number
@@ -70,18 +71,88 @@ export interface RawSolutionEnvelope {
 	grids?: RawGrid[]
 }
 
+export interface RawReservationSolution {
+	id?: string
+	price?: RawMoney
+}
+
+export interface RawReservationResponse {
+	solutions?: RawReservationSolution[]
+}
+
+export interface RawCartOfferSummary {
+	serviceId?: number
+	serviceName?: string
+	offerId?: number
+	offerName?: string
+	price?: RawMoney
+	seatInfo?: unknown[]
+}
+
+export interface RawCartOfferContainer {
+	offerSummaryViews?: RawCartOfferSummary[]
+}
+
+export interface RawCartNodeSummary {
+	nodeView?: RawNode
+	price?: RawMoney
+	offerContainerSummaryViews?: RawCartOfferContainer[]
+}
+
+export interface RawCartSolutionSummary {
+	originId?: number
+	destinationId?: number
+	departureTime?: string
+	arrivalTime?: string
+	adults?: number
+	children?: number
+	totalPrice?: RawMoney
+}
+
+export interface RawCartSolutionContainer {
+	id?: string
+	totalPrice?: RawMoney
+	solutionSummary?: RawCartSolutionSummary
+	nodeSummaries?: RawCartNodeSummary[]
+	otherServices?: {
+		additionalFees?: unknown[]
+	}
+}
+
+export interface RawCartResponse {
+	status?: string
+	totalPrice?: RawMoney
+	solutionContainers?: RawCartSolutionContainer[]
+}
+
 export interface Candidate {
 	solutionId: string
+	nodeIds: string[]
 	itinerary: SellerItinerary
 	trains: TrenitaliaBookingTrain[]
 	operators: SellerOperatorIdentity[]
+}
+
+export interface SelectedGridOffer {
+	nodeId: string
+	offerId: number
+	serviceId: number
+	offerKey: string | null
+	offerName: string
+	serviceName: string
+	amount: number
+	indicative: boolean
+	defaultSelected: boolean
+	terms: SellerFareTerms
 }
 
 export interface FinalFare {
 	name: string
 	serviceName: string
 	amount: number
+	indicative: boolean
 	terms: SellerFareTerms
+	selected: readonly SelectedGridOffer[]
 }
 
 export type ReturnedStationResolver = (name: string) => SellerStationIdentity | null
@@ -115,6 +186,8 @@ const station = (name: string | undefined, resolve: ReturnedStationResolver): Se
 	return present ? resolve(present) : null
 }
 
+const TRENITALIA_BRAND = /Trenitalia|Frecciarossa|Frecciargento|Frecciabianca|Intercity|EuroCity|Eurocity|Regionale|Regionaler Schnellzug|Regional-Express/i
+
 const operatorFrom = (train: RawTrain): SellerOperatorIdentity | null => {
 	const label = nonEmpty(train.denomination) ?? nonEmpty(train.description)
 	if (!label) {
@@ -126,13 +199,20 @@ const operatorFrom = (train: RawTrain): SellerOperatorIdentity | null => {
 	if (/\u00d6BB|OEBB/i.test(label)) {
 		return { id: 'oebb', name: '\u00d6BB' }
 	}
-	if (/Trenitalia/i.test(label)) {
+	if (/SBB/i.test(label)) {
+		return { id: 'sbb', name: 'SBB' }
+	}
+	if (/TRENORD/i.test(label)) {
+		return { id: 'trenord', name: 'Trenord' }
+	}
+	if (TRENITALIA_BRAND.test(label)) {
 		return { id: 'trenitalia-operating', name: 'Trenitalia' }
 	}
 	return null
 }
 
 interface ParsedLeg {
+	nodeId: string
 	leg: SellerItinerary['legs'][number]
 	bookingTrain: TrenitaliaBookingTrain
 	operator: SellerOperatorIdentity | null
@@ -145,14 +225,15 @@ const trainTexts = (train: RawTrain | undefined): { category: string, number: st
 }
 
 const nodeTexts = (node: RawNode | undefined) => {
+	const nodeId = nonEmpty(node?.id)
 	const originName = nonEmpty(node?.origin)
 	const destinationName = nonEmpty(node?.destination)
 	const departure = nonEmpty(node?.departureTime)
 	const arrival = nonEmpty(node?.arrivalTime)
-	if (!originName || !destinationName) {
+	if (!nodeId || !originName || !destinationName) {
 		return null
 	}
-	return departure && arrival ? { originName, destinationName, departure, arrival } : null
+	return departure && arrival ? { nodeId, originName, destinationName, departure, arrival } : null
 }
 
 const parsedLeg = (
@@ -171,8 +252,9 @@ const parsedLeg = (
 		return null
 	}
 	const { category, number } = trainText
-	const { originName, destinationName, departure, arrival } = nodeText
+	const { nodeId, originName, destinationName, departure, arrival } = nodeText
 	return {
+		nodeId,
 		leg: {
 			mode: 'rail', origin, destination, departure, arrival,
 			trainCategory: category, trainNumber: number,
@@ -194,23 +276,35 @@ export const isSaleableOffer = (offer: RawOffer | undefined): offer is RawOffer 
 export const offerServiceName = (offer: RawOffer | undefined, service: RawService | undefined): string | null =>
 	nonEmpty(offer?.serviceName) ?? nonEmpty(service?.name)
 
-const hasIntegerIds = (offer: RawOffer): boolean =>
+export const hasIntegerIds = (offer: RawOffer): boolean =>
 	Number.isInteger(offer.offerId) && Number.isInteger(offer.serviceId)
 
-/** True when the node's selected offer is a complete, saleable initial fare. */
-const nodeHasInitialFare = (node: RawNode, grids: readonly RawGrid[]): boolean => {
-	const grid = grids.find(candidate => candidate.id === node.id)
-	const { service, offer } = selectedOffer(grid)
-	if (!grid || !service || !isSaleableOffer(offer)) {
-		return false
+export const firstOfferKey = (offer: RawOffer): string | null => {
+	const keys = offer.offerKeys
+	if (!Array.isArray(keys) || keys.length === 0) {
+		return null
 	}
-	return nonEmpty(offer.name) !== null && offerServiceName(offer, service) !== null &&
-		hasIntegerIds(offer) && eur(offer.price, false) !== null
+	return nonEmpty(keys[0])
 }
 
-const hasCompleteInitialFare = (envelope: RawSolutionEnvelope, nodes: readonly RawNode[]): boolean => {
+/** True when a node has a grid with at least one saleable priced offer. */
+const nodeHasSaleableGrid = (node: RawNode, grids: readonly RawGrid[]): boolean => {
+	const grid = grids.find(candidate => candidate.id === node.id)
+	if (!grid || !Array.isArray(grid.services)) {
+		return false
+	}
+	return grid.services.some(service =>
+		(service.offers ?? []).some(offer =>
+			isSaleableOffer(offer) && nonEmpty(offer.name) !== null &&
+			offerServiceName(offer, service) !== null && hasIntegerIds(offer) &&
+			eur(offer.price, false) !== null,
+		),
+	)
+}
+
+const hasCompleteGrids = (envelope: RawSolutionEnvelope, nodes: readonly RawNode[]): boolean => {
 	const grids = envelope.grids ?? []
-	return grids.length === nodes.length && nodes.every(node => nodeHasInitialFare(node, grids))
+	return grids.length === nodes.length && nodes.every(node => nodeHasSaleableGrid(node, grids))
 }
 
 const isSaleableSolution = (solution: RawSolution | undefined, nodes: readonly RawNode[], trains: readonly RawTrain[]): boolean =>
@@ -234,6 +328,7 @@ export const candidateFrom = (
 	if (!solutionId || !isSaleableSolution(solution, nodes, trains)) {
 		return null
 	}
+	const nodeIds: string[] = []
 	const itineraryLegs: SellerItinerary['legs'][number][] = []
 	const bookingTrains: TrenitaliaBookingTrain[] = []
 	const operators: SellerOperatorIdentity[] = []
@@ -242,15 +337,17 @@ export const candidateFrom = (
 		if (!parsed || (requireCompleteInitialFare && !parsed.operator)) {
 			return null
 		}
+		nodeIds.push(parsed.nodeId)
 		itineraryLegs.push(parsed.leg)
 		bookingTrains.push(parsed.bookingTrain)
 		addOperator(operators, parsed.operator)
 	}
-	if (requireCompleteInitialFare && !hasCompleteInitialFare(envelope, nodes)) {
+	if (requireCompleteInitialFare && !hasCompleteGrids(envelope, nodes)) {
 		return null
 	}
 	return {
 		solutionId,
+		nodeIds,
 		itinerary: { legs: itineraryLegs },
 		trains: bookingTrains,
 		operators,

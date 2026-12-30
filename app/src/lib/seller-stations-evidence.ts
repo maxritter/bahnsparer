@@ -44,7 +44,7 @@ export const STATIONS: readonly StationEvidence[] = [
 	{ extId: '8503000', names: ['Z\u00fcrich HB', 'Zuerich HB', 'Zuerich Hb'], aliases: [
 		'sbb:8503000', 'trenitalia:850003000',
 	] },
-	{ extId: '8500010', names: ['Basel SBB'], aliases: ['sbb:8500010'] },
+	{ extId: '8500010', names: ['Basel SBB'], aliases: ['sbb:8500010', 'trenitalia:850000010'] },
 	{ extId: '8000191', names: [KARLSRUHE_HBF], aliases: ['sbb:8014228', 'sncf:RESARAIL_STA_8014229'] },
 	{ extId: '8700011', names: ['Paris Est', 'Paris Gare de l\'Est'], aliases: [
 		'sncf:RESARAIL_STA_8711300',
@@ -57,6 +57,17 @@ export const STATIONS: readonly StationEvidence[] = [
 	{ extId: '8800004', names: BRUXELLES_NAMES, aliases: BRUXELLES_ALIASES },
 	{ extId: '740000001', names: [STOCKHOLM_CENTRAL], aliases: STOCKHOLM_ALIASES },
 	{ extId: '7400002', names: [STOCKHOLM_CENTRAL], aliases: STOCKHOLM_ALIASES },
+	{ extId: '8000320', names: ['Rosenheim'], aliases: ['trenitalia:800020174'] },
+	{ extId: '8100001', names: ['Kufstein'], aliases: ['trenitalia:810002184'] },
+	{ extId: '8100108', names: ['Innsbruck Hbf'], aliases: ['trenitalia:810001187'] },
+	{ extId: '8300092', names: ['Brennero/Brenner', 'Brennero Brenner'], aliases: ['trenitalia:830002001'] },
+	{ extId: '8300084', names: ['Bolzano/Bozen', 'Bolzano Bozen'], aliases: ['trenitalia:830002026'] },
+	{ extId: '8300101', names: ['Trento'], aliases: ['trenitalia:830002038'] },
+	{ extId: '8300098', names: ['Padova'], aliases: ['trenitalia:830002581'] },
+	{ extId: '8300094', names: ['Venezia Santa Lucia', 'Venezia S. Lucia'], aliases: ['trenitalia:830002593'] },
+	{ extId: '8300217', names: ['Bologna Centrale'], aliases: ['trenitalia:830005043'] },
+	{ extId: '8300151', names: ['Firenze S.M.N.', 'Firenze S. M. Novella', 'Firenze Santa Maria Novella'], aliases: ['trenitalia:830006421'] },
+	{ extId: '8300263', names: ['Roma Termini'], aliases: ['trenitalia:830008409'] },
 ]
 
 /** The cross-system identity of a measured station, under the given display name. */

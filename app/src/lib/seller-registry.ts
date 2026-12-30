@@ -13,6 +13,7 @@ import {
 	resolveMavRequestStation,
 	resolveMeasuredCdRoute,
 	resolveEuropeanSleeperRequestStation, resolveSnalltagetRequestStation,
+	resolveTrenitaliaRequestStation, resolveTrenitaliaReturnedStation,
 } from './seller-stations.js'
 import { reservationProviderPool } from './throttle.js'
 import type { Transport } from './types.js'
@@ -22,6 +23,11 @@ import {
 import {
 	createSnalltagetSellerProvider, type SnalltagetExactBookingResolver,
 } from './seller-snalltaget.js'
+import {
+	createTrenitaliaSellerProvider, TRENITALIA_SELLER_ID,
+	type TrenitaliaCookieJar, type TrenitaliaExactBookingResolver,
+} from './seller-trenitalia.js'
+import { createSerializedTrenitaliaCookieJar } from './seller-trenitalia-checkout.js'
 
 export const AUTOMATIC_TICKET_SELLERS = [
 	{ id: 'pkp', name: 'PKP Intercity' },
@@ -29,6 +35,7 @@ export const AUTOMATIC_TICKET_SELLERS = [
 	{ id: 'cd', name: '\u010cD' },
 	{ id: EUROPEAN_SLEEPER_SELLER_ID, name: 'European Sleeper' },
 	{ id: 'snalltaget', name: 'Sn\u00e4llt\u00e5get' },
+	{ id: TRENITALIA_SELLER_ID, name: 'Trenitalia' },
 ] as const
 
 const AUTOMATIC_TICKET_SELLER_IDS = new Set<string>(
@@ -70,6 +77,8 @@ export const createSellerQuoteRegistry = (
 		europeanSleeperBooking = null,
 		snalltagetBooking = null,
 		pkpBooking = null,
+		trenitaliaBooking = null,
+		trenitaliaCookieJar = null,
 	}: {
 		checkout?: SellerCheckoutRuntime | null
 		mavBooking?: MavExactBookingResolver | null
@@ -78,6 +87,8 @@ export const createSellerQuoteRegistry = (
 		europeanSleeperBooking?: EuropeanSleeperExactBookingResolver | null
 		snalltagetBooking?: SnalltagetExactBookingResolver | null
 		pkpBooking?: PkpExactBookingResolver | null
+		trenitaliaBooking?: TrenitaliaExactBookingResolver | null
+		trenitaliaCookieJar?: TrenitaliaCookieJar | null
 	} = {},
 ): SellerQuoteRegistry => ({
 	providers: [
@@ -107,6 +118,13 @@ export const createSellerQuoteRegistry = (
 			transport: pooledTransport(transport, 'snalltaget'),
 			resolveStation: resolveSnalltagetRequestStation,
 			resolveExactBooking: snalltagetBooking,
+		})] : []),
+		...(automaticTicketSellerEnabled(TRENITALIA_SELLER_ID) && checkout && trenitaliaBooking ? [createTrenitaliaSellerProvider({
+			transport: pooledTransport(transport, TRENITALIA_SELLER_ID),
+			cookieJar: trenitaliaCookieJar ?? createSerializedTrenitaliaCookieJar(),
+			resolveRequestStation: resolveTrenitaliaRequestStation,
+			resolveReturnedStation: resolveTrenitaliaReturnedStation,
+			resolveExactBooking: trenitaliaBooking,
 		})] : []),
 	],
 	rates: createEcbRateProvider({ transport: pooledTransport(transport, 'ecb') }),

@@ -54,6 +54,15 @@ const context = (): TrenitaliaExactBookingContext => ({
 			localTransit: 'not-included',
 		},
 		seatReservationIncluded: true,
+		legs: [{
+			offerId: 123,
+			serviceId: 300009,
+			offerName: 'Sparschiene Adult',
+			serviceName: '2\u00aa CLASSE',
+			amount: 24.4,
+			seatReservationIncluded: true,
+			defaultSelected: true,
+		}],
 	},
 })
 
@@ -66,17 +75,24 @@ const handoff = (): TrenitaliaCheckoutHandoff => ({
 	destinationName: 'Verona Porta Nuova',
 	isoDay: '2026-10-13',
 	departureTime: '2026-10-13T11:23:00.000',
+	travelClass: 'second',
 	fareId: 'ti-12345678-2440',
 	linkFareName: 'Sparschiene Adult',
 	fareName: 'Sparschiene Adult',
 	serviceName: '2\u00aa CLASSE',
 	totalEur: 24.4,
+	seatReservationIncluded: true,
 	legs: [{
 		originId: '800020347', destinationId: '830002430',
 		originName: 'Muenchen Hbf', destinationName: 'Verona Porta Nuova',
 		departure: '2026-10-13T11:23:00.000+02:00',
 		arrival: '2026-10-13T16:59:00.000+02:00',
 		trainCategory: 'RJ', trainNumber: '85',
+	}],
+	selectedOffers: [{
+		serviceId: 300009, offerId: 123,
+		serviceName: '2\u00aa CLASSE', offerName: 'Sparschiene Adult',
+		amountEur: 24.4, seatReservationIncluded: true, defaultSelected: true,
 	}],
 })
 
@@ -96,6 +112,46 @@ describe('Trenitalia automated checkout', () => {
 			fareName: 'Sparschiene Adult', serviceName: '2\u00aa CLASSE', totalEur: 24.4,
 		})
 		expect(store.take(state?.handoffToken ?? '')).toBeNull()
+	})
+
+	it('supports 1st-class non-default offer selection and SEMI FLEX refund terms', async () => {
+		const value = context()
+		value.request.travelClass = 'first'
+		value.fare = {
+			name: 'SEMI FLEX',
+			serviceName: '1\u00aa CLASSE',
+			amount: 50.4,
+			currency: 'EUR',
+			terms: {
+				trainBinding: 'bound',
+				validity: { kind: 'itinerary' },
+				refund: 'permitted-with-fee',
+				exchange: 'not-permitted',
+				seatReservation: 'included',
+				localTransit: 'not-included',
+			},
+			seatReservationIncluded: true,
+			legs: [{
+				offerId: 1958,
+				serviceId: 300001,
+				offerName: 'SEMI FLEX',
+				serviceName: '1\u00aa CLASSE',
+				amount: 50.4,
+				seatReservationIncluded: true,
+				defaultSelected: false,
+			}],
+		}
+		const store = createTrenitaliaCheckoutHandoffStore({ randomBytes: bytes(9) })
+		const link = await createTrenitaliaAutomatedBookingResolver(store)(value)
+		const state = parseAutomatedSellerCheckoutLink(link?.href ?? '')
+		expect(state).toMatchObject({
+			providerId: 'trenitalia', travelClass: 'first', fareName: 'SEMI FLEX',
+		})
+		const stored = store.take(state?.handoffToken ?? '')
+		expect(stored).toMatchObject({
+			travelClass: 'first', serviceName: '1\u00aa CLASSE', totalEur: 50.4,
+			selectedOffers: [{ serviceId: 300001, offerId: 1958, defaultSelected: false }],
+		})
 	})
 
 	it('expires a handoff and evicts the oldest entry at the configured bound', () => {
@@ -122,6 +178,12 @@ describe('Trenitalia automated checkout', () => {
 		['another train', (value: TrenitaliaExactBookingContext) => { value.trains[0]!.number = '86' }],
 		['unknown flexibility', (value: TrenitaliaExactBookingContext) => {
 			value.fare.terms.refund = 'unknown'
+		}],
+		['mismatched class service', (value: TrenitaliaExactBookingContext) => {
+			value.request.travelClass = 'first'
+		}],
+		['mismatched leg sum', (value: TrenitaliaExactBookingContext) => {
+			value.fare.legs = [{ ...value.fare.legs[0]!, amount: 10 }]
 		}],
 		['discounted party', (value: TrenitaliaExactBookingContext) => {
 			value.request = { ...value.request, travellers: [{
@@ -150,7 +212,7 @@ describe('Trenitalia automated checkout', () => {
 		}
 	})
 
-	it('rechecks the final fare in a fresh cart and stops at empty passenger fields', async () => {
+	it('rechecks the final fare in a fresh cart without whitelist/enabled and stops at empty passenger fields', async () => {
 		const store = createTrenitaliaCheckoutHandoffStore({ randomBytes: bytes(4) })
 		const link = await createTrenitaliaAutomatedBookingResolver(store)(context())
 		const state = parseAutomatedSellerCheckoutLink(link?.href ?? '')
@@ -164,9 +226,9 @@ describe('Trenitalia automated checkout', () => {
 		const ready = flow.scriptFor(travellers, state) ?? ''
 		for (const script of [bootstrap, ready]) expect(() => new Function(script)).not.toThrow()
 
+		expect(bootstrap).not.toContain('whitelist/enabled')
 		expect(bootstrap).toContain("'ticket/solutions'")
 		expect(bootstrap).toContain("'/add?solutionId='")
-		expect(bootstrap).not.toContain('offerId=')
 		expect(bootstrap).toContain("'reservation/create?cartId='")
 		expect(bootstrap).toContain("'&currentSolutionId='")
 		expect(bootstrap).toContain('finalCartMatches(cart,reservation,solutionId,matched.selected)')
@@ -216,7 +278,7 @@ describe('Trenitalia serialized cookie sessions', () => {
 
 		const transport: Transport = vi.fn(async () => ({ status: 200, body: '{}' }))
 		await expect(first.request(transport, {
-			url: 'https://www.lefrecce.it/Channels.Website.BFF.WEB/website/whitelist/enabled',
+			url: 'https://www.lefrecce.it/Channels.Website.BFF.WEB/website/ticket/solutions',
 			method: 'POST', headers: {}, body: '{}',
 		})).resolves.toEqual({ status: 200, body: '{}' })
 		await first.close()

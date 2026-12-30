@@ -16,7 +16,8 @@ const stateRouteMatches = (handoff: TrenitaliaCheckoutHandoff, state: AutomatedS
 	state.legs.length === handoff.legs.length
 
 const stateFareMatches = (handoff: TrenitaliaCheckoutHandoff, state: AutomatedSellerCheckoutState): boolean =>
-	state.travelClass === 'second' && state.fareId === handoff.fareId && state.fareName === handoff.linkFareName
+	state.travelClass === handoff.travelClass && state.fareId === handoff.fareId &&
+	state.fareName === handoff.linkFareName
 
 const legTimesMatch = (leg: CheckoutLeg, expected: TrenitaliaCheckoutLegProof): boolean =>
 	leg.departure === expected.departure && leg.arrival === expected.arrival

@@ -5,10 +5,13 @@ import type {
 } from './seller-quotes.js'
 import type { Transport, TransportRequest, TransportResponse } from './types.js'
 import { exactBooking } from './seller-trenitalia-booking.js'
-import { readOnlyFareFrom } from './seller-trenitalia-fare.js'
-import { candidateFrom, type Candidate, type FinalFare, type RawSolutionEnvelope } from './seller-trenitalia-parse.js'
+import { selectFareFrom, verifyFinalCart } from './seller-trenitalia-fare.js'
 import {
-	failure, fetchSolutions, fetchToken, withSession, type RawSolutionsResponse, type ResolvedRoute,
+	candidateFrom, nonEmpty, type Candidate, type FinalFare, type RawSolutionEnvelope,
+} from './seller-trenitalia-parse.js'
+import {
+	failure, fetchSolutions, verifyIndicativeInCart, withSession,
+	type RawSolutionsResponse, type ResolvedRoute,
 } from './seller-trenitalia-request.js'
 import { TRENITALIA_SELLER_ID } from './seller-trenitalia-values.js'
 
@@ -40,6 +43,16 @@ export interface TrenitaliaBookingTrain {
 	number: string
 }
 
+export interface TrenitaliaBookingFareLeg {
+	offerId: number
+	serviceId: number
+	offerName: string
+	serviceName: string
+	amount: number
+	seatReservationIncluded: boolean
+	defaultSelected: boolean
+}
+
 /** Non-secret evidence an exact same-session WebView can use to prepare checkout. */
 export interface TrenitaliaExactBookingContext {
 	request: SellerQuoteRequest
@@ -53,7 +66,8 @@ export interface TrenitaliaExactBookingContext {
 		amount: number
 		currency: 'EUR'
 		terms: SellerFareTerms
-		seatReservationIncluded: true
+		seatReservationIncluded: boolean
+		legs: readonly TrenitaliaBookingFareLeg[]
 	}
 }
 
@@ -104,13 +118,25 @@ const requestDeparture = (request: SellerQuoteRequest): string | null => {
 		: null
 }
 
+const unsupportedTravelClass = (request: SellerQuoteRequest): boolean => {
+	if (request.travelClass === 'second') {
+		return false
+	}
+	if (request.travelClass === 'first') {
+		// Multi-leg custom 1st-class selection is not supported by PUT cart/add.
+		const railLegs = request.itinerary.legs.filter(leg => leg.mode === 'rail')
+		return railLegs.length > 1
+	}
+	return true
+}
+
 const quoteFrom = (
 	request: SellerQuoteRequest,
 	candidate: Candidate,
 	fare: FinalFare,
 	booking: TrenitaliaExactBookingLink,
 ): SellerFareQuote => ({
-	id: `${TRENITALIA_SELLER_ID}-${request.isoDay}-${candidate.trains.map(train => train.number).join('-')}`,
+	id: `${TRENITALIA_SELLER_ID}-${request.isoDay}-${request.travelClass}-${candidate.trains.map(train => train.number).join('-')}`,
 	providerId: TRENITALIA_SELLER_ID,
 	seller: { id: TRENITALIA_SELLER_ID, name: 'Trenitalia' },
 	operators: candidate.operators,
@@ -149,7 +175,16 @@ const bookingContextFor = (
 		amount: fare.amount,
 		currency: 'EUR',
 		terms: fare.terms,
-		seatReservationIncluded: true,
+		seatReservationIncluded: fare.terms.seatReservation === 'included',
+		legs: fare.selected.map(item => ({
+			offerId: item.offerId,
+			serviceId: item.serviceId,
+			offerName: item.offerName,
+			serviceName: item.serviceName,
+			amount: item.amount,
+			seatReservationIncluded: item.terms.seatReservation === 'included',
+			defaultSelected: item.defaultSelected,
+		})),
 	},
 })
 
@@ -164,7 +199,42 @@ const exactCandidates = (
 		: []
 })
 
+const verifyIfIndicative = async (
+	session: TrenitaliaCookieSession,
+	parsed: RawSolutionsResponse,
+	candidate: Candidate,
+	fare: FinalFare,
+	route: ResolvedRoute,
+	options: TrenitaliaSellerProviderOptions,
+): Promise<{ ok: true } | { ok: false, result: SellerQuoteResult }> => {
+	if (!fare.indicative) {
+		return { ok: true }
+	}
+	const cartId = nonEmpty(parsed.cartId)
+	if (!cartId) {
+		return { ok: false, result: noQuotes() }
+	}
+	const offerKey = fare.selected.length === 1 && !fare.selected[0]?.defaultSelected
+		? (fare.selected[0]?.offerKey ?? null)
+		: null
+	const proof = await verifyIndicativeInCart(
+		session, options.transport, cartId, candidate.solutionId, offerKey,
+	)
+	if (proof.kind === 'failure') {
+		return { ok: false, result: proof.result }
+	}
+	if (proof.kind !== 'verified') {
+		return { ok: false, result: noQuotes() }
+	}
+	const valid = verifyFinalCart(
+		proof.proof.cart, proof.proof.reservation, candidate, fare,
+		route.origin.id, route.destination.id,
+	)
+	return valid ? { ok: true } : { ok: false, result: noQuotes() }
+}
+
 const quoteFromSolutions = async (
+	session: TrenitaliaCookieSession,
 	parsed: RawSolutionsResponse,
 	request: SellerQuoteRequest,
 	route: ResolvedRoute,
@@ -172,17 +242,19 @@ const quoteFromSolutions = async (
 ): Promise<SellerQuoteResult> => {
 	const exact = exactCandidates(parsed, request, options.resolveReturnedStation)
 	if (exact.length === 0) {
-		// A search with no complete exact grid is a valid no-final-fare result.
-		// Indicative/partial prices remain unavailable and can never win.
 		return noQuotes()
 	}
 	const only = exact.length === 1 ? exact[0] : undefined
 	if (!only) {
 		return failure('unsupported-response', false)
 	}
-	const fare = readOnlyFareFrom(only.envelope, only.candidate)
+	const fare = selectFareFrom(only.envelope, only.candidate, request.travelClass)
 	if (!fare) {
 		return noQuotes()
+	}
+	const verified = await verifyIfIndicative(session, parsed, only.candidate, fare, route, options)
+	if (!verified.ok) {
+		return verified.result
 	}
 	const bookingContext = bookingContextFor(request, route, only.candidate, fare)
 	const booking = await options.resolveExactBooking(bookingContext)
@@ -200,15 +272,11 @@ const quoteInSession = async (
 	route: ResolvedRoute,
 	options: TrenitaliaSellerProviderOptions,
 ): Promise<SellerQuoteResult> => {
-	const token = await fetchToken(session, options.transport)
-	if (!token.ok) {
-		return token.result
-	}
-	const solutions = await fetchSolutions(session, options.transport, token.value, route)
+	const solutions = await fetchSolutions(session, options.transport, route)
 	if (!solutions.ok) {
 		return solutions.result
 	}
-	return quoteFromSolutions(solutions.value, request, route, options)
+	return quoteFromSolutions(session, solutions.value, request, route, options)
 }
 
 type BlockCheck = readonly [SellerProviderBlocker['code'], (request: SellerQuoteRequest) => boolean]
@@ -222,7 +290,7 @@ export const createTrenitaliaSellerProvider = (
 		['day', request => !/^\d{4}-\d{2}-\d{2}$/.test(request.isoDay)],
 		['route', request => !options.resolveRequestStation(request.origin) ||
 			!options.resolveRequestStation(request.destination)],
-		['travel-class', request => request.travelClass !== 'second'],
+		['travel-class', unsupportedTravelClass],
 		['party', request => !oneSupportedAdult(request)],
 		['add-on', request => Boolean(request.bikeCarriage)],
 		['itinerary', request => requestDeparture(request) === null],

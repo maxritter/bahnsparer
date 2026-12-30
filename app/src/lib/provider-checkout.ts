@@ -39,6 +39,11 @@ import {
 } from './seller-pkp-checkout.js'
 import type { PkpExactBookingResolver } from './seller-pkp.js'
 import {
+	createTrenitaliaAutomatedBookingResolver, createTrenitaliaCheckoutHandoffStore,
+	createTrenitaliaSellerCheckoutFlow,
+} from './seller-trenitalia-checkout.js'
+import type { TrenitaliaExactBookingResolver } from './seller-trenitalia.js'
+import {
 	createSellerCheckoutRuntime, type SellerCheckoutBrowserClient, type SellerCheckoutRuntime,
 } from './seller-checkout-runtime.js'
 
@@ -54,6 +59,7 @@ export interface ProviderCheckoutInfrastructure {
 	europeanSleeperBooking: EuropeanSleeperExactBookingResolver | null
 	snalltagetBooking: SnalltagetExactBookingResolver | null
 	pkpBooking: PkpExactBookingResolver | null
+	trenitaliaBooking: TrenitaliaExactBookingResolver | null
 }
 
 /** One shared native checkout runtime; every resolver and flow owns the same one-use store. */
@@ -67,6 +73,7 @@ export const createProviderCheckoutInfrastructure = (
 			oebbReservationBooking: null, oebbFallbackFares: null,
 			cdFareEvidence: null, cdBooking: null,
 			europeanSleeperBooking: null, snalltagetBooking: null, pkpBooking: null,
+			trenitaliaBooking: null,
 		}
 	}
 	const mavStore = createMavCheckoutHandoffStore()
@@ -77,6 +84,7 @@ export const createProviderCheckoutInfrastructure = (
 	const europeanSleeperStore = createEuropeanSleeperCheckoutHandoffStore()
 	const snalltagetStore = createSnalltagetCheckoutHandoffStore()
 	const pkpStore = createPkpCheckoutHandoffStore()
+	const trenitaliaStore = createTrenitaliaCheckoutHandoffStore()
 	const runtime = createSellerCheckoutRuntime({
 		client,
 		flows: [
@@ -88,6 +96,7 @@ export const createProviderCheckoutInfrastructure = (
 			createEuropeanSleeperSellerCheckoutFlow(europeanSleeperStore),
 			createSnalltagetSellerCheckoutFlow(snalltagetStore),
 			createPkpSellerCheckoutFlow(pkpStore),
+			createTrenitaliaSellerCheckoutFlow(trenitaliaStore),
 		],
 	})
 	return {
@@ -102,5 +111,6 @@ export const createProviderCheckoutInfrastructure = (
 		europeanSleeperBooking: createEuropeanSleeperAutomatedBookingResolver(europeanSleeperStore),
 		snalltagetBooking: createSnalltagetAutomatedBookingResolver(snalltagetStore),
 		pkpBooking: createPkpAutomatedBookingResolver(pkpStore),
+		trenitaliaBooking: createTrenitaliaAutomatedBookingResolver(trenitaliaStore),
 	}
 }

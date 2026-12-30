@@ -25,16 +25,17 @@ describe('seller quote registry', () => {
 			mavBooking: async () => null,
 			europeanSleeperBooking: async () => null,
 			snalltagetBooking: async () => null,
+			trenitaliaBooking: async () => null,
 		})
 
 		expect(registry.providers.map(provider => provider.id)).toEqual([
-			'pkp', 'mav', 'european-sleeper', 'snalltaget',
+			'pkp', 'mav', 'european-sleeper', 'snalltaget', 'trenitalia',
 		])
 		expect(automaticTicketSellerEnabled('cd')).toBe(true)
+		expect(automaticTicketSellerEnabled('trenitalia')).toBe(true)
 		expect(automaticTicketSellerEnabled('sncf')).toBe(false)
 		expect(automaticTicketSellerEnabled('oebb')).toBe(false)
 		expect(automaticTicketSellerEnabled('sbb')).toBe(false)
-		expect(automaticTicketSellerEnabled('trenitalia')).toBe(false)
 	})
 
 	it('does not expose an internal booking link without the runtime that can open it', () => {
