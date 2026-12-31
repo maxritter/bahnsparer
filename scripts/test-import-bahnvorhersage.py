@@ -637,6 +637,244 @@ class BuildCacheTest(ImportSupport):
             with self.assertRaisesRegex(ValueError, "2025-01-01.parquet is missing columns"):
                 self.build(root)
 
+    def test_manifest_only_matches_full_run_without_huggingface_or_duckdb_output(self) -> None:
+        live_spec = importlib.util.spec_from_file_location(
+            "fit_live_arrival_under_test", Path(__file__).with_name("fit-live-arrival.py")
+        )
+        assert live_spec is not None and live_spec.loader is not None
+        live_module = importlib.util.module_from_spec(live_spec)
+        sys.modules[live_spec.name] = live_module
+        live_spec.loader.exec_module(live_module)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source" / "2025"
+            source.mkdir(parents=True)
+            for index, (day, count) in enumerate(
+                (
+                    ("2025-01-01", 10),
+                    ("2025-01-08", 10),
+                    ("2025-01-15", 2),
+                    ("2025-02-05", 10),
+                )
+            ):
+                year, month, number = (int(part) for part in day.split("-"))
+                self.write_day(
+                    source, day, clean_arrivals(index * 100 + 1, count, utc(year, month, number))
+                )
+
+            full_manifest = self.build(root)
+            full_manifest_path = root / "out" / "manifest.json"
+
+            missing_hf = root / "missing-hf.duckdb"
+            missing_hf_dir = root / "missing-hf-dir"
+            unused_output = root / "never-created" / "combined.duckdb"
+            manifest_only_path = root / "manifest-only" / "manifest.json"
+            manifest_only = MODULE.build_cache(
+                root / "source",
+                missing_hf,
+                unused_output,
+                manifest_only_path,
+                [2025],
+                huggingface_source_root=missing_hf_dir,
+                manifest_only=True,
+            )
+
+            self.assertFalse(unused_output.exists())
+            self.assertFalse(unused_output.parent.exists())
+            self.assertTrue(manifest_only_path.is_file())
+            self.assertEqual(set(manifest_only.keys()), set(full_manifest.keys()))
+            self.assertEqual(manifest_only["schemaVersion"], full_manifest["schemaVersion"])
+            self.assertEqual(manifest_only["sourceRoot"], full_manifest["sourceRoot"])
+            self.assertIsNone(manifest_only["huggingFaceCache"])
+            self.assertIsNone(manifest_only["cache"])
+            self.assertEqual(manifest_only["years"], full_manifest["years"])
+            self.assertEqual(manifest_only["sources"], full_manifest["sources"])
+            self.assertEqual(manifest_only["months"], ["2025-01", "2025-02"])
+            self.assertEqual(manifest_only["rows"], 30)
+            self.assertEqual(
+                json.loads(manifest_only_path.read_text(encoding="utf8")),
+                manifest_only,
+            )
+
+            # Accepted identically by fit-live-arrival.py::excluded_days and manifest loading.
+            self.assertEqual(
+                live_module.excluded_days(manifest_only_path),
+                live_module.excluded_days(full_manifest_path),
+            )
+            self.assertIn("2025-01-15", live_module.excluded_days(manifest_only_path))
+            self.assertIn("2025-01-02", live_module.excluded_days(manifest_only_path))
+            loaded = json.loads(manifest_only_path.read_text(encoding="utf8"))
+            used_sources = [
+                item
+                for item in loaded["sources"]
+                if int(str(item["month"])[:4]) in [2025] and str(item["month"])[5:7] != "12"
+            ]
+            self.assertEqual(used_sources, full_manifest["sources"])
+
+    def test_manifest_only_respects_force_flag_for_existing_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source" / "2025"
+            source.mkdir(parents=True)
+            self.write_day(source, "2025-01-01", clean_arrivals(1, 2, utc(2025, 1, 1)))
+            unused_output = root / "combined.duckdb"
+            manifest_path = root / "manifest.json"
+            arguments = (
+                root / "source",
+                root / "missing-hf.duckdb",
+                unused_output,
+                manifest_path,
+                [2025],
+            )
+            first = MODULE.build_cache(*arguments, manifest_only=True)
+            self.assertFalse(unused_output.exists())
+            with self.assertRaisesRegex(ValueError, "pass --force"):
+                MODULE.build_cache(*arguments, manifest_only=True)
+            rebuilt = MODULE.build_cache(*arguments, force=True, manifest_only=True)
+            self.assertEqual(rebuilt, first)
+            self.assertFalse(unused_output.exists())
+
+    def test_batched_import_and_manifest_only_clearing_match_unbatched_across_weeks_and_months(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source" / "2025"
+            source.mkdir(parents=True)
+
+            # Multi-week, multi-month synthetic year crossing 7-day and month boundaries,
+            # with a sparse excluded day in Jan and an all-excluded month in Apr.
+            day_specs = [
+                # January: 9 days spanning two weeks; 2025-01-15 is sparse (Wednesday: 2 vs median 10).
+                ("2025-01-01", 10), ("2025-01-02", 8), ("2025-01-03", 9),
+                ("2025-01-08", 10), ("2025-01-09", 8), ("2025-01-10", 9),
+                ("2025-01-15", 2), ("2025-01-16", 8), ("2025-01-17", 9),
+                # February: 8 days spanning two batches, with mixed arrivals/departures/cancellations.
+                ("2025-02-05", 10), ("2025-02-06", 8), ("2025-02-07", 9),
+                ("2025-02-12", 10), ("2025-02-13", 8), ("2025-02-14", 9),
+                ("2025-02-19", 10), ("2025-02-20", 8),
+                # March: 3 complete days.
+                ("2025-03-05", 10), ("2025-03-06", 8), ("2025-03-07", 9),
+                # April: 1 sparse Wednesday (1 < 70% of Wednesday median 10 -> excluded month).
+                ("2025-04-02", 1),
+            ]
+            for index, (day, count) in enumerate(day_specs):
+                year, month, number = (int(part) for part in day.split("-"))
+                schedule = utc(year, month, number)
+                base_trip = (index + 1) * 100
+                rows = clean_arrivals(base_trip, count, schedule)
+                # Add a later-update override, a departure row, and a cancelled arrival on complete days.
+                if count >= 8:
+                    rows.append(
+                        event(
+                            base_trip,
+                            str(base_trip),
+                            schedule,
+                            delay=660,
+                            update=schedule + timedelta(minutes=8),
+                        )
+                    )
+                    rows.append(
+                        event(base_trip + 50, str(base_trip + 50), schedule, arrival=False, delay=180)
+                    )
+                    rows.append(
+                        event(
+                            base_trip + 60,
+                            str(base_trip + 60),
+                            schedule,
+                            cancelled=True,
+                            delay=0,
+                        )
+                    )
+                self.write_day(source, day, rows)
+
+            files = sorted(source.glob("2025-??-??.parquet"))
+            conn = duckdb.connect()
+            try:
+                quality_unbatched = MODULE.daily_quality(conn, files, batch_days=1000)
+                quality_batched = MODULE.daily_quality(conn, files, batch_days=2)
+            finally:
+                conn.close()
+            self.assertEqual(quality_batched, quality_unbatched)
+
+            hf = root / "hf.duckdb"
+            self.create_huggingface_cache(hf)
+
+            with patch.object(MODULE, "IMPORT_BATCH_DAYS", 1000):
+                unbatched = MODULE.build_cache(
+                    root / "source", hf, root / "unbatched.duckdb",
+                    root / "unbatched.json", [2025],
+                )
+
+            with patch.object(MODULE, "IMPORT_BATCH_DAYS", 2):
+                batched = MODULE.build_cache(
+                    root / "source", hf, root / "batched.duckdb",
+                    root / "batched.json", [2025],
+                )
+                manifest_only = MODULE.build_cache(
+                    root / "source", root / "missing-hf.duckdb", root / "unused.duckdb",
+                    root / "manifest-only.json", [2025], manifest_only=True,
+                )
+
+            self.assertEqual(batched["years"], unbatched["years"])
+            self.assertEqual(batched["sources"], unbatched["sources"])
+            self.assertEqual(batched["months"], unbatched["months"])
+            self.assertEqual(batched["rows"], unbatched["rows"])
+
+            # Compare canonical stops and cache_sources row-for-row.
+            c_unbatched = duckdb.connect(str(root / "unbatched.duckdb"), read_only=True)
+            c_batched = duckdb.connect(str(root / "batched.duckdb"), read_only=True)
+            try:
+                stops_query = "SELECT * FROM stops ORDER BY month, ride, seq, train_number"
+                self.assertEqual(
+                    c_batched.execute(stops_query).fetchall(),
+                    c_unbatched.execute(stops_query).fetchall(),
+                )
+                sources_query = "SELECT * FROM cache_sources ORDER BY month"
+                self.assertEqual(
+                    c_batched.execute(sources_query).fetchall(),
+                    c_unbatched.execute(sources_query).fetchall(),
+                )
+            finally:
+                c_unbatched.close()
+                c_batched.close()
+
+            # Manifest-only matches unbatched 2025 years, sources, row count, and non-empty months.
+            self.assertEqual(manifest_only["years"], unbatched["years"])
+            self.assertEqual(manifest_only["sources"], unbatched["sources"])
+            self.assertEqual(manifest_only["months"], ["2025-01", "2025-02", "2025-03"])
+            self.assertEqual(
+                manifest_only["rows"],
+                sum(item["transformed_rows"] for item in unbatched["sources"]),
+            )
+            april = next(item for item in manifest_only["sources"] if item["month"] == "2025-04")
+            self.assertEqual(april["transformed_rows"], 0)
+            self.assertEqual(april["transformed_hash"], "0")
+
+            # Verify import_year(manifest_only=True) clears stops after each month.
+            clear_conn = duckdb.connect(str(root / "clear-check.duckdb"))
+            try:
+                MODULE.create_schema(clear_conn)
+                identities, _report = MODULE.import_year(
+                    clear_conn, 2025, files, manifest_only=True, batch_days=2
+                )
+                self.assertEqual(clear_conn.execute("SELECT count(*) FROM stops").fetchone()[0], 0)
+                self.assertEqual(
+                    [item.transformed_hash for item in identities],
+                    [item["transformed_hash"] for item in unbatched["sources"]],
+                )
+                self.assertEqual(
+                    [item.transformed_rows for item in identities],
+                    [item["transformed_rows"] for item in unbatched["sources"]],
+                )
+                self.assertEqual(
+                    [item.source_rows for item in identities],
+                    [item["source_rows"] for item in unbatched["sources"]],
+                )
+            finally:
+                clear_conn.close()
+
 
 class MainTest(ImportSupport):
     def prepare(self, root: Path) -> list[str]:
@@ -713,6 +951,39 @@ class MainTest(ImportSupport):
             _output, message = self.run_main(arguments, expect_exit=True)
             self.assertIsNotNone(message)
             self.assertIn("blocker", message)
+
+    def test_manifest_only_cli_runs_without_huggingface_or_output_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source" / "2025"
+            source.mkdir(parents=True)
+            self.write_day(source, "2025-01-01", clean_arrivals(1, 2, utc(2025, 1, 1)))
+            arguments = [
+                "import-bahnvorhersage.py",
+                "--source-root", str(root / "source"),
+                "--huggingface-cache", str(root / "absent-hf.duckdb"),
+                "--huggingface-source-root", str(root / "absent-hf-dir"),
+                "--output", str(root / "absent-combined.duckdb"),
+                "--manifest", str(root / "manifest.json"),
+                "--manifest-only",
+            ]
+            output, message = self.run_main(arguments)
+            self.assertIsNone(message)
+            self.assertEqual(
+                json.loads(output),
+                {"cache": None, "rows": 2, "months": ["2025-01"]},
+            )
+            self.assertTrue((root / "manifest.json").is_file())
+            self.assertFalse((root / "absent-combined.duckdb").exists())
+
+            output, message = self.run_main(arguments, expect_exit=True)
+            self.assertIn("pass --force to replace", message)
+            self.assertEqual(output, "")
+
+            output, message = self.run_main([*arguments, "--force"])
+            self.assertIsNone(message)
+            self.assertEqual(json.loads(output)["rows"], 2)
+            self.assertFalse((root / "absent-combined.duckdb").exists())
 
     def test_refuses_to_run_outside_the_supervised_ml_guard(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

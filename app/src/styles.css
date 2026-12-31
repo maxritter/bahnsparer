@@ -422,7 +422,7 @@ fieldset {
 }
 
 /* The Ankunfts-Kachel (2026-08 design): navy, the destination time as the
-	largest number on the screen, the planning bound and the next stop as
+	largest number on the screen, the planning hint and the next stop as
 	hairline rows inside it instead of a second competing panel. */
 .jc-arrival {
 	display: flex;
@@ -483,6 +483,46 @@ fieldset {
 	margin-left: auto;
 	text-align: right;
 	overflow-wrap: break-word;
+}
+/* The planning hint (2026-12): one cautious clock and at most one reason,
+	in the tile's own ink - no chip, no warning colour. */
+.jc-arrival-plan {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin-top: var(--space-2);
+	padding-top: var(--space-2);
+	border-top: 1px solid color-mix(in srgb, var(--brand-ink) 25%, transparent);
+	overflow-wrap: break-word;
+}
+.jc-arrival-plan-line {
+	font-size: var(--text-sm);
+	font-weight: 700;
+}
+.jc-arrival-plan-reason,
+.jc-arrival-plan-trend {
+	font-size: var(--text-xs);
+}
+.jc-arrival-plan-reason.is-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+	min-height: 48px;
+	margin: -12px 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: var(--text-xs);
+	text-align: left;
+	cursor: pointer;
+}
+.jc-arrival-plan-reason.is-toggle > svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
 }
 /* A cancelled destination is the one moment for danger (F6): the state,
 	not a time that no longer holds. */
@@ -5109,6 +5149,39 @@ input[type="checkbox"] {
 	padding: 0 0 var(--space-1);
 }
 .arrival-method-body > .caption {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+/* Three plain figures as a key-value table, then a three-line footer. */
+.arrival-facts {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	max-width: 30rem;
+	margin: 0;
+	font-size: var(--text-sm);
+}
+.arrival-facts > div {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 0 var(--space-3);
+}
+.arrival-facts dt {
+	min-width: 0;
+	color: var(--ink-muted);
+}
+.arrival-facts dd {
+	margin: 0 0 0 auto;
+	font-weight: 700;
+	text-align: right;
+}
+.arrival-method-notes {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.arrival-method-notes > .caption {
 	margin: 0;
 	overflow-wrap: anywhere;
 }

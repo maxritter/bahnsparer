@@ -6,11 +6,11 @@ import { applyVoucher } from '../lib/voucher.js'
 import { useVouchers } from './VoucherContext.js'
 import type { DelayRecord, DelayTable } from '../lib/delay-table.js'
 import type { ConnectionScore } from '../lib/score.js'
-import type { Connection, Leg } from '../lib/types.js'
+import type { Connection, Leg, Realtime } from '../lib/types.js'
 import { marksInOrder, type BestMark } from '../lib/best-of.js'
 import { SeatIcon } from './Icons.js'
 import { ReliabilityInfo } from './ReliabilityInfo.js'
-import { ArrivalCompactSummary, compactPeriodLabel } from './ConnectionRow-arrival.js'
+import { ArrivalCompactSummary, compactPeriodLabel, liveDelayOf } from './ConnectionRow-arrival.js'
 import { BestMarks, ConnectionDetail, DisclosureToggle } from './ConnectionRow-detail.js'
 import { ClassMeta, ConnectionPrice, ConnectionWarnings, TransferSummary } from './ConnectionRow-head.js'
 import { Delay, legProfiles, type LegProfile, type OnwardAfterMiss } from './ConnectionRow-itinerary.js'
@@ -146,18 +146,22 @@ const slowerThanFastest = (connection: Connection, fastestDurationMs: number | u
 
 interface ArrivalSummary {
 	leg: Leg
-	record: DelayRecord
-	delays: DelayTable
+	record: DelayRecord | null
+	delays: DelayTable | null
+	/** DB's live arrival at the destination when it is late enough to replace the historical line. */
+	live: Realtime | null
 }
 
-/** The anchor leg's measured arrival, for the clock pair on the collapsed row. */
-const arrivalSummary = (itinerary: Leg[], profiles: LegProfile[], delays: DelayTable | null): ArrivalSummary | null => {
+/** The anchor leg's measured arrival, or DB's live destination time on a delayed day. */
+const arrivalSummary = (connection: Connection, itinerary: Leg[], profiles: LegProfile[], delays: DelayTable | null): ArrivalSummary | null => {
+	const finalLeg = itinerary.at(-1)
+	const live = liveDelayOf(finalLeg?.arrivalRealtime ?? connection.arrivalRealtime)
 	const leg = itinerary[profiles.indexOf('anchor')]
-	if (!leg || !delays) {
-		return null
+	const record = leg && delays ? delays.lookup(leg, 'to') : null
+	if (live && finalLeg) {
+		return { leg: leg ?? finalLeg, record, delays, live }
 	}
-	const record = delays.lookup(leg, 'to')
-	return record ? { leg, record, delays } : null
+	return leg && record ? { leg, record, delays, live: null } : null
 }
 
 const connectionClassName = (connection: Connection, selected: boolean | undefined, className: string | undefined): string => {
@@ -252,7 +256,7 @@ export const ConnectionRow = ({
 	const itinerary = connection.legs.filter(isShownLeg)
 	const profiles = legProfiles(itinerary, delays)
 	const arrival = showArrivalSummary && !expanded && !connection.cancelled
-		? arrivalSummary(itinerary, profiles, delays)
+		? arrivalSummary(connection, itinerary, profiles, delays)
 		: null
 	const load = occupancyLevel(connection.occupancy, firstClass)
 	const price = connection.price
@@ -324,10 +328,11 @@ export const ConnectionRow = ({
 					<ArrivalCompactSummary
 						leg={arrival.leg}
 						record={arrival.record}
-						recent={arrival.delays.recent(arrival.leg, 'to')}
+						recent={arrival.delays?.recent(arrival.leg, 'to') ?? null}
 						delays={arrival.delays}
 						changes={connection.changes}
 						destination={connection.legs[connection.legs.length - 1]?.to ?? arrival.leg.to}
+						live={arrival.live}
 					/>
 				)}
 				{note && <p className="connection-note caption">{note}</p>}

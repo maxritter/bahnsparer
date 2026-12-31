@@ -49,6 +49,8 @@ Track prices for up to 31 days, set price alerts and follow live arrivals.
 
 **Check reliability.** See how often trains ran on time. Past results can’t predict or guarantee your arrival time.
 
+**Plan for delays.** When DB’s arrival time looks too optimistic, Bahnsparer suggests a later time to plan with and says why. It draws on the train’s past arrivals and its delay so far, all on your device.
+
 **Watch a fare.** Pick a day or date range. Get alerts on Android or iOS for fares at or below your target price.
 
 **Follow your train.** Check live times, transfers, platform changes and carriage order. Import DB bookings on mobile.

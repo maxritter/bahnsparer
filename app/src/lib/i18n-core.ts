@@ -138,6 +138,40 @@ const bookingSentence = (match: RegExpExecArray): string => {
 const continuedClause = (taken: string | undefined, booked: string | undefined): string =>
 	(taken ? `; continued on ${taken} instead of ${booked}` : '')
 
+/** German short month names inside a period label, "M\u00e4r\u2013Nov 2026" -> "Mar\u2013Nov 2026". No lookbehind, see `englishNumbers`. */
+const englishPeriod = (period: string): string =>
+	period.replaceAll(/(^|[^A-Za-z\u00c0-\u024f])(M\u00e4r|Mai|Okt|Dez)(?![A-Za-z\u00c0-\u024f])/g,
+		(_, before: string, month: string) => `${before}${ENGLISH_MONTHS_SHORT[month] ?? month}`)
+
+/** Who arrived, as the collapsed search row names them (2026-12 design). */
+const pastArrivalSubject = (subject: string | undefined): string => {
+	if (!subject) {
+		return ''
+	}
+	if (subject === 'Nahverkehr') {
+		return 'Regional trains'
+	}
+	if (subject === '\u00c4hnliche Z\u00fcge') {
+		return 'Similar trains'
+	}
+	return subject.startsWith('\u00c4hnliche ') ? `Similar ${subject.slice('\u00c4hnliche '.length)} trains` : subject
+}
+
+/** "ICE 941 kam meist erst 18:38 an" and its siblings, in English word order. */
+const pastArrivalSentence = ([, subject, place, here, outcome, clock]: RegExpExecArray): string => {
+	const who = pastArrivalSubject(subject)
+	const where = place ? ` in ${place}` : here ? ' here' : ''
+	let english: string
+	if (clock) {
+		english = `usually arrived${where} at ${clock}`
+	} else if (outcome === 'meist p\u00fcnktlich') {
+		english = `usually arrived on time${where}`
+	} else {
+		english = `often arrived late${where}`
+	}
+	return who ? `${who} ${english}` : english.charAt(0).toUpperCase() + english.slice(1)
+}
+
 /** Whole-sentence patterns that a fragment replacement cannot reorder, tried in order. */
 const SENTENCES: ReadonlyArray<readonly [RegExp, (match: RegExpExecArray) => string]> = [
 	[/^Bei (.+) buchen(?:: Ticket (\d+), (.+) nach (.+))?$/, bookingSentence],
@@ -151,6 +185,17 @@ const SENTENCES: ReadonlyArray<readonly [RegExp, (match: RegExpExecArray) => str
 	[/^(.+) nach (.+) anheften$/, ([, from, to]) => `Pin ${from} to ${to}`],
 	[/^(.+) nach (.+) aus Favoriten entfernen$/, ([, from, to]) => `Remove ${from} to ${to} from favourites`],
 	[/^(.+) nach (.+) als Favorit speichern$/, ([, from, to]) => `Save ${from} to ${to} as favourite`],
+	// Arrival guidance (2026-12, merged Opus 5.6 + Astra 6.3 design).
+	[/^In den letzten 3 Halten \+(\d+) min verloren$/, ([, minutes]) => `Lost +${minutes} min over the last 3 stops`],
+	[/^In (.+) schon \+(\d+) min$/, ([, stop, minutes]) => `Already +${minutes} min at ${stop}`],
+	[/^(.+) kam bisher meist sp\u00e4ter an$/, ([, line]) => `${line} has usually arrived later`],
+	[/^(?:(.+) (?:kam|kamen)|Kam)(?: in (.+?))?( hier)? (meist p\u00fcnktlich|meist erst (\d{1,2}:\d{2})|oft zu sp\u00e4t) an$/, pastArrivalSentence],
+	[/^P\u00fcnktlich hei\u00dft: unter (\d+) min zu sp\u00e4t\.$/, ([, minutes]) => `On time means less than ${minutes} min late.`],
+	[/^Aus den letzten (\d+) Tagen und (.+)\.$/, ([, days, period]) => `From the last ${days} days and ${englishPeriod(period)}.`],
+	[/^Aus Fahrten von (.+)\.$/, ([, period]) => `From journeys in ${englishPeriod(period)}.`],
+	[/^Heute laut DB nur (\d+) min Umstieg( \u2013 knapp)?$/, ([, minutes, tight]) =>
+		`Only ${minutes} min to change today per DB${tight ? ' \u2014 tight' : ''}`],
+	[/^Geplant (\d+) min Umstieg$/, ([, minutes]) => `${minutes} min change planned`],
 ]
 
 const translateSentence = (composed: string): string => {

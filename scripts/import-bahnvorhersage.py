@@ -10,10 +10,12 @@ the transformed rows before the expensive model fit starts.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import statistics
 import sys
+import tempfile
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
@@ -28,6 +30,7 @@ except ModuleNotFoundError:
 import duckdb
 
 CACHE_SCHEMA_VERSION = 4
+IMPORT_BATCH_DAYS = 7
 MIN_DELAY_SECONDS = -30 * 60
 MAX_DELAY_SECONDS = 12 * 60 * 60
 MIN_DAILY_COVERAGE = 0.70
@@ -128,28 +131,54 @@ def validate_schema(connection: duckdb.DuckDBPyConnection, path: Path) -> None:
         raise ValueError(f"{path.name} is missing columns: {sorted(missing)}")
 
 
+def batch_files_by_date(
+    files: list[Path], max_days: int = IMPORT_BATCH_DAYS
+) -> list[list[Path]]:
+    """Group daily Parquets by service date into bounded batches."""
+    if max_days <= 0:
+        raise ValueError("max_days must be positive")
+    by_date: dict[str, list[Path]] = defaultdict(list)
+    for path in sorted(files, key=lambda item: (item.stem, str(item))):
+        by_date[path.stem].append(path)
+    dates = sorted(by_date)
+    return [
+        [path for day in dates[start : start + max_days] for path in by_date[day]]
+        for start in range(0, len(dates), max_days)
+    ]
+
+
 def daily_quality(
-    connection: duckdb.DuckDBPyConnection, files: list[Path]
+    connection: duckdb.DuckDBPyConnection,
+    files: list[Path],
+    *,
+    batch_days: int = IMPORT_BATCH_DAYS,
 ) -> list[DailyQuality]:
-    """Measure days and freeze a same-weekday completeness floor."""
-    paths = [str(path) for path in files]
-    rows = connection.execute(
-        """
-        SELECT regexp_extract(filename, '[0-9]{4}-[0-9]{2}-[0-9]{2}')
-                AS service_date,
-            count(*) AS row_count,
-            count(*) FILTER (WHERE is_final) AS final_rows,
-            count(*) FILTER (
-                WHERE is_final AND is_arrival AND NOT is_cancelled
-                    AND update_timestamp >= time_schedule
-                    AND delay BETWEEN $min_delay AND $max_delay
-            ) AS clean_arrivals
-        FROM read_parquet($paths, filename=true, union_by_name=true)
-        GROUP BY filename
-        ORDER BY service_date
-        """,
-        {"paths": paths, **DELAY_BOUNDS},
-    ).fetchall()
+    """Measure days in bounded batches and freeze a same-weekday completeness floor."""
+    if not files:
+        return []
+    rows: list[tuple[str, int, int, int]] = []
+    for batch in batch_files_by_date(files, batch_days):
+        paths = [str(path) for path in batch]
+        rows.extend(
+            connection.execute(
+                """
+                SELECT regexp_extract(filename, '[0-9]{4}-[0-9]{2}-[0-9]{2}')
+                        AS service_date,
+                    count(*) AS row_count,
+                    count(*) FILTER (WHERE is_final) AS final_rows,
+                    count(*) FILTER (
+                        WHERE is_final AND is_arrival AND NOT is_cancelled
+                            AND update_timestamp >= time_schedule
+                            AND delay BETWEEN $min_delay AND $max_delay
+                    ) AS clean_arrivals
+                FROM read_parquet($paths, filename=true, union_by_name=true)
+                GROUP BY filename
+                ORDER BY service_date
+                """,
+                {"paths": paths, **DELAY_BOUNDS},
+            ).fetchall()
+        )
+    rows.sort(key=lambda row: row[0])
     by_weekday: dict[int, list[int]] = defaultdict(list)
     for service_date, _count, _finals, arrivals in rows:
         by_weekday[date.fromisoformat(service_date).weekday()].append(int(arrivals))
@@ -284,91 +313,97 @@ def insert_quality(
 
 
 def import_stops(
-    connection: duckdb.DuckDBPyConnection, files: list[Path]
+    connection: duckdb.DuckDBPyConnection,
+    files: list[Path],
+    *,
+    batch_days: int = IMPORT_BATCH_DAYS,
 ) -> None:
     """Collapse forecast histories to one quality-filtered canonical stop row."""
-    paths = [str(path) for path in files]
-    connection.execute(
-        """
-        INSERT INTO stops
-        WITH final_events AS (
+    if not files:
+        return
+    for batch in batch_files_by_date(files, batch_days):
+        paths = [str(path) for path in batch]
+        connection.execute(
+            """
+            INSERT INTO stops
+            WITH final_events AS (
+                SELECT
+                    regexp_extract(filename, '[0-9]{4}-[0-9]{2}-[0-9]{2}')
+                        AS service_date,
+                    trip_id, stop_sequence,
+                    arg_max(stop_id, update_timestamp) AS stop_id,
+                    arg_max(category, update_timestamp) AS category,
+                    arg_max(number, update_timestamp) AS number,
+                    arg_max(time_schedule, update_timestamp)
+                        FILTER (WHERE is_arrival) AS ap_tz,
+                    arg_max(time_real, update_timestamp)
+                        FILTER (WHERE is_arrival) AS ac_tz,
+                    arg_max(delay, update_timestamp)
+                        FILTER (WHERE is_arrival) AS ar_delay_seconds,
+                    max(update_timestamp) FILTER (WHERE is_arrival) AS ar_updated,
+                    bool_or(is_cancelled) FILTER (WHERE is_arrival) AS ar_cancelled,
+                    arg_max(time_schedule, update_timestamp)
+                        FILTER (WHERE NOT is_arrival) AS dp_tz,
+                    arg_max(time_real, update_timestamp)
+                        FILTER (WHERE NOT is_arrival) AS dc_tz,
+                    arg_max(delay, update_timestamp)
+                        FILTER (WHERE NOT is_arrival) AS dp_delay_seconds,
+                    max(update_timestamp) FILTER (WHERE NOT is_arrival) AS dp_updated,
+                    bool_or(is_cancelled) FILTER (WHERE NOT is_arrival) AS dp_cancelled
+                FROM read_parquet($paths, filename=true, union_by_name=true)
+                WHERE is_final
+                GROUP BY service_date, trip_id, stop_sequence
+            ), canonical AS (
+                SELECT final_events.*,
+                    coalesce(ar_cancelled, false) OR coalesce(dp_cancelled, false)
+                        AS cancelled,
+                    coalesce(ar_cancelled, false)
+                        OR (ap_tz IS NOT NULL AND ac_tz IS NOT NULL
+                            AND ar_updated >= ap_tz
+                            AND ar_delay_seconds BETWEEN $min_delay AND $max_delay)
+                        AS valid_arrival,
+                    coalesce(dp_cancelled, false)
+                        OR (dp_tz IS NOT NULL AND dc_tz IS NOT NULL
+                            AND dp_updated >= dp_tz
+                            AND dp_delay_seconds BETWEEN $min_delay AND $max_delay)
+                        AS valid_departure
+                FROM final_events
+            )
             SELECT
-                regexp_extract(filename, '[0-9]{4}-[0-9]{2}-[0-9]{2}')
-                    AS service_date,
-                trip_id, stop_sequence,
-                arg_max(stop_id, update_timestamp) AS stop_id,
-                arg_max(category, update_timestamp) AS category,
-                arg_max(number, update_timestamp) AS number,
-                arg_max(time_schedule, update_timestamp)
-                    FILTER (WHERE is_arrival) AS ap_tz,
-                arg_max(time_real, update_timestamp)
-                    FILTER (WHERE is_arrival) AS ac_tz,
-                arg_max(delay, update_timestamp)
-                    FILTER (WHERE is_arrival) AS ar_delay_seconds,
-                max(update_timestamp) FILTER (WHERE is_arrival) AS ar_updated,
-                bool_or(is_cancelled) FILTER (WHERE is_arrival) AS ar_cancelled,
-                arg_max(time_schedule, update_timestamp)
-                    FILTER (WHERE NOT is_arrival) AS dp_tz,
-                arg_max(time_real, update_timestamp)
-                    FILTER (WHERE NOT is_arrival) AS dc_tz,
-                arg_max(delay, update_timestamp)
-                    FILTER (WHERE NOT is_arrival) AS dp_delay_seconds,
-                max(update_timestamp) FILTER (WHERE NOT is_arrival) AS dp_updated,
-                bool_or(is_cancelled) FILTER (WHERE NOT is_arrival) AS dp_cancelled
-            FROM read_parquet($paths, filename=true, union_by_name=true)
-            WHERE is_final
-            GROUP BY service_date, trip_id, stop_sequence
-        ), canonical AS (
-            SELECT final_events.*,
-                coalesce(ar_cancelled, false) OR coalesce(dp_cancelled, false)
-                    AS cancelled,
-                coalesce(ar_cancelled, false)
-                    OR (ap_tz IS NOT NULL AND ac_tz IS NOT NULL
-                        AND ar_updated >= ap_tz
-                        AND ar_delay_seconds BETWEEN $min_delay AND $max_delay)
-                    AS valid_arrival,
-                coalesce(dp_cancelled, false)
-                    OR (dp_tz IS NOT NULL AND dc_tz IS NOT NULL
-                        AND dp_updated >= dp_tz
-                        AND dp_delay_seconds BETWEEN $min_delay AND $max_delay)
-                    AS valid_departure
-            FROM final_events
+                stop_id::VARCHAR AS eva,
+                category AS train_type,
+                number AS train_number,
+                CASE WHEN valid_arrival THEN
+                    CASE WHEN coalesce(ar_cancelled, false) THEN 0
+                        ELSE round(ar_delay_seconds / 60.0)::INT END
+                END AS ar_delay,
+                CASE WHEN valid_departure THEN
+                    CASE WHEN coalesce(dp_cancelled, false) THEN 0
+                        ELSE round(dp_delay_seconds / 60.0)::INT END
+                END AS dp_delay,
+                cancelled AS is_canceled,
+                trip_id::VARCHAR AS ride,
+                stop_sequence::INT AS seq,
+                CASE WHEN valid_arrival
+                    THEN CAST(ap_tz AT TIME ZONE 'Europe/Berlin' AS TIMESTAMP) END AS ap,
+                CASE WHEN valid_departure
+                    THEN CAST(dp_tz AT TIME ZONE 'Europe/Berlin' AS TIMESTAMP) END AS dp,
+                CASE WHEN valid_arrival THEN CAST(
+                    (CASE WHEN coalesce(ar_cancelled, false) THEN ap_tz ELSE ac_tz END)
+                    AT TIME ZONE 'Europe/Berlin' AS TIMESTAMP) END AS ac,
+                CASE WHEN valid_departure THEN CAST(
+                    (CASE WHEN coalesce(dp_cancelled, false) THEN dp_tz ELSE dc_tz END)
+                    AT TIME ZONE 'Europe/Berlin' AS TIMESTAMP) END AS dc,
+                substr(canonical.service_date, 1, 7) AS month
+            FROM canonical
+            JOIN source_days quality
+                ON quality.service_date = CAST(canonical.service_date AS DATE)
+                AND quality.complete
+            WHERE category IS NOT NULL AND number IS NOT NULL
+                AND (valid_arrival OR valid_departure)
+            """,
+            {"paths": paths, **DELAY_BOUNDS},
         )
-        SELECT
-            stop_id::VARCHAR AS eva,
-            category AS train_type,
-            number AS train_number,
-            CASE WHEN valid_arrival THEN
-                CASE WHEN coalesce(ar_cancelled, false) THEN 0
-                    ELSE round(ar_delay_seconds / 60.0)::INT END
-            END AS ar_delay,
-            CASE WHEN valid_departure THEN
-                CASE WHEN coalesce(dp_cancelled, false) THEN 0
-                    ELSE round(dp_delay_seconds / 60.0)::INT END
-            END AS dp_delay,
-            cancelled AS is_canceled,
-            trip_id::VARCHAR AS ride,
-            stop_sequence::INT AS seq,
-            CASE WHEN valid_arrival
-                THEN CAST(ap_tz AT TIME ZONE 'Europe/Berlin' AS TIMESTAMP) END AS ap,
-            CASE WHEN valid_departure
-                THEN CAST(dp_tz AT TIME ZONE 'Europe/Berlin' AS TIMESTAMP) END AS dp,
-            CASE WHEN valid_arrival THEN CAST(
-                (CASE WHEN coalesce(ar_cancelled, false) THEN ap_tz ELSE ac_tz END)
-                AT TIME ZONE 'Europe/Berlin' AS TIMESTAMP) END AS ac,
-            CASE WHEN valid_departure THEN CAST(
-                (CASE WHEN coalesce(dp_cancelled, false) THEN dp_tz ELSE dc_tz END)
-                AT TIME ZONE 'Europe/Berlin' AS TIMESTAMP) END AS dc,
-            substr(canonical.service_date, 1, 7) AS month
-        FROM canonical
-        JOIN source_days quality
-            ON quality.service_date = CAST(canonical.service_date AS DATE)
-            AND quality.complete
-        WHERE category IS NOT NULL AND number IS NOT NULL
-            AND (valid_arrival OR valid_departure)
-        """,
-        {"paths": paths, **DELAY_BOUNDS},
-    )
 
 
 def transformed_identity(
@@ -427,6 +462,8 @@ class CacheRequest:
     force: bool = field(default=False, kw_only=True)
     # Local 2026 Parquets to import when the Hugging Face cache does not exist.
     huggingface_source_root: Path | None = field(default=None, kw_only=True)
+    # Write only the import manifest without Hugging Face data or a DuckDB cache.
+    manifest_only: bool = field(default=False, kw_only=True)
 
 
 def open_output(output: Path, manifest_path: Path, force: bool) -> duckdb.DuckDBPyConnection:
@@ -443,19 +480,43 @@ def open_output(output: Path, manifest_path: Path, force: bool) -> duckdb.DuckDB
     return connection
 
 
+def open_manifest_only_connection(
+    manifest_path: Path, force: bool, temp_dir: Path
+) -> duckdb.DuckDBPyConnection:
+    """Check manifest overwrite policy and open a temporary DuckDB workspace."""
+    if manifest_path.exists() and not force:
+        raise ValueError(
+            f"manifest already exists: {manifest_path}; pass --force to replace"
+        )
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    connection = duckdb.connect(str(temp_dir / "manifest-only.duckdb"))
+    connection.execute("SET threads=8")
+    configure_duckdb(connection)
+    return connection
+
+
 def import_year(
-    connection: duckdb.DuckDBPyConnection, year: int, files: list[Path]
+    connection: duckdb.DuckDBPyConnection,
+    year: int,
+    files: list[Path],
+    *,
+    manifest_only: bool = False,
+    batch_days: int = IMPORT_BATCH_DAYS,
 ) -> tuple[list[SourceIdentity], dict[str, object]]:
-    """Import one source year and return its monthly identities and report."""
+    """Import one source year month-by-month in bounded batches."""
     validate_schema(connection, files[0])
-    quality = daily_quality(connection, files)
+    quality = daily_quality(connection, files, batch_days=batch_days)
     present = {path.stem for path in files}
     missing = [day for day in expected_days(year) if day not in present]
     insert_quality(connection, quality, missing)
-    import_stops(connection, files)
+    files_by_month: dict[str, list[Path]] = defaultdict(list)
+    for path in files:
+        files_by_month[path.stem[:7]].append(path)
     identities = []
-    for month in sorted({path.stem[:7] for path in files}):
-        identity = month_identity(connection, month, files)
+    for month in sorted(files_by_month):
+        month_files = files_by_month[month]
+        import_stops(connection, month_files, batch_days=batch_days)
+        identity = month_identity(connection, month, month_files)
         identities.append(identity)
         connection.execute(
             "INSERT INTO cache_sources VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -469,6 +530,9 @@ def import_year(
                 identity.transformed_hash,
             ],
         )
+        if manifest_only:
+            connection.execute("DELETE FROM stops")
+        connection.execute("CHECKPOINT")
     report = {
         "year": year,
         "files": len(files),
@@ -477,7 +541,6 @@ def import_year(
         "sourceRows": sum(item.rows for item in quality),
         "cleanArrivals": sum(item.clean_arrivals for item in quality if item.complete),
     }
-    connection.execute("CHECKPOINT")
     return identities, report
 
 
@@ -505,6 +568,7 @@ class CacheOptions(TypedDict, total=False):
 
     force: bool
     huggingface_source_root: Path | None
+    manifest_only: bool
 
 
 CACHE_OPTION_NAMES = frozenset(CacheOptions.__annotations__)
@@ -515,10 +579,10 @@ def build_cache(
 ) -> dict[str, object]:
     """Build and fingerprint a combined local model cache.
 
-    Takes `CacheRequest`'s five locations positionally and only `force=` and
-    `huggingface_source_root=` as keywords. A different number of positional
-    arguments, a location passed by keyword or any other keyword raises
-    TypeError.
+    Takes `CacheRequest`'s five locations positionally and only `force=`,
+    `huggingface_source_root=` and `manifest_only=` as keywords. A different
+    number of positional arguments, a location passed by keyword or any other
+    keyword raises TypeError.
     """
     if len(locations) != CACHE_LOCATION_COUNT:
         raise TypeError(
@@ -534,25 +598,53 @@ def build_cache(
 def build_requested_cache(request: CacheRequest) -> dict[str, object]:
     """Build and fingerprint a combined local model cache."""
     discovered = discover_files(request.source_root, request.years)
-    connection = open_output(request.output, request.manifest_path, request.force)
-    create_schema(connection)
-    copy_huggingface_holdout(
-        connection, request.huggingface_cache, request.huggingface_source_root
-    )
+    with contextlib.ExitStack() as stack:
+        if request.manifest_only:
+            temp_dir = Path(
+                stack.enter_context(
+                    tempfile.TemporaryDirectory(prefix="bahnvorhersage-manifest-")
+                )
+            )
+            connection = open_manifest_only_connection(
+                request.manifest_path, request.force, temp_dir
+            )
+            stack.callback(connection.close)
+        else:
+            connection = open_output(request.output, request.manifest_path, request.force)
+            stack.callback(connection.close)
 
-    source_identities: list[SourceIdentity] = []
-    year_reports = []
-    for year, files in discovered.items():
-        identities, report = import_year(connection, year, files)
-        source_identities.extend(identities)
-        year_reports.append(report)
-    total_rows, months = finish_cache(connection)
+        create_schema(connection)
+        if not request.manifest_only:
+            copy_huggingface_holdout(
+                connection, request.huggingface_cache, request.huggingface_source_root
+            )
+
+        source_identities: list[SourceIdentity] = []
+        year_reports = []
+        for year, files in discovered.items():
+            identities, report = import_year(
+                connection, year, files, manifest_only=request.manifest_only
+            )
+            source_identities.extend(identities)
+            year_reports.append(report)
+
+        if request.manifest_only:
+            total_rows = sum(identity.transformed_rows for identity in source_identities)
+            months = sorted(
+                {
+                    identity.month
+                    for identity in source_identities
+                    if identity.transformed_rows > 0
+                }
+            )
+        else:
+            total_rows, months = finish_cache(connection)
 
     manifest = {
         "schemaVersion": CACHE_SCHEMA_VERSION,
         "sourceRoot": str(request.source_root),
-        "huggingFaceCache": str(request.huggingface_cache),
-        "cache": str(request.output),
+        "huggingFaceCache": None if request.manifest_only else str(request.huggingface_cache),
+        "cache": None if request.manifest_only else str(request.output),
         "months": months,
         "rows": total_rows,
         "years": year_reports,
@@ -593,6 +685,7 @@ def main() -> None:
     )
     parser.add_argument("--years", type=int, nargs="+", default=[2025])
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--manifest-only", action="store_true")
     args = parser.parse_args()
     try:
         manifest = build_requested_cache(
@@ -604,6 +697,7 @@ def main() -> None:
                 years=args.years,
                 force=args.force,
                 huggingface_source_root=args.huggingface_source_root,
+                manifest_only=args.manifest_only,
             )
         )
     except (ValueError, duckdb.Error, OSError) as error:

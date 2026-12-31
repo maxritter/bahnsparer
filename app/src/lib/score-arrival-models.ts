@@ -14,9 +14,21 @@ const ARRIVAL_WINDOW_FEATURES = new Set([
 	'arrivalMedian', 'plannedDuration',
 ])
 
-const LIVE_ARRIVAL_FEATURES = new Set([
+const LIVE_ARRIVAL_CORE_KEYS = new Set([
 	'forecastDelay', 'minutesUntilScheduledArrival', 'plannedElapsed',
 	'destinationStopIndex', 'arrivalHour', 'isWeekend', 'isRegional',
+])
+
+const LIVE_ARRIVAL_V2_NULLABLE_KEYS = new Set([
+	'histArrivalMedian', 'histArrivalP90', 'histArrivalPunctual', 'histCancelled',
+	'latestPassedStopDelay', 'dbOptimismGap', 'recentDelayDelta',
+])
+
+const LIVE_ARRIVAL_V2_KEYS = new Set([
+	...LIVE_ARRIVAL_CORE_KEYS,
+	...LIVE_ARRIVAL_V2_NULLABLE_KEYS,
+	'stopsRemaining',
+	'cancelledEarlierStops',
 ])
 
 interface RawQuantileSubModel {
@@ -91,6 +103,7 @@ export const arrivalWindowQuantiles = (
 
 /** A local uncertainty model around DB's current destination prognosis. */
 export interface LiveArrivalModel {
+	schemaVersion: 1 | 2
 	target: typeof LIVE_ARRIVAL_TARGET
 	features: string[]
 	horizons: number[]
@@ -123,6 +136,15 @@ export interface LiveArrivalInput {
 	arrivalHour: number
 	isWeekend: number
 	isRegional: number
+	histArrivalMedian?: number
+	histArrivalP90?: number
+	histArrivalPunctual?: number
+	histCancelled?: number
+	latestPassedStopDelay?: number
+	dbOptimismGap?: number
+	recentDelayDelta?: number
+	stopsRemaining?: number
+	cancelledEarlierStops?: number
 }
 
 export interface LiveArrivalWindow {
@@ -130,9 +152,11 @@ export interface LiveArrivalWindow {
 	p90DelayMinutes: number
 }
 
+const supportedLiveSchema = (raw: RawLiveArrivalModel): raw is RawLiveArrivalModel & { schemaVersion: 1 | 2 } =>
+	raw.schemaVersion === 1 || raw.schemaVersion === 2
+
 const liveContractFits = (raw: RawLiveArrivalModel): boolean =>
-	raw.schemaVersion === 1
-	&& raw.target === LIVE_ARRIVAL_TARGET
+	raw.target === LIVE_ARRIVAL_TARGET
 	&& raw.runtimeContract.p90AtLeastP50 === true
 	&& raw.runtimeContract.dbForecastRemainsPrimary === true
 
@@ -141,11 +165,13 @@ const horizonsFit = (horizons: unknown): boolean =>
 
 /** Validate the fail-safe contract before a forecast artifact can affect UI. */
 export const createLiveArrivalModel = (raw: RawLiveArrivalModel): LiveArrivalModel => {
-	if (!liveContractFits(raw) || !Number.isFinite(raw.p90OffsetMinutes) || !horizonsFit(raw.horizons)) {
+	if (!supportedLiveSchema(raw) || !liveContractFits(raw) || !Number.isFinite(raw.p90OffsetMinutes) || !horizonsFit(raw.horizons)) {
 		throw new Error('Live-arrival model has an unsupported runtime contract')
 	}
-	assertKnownFeatures(raw.merkmale, LIVE_ARRIVAL_FEATURES, 'Live-arrival model')
+	const allowedFeatures = raw.schemaVersion === 2 ? LIVE_ARRIVAL_V2_KEYS : LIVE_ARRIVAL_CORE_KEYS
+	assertKnownFeatures(raw.merkmale, allowedFeatures, 'Live-arrival model')
 	return {
+		schemaVersion: raw.schemaVersion,
 		target: LIVE_ARRIVAL_TARGET,
 		features: raw.merkmale,
 		horizons: [...raw.horizons].sort((left, right) => left - right),
@@ -174,8 +200,11 @@ export const liveArrivalWindow = (
 	if (outsideHorizons(model.horizons, input.minutesUntilScheduledArrival)) {
 		return null
 	}
-	const values: Record<string, number> = { ...input }
-	const features = runtimeFeatures(model.features, values, 'Live-arrival', Number.isFinite)
+	const values: Record<string, number | undefined> = { ...input }
+	const usable = (value: number, feature: string): boolean =>
+		Number.isFinite(value)
+		|| (model.schemaVersion === 2 && LIVE_ARRIVAL_V2_NULLABLE_KEYS.has(feature) && Number.isNaN(value))
+	const features = runtimeFeatures(model.features, values, 'Live-arrival', usable)
 	const { p50, p90 } = quantilePair(model.p50, model.p90, model.p90OffsetMinutes, features)
 	return {
 		p50DelayMinutes: Math.round(p50),

@@ -38,7 +38,7 @@ test("the live companion leads with the destination and shows the carriage order
 	// The next stop is a row inside the Live-Stand tile (2026-08 design).
 	await expect(arrival.getByText(/Nürnberg Hbf/)).toBeVisible();
 	await expect(arrival.getByText("13:55", { exact: true })).toBeVisible();
-	await expect(arrival.getByText(/9 von 10 Fahrten bis/)).toBeVisible();
+	await expect(arrival.getByText(/^Plane lieber mit \d{2}:\d{2}$/)).toBeVisible();
 	await expect(page.getByText("Wagenreihung und Platz")).toBeVisible({ timeout: 15_000 });
 	await page.getByText("Wagenreihung und Platz").click();
 	// The platform change and the delay both carry through from the live run.
@@ -162,8 +162,8 @@ test("a missed transfer reads the arrival over the next reachable train", async 
 	await expect(
 		arrival.getByText(/über die nächste erreichbare Verbindung/),
 	).toBeVisible();
-	// The model bound belongs to the booked train's DB time, so it goes quiet.
-	await expect(arrival.getByText(/9 von 10 Fahrten bis/)).toHaveCount(0);
+	// The planning hint belongs to the booked train's DB time, so it goes quiet.
+	await expect(arrival.getByText(/Plane lieber mit/)).toHaveCount(0);
 
 	await expectNoHorizontalOverflow(page, "Anschluss verpasst");
 	await page.evaluate(() => window.scrollTo(0, 0));
@@ -253,7 +253,7 @@ test("a delayed train strikes the booked time and marks the tight change", async
 	await expect(arrival.locator("s")).toHaveText("13:47");
 	await expect(arrival.getByText("13:55", { exact: true })).toBeVisible();
 	await expect(arrival.getByText("+8 min", { exact: true })).toBeVisible();
-	await expect(arrival.getByText(/9 von 10 Fahrten bis/)).toBeVisible();
+	await expect(arrival.getByText(/^Plane lieber mit \d{2}:\d{2}$/)).toBeVisible();
 	const urgent = page.getByRole("region", {
 		name: "Aktueller Anschluss in Nürnberg Hbf",
 	});

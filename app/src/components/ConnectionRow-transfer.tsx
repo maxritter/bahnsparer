@@ -65,6 +65,33 @@ const MissedOnward = ({ onward, plannedArrival }: {
 	)
 }
 
+/**
+ * The change window with DB's live times, or null without any live time.
+ * The feeder's live arrival and the onward train's live departure each fall
+ * back to the timetable when DB has no prognosis for that end.
+ */
+export const liveTransferGap = (previous: Leg | null, leg: Leg): number | null => {
+	if (!previous || (!previous.arrivalRealtime && !leg.departureRealtime)) {
+		return null
+	}
+	// Negative when the feeder now arrives after the onward train leaves;
+	// `transferMinutes` would hide exactly that case as null.
+	const arrival = Date.parse(previous.arrivalRealtime?.actual ?? previous.arrival)
+	const departure = Date.parse(leg.departureRealtime?.actual ?? leg.departure)
+	if (!Number.isFinite(arrival) || !Number.isFinite(departure)) {
+		return null
+	}
+	return Math.round((departure - arrival) / 60_000)
+}
+
+/** What remains of a change DB's live times have shrunk. */
+const liveTransferHeadline = (liveGap: number): string => {
+	if (liveGap <= 0) {
+		return 'Anschluss laut DB nicht erreichbar'
+	}
+	return `Heute laut DB nur ${liveGap} min Umstieg${liveGap < 10 ? ' \u2013 knapp' : ''}`
+}
+
 export const TransferBox = ({ gap, chance, leg, previous, onward, plannedArrival }: {
 	gap: number
 	chance: ReliabilityPart | null
@@ -74,6 +101,10 @@ export const TransferBox = ({ gap, chance, leg, previous, onward, plannedArrival
 	plannedArrival: string
 }) => {
 	const departurePlatform = leg.fromPlatformActual ?? leg.fromPlatform
+	const liveGap = liveTransferGap(previous, leg)
+	// DB's live times shrank the change: the historical tier was measured for
+	// the planned window and would promise "sicher" for a change that is gone.
+	const shrunk = liveGap !== null && liveGap < gap
 	return (
 		<>
 			<span className="itinerary-rail is-transfer" aria-hidden="true" />
@@ -82,17 +113,21 @@ export const TransferBox = ({ gap, chance, leg, previous, onward, plannedArrival
 				  * The change as advice (2026-09-17, Entwurf 2a): a tier word, the
 				  * miss share in tenths, and what missing it costs. Without a
 				  * measured chance the box keeps the window and, under ten minutes,
-				  * the word "knapp".
+				  * the word "knapp". When DB's live times shrink the window, the
+				  * remaining minutes replace the tier (2026-12).
 				  */}
 				<strong>
-					{chance
-						? transferTier(chance.probability)
-						: <>
-							<TransferWindow gap={gap} />
-							{gap < 10 ? ' \u2013 knapp' : null}
-						</>}
+					{shrunk
+						? liveTransferHeadline(liveGap)
+						: chance
+							? transferTier(chance.probability)
+							: <>
+								<TransferWindow gap={gap} />
+								{gap < 10 ? ' \u2013 knapp' : null}
+							</>}
 				</strong>
-				{chance && (
+				{shrunk && <span className="caption">{`Geplant ${gap} min Umstieg`}</span>}
+				{chance && !shrunk && (
 					<span className="caption">
 						<TransferWindow gap={gap} />
 						{' \u00b7 '}<MissedShare probability={chance.probability} />

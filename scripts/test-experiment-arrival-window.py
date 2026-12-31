@@ -2,6 +2,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import math
 import os
 import sys
 import tempfile
@@ -341,6 +342,89 @@ class WindowSerializationTest(unittest.TestCase):
         self.assertEqual(
             MODULE.predict_serialized_regressor({"basis": 2.5, "baeume": []}, values).tolist(),
             [2.5, 2.5, 2.5],
+        )
+
+    def test_include_missing_preserves_v1_four_tuples_by_default_and_matches_sklearn_with_nans(
+        self,
+    ) -> None:
+        rng = np.random.default_rng(17)
+        values = rng.normal(size=(400, 3))
+        values[:140, 1] = np.nan
+        labels = np.where(np.isnan(values[:, 1]), 12.0, values[:, 1] * 2.0) + values[:, 0]
+        model = MODULE.HistGradientBoostingRegressor(
+            loss="quantile",
+            quantile=0.5,
+            max_iter=12,
+            max_leaf_nodes=7,
+            random_state=17,
+        ).fit(values, labels)
+
+        def node_lengths(node: object) -> set[int]:
+            if not isinstance(node, list):
+                return set()
+            return {len(node)} | node_lengths(node[2]) | node_lengths(node[3])
+
+        default_serialized = MODULE.serialize_regressor(model)
+        default_lengths = set().union(*(node_lengths(tree) for tree in default_serialized["baeume"]))
+        self.assertEqual(default_lengths, {4})
+
+        missing_serialized = MODULE.serialize_regressor(model, include_missing=True)
+        missing_lengths = set().union(*(node_lengths(tree) for tree in missing_serialized["baeume"]))
+        self.assertTrue(missing_lengths <= {4, 5})
+        self.assertIn(5, missing_lengths)
+
+        # Direct 5-tuple / 4-tuple NaN routing check.
+        manual = {
+            "basis": 0.0,
+            "baeume": [
+                [0, 1.0, 10.0, 20.0, 1],  # NaN goes left -> 10.0
+                [0, 1.0, 1.0, 2.0],       # NaN goes right -> 2.0
+            ],
+        }
+        np.testing.assert_allclose(
+            MODULE.predict_serialized_regressor(manual, np.array([[np.nan], [0.5], [2.0]])),
+            [12.0, 11.0, 22.0],
+        )
+        np.testing.assert_allclose(
+            MODULE.predict_serialized_regressor(missing_serialized, values),
+            model.predict(values),
+            rtol=0,
+            atol=1e-12,
+        )
+        json.dumps(missing_serialized, allow_nan=False)
+
+    def test_infinite_missing_only_split_thresholds_serialize_as_strict_rfc8259_json(
+        self,
+    ) -> None:
+        # Constant finite feature + informative NaN forces sklearn to emit +inf thresholds.
+        values = np.zeros((300, 2), dtype=float)
+        values[:150, 0] = np.nan
+        values[:, 1] = np.linspace(0.0, 1.0, 300)
+        labels = np.where(np.isnan(values[:, 0]), 25.0, 1.0)
+        model = MODULE.HistGradientBoostingRegressor(
+            loss="quantile",
+            quantile=0.5,
+            max_iter=10,
+            max_leaf_nodes=7,
+            random_state=17,
+        ).fit(values, labels)
+
+        has_inf_threshold = any(
+            not bool(node["is_leaf"]) and math.isinf(float(node["num_threshold"]))
+            for iteration in model._predictors
+            for node in iteration[0].nodes
+        )
+        self.assertTrue(has_inf_threshold)
+
+        serialized = MODULE.serialize_regressor(model, include_missing=True)
+        # Strict RFC 8259 JSON: no Infinity / -Infinity / NaN tokens allowed.
+        encoded = json.dumps(serialized, allow_nan=False)
+        decoded = json.loads(encoded)
+        np.testing.assert_allclose(
+            MODULE.predict_serialized_regressor(decoded, values),
+            model.predict(values),
+            rtol=0,
+            atol=1e-12,
         )
 
     def test_fitted_pair_round_trips_through_the_runtime_format(self) -> None:

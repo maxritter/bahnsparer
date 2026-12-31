@@ -6,6 +6,7 @@ import {
 	legTransferProbabilities, type ArrivalWindowModel, type ScoreModel,
 } from '../../src/lib/score.js'
 import { applySubModel, createScoreModel } from '../../src/lib/score-model.js'
+import { treeValue } from '../../src/lib/score-trees.js'
 import type { Connection, Leg } from '../../src/lib/types.js'
 import { makeLeg } from '../support/factories.js'
 
@@ -671,9 +672,69 @@ describe('the live arrival uncertainty model', () => {
 
 	it('loads the promoted live artifact and keeps its measured horizon', async () => {
 		const shipped = await loadLiveArrivalModel()
+		expect(shipped.schemaVersion).toBe(2)
+		expect(shipped.features).toHaveLength(16)
 		expect(shipped.horizons).toEqual([15, 30, 60, 120, 360])
 		expect(shipped.p50.trees.length).toBeGreaterThan(0)
 		expect(shipped.p90.trees.length).toBeGreaterThan(0)
 		expect(shipped.dbForecastRemainsPrimary).toBe(true)
+		expect(shipped.p90AtLeastP50).toBe(true)
+	})
+
+	it('routes NaN left only on 5-tuple nodes marked with missing_go_to_left = 1', () => {
+		expect(treeValue([0, 5, 10, 20, 1], [Number.NaN])).toBe(10)
+		expect(treeValue([0, 5, 10, 20], [Number.NaN])).toBe(20)
+		expect(treeValue([0, 5, 10, 20, 1], [5])).toBe(10)
+		expect(treeValue([0, 5, 10, 20, 1], [6])).toBe(20)
+		expect(treeValue([0, 5, 10, 20], [3])).toBe(10)
+	})
+
+	it('rejects v2 features in a schemaVersion 1 artifact and unsupported schema versions', () => {
+		expect(() => createLiveArrivalModel({
+			...artifact,
+			merkmale: [...artifact.merkmale, 'dbOptimismGap'],
+		})).toThrow(/unknown features: dbOptimismGap/)
+		expect(() => createLiveArrivalModel({
+			...artifact,
+			schemaVersion: 3,
+		})).toThrow(/unsupported runtime contract/)
+	})
+
+	it('accepts schemaVersion 2 with nullable priors/momentum while rejecting non-finite core or infinite values', () => {
+		const v2 = createLiveArrivalModel({
+			...artifact,
+			schemaVersion: 2,
+			merkmale: [
+				...artifact.merkmale,
+				'histArrivalMedian', 'histArrivalP90', 'histArrivalPunctual', 'histCancelled',
+				'latestPassedStopDelay', 'dbOptimismGap', 'recentDelayDelta',
+				'stopsRemaining', 'cancelledEarlierStops',
+			],
+			p50: { basis: 10, baeume: [[7, 8, 1, 5, 1]] },
+			p90: { basis: 20, baeume: [[12, 3, 2, 8]] },
+			p90OffsetMinutes: 1,
+		})
+		expect(v2.schemaVersion).toBe(2)
+		const base = {
+			forecastDelay: 5, minutesUntilScheduledArrival: 60, plannedElapsed: 240,
+			destinationStopIndex: 12, arrivalHour: 18, isWeekend: 0, isRegional: 0,
+			histArrivalMedian: Number.NaN, histArrivalP90: Number.NaN,
+			histArrivalPunctual: Number.NaN, histCancelled: Number.NaN,
+			latestPassedStopDelay: Number.NaN, dbOptimismGap: Number.NaN, recentDelayDelta: Number.NaN,
+			stopsRemaining: 12, cancelledEarlierStops: 0,
+		}
+		// histArrivalMedian (idx 7) is NaN -> 5-tuple goes left (+1 -> p50=11)
+		// dbOptimismGap (idx 12) is NaN -> 4-tuple goes right (+8 -> p90=20+8+1=29)
+		expect(liveArrivalWindow(v2, base)).toEqual({ p50DelayMinutes: 11, p90DelayMinutes: 29 })
+
+		// Core features and strictly finite v2 features reject NaN
+		expect(() => liveArrivalWindow(v2, { ...base, forecastDelay: Number.NaN })).toThrow(/no runtime value: forecastDelay/)
+		expect(() => liveArrivalWindow(v2, { ...base, stopsRemaining: Number.NaN })).toThrow(/no runtime value: stopsRemaining/)
+		expect(() => liveArrivalWindow(v2, { ...base, cancelledEarlierStops: Number.NaN })).toThrow(/no runtime value: cancelledEarlierStops/)
+		// Nullable v2 features still reject Infinity / -Infinity / undefined
+		expect(() => liveArrivalWindow(v2, { ...base, dbOptimismGap: Number.POSITIVE_INFINITY })).toThrow(/no runtime value: dbOptimismGap/)
+		expect(() => liveArrivalWindow(v2, { ...base, histArrivalP90: Number.NEGATIVE_INFINITY })).toThrow(/no runtime value: histArrivalP90/)
+		const missingField = { ...base, histCancelled: undefined }
+		expect(() => liveArrivalWindow(v2, missingField)).toThrow(/no runtime value: histCancelled/)
 	})
 })

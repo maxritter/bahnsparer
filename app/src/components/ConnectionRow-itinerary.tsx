@@ -2,7 +2,7 @@ import { formatClock, transferMinutes } from '../lib/filters.js'
 import type { DelayTable } from '../lib/delay-table.js'
 import type { ConnectionScore } from '../lib/score.js'
 import type { Leg, Realtime } from '../lib/types.js'
-import { ArrivalProfile, arrivalBasisLabel } from './ConnectionRow-arrival.js'
+import { ArrivalProfile } from './ConnectionRow-arrival.js'
 import { LegFacts } from './ConnectionRow-legfacts.js'
 import { TransferBox, transferPart } from './ConnectionRow-transfer.js'
 
@@ -179,11 +179,9 @@ export const ItineraryLeg = ({
 					record={record}
 					recent={recentRow}
 					delays={profileDelays}
-					basisLabel={arrivalBasisLabel(record, leg)}
 					notableCancellation={notableCancellation}
 					reliability={reliability}
 					changes={changes}
-					score={score}
 				/>
 			)}
 		</li>

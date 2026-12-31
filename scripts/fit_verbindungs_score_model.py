@@ -3,6 +3,8 @@
 `fit-verbindungs-score.py` re-exports every name here.
 """
 
+import math
+
 import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
 
@@ -58,11 +60,14 @@ def serialize_hist(model: HistGradientBoostingClassifier) -> dict[str, object]:
     }
 
 
-def serialize_hist_tree(predictor: object) -> object:
+def serialize_hist_tree(predictor: object, *, include_missing: bool = False) -> object:
     """One fitted histogram tree as nested [feature, threshold, left, right] lists.
 
     Shared by every histogram-gradient model this pipeline ships, classifier
     or regressor: the node layout is the same, only the link function differs.
+    When `include_missing=True`, splits whose missing-value branch goes left
+    append a 5th element `1`; otherwise 4-tuples are emitted so existing v1
+    artifacts remain byte-identical.
     """
     nodes = predictor.nodes
 
@@ -72,25 +77,35 @@ def serialize_hist_tree(predictor: object) -> object:
             return float(current["value"])
         if bool(current["is_categorical"]):
             raise ValueError("categorical histogram splits are not supported")
-        return [
+        threshold = float(current["num_threshold"])
+        if math.isnan(threshold):
+            raise ValueError("NaN histogram split threshold is not supported")
+        if math.isinf(threshold):
+            threshold = 1e308 if threshold > 0 else -1e308
+        entry: list[object] = [
             int(current["feature_idx"]),
-            float(current["num_threshold"]),
+            threshold,
             node(int(current["left"])),
             node(int(current["right"])),
         ]
+        if include_missing and bool(current["missing_go_to_left"]):
+            entry.append(1)
+        return entry
 
     return node(0)
 
 
 def predict_serialized(serialized: dict[str, object], matrix: np.ndarray) -> np.ndarray:
     """Reference evaluator used to prove the app payload preserves sklearn output."""
-    raw = np.full(len(matrix), float(serialized["basis"]))
+    values_matrix = np.asarray(matrix, dtype=float)
+    raw = np.full(len(values_matrix), float(serialized["basis"]))
 
     def values(root: object) -> np.ndarray:
         features: list[int] = []
         thresholds: list[float] = []
         left_indexes: list[int] = []
         right_indexes: list[int] = []
+        missing_left_flags: list[bool] = []
         leaf_values: list[float] = []
 
         def flatten(node: object) -> int:
@@ -99,13 +114,22 @@ def predict_serialized(serialized: dict[str, object], matrix: np.ndarray) -> np.
             thresholds.append(0.0)
             left_indexes.append(-1)
             right_indexes.append(-1)
+            missing_left_flags.append(False)
             leaf_values.append(0.0)
             if isinstance(node, list):
-                feature, threshold, left, right = node
+                if len(node) == 4:
+                    feature, threshold, left, right = node
+                    missing_left = False
+                elif len(node) == 5:
+                    feature, threshold, left, right, missing_flag = node
+                    missing_left = int(missing_flag) == 1
+                else:
+                    raise ValueError(f"unsupported tree node length: {len(node)}")
                 features[index] = int(feature)
                 thresholds[index] = float(threshold)
                 left_indexes[index] = flatten(left)
                 right_indexes[index] = flatten(right)
+                missing_left_flags[index] = missing_left
             else:
                 leaf_values[index] = float(node)
             return index
@@ -115,16 +139,20 @@ def predict_serialized(serialized: dict[str, object], matrix: np.ndarray) -> np.
         threshold_array = np.asarray(thresholds, dtype=float)
         left_array = np.asarray(left_indexes, dtype=int)
         right_array = np.asarray(right_indexes, dtype=int)
+        missing_left_array = np.asarray(missing_left_flags, dtype=bool)
         leaf_array = np.asarray(leaf_values, dtype=float)
-        positions = np.zeros(len(matrix), dtype=int)
+        positions = np.zeros(len(values_matrix), dtype=int)
         while True:
             row_features = feature_array[positions]
             active_rows = np.flatnonzero(row_features >= 0)
             if not len(active_rows):
                 break
             nodes = positions[active_rows]
-            goes_left = (
-                matrix[active_rows, row_features[active_rows]] <= threshold_array[nodes]
+            vals = values_matrix[active_rows, row_features[active_rows]]
+            goes_left = np.where(
+                np.isnan(vals),
+                missing_left_array[nodes],
+                vals <= threshold_array[nodes],
             )
             positions[active_rows] = np.where(
                 goes_left, left_array[nodes], right_array[nodes]

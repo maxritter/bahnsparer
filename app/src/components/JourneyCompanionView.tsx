@@ -23,7 +23,7 @@ import { useArrivalShare, useCompanionBack, useLegsReset, useLiveArrivalReport }
 import { useCoachSequence, useJourneyLive, useScoreSource, useTrainMapPreload } from './JourneyCompanionHooks.js'
 import {
 	activeTrainOf, headOf, locationOf, mapRunOf, missedRescueOf, progressStripOf, reminderDescriptionOf, showsAutoNoteFor,
-	showsReminderControl, staleLiveOf, useLiveArrivalBound, useScorer, useTransfers,
+	showsReminderControl, staleLiveOf, useArrivalPlanHint, useScorer, useTransfers,
 } from './JourneyCompanionJourney.js'
 import { CompanionTransferCard, LegsDisclosure } from './JourneyCompanionLegs.js'
 import {
@@ -143,7 +143,7 @@ export const JourneyCompanionView = ({
 	const { finalLeg, finalRun, finalArrival, finalCancelled, destinationDelay, hasLiveArrival } = facts
 	const staleLive = staleLiveOf(live)
 	const bookedFinalLeg = bookedLegs?.at(-1) ?? finalLeg
-	const liveArrivalBound = useLiveArrivalBound(source, facts)
+	const planHint = useArrivalPlanHint(source, facts, staleLive)
 	useLiveArrivalReport(onLiveArrival, facts)
 	const reminder = useArrivalReminder({
 		native,
@@ -245,7 +245,7 @@ export const JourneyCompanionView = ({
 						arrivalSource: arrivalSourceOf(hasLiveArrival, staleLive),
 						staleLive,
 						updatedAt: live.updatedAt,
-						liveArrivalBound,
+						planHint,
 						progress,
 						delays,
 						urgentTransfer,

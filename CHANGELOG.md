@@ -2,6 +2,12 @@
 
 All releases and downloadable binaries live on [GitHub Releases](https://github.com/maxritter/bahnsparer/releases).
 
+## 1.33.0 – 2026-12-31
+
+- Adds a live-arrival v2 model trained on 2025 bahn-vorhersage station stops that uses each train's trip history and stop-by-stop progress so far.
+- Shows a plain arrival recommendation with a concrete reason in journey tracking when DB's live time looks too optimistic, and shows DB's current time for trains running today in search.
+- Displays reliability details as simple counts such as "3 in 10".
+
 ## 1.30.0 – 2026-12-07
 
 - Compare Flix and bahn.de prices on one row for the same direct FlixTrain departure.

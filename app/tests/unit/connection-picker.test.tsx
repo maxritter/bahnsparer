@@ -134,9 +134,8 @@ vi.mock('../../src/data/delays.json', () => ({
 		zuege: { '8000261': { ICE1: '1f.o.9.1j.5.5t' } },
 		basis: { '8000261': { ICE: '1a.s.b.1e.4.a9' } },
 		// 47% punctual on arrival, p90 30 min, median 9 min; 45% punctual
-		// on departure, 6% cancelled, 24,800 observed arrivals. The intentionally
-		// large regional sample guards the user-facing count against looking like
-		// the number of stops in this journey.
+		// on departure, 6% cancelled, 24,800 observed arrivals, a count the
+		// details must never show.
 		nahverkehr: { '8000261': '1b.u.9.19.6.j4w' },
 	},
 }))
@@ -1166,8 +1165,9 @@ describe('how often this train is actually on time', () => {
 		await renderPicker(api(), { intervals: [interval([onTime()])] })
 		expect(shown()).toMatch(/\d+\s*% zuverl\u00e4ssig/)
 		expect(shown()).not.toMatch(/Komfort/)
-		expect(shown()).toMatch(/Historisch \(ICE 1\): meist \d{2}:\d{2} \u00b7 9 von 10 bis \d{2}:\d{2}/)
-		expect(shown()).not.toContain('Meist angekommen')
+		expect(shown()).toMatch(/Kam meist erst 12:09 an/)
+		expect(shown()).not.toContain('Kam meist an')
+		expect(shown()).not.toContain('Plane lieber mit')
 	})
 
 	it('groups the Kennzahlen and names the connection detail action', async () => {
@@ -1195,20 +1195,17 @@ describe('how often this train is actually on time', () => {
 		const user = userEvent.setup()
 		await renderPicker(api(), { intervals: [interval([onTime()])] })
 		await user.click(screen.getByRole('button', { name: 'Details anzeigen' }))
-		expect(shown()).toMatch(/9 von 10 bis\d{2}:\d{2}/)
-		expect(shown()).toMatch(/Meist angekommen\d{2}:\d{2}/)
+		// p90 24 min after 12:00 reads as the planning time 12:25.
+		expect(shown()).toContain('Plane lieber mit12:25')
+		expect(shown()).toContain('Kam meist an12:09')
 	})
 
-	it('names the window and the arrival count behind the minutes figure', async () => {
-		// A minutes figure with no window beside it is a claim about no particular
-		// period. The season window here says Jan-Jul and 209 arrivals; a recent
-		// figure would say "Letzte 30 Tage" and a much smaller n, which is exactly
-		// why both have to be on screen.
+	it('names the window behind the figures without a sample size', async () => {
 		const user = userEvent.setup()
 		await renderPicker(api(), { intervals: [interval([onTime()])] })
 		await user.click(screen.getByRole('button', { name: 'Details anzeigen' }))
-		expect(shown()).toMatch(/Meist angekommen\d{2}:\d{2}/)
-		expect(shown()).toMatch(/Jan\u2013Jul 2026 \u00b7 ICE 1 \u00b7 209 Ank\u00fcnfte\./)
+		expect(shown()).toMatch(/Aus Fahrten von Jan\u2013Jul 2026\./)
+		expect(shown()).not.toMatch(/209|Ank\u00fcnfte|Stichprobe/)
 	})
 
 	it('keeps the two reliability figures apart rather than blending them', async () => {
@@ -1219,7 +1216,8 @@ describe('how often this train is actually on time', () => {
 		await renderPicker(api(), { intervals: [interval([onTime()])] })
 		expect(shown()).toMatch(/\d+\s*% zuverl\u00e4ssig/)
 		await user.click(screen.getByRole('button', { name: 'Details anzeigen' }))
-		expect(shown()).toMatch(/Meist angekommen\d{2}:\d{2}/)
+		expect(shown()).toMatch(/Kam meist an\d{2}:\d{2}/)
+		expect(shown()).toMatch(/Alles wie geplant\d+ von 100/)
 	})
 
 	it('describes a transfer chance as a forecast in natural German', async () => {
@@ -1255,10 +1253,10 @@ describe('how often this train is actually on time', () => {
 		const evidence = screen.getByRole('group', {
 			name: 'Messwerte zur Ankunft in M\u00fcnchen Hbf',
 		})
-		expect(evidence.textContent).toMatch(/5 von 10 kamen p\u00fcnktlich an \(51\u00a0%/)
-		expect(evidence.textContent).toMatch(/Meist angekommen\d{2}:\d{2}/)
-		// p90 AND the median, because they answer different questions: the median
-		// is what a normal day costs, p90 is how bad it gets.
+		expect(evidence.textContent).toContain('P\u00fcnktlich am Ziel5 von 10')
+		expect(evidence.textContent).toMatch(/Kam meist an\d{2}:\d{2}/)
+		// The usual arrival AND the time to plan for, because they answer different
+		// questions: the median is what a normal day costs, p90 how bad it gets.
 		//
 		// This comment used to say the median was unusable because "a long-distance
 		// median is regularly 0". Re-measured 2026-08-13 at the granularity this
@@ -1267,10 +1265,9 @@ describe('how often this train is actually on time', () => {
 		// minute, while the rows average a median of 8.0 min against a mean of 13.9
 		// and a p90 of 33.0. The old claim holds for the POOLED median over every
 		// stop (5.0 min), which is not a figure any surface shows.
-		expect(evidence.textContent).toMatch(/9 von 10 bis\d{2}:\d{2}/)
-		expect(evidence.textContent).toMatch(/9 von 10 Fahrten waren bis \d{2}:\d{2} da/)
-		expect(evidence.textContent).toMatch(/\d+ % fielen aus\./)
-		expect(within(evidence).getByText(/Historische Werte, keine Vorhersage/)).toBeTruthy()
+		expect(evidence.textContent).toMatch(/Plane lieber mit\d{2}:\d{2}/)
+		expect(evidence.textContent).toContain('Zug ausgefallen5 von 100')
+		expect(within(evidence).getByText('Dein Reisetag kann anders laufen.')).toBeTruthy()
 	})
 
 	it('keeps only useful measurements beside each connection', async () => {
@@ -1299,8 +1296,9 @@ describe('how often this train is actually on time', () => {
 		const evidence = screen.getByRole('group', {
 			name: 'Messwerte zur Ankunft in M\u00fcnchen Hbf',
 		})
-		expect(evidence.textContent).toMatch(/5 von 10 kamen p\u00fcnktlich an \(47\u00a0%/)
-		expect(evidence.textContent).toMatch(/Jan\u2013Jul 2026 \u00b7 Nahverkehr an M\u00fcnchen Hbf \u00b7 24\.800 Ank\u00fcnfte/)
+		expect(evidence.textContent).toContain('P\u00fcnktlich am Ziel5 von 10')
+		expect(evidence.querySelector('.arrival-clock-summary > .caption')?.textContent).toBe('Nahverkehr an M\u00fcnchen Hbf')
+		expect(evidence.textContent).not.toMatch(/24\.800|Ank\u00fcnfte/)
 		expect(evidence.parentElement?.textContent).not.toMatch(/\bHalte\b/)
 	})
 

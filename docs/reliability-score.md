@@ -164,19 +164,22 @@ die Runtime addiert ihn zu p90 und erzwingt danach `p90 >= p50`. Eine deutlich
 abweichende 30-Tage-Schicht behaelt weiterhin ihren eigenen Median und wird
 nicht mit einem Saison-p90 vermischt.
 
-## Unterwegs: aktuelle DB-Ankunft und 9 von 10
+## Unterwegs: aktuelle DB-Ankunft und Planzeit
 
 `scripts/fit-live-arrival.py` trainiert ein drittes, getrenntes Modell aus den
 taeglichen Bahn-Vorhersage/Mobilithek-Parquets. Anders als die beiden Modelle
 vor der Buchung liest es einen historischen Stand der damaligen DB-Prognose und
 fragt: Wie spaet kam der Zug bei einem vergleichbaren Prognosestand am Ende an?
 
-Die Eingaben existieren bereits lokal in der Fahrtbegleitung:
+Die Eingaben existieren bereits lokal in der Fahrtbegleitung (16 Merkmale):
 
-- aktuelle DB-Zielverspaetung,
-- Minuten bis zur planmaessigen Ankunft,
-- geplante Laufzeit bis zum Ziel und Position des Zielhalts,
-- Ankunftsstunde, Wochenende sowie Regional- oder Fernverkehr.
+- aktuelle DB-Zielverspaetung und Minuten bis zur planmaessigen Ankunft,
+- geplante Laufzeit, Position des Zielhalts und verbleibende Halte,
+- Ankunftsstunde, Wochenende sowie Regional- oder Fernverkehr,
+- historische Zielwerte des Zuges: Median, p90, Puenktlichkeit und Ausfallquote,
+- Verlauf des Zuglaufs: Verspaetung am letzten passierten Halt, Abstand der
+  DB-Prognose dazu, Entwicklung auf den letzten Halten und ausgefallene
+  fruehere Halte.
 
 Nur belastbare Zielwerte zaehlen: Der letzte Prognosestand muss am oder nach der
 planmaessigen Ankunft eingegangen sein, der Zielhalt darf nicht ausgefallen sein
@@ -196,34 +199,42 @@ planmaessigen Ankunft. Dort war DB bereits deutlich genauer. Die Modellfamilie
 wurde nicht veraendert; der Runtime-Bereich wurde transparent auf 15 bis 360
 Minuten **vor** der Planankunft begrenzt und der Abschlusstest danach erneut
 vollstaendig berichtet. In diesem freigegebenen Bereich bestanden alle
-Horizont-, Regional-/Fernverkehrs-, Abdeckungs- und Groessengates:
+Horizont-, Regional-/Fernverkehrs-, Abdeckungs- und Groessengates.
 
-| Messwert | kalibrierte DB-Prognose | lokales Modell |
-| --- | ---: | ---: |
-| p50-MAE auf 636.556 Prognosestaenden | 5,4796 min | 5,0972 min |
-| p50 Pinball | 2,7398 | 2,5486 |
-| p90 Pinball | 2,4756 | 1,9039 |
-| p90-Abdeckung | 90,82 % | 89,72 % |
+Vier Varianten wurden auf Juli und August 2025 verglichen: das bisherige Modell
+(`v1-core`), dazu historische Zielwerte (`priors`), dazu der Verlauf des
+Zuglaufs (`momentum`) und beides zusammen. Die Kombination mit 100 Baeumen
+(`priors-and-momentum`) war dort am besten (p50-MAE 5,2667 min gegen 5,3832 min
+fuer `v1-core`) und wurde ausgewaehlt. Der Abschlusstest umfasst 250.000
+Prognosestaende von September bis November 2025:
 
-Jedes ausreichend grosse Horizontsegment gewann; das kleinste Plus betrug 2,59
-Prozent. Der p90-Conformal-Offset betraegt +0,917829 Minuten. Das 86.861 Byte
-grosse Modell liegt in `app/src/data/live-arrival-model.json`; zwei komplette
-Promotionslaeufe erzeugten bytegleich SHA-256
-`f1ed0634e6448f0ccc11c0e0d9b6d1495db6b7f6610352bd7532707e25c47cea`.
+| Messwert | kalibrierte DB-Prognose | bisheriges Modell (v1) | lokales Modell (v2) |
+| --- | ---: | ---: | ---: |
+| p50-MAE | 5,3802 min | 5,0187 min | 4,9173 min |
+| p50 Pinball | 2,6901 | 2,5093 | 2,4586 |
+| p90 Pinball | 2,4268 | 1,8676 | 1,8162 |
+| p90-Abdeckung | 91,19 % | 89,83 % | 90,08 % |
+
+Gegen die DB-Prognose gewann v2 in jedem Horizontsegment, am kleinsten bei 30
+Minuten vor Ankunft (3,91 Prozent), am groessten bei 360 Minuten (18,21
+Prozent). Im Fernverkehr betraegt der Vorsprung 10,41 Prozent, im Nahverkehr
+5,53 Prozent. Der p90-Conformal-Offset betraegt +0,920428 Minuten. Das 89.362
+Byte grosse Modell liegt in `app/src/data/live-arrival-model.json` (Datei-SHA-256
+`154e1bb323ed03a7b6dc6e9b5660e6b0526ea9eb68112b5b6bf904e963d737e8`).
 
 Die aktuelle DB-Zeit bleibt die einzige hervorgehobene Ankunft und steuert
 Alarm, Zugbindung, Teilen und Alternativsuche. Das Modell darf darunter nur die
-konservative Zeile `Fuer deine Planung - 9 von 10 bis ...` ergaenzen. Ohne
-DB-Prognose, ausserhalb des gemessenen Horizonts oder nach der Planankunft bleibt
-es stumm.
+konservative Zeile `Plane lieber mit ...` ergaenzen, und nur wenn die DB-Zeit zu
+optimistisch wirkt. Dazu nennt die App hoechstens einen beobachteten Grund wie
+`In Fulda schon +38 min`. Ohne DB-Prognose, ausserhalb des gemessenen Horizonts
+oder nach der Planankunft bleibt das Modell stumm.
 
 Eine Ablation mit dem zusaetzlichen Jahr 2024 war schlechter als 2025 allein.
 Auch die neu gefitteten Kandidaten fuer den Zuverlaessigkeitswert und das
 historische Ankunftsmodell scheiterten an ihren bestehenden Gates. Ihre
-Produktionsartefakte blieben deshalb bytegleich. Nach den finalen Tests wurden
-alle lokalen Parquets, DuckDB-Caches und Kandidatenlaeufe entfernt: 23,46 GiB,
-die die App zur Laufzeit nicht braucht. Ein spaeterer Refit muss die ausgewaehlten
-Quelldateien neu laden.
+Produktionsartefakte blieben deshalb bytegleich. Die lokalen Parquets,
+DuckDB-Caches und Kandidatenlaeufe braucht die App zur Laufzeit nicht; ein
+spaeterer Refit muss die ausgewaehlten Quelldateien neu laden.
 
 ## Was die Zahl bedeutet
 
@@ -266,9 +277,9 @@ In der App liest der Ankunftsterm die Ankunft am Ziel. Haben die letzten
 Abschnitte keinen Datensatz - die S-Bahn oder der Bus zur Haustuer hinter einem
 ICE - liest er stattdessen die Ankunft des letzten messbaren Zuges und nennt
 die uebrigen Abschnitte unter "Fehlende Daten" (seit 1.16.2). Vorher ging der
-gesamte Wert verloren, obwohl der ICE gemessen war. Die Minutenangaben
-"typisch" und "9 von 10" bleiben eine Aussage ueber das Ziel und wandern nicht
-mit; ohne Datensatz am Ziel entfallen sie.
+gesamte Wert verloren, obwohl der ICE gemessen war. Die Angaben
+"Kam meist ... an" und "Plane lieber mit" bleiben eine Aussage ueber das Ziel
+und wandern nicht mit; ohne Datensatz am Ziel entfallen sie.
 
 Die Struktur folgt Bahn-Vorhersage. Die Eingabedaten sind bewusst andere.
 Bahn-Vorhersage verwendet eine Live-Prognose, die es Wochen vor der Reise noch

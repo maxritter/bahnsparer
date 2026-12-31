@@ -12,6 +12,23 @@ describe('app localization', () => {
 		expect(translateAppText('en', 'Alter f\u00fcr Person 2')).toBe('Age for person 2')
 		expect(translateAppText('en', 'mind. 15 min Umsteigezeit')).toBe('at least 15 min transfer time')
 	})
+
+	it('reorders the composed arrival guidance into natural English', () => {
+		const en = (text: string) => translateAppText('en', text)
+		expect(en('In Fulda schon +38 min')).toBe('Already +38 min at Fulda')
+		expect(en('ICE 941 kam bisher meist sp\u00e4ter an')).toBe('ICE 941 has usually arrived later')
+		expect(en('In den letzten 3 Halten +6 min verloren')).toBe('Lost +6 min over the last 3 stops')
+		expect(en('Kam meist p\u00fcnktlich an')).toBe('Usually arrived on time')
+		expect(en('ICE 941 kam in Kassel-Wilhelmsh\u00f6he meist erst 18:38 an')).toBe('ICE 941 usually arrived in Kassel-Wilhelmsh\u00f6he at 18:38')
+		expect(en('\u00c4hnliche ICE kamen oft zu sp\u00e4t an')).toBe('Similar ICE trains often arrived late')
+		expect(en('Nahverkehr kam hier meist p\u00fcnktlich an')).toBe('Regional trains usually arrived on time here')
+		expect(en('Aus Fahrten von M\u00e4r\u2013Nov 2026.')).toBe('From journeys in Mar\u2013Nov 2026.')
+		expect(en('Aus den letzten 30 Tagen und Jan\u2013Jul 2026.')).toBe('From the last 30 days and Jan\u2013Jul 2026.')
+		expect(en('P\u00fcnktlich hei\u00dft: unter 6 min zu sp\u00e4t.')).toBe('On time means less than 6 min late.')
+		expect(en('6 von 10')).toBe('6 of 10')
+		expect(en('Heute laut DB nur 4 min Umstieg \u2013 knapp')).toBe('Only 4 min to change today per DB \u2014 tight')
+		expect(en('Plane lieber mit ')).toBe('Better plan for ')
+	})
 	it('extracts app copy with the app workspace TypeScript installation', async () => {
 		const candidates = await appTranslationCandidates()
 

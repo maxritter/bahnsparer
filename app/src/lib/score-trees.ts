@@ -1,8 +1,11 @@
 // Shared arithmetic for the shipped score artifacts (`score.ts`): tree
 // evaluation, feature-name checks and feature vectors.
 
-/** A leaf value, or `[feature index, threshold, left, right]`. */
-export type TreeNode = number | [number, number, TreeNode, TreeNode]
+/** A leaf value, or `[feature index, threshold, left, right]` (optional `1` when NaN goes left). */
+export type TreeNode =
+	| number
+	| [number, number, TreeNode, TreeNode]
+	| [number, number, TreeNode, TreeNode, 1]
 
 export interface ArrivalQuantileSubModel {
 	baseline: number
@@ -14,8 +17,10 @@ export const logistic = (value: number): number => 1 / (1 + Math.exp(-value))
 export const treeValue = (root: TreeNode, features: number[]): number => {
 	let node = root
 	while (Array.isArray(node)) {
-		const [feature, threshold, left, right] = node
-		node = (features[feature] ?? 0) <= threshold ? left : right
+		const [feature, threshold, left, right, missingLeft] = node
+		const value = features[feature]
+		const goLeft = Number.isNaN(value) ? missingLeft === 1 : (value ?? 0) <= threshold
+		node = goLeft ? left : right
 	}
 	return node
 }
@@ -42,14 +47,14 @@ export const assertKnownFeatures = (
  */
 export const runtimeFeatures = (
 	features: string[],
-	values: Record<string, number>,
+	values: Record<string, number | undefined>,
 	artifact: string,
-	usable: (value: number) => boolean = () => true,
+	usable: (value: number, feature: string) => boolean = () => true,
 ): number[] => {
 	const known = new Map(Object.entries(values))
 	return features.map(feature => {
 		const value = known.get(feature)
-		if (value === undefined || !usable(value)) {
+		if (value === undefined || !usable(value, feature)) {
 			throw new Error(`${artifact} feature has no runtime value: ${feature}`)
 		}
 		return value

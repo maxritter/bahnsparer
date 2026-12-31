@@ -88,7 +88,11 @@ def sha256_bytes(payload: bytes) -> str:
 
 def canonical_json(payload: object) -> bytes:
     return json.dumps(
-        payload, ensure_ascii=True, sort_keys=True, separators=(",", ":")
+        payload,
+        ensure_ascii=True,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
     ).encode("utf8")
 
 

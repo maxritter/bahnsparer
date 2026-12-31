@@ -233,17 +233,16 @@ describe('the delay evidence a traveller decides by', () => {
 		expect(facts.textContent).toContain('Auslastung unbekannt')
 		// The arrival evidence lives one tap down, in the details.
 		expect(screen.queryByText(/meist/)).toBeNull()
-		expect(screen.queryByText(/9 von 10/)).toBeNull()
+		expect(screen.queryByText(/Plane lieber mit/)).toBeNull()
 		expect(screen.queryByText('Reisezeit')).toBeNull()
 	})
 
-	it('shows a quiet compact historical arrival line before opening the details', () => {
+	it('shows one plain past-arrival sentence before opening the details', () => {
 		renderDirect({ delays: raw, note: '2,39 \u20ac mehr, daf\u00fcr 64 Punkte zuverl\u00e4ssiger.' })
 		const pair = screen.getByRole('group', { name: 'Historische Ankunft in Frankfurt (Main) Hbf' })
 		expect(pair.classList.contains('arrival-compact-summary')).toBe(true)
-		expect(pair.textContent).toBe('Historisch (ICE 519): meist 12:05 \u00b7 9 von 10 bis 12:20')
-		expect(within(pair).getByText('12:05')).toBeTruthy()
-		expect(within(pair).getByText('12:20')).toBeTruthy()
+		// 6 of 10 punctual with a 5 min median: neither punctual nor late enough for a clock.
+		expect(pair.textContent).toBe('Kam oft zu sp\u00e4t an')
 		expect(document.querySelector('.arrival-clocks')).toBeNull()
 		expect(screen.queryByRole('group', { name: /Messwerte zur Ankunft/ })).toBeNull()
 		// Comparison notes sit above the footer bar so Details and Wählen anchor the card bottom.
@@ -256,7 +255,7 @@ describe('the delay evidence a traveller decides by', () => {
 		expect(detailsButton.textContent).toContain('Details')
 	})
 
-	it('names the recent window on the compact historical line when recent performance disagrees', () => {
+	it('reads the recent window on the compact line when recent performance disagrees', () => {
 		renderDirect({
 			delays: {
 				...raw,
@@ -269,8 +268,7 @@ describe('the delay evidence a traveller decides by', () => {
 			},
 		})
 		const pair = screen.getByRole('group', { name: 'Historische Ankunft in Frankfurt (Main) Hbf' })
-		expect(pair.textContent).toContain('meist 12:12 (30 Tage bis 31. Jul.)')
-		expect(pair.textContent).toContain('9 von 10 bis 12:20 (Jan\u2013Jul 2026)')
+		expect(pair.textContent).toBe('Kam meist erst 12:12 an')
 	})
 
 	it('names the measured stop when the journey continues beyond its coverage', () => {
@@ -280,9 +278,7 @@ describe('the delay evidence a traveller decides by', () => {
 			departure: '2026-09-15T12:15:00+02:00', arrival: '2026-09-15T12:45:00+02:00' })
 		renderDirect({ delays: raw, connection: { legs: [...connection.legs, tail], changes: 1, arrival: tail.arrival } })
 		const pair = screen.getByRole('group', { name: 'Historische Ankunft in Frankfurt (Main) Hbf' })
-		expect(within(pair).getByText('12:05')).toBeTruthy()
-		expect(pair.textContent).toContain('Frankfurt (Main) Hbf')
-		expect(pair.textContent).toContain('bei Anschluss')
+		expect(pair.textContent).toBe('ICE 519 kam in Frankfurt (Main) Hbf oft zu sp\u00e4t an')
 		expect(screen.queryByRole('group', { name: 'Historische Ankunft in Unbekannter Zielhalt' })).toBeNull()
 	})
 
@@ -295,29 +291,32 @@ describe('the delay evidence a traveller decides by', () => {
 		expect(within(evidence).getByText('12:05')).toBeTruthy()
 	})
 
-	it('gives one instruction and one sentence, with the figures one disclosure down', () => {
+	it('gives two clocks, with three plain figures one disclosure down', () => {
 		renderDirect({ expanded: true, delays: raw })
 		const evidence = screen.getByRole('group', {
 			name: 'Messwerte zur Ankunft in Frankfurt (Main) Hbf',
 		})
-		// Entwurf 2a (2026-09-17): advice, not statistics. The instruction is
-		// the time nine journeys in ten stayed under; the sentence says when you
-		// usually arrive and how many of ten come late. No well, no bar, no
-		// "Score", no "Typisch", no percentage on the surface.
+		// 2026-12 design: when it usually arrived and the time to plan for,
+		// nothing else on the surface - no late share, no percentage.
 		const guidance = evidence.querySelector('.arrival-guidance') as HTMLElement
-		expect(within(guidance).getByText('12:05')).toBeTruthy()
-		expect(within(guidance).getByText('12:20')).toBeTruthy()
-		expect(guidance.textContent).toContain('4 von 10 Fahrten kommen zu sp\u00e4t.')
-		expect(guidance.textContent).not.toMatch(/%/)
+		expect(guidance.textContent).toContain('Kam meist an12:05')
+		expect(guidance.textContent).toContain('Plane lieber mit12:20')
+		expect(guidance.textContent).not.toMatch(/%|von 10/)
 		expect(evidence.textContent).not.toContain('Score')
 		expect(evidence.textContent).not.toContain('Typisch')
-		// The figures behind it, in one disclosure: the row's own number
-		// explained in the row's own word - for a direct train without any
-		// Anschluss in its wording.
+		// The figures behind it: three rows in the same "X von N" words, and a
+		// three-line footer without sample sizes or method prose.
 		const method = evidence.querySelector('.arrival-method') as HTMLElement
 		expect(method.textContent).toContain('Zuverl\u00e4ssigkeit im Detail')
-		expect(method.textContent).toContain('9 von 10 Fahrten waren bis 12:20 da, die Hälfte bis 12:05. 6 von 10 kamen pünktlich an (60 %, weniger als 6 min Verspätung, wie die DB es zählt).')
-		expect(method.textContent).toContain('78 % zuverlässig: 78 von 100 vergleichbaren Fahrten verliefen wie geplant – pünktlich am Ziel, kein Ausfall.')
+		const rows = [...method.querySelectorAll('.arrival-facts > div')].map(row => row.textContent)
+		expect(rows).toEqual(['P\u00fcnktlich am Ziel6 von 10', 'Zug ausgefallen0 von 100', 'Alles wie geplant78 von 100'])
+		const notes = [...method.querySelectorAll('.arrival-method-notes > p')].map(note => note.textContent)
+		expect(notes).toEqual([
+			'P\u00fcnktlich hei\u00dft: unter 6 min zu sp\u00e4t.',
+			'Aus Fahrten von Jan\u2013Jul 2026.',
+			'Dein Reisetag kann anders laufen.',
+		])
+		expect(method.textContent).not.toMatch(/Stichprobe|Ank\u00fcnfte|%/)
 		expect(method.textContent).not.toContain('Anschluss')
 		// One chevron closes from the head; no second "Schliessen" at the end.
 		expect(screen.getByRole('button', { name: 'Details schließen' }).closest('.best-marks')).not.toBeNull()
@@ -337,7 +336,7 @@ describe('the delay evidence a traveller decides by', () => {
 			name: 'Messwerte zur Ankunft in Frankfurt (Main) Hbf',
 		})
 		expect(evidence.querySelector('.arrival-guidance')?.textContent).toContain('Fällt auffällig oft aus: 19 % der Fahrten.')
-		expect(evidence.textContent).toContain('19 % fielen aus.')
+		expect(evidence.textContent).toContain('Zug ausgefallen19 von 100')
 		expect(screen.queryByText(/fiel im Messzeitraum/)).toBeNull()
 	})
 
@@ -346,20 +345,18 @@ describe('the delay evidence a traveller decides by', () => {
 		expect(screen.queryByText(/der Fahrten aus/)).toBeNull()
 	})
 
-	it('groups the long comparison window without a duplicate data section', () => {
+	it('names whose arrivals they are and the season once, without counts', () => {
 		renderDirect({ expanded: true, delays: raw })
 		expect(screen.getByRole('group', { name: 'Historische Ankunft in Frankfurt (Main) Hbf' })).toBeTruthy()
 		expect(screen.queryByText(/Das lokale Modell verbindet/)).toBeNull()
 		const evidence = screen.getByRole('group', {
 			name: 'Messwerte zur Ankunft in Frankfurt (Main) Hbf',
 		})
-		// The station stands on the stop row above; the block itself is named
-		// for what it measures. Without a recent window the disclosure names
-		// the season once, with its train and count.
-		expect(evidence.textContent).toMatch(/Jan–Jul 2026 · ICE 519 · 200 Ankünfte\./)
-		expect(evidence.textContent).not.toContain('Das sind die letzten')
+		expect(evidence.querySelector('.arrival-clock-summary > .caption')?.textContent).toBe('ICE 519 \u00b7 Frankfurt (Main) Hbf')
+		expect(evidence.textContent).toContain('Aus Fahrten von Jan\u2013Jul 2026.')
+		expect(evidence.textContent).not.toContain('Aus den letzten')
 		expect(within(evidence).getByText('12:20')).toBeTruthy()
-		expect(evidence.textContent).toContain('Historische Werte, keine Vorhersage für deinen Reisetag.')
+		expect(evidence.textContent).not.toMatch(/Ank\u00fcnfte|Historische Werte/)
 		expect(evidence.textContent).not.toContain('Weitere Werte')
 		expect(evidence.textContent).not.toContain('Datengrundlage')
 		expect(evidence.parentElement?.textContent).not.toMatch(/\bHalte\b/)
@@ -381,17 +378,13 @@ describe('the delay evidence a traveller decides by', () => {
 		const evidence = screen.getByRole('group', {
 			name: 'Messwerte zur Ankunft in Frankfurt (Main) Hbf',
 		})
-		// The recent window supplies the usual arrival and the late share on
-		// the surface; the "bis" time stays a season figure. The disclosure
-		// names both windows, recent first.
+		// The recent window supplies the usual arrival and the punctual share;
+		// the time to plan for stays a season figure. The footer names both.
 		const pair = within(evidence).getByRole('group', { name: 'Historische Ankunft in Frankfurt (Main) Hbf' })
-		expect(within(pair).getByText('12:12')).toBeTruthy()
-		expect(within(pair).getByText('12:20')).toBeTruthy()
-		expect(pair.textContent).toContain('30 Tage bis 31. Jul.')
-		expect(pair.textContent).toContain('Jan\u2013Jul 2026')
-		expect(evidence.textContent).toContain('4 von 10 kamen pünktlich an (40 %')
-		expect(evidence.textContent).toContain('Das sind die letzten 30 Tage bis 31. Jul. (30 Ankünfte). Jan–Jul 2026: 6 von 10 pünktlich (60 %).')
-		expect(evidence.textContent).toMatch(/Jan–Jul 2026 · ICE 519 · 200 Ankünfte\./)
+		expect(pair.textContent).toContain('Kam meist an12:12')
+		expect(pair.textContent).toContain('Plane lieber mit12:20')
+		expect(evidence.textContent).toContain('P\u00fcnktlich am Ziel4 von 10')
+		expect(evidence.textContent).toContain('Aus den letzten 30 Tagen und Jan\u2013Jul 2026.')
 		expect(evidence.textContent).not.toMatch(/12:05/)
 	})
 
@@ -492,7 +485,8 @@ describe('the delay evidence a traveller decides by', () => {
 		expect(screen.queryByRole('group', { name: 'Messwerte zur Ankunft in Fulda' })).toBeNull()
 		const last = screen.getByRole('group', { name: 'Messwerte zur Ankunft in Frankfurt (Main) Hbf' })
 		expect(last.textContent).toContain('ICE 91')
-		expect(last.textContent).toContain('78 % zuverlässig: 78 von 100 vergleichbaren Fahrten verliefen wie geplant – Anschluss erreicht, pünktlich am Ziel, kein Ausfall.')
+		expect(last.textContent).toContain('Alles wie geplant78 von 100')
+		expect(last.textContent).toContain('Bei erreichtem Anschluss')
 	})
 
 	it('puts the journey score on the last train that has a record when the tail is unlisted', () => {
@@ -517,7 +511,7 @@ describe('the delay evidence a traveller decides by', () => {
 		})
 		expect(screen.queryByRole('group', { name: 'Messwerte zur Ankunft in Frankfurt Süd' })).toBeNull()
 		const anchor = screen.getByRole('group', { name: 'Messwerte zur Ankunft in Frankfurt (Main) Hbf' })
-		expect(anchor.textContent).toContain('78 % zuverlässig:')
+		expect(anchor.textContent).toContain('Alles wie geplant78 von 100')
 	})
 
 	it('puts each transfer chance into its own box in the timeline', () => {
@@ -547,13 +541,10 @@ describe('the delay evidence a traveller decides by', () => {
 		expect(transfer.textContent).not.toContain('Anschlusschance')
 		// Without a list to read the fallback from, the box makes no promise.
 		expect(transfer.textContent).not.toContain('Verpasst:')
-		// The honesty note about a category basis moved to the figures behind
-		// the arrival, where the other windows and counts are.
 		const arrival = screen.getByRole('group', {
 			name: 'Messwerte zur Ankunft in Frankfurt (Main) Hbf',
 		})
-		expect(arrival.textContent).toContain('Anschluss in Fulda: Wert aus vergleichbaren Zügen.')
-		expect(arrival.textContent).not.toContain('Anschlusschance')
+		expect(arrival.textContent).not.toMatch(/Anschlusschance|Wert aus/)
 		expect(screen.queryByRole('region', { name: 'Anschlusschancen' })).toBeNull()
 		// Collapsed, the row carries the journey figure and nothing per change.
 		cleanup()
@@ -617,6 +608,68 @@ describe('the delay evidence a traveller decides by', () => {
 			name: 'Messwerte zur Ankunft in Frankfurt (Main) Hbf',
 		})).toBeNull()
 	})
+
+	it('lets DB\u2019s live arrival replace every historical clock on a delayed day', () => {
+		const late = { actual: '2026-09-15T12:25:00+02:00', delayMinutes: 25 }
+		const delayed = (): Partial<Connection> => ({
+			arrivalRealtime: late,
+			legs: [{ ...direct().legs[0], arrivalRealtime: late }],
+		})
+		renderDirect({ delays: raw, connection: delayed() })
+		const today = screen.getByRole('group', { name: 'Heutige Ankunft in Frankfurt (Main) Hbf' })
+		expect(today.textContent).toBe('Heute laut DB erst 12:25')
+		expect(screen.queryByRole('group', { name: /^Historische Ankunft/ })).toBeNull()
+		cleanup()
+
+		renderDirect({ expanded: true, delays: raw, connection: delayed() })
+		const evidence = screen.getByRole('group', { name: 'Messwerte zur Ankunft in Frankfurt (Main) Hbf' })
+		expect(within(evidence).getByRole('group', { name: 'Heutige Ankunft in Frankfurt (Main) Hbf' }).textContent).toBe('Heute laut DB12:25')
+		// The usual 12:05 would lie before DB's time today; the figures stay closed below.
+		expect(evidence.textContent).not.toMatch(/12:05|12:20|Kam meist/)
+		expect(evidence.querySelector('details.arrival-method')?.hasAttribute('open')).toBe(false)
+		cleanup()
+
+		// Under five minutes late, the past arrivals still speak.
+		renderDirect({ delays: raw, connection: { arrivalRealtime: { ...late, delayMinutes: 4 } } })
+		expect(screen.getByRole('group', { name: 'Historische Ankunft in Frankfurt (Main) Hbf' }).textContent).toBe('Kam oft zu sp\u00e4t an')
+	})
+
+	it('never calls a change safe that DB\u2019s live times have already shrunk', () => {
+		const finalLeg = direct().legs[0]
+		renderDirect({
+			expanded: true,
+			connection: {
+				changes: 1,
+				legs: [
+					{ ...finalLeg, to: 'Fulda', arrival: '2026-09-15T10:00:00+02:00',
+						arrivalRealtime: { actual: '2026-09-15T10:25:00+02:00', delayMinutes: 25 } },
+					{ ...finalLeg, from: 'Fulda', departure: '2026-09-15T10:11:00+02:00' },
+				],
+			},
+			score: {
+				...scored,
+				parts: [{ label: 'Umstieg in Fulda, 11 min', probability: 0.95, observations: 80, basis: 'train', minutes: 11 }],
+			},
+		})
+		const transfer = document.querySelector('.itinerary-transfer') as HTMLElement
+		expect(transfer.textContent).toContain('Anschluss laut DB nicht erreichbar')
+		expect(transfer.textContent).toContain('Geplant 11 min Umstieg')
+		expect(transfer.textContent).not.toMatch(/Anschluss sicher|verpass/)
+		cleanup()
+
+		renderDirect({
+			expanded: true,
+			connection: {
+				changes: 1,
+				legs: [
+					{ ...finalLeg, to: 'Fulda', arrival: '2026-09-15T10:00:00+02:00',
+						arrivalRealtime: { actual: '2026-09-15T10:07:00+02:00', delayMinutes: 7 } },
+					{ ...finalLeg, from: 'Fulda', departure: '2026-09-15T10:11:00+02:00' },
+				],
+			},
+		})
+		expect(document.querySelector('.itinerary-transfer strong')?.textContent).toBe('Heute laut DB nur 4 min Umstieg \u2013 knapp')
+	})
 })
 
 describe('arrival windows past the hour', () => {
@@ -633,7 +686,7 @@ describe('arrival windows past the hour', () => {
 		basis: {},
 	}
 
-	it('turns median and p90 into destination clock times', () => {
+	it('turns median and p90 into a usual and a rounded planning clock', () => {
 		const late = transferViaWalk()
 		late.legs[late.legs.length - 1].toExtId = '8000261'
 		render(
@@ -649,7 +702,8 @@ describe('arrival windows past the hour', () => {
 			</ul>,
 		)
 		const evidence = screen.getByRole('group', { name: 'Messwerte zur Ankunft in München Hbf' })
-		expect(within(evidence).getByText('20:04')).toBeTruthy()
+		// p90 20:04 reads as the planning time 20:05.
+		expect(within(evidence).getByText('20:05')).toBeTruthy()
 		expect(within(evidence).getByText('19:37')).toBeTruthy()
 	})
 })

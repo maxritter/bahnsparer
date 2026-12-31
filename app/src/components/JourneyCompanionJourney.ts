@@ -1,5 +1,5 @@
 // The journey as the companion screen reads it on each render: transfers and
-// progress, the train being ridden or boarded, and the arrival's planning bound.
+// progress, the train being ridden or boarded, and the arrival's planning hint.
 
 import { useMemo } from 'react'
 import { todayInBerlin } from '../lib/calendar.js'
@@ -14,7 +14,7 @@ import { estimateTrainPosition } from '../lib/train-position.js'
 import type { Leg } from '../lib/types.js'
 import type { Async } from './JourneyCompanionClock.js'
 import type { JourneyLive, ScoreSource } from './JourneyCompanionHooks.js'
-import { type FinalFacts, liveArrivalBoundOf } from './JourneyCompanionModel.js'
+import { type ArrivalPlanHint, arrivalPlanHintOf, type FinalFacts } from './JourneyCompanionModel.js'
 import type { ArrivalReminder } from './JourneyCompanionReminder.js'
 import { cachedScorer, currentTransferIndexOf } from './JourneyCompanionRoute.js'
 import { locationLabelOf, type ProgressStop, progressStopsOf } from './JourneyCompanionStops.js'
@@ -46,13 +46,14 @@ export const useTransfers = (legs: Leg[], live: JourneyLive, source: ScoreSource
 export const useScorer = (source: ScoreSource | null) =>
 	useMemo(() => (source ? cachedScorer(source.table, source.model) : undefined), [source])
 
-/** The planning bound, recomputed only when the facts it reads change. */
-export const useLiveArrivalBound = (source: ScoreSource | null, facts: FinalFacts): string | null => {
-	const { destinationDelay, finalLeg, finalRun, finalStopIndex, finalCancelled } = facts
+/** The planning hint, recomputed only when the facts it reads change. */
+export const useArrivalPlanHint = (source: ScoreSource | null, facts: FinalFacts, staleLive: boolean): ArrivalPlanHint | null => {
+	const { destinationDelay, finalLeg, finalRun, finalStopIndex, finalCancelled, finalArrival } = facts
 	const model = source?.liveArrivalModel
+	const table = source?.table ?? null
 	return useMemo(
-		() => liveArrivalBoundOf({ model, facts, nowMs: Date.now() }),
-		[model, destinationDelay, finalLeg, finalRun, finalStopIndex, finalCancelled],
+		() => arrivalPlanHintOf({ model, facts, table, nowMs: Date.now(), staleLive }),
+		[model, table, staleLive, destinationDelay, finalLeg, finalRun, finalStopIndex, finalCancelled, finalArrival],
 	)
 }
 

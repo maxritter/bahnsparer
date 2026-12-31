@@ -41,14 +41,9 @@ export const ReliabilityInfo = ({ reliability, partial, good, period, uncovered 
 				footer={<button type="button" className="is-primary is-block" onClick={() => setOpen(false)}>Verstanden</button>}
 			>
 				<div className="reliability-explanation">
-					<p>Der Prozentwert sch&auml;tzt den Anteil vergleichbarer Fahrten, bei denen diese Bedingungen zusammen erf&uuml;llt sind:</p>
-					<ul>
-						<li>Ankunft am Ziel mit weniger als 6 Minuten Versp&auml;tung. Auch 1 bis 5 Minuten z&auml;hlen als p&uuml;nktlich.</li>
-						<li>Kein erfasster Zug f&auml;llt aus.</li>
-						<li>Alle bewertbaren Anschl&uuml;sse werden erreicht.</li>
-					</ul>
+					<p>Wie wahrscheinlich ist es, dass du alle Anschl&uuml;sse erreichst und p&uuml;nktlich ankommst?</p>
+					<p>Ausf&auml;lle z&auml;hlen mit. Unter 6 min Versp&auml;tung gilt als p&uuml;nktlich.</p>
 					{partial && <p>Teilweise bewertet: Der Wert gilt nur f&uuml;r die Abschnitte mit Daten.</p>}
-					<p className="caption">Historische Werte, keine Vorhersage f&uuml;r deinen Reisetag.</p>
 					<details>
 						<summary>Berechnung und Datenbasis</summary>
 						<p>Das Modell sch&auml;tzt die Chancen f&uuml;r die bewertbaren Umstiege und die p&uuml;nktliche Ankunft. Die anhand zur&uuml;ckgehaltener Fahrten kalibrierten Chancen werden multipliziert.</p>

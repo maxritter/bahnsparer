@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PlanHint } from "../../src/components/JourneyCompanionArrival.js";
 import { JourneyCompanionView } from "../../src/components/JourneyCompanionView.js";
 import {
 	defaultFareOptions,
@@ -312,7 +313,6 @@ describe("the live journey companion", () => {
 			formatClock(matchedRun.stops[1].arrivalActual!),
 		);
 		expect(arrival.textContent).toContain("+25 min");
-		expect(await screen.findByText(/9 von 10 Fahrten bis/)).toBeTruthy();
 		// Without a transfer card the delay notice still says what happens next.
 		expect(screen.getByText(/Ab \+5 min meldet sich Bahnsparer/)).toBeTruthy();
 		expect(
@@ -1074,5 +1074,27 @@ describe("the Wagenreihung request", () => {
 		expect(await screen.findByText(/Bahnsparer zeigt hier Live-Zeiten, sobald DB sie liefert\./)).toBeTruthy();
 		expect(screen.queryByText(/auch im Hintergrund/)).toBeNull();
 		onTime.unmount();
+	});
+});
+
+describe("the planning hint in the arrival tile", () => {
+	it("keeps the trend behind a tap and stays plain text without one", async () => {
+		const user = userEvent.setup();
+		const withTrend = render(
+			<PlanHint hint={{ clock: "14:30", reason: "In Fulda schon +23 min", trend: "In den letzten 3 Halten +16 min verloren" }} />,
+		);
+		expect(screen.getByText("Plane lieber mit").closest("strong")?.textContent).toBe("Plane lieber mit 14:30");
+		const toggle = screen.getByRole("button", { name: "In Fulda schon +23 min" });
+		expect(toggle.getAttribute("aria-expanded")).toBe("false");
+		expect(screen.queryByText(/letzten 3 Halten/)).toBeNull();
+		await user.click(toggle);
+		expect(toggle.getAttribute("aria-expanded")).toBe("true");
+		expect(screen.getByText("In den letzten 3 Halten +16 min verloren")).toBeTruthy();
+		withTrend.unmount();
+
+		const plain = render(<PlanHint hint={{ clock: "14:30", reason: "ICE 600 kam bisher meist sp\u00e4ter an", trend: null }} />);
+		expect(screen.queryByRole("button")).toBeNull();
+		expect(screen.getByText("ICE 600 kam bisher meist sp\u00e4ter an")).toBeTruthy();
+		plain.unmount();
 	});
 });

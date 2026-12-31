@@ -1,15 +1,16 @@
 // The destination tile (Ankunfts-Kachel, 2026-08 design): the arrival time is
 // the largest number on the companion screen, everything else hangs below.
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { RunStop } from '../lib/db-vendo.js'
 import { DELAY_25_MIN } from '../lib/fahrgastrechte.js'
 import { delayLabel, formatClock } from '../lib/filters.js'
 import type { JourneyProgress, JourneyTransfer, LegDelays } from '../lib/journey-track.js'
 import type { Leg } from '../lib/types.js'
+import { ChevronIcon } from './Icons.js'
 import { clockWithDelay } from './JourneyCompanionClock.js'
 import {
-	arrivalDelayLabel, DOT, type FinalFacts, isLate, platformOf,
+	type ArrivalPlanHint, arrivalDelayLabel, DOT, type FinalFacts, isLate, platformOf,
 } from './JourneyCompanionModel.js'
 import type { Reroute } from './JourneyCompanionRoute.js'
 import type { Reservation } from './JourneyCompanionStops.js'
@@ -31,7 +32,7 @@ export type ArrivalTileModel = {
 	arrivalSource: string
 	staleLive: boolean
 	updatedAt: string | null
-	liveArrivalBound: string | null
+	planHint: ArrivalPlanHint | null
 	progress: JourneyProgress
 	delays: LegDelays[]
 	urgentTransfer: JourneyTransfer | null
@@ -181,6 +182,34 @@ const ArrivalStatusLine = ({ model }: { model: ArrivalTileModel }) => {
 	)
 }
 
+/*
+ * The planning hint (2026-12, merged design): one cautious clock in the tile's
+ * own ink, at most one reason below it, and the trend behind a tap only when
+ * there is one. No chip, no warning colour: it adds a safety margin around
+ * DB's time, never a rival forecast.
+ */
+export const PlanHint = ({ hint }: { hint: ArrivalPlanHint }) => {
+	const [open, setOpen] = useState(false)
+	return (
+		<span className="jc-arrival-plan">
+			<strong className="jc-arrival-plan-line">Plane lieber mit <span className="num">{hint.clock}</span></strong>
+			{hint.reason && hint.trend && (
+				<button
+					type="button"
+					className="jc-arrival-plan-reason is-toggle"
+					aria-expanded={open}
+					onClick={() => setOpen(value => !value)}
+				>
+					<span>{hint.reason}</span>
+					<ChevronIcon up={open} />
+				</button>
+			)}
+			{hint.reason && !hint.trend && <span className="jc-arrival-plan-reason">{hint.reason}</span>}
+			{hint.trend && open && <span className="jc-arrival-plan-trend">{hint.trend}</span>}
+		</span>
+	)
+}
+
 /** The live tile's own content, below its label: time, status and the rows that matter now. */
 const LiveArrival = ({ model, finalLeg, finalArrival, bookedArrival }: {
 	model: ArrivalTileModel
@@ -205,16 +234,10 @@ const LiveArrival = ({ model, finalLeg, finalArrival, bookedArrival }: {
 				<ArrivalStatusLine model={model} />
 			</span>
 			{model.staleLive && facts.hasLiveArrival && <span className="jc-arrival-note jc-arrival-freshness">Letzter Stand {model.updatedAt} &middot; Aktualisierung fehlt</span>}
-			{/* The model's planning bound as its own row (2026-08 design).
-			    It is a bound around DB's time for the BOOKED train, so it
+			{/* The planning hint belongs to the BOOKED train's DB time, so it
 			    goes quiet while the tile reads the reachable alternative.
 			    It never reaches an alarm. */}
-			{model.liveArrivalBound && !reachableArrival && (
-				<span className="jc-arrival-row">
-					<span>Planung mit Zeitreserve</span>
-					<strong>9 von 10 Fahrten bis <span className="num">{model.liveArrivalBound}</span></strong>
-				</span>
-			)}
+			{model.planHint && !reachableArrival && <PlanHint hint={model.planHint} />}
 			{reroute.rerouted && model.bookedFinalLeg && (
 				<ArrivalRow label="Gebuchte Ankunft">
 					<span className="num">{formatClock(model.bookedFinalLeg.arrival)}</span>

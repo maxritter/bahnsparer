@@ -836,7 +836,7 @@ test('the reliability percentage opens an explanation and Escape restores its fo
 	await expect(trigger).toBeVisible({ timeout: 30_000 })
 	await trigger.click()
 	const dialog = page.getByRole('dialog', { name: 'Zuverl\u00e4ssigkeit', exact: true })
-	await expect(dialog.getByText(/Auch 1 bis 5 Minuten/)).toBeVisible()
+	await expect(dialog.getByText(/Unter 6 min Versp\u00e4tung gilt als p\u00fcnktlich/)).toBeVisible()
 	await dialog.getByText('Berechnung und Datenbasis').click()
 	await expect(dialog.getByText(/mindestens 5 Minuten/)).toBeVisible()
 	await page.keyboard.press('Escape')

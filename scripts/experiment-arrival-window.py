@@ -58,32 +58,90 @@ def deterministic_sample(mask: np.ndarray, maximum: int) -> np.ndarray:
     return np.sort(rng.choice(indexes, size=maximum, replace=False))
 
 
-def serialize_regressor(model: HistGradientBoostingRegressor) -> dict[str, object]:
+def serialize_regressor(
+    model: HistGradientBoostingRegressor, *, include_missing: bool = False
+) -> dict[str, object]:
     """Serialize a scalar histogram-gradient regressor without a link function."""
     predictors = model._predictors
     if any(len(iteration) != 1 for iteration in predictors):
         raise ValueError("only scalar histogram-gradient regressors are supported")
     return {
         "basis": float(model._baseline_prediction[0, 0]),
-        "baeume": [FIT.serialize_hist_tree(iteration[0]) for iteration in predictors],
+        "baeume": [
+            FIT.serialize_hist_tree(iteration[0], include_missing=include_missing)
+            for iteration in predictors
+        ],
     }
 
 
 def predict_serialized_regressor(
     serialized: dict[str, object], values: np.ndarray
 ) -> np.ndarray:
-    predictions = np.full(len(values), float(serialized["basis"]))
+    """Evaluate a serialized histogram-gradient regressor, including 5-tuple NaN splits."""
+    values_matrix = np.asarray(values, dtype=float)
+    predictions = np.full(len(values_matrix), float(serialized["basis"]))
 
-    def value(node: object, row: np.ndarray) -> float:
-        while isinstance(node, list):
-            feature, threshold, left, right = node
-            node = left if row[int(feature)] <= float(threshold) else right
-        return float(node)
+    def tree_values(root: object) -> np.ndarray:
+        features: list[int] = []
+        thresholds: list[float] = []
+        left_indexes: list[int] = []
+        right_indexes: list[int] = []
+        missing_left_flags: list[bool] = []
+        leaf_values: list[float] = []
+
+        def flatten(node: object) -> int:
+            index = len(features)
+            features.append(-1)
+            thresholds.append(0.0)
+            left_indexes.append(-1)
+            right_indexes.append(-1)
+            missing_left_flags.append(False)
+            leaf_values.append(0.0)
+            if isinstance(node, list):
+                if len(node) == 4:
+                    feature, threshold, left, right = node
+                    missing_left = False
+                elif len(node) == 5:
+                    feature, threshold, left, right, missing_flag = node
+                    missing_left = int(missing_flag) == 1
+                else:
+                    raise ValueError(f"unsupported tree node length: {len(node)}")
+                features[index] = int(feature)
+                thresholds[index] = float(threshold)
+                left_indexes[index] = flatten(left)
+                right_indexes[index] = flatten(right)
+                missing_left_flags[index] = missing_left
+            else:
+                leaf_values[index] = float(node)
+            return index
+
+        flatten(root)
+        feature_array = np.asarray(features, dtype=int)
+        threshold_array = np.asarray(thresholds, dtype=float)
+        left_array = np.asarray(left_indexes, dtype=int)
+        right_array = np.asarray(right_indexes, dtype=int)
+        missing_left_array = np.asarray(missing_left_flags, dtype=bool)
+        leaf_array = np.asarray(leaf_values, dtype=float)
+        positions = np.zeros(len(values_matrix), dtype=int)
+        while True:
+            row_features = feature_array[positions]
+            active_rows = np.flatnonzero(row_features >= 0)
+            if not len(active_rows):
+                break
+            nodes = positions[active_rows]
+            vals = values_matrix[active_rows, row_features[active_rows]]
+            goes_left = np.where(
+                np.isnan(vals),
+                missing_left_array[nodes],
+                vals <= threshold_array[nodes],
+            )
+            positions[active_rows] = np.where(
+                goes_left, left_array[nodes], right_array[nodes]
+            )
+        return leaf_array[positions]
 
     for tree in serialized["baeume"]:
-        predictions += np.fromiter(
-            (value(tree, row) for row in values), dtype=float, count=len(values)
-        )
+        predictions += tree_values(tree)
     return predictions
 
 

@@ -14,7 +14,9 @@ import hashlib
 import importlib.util
 import json
 import sys
+import tempfile
 import time
+from collections import defaultdict
 from pathlib import Path
 
 import duckdb
@@ -44,7 +46,8 @@ ARRIVAL = load_module("experiment_arrival_window_live", ROOT / "scripts" / "expe
 # narrower instead of replacing a stronger live signal.  The artifact records
 # this post-readout scope correction explicitly.
 HORIZONS = (15, 30, 60, 120, 360)
-FEATURES = (
+PROBE_HORIZONS = (480, 720, 1080)
+CORE_FEATURES = (
     "forecastDelay",
     "minutesUntilScheduledArrival",
     "plannedElapsed",
@@ -53,6 +56,45 @@ FEATURES = (
     "isWeekend",
     "isRegional",
 )
+PRIOR_FEATURES = (
+    "histArrivalMedian",
+    "histArrivalP90",
+    "histArrivalPunctual",
+    "histCancelled",
+)
+MOMENTUM_FEATURES = (
+    "latestPassedStopDelay",
+    "dbOptimismGap",
+    "recentDelayDelta",
+    "stopsRemaining",
+    "cancelledEarlierStops",
+)
+FEATURES = CORE_FEATURES
+FEATURE_ARMS: dict[str, tuple[str, ...]] = {
+    "v1-core": CORE_FEATURES,
+    "priors": (*CORE_FEATURES, *PRIOR_FEATURES),
+    "momentum": (*CORE_FEATURES, *MOMENTUM_FEATURES),
+    "priors-and-momentum": (*CORE_FEATURES, *PRIOR_FEATURES, *MOMENTUM_FEATURES),
+}
+FEATURE_COLUMNS: dict[str, str] = {
+    "forecastDelay": "forecast_delay",
+    "minutesUntilScheduledArrival": "horizon",
+    "plannedElapsed": "planned_elapsed",
+    "destinationStopIndex": "destination_stop_index",
+    "arrivalHour": "arrival_hour",
+    "isWeekend": "weekend",
+    "isRegional": "regional",
+    "histArrivalMedian": "hist_arrival_median",
+    "histArrivalP90": "hist_arrival_p90",
+    "histArrivalPunctual": "hist_arrival_punctual",
+    "histCancelled": "hist_cancelled",
+    "latestPassedStopDelay": "latest_passed_stop_delay",
+    "dbOptimismGap": "db_optimism_gap",
+    "recentDelayDelta": "recent_delay_delta",
+    "stopsRemaining": "stops_remaining",
+    "cancelledEarlierStops": "cancelled_earlier_stops",
+}
+MODEL_CONFIGS: tuple[tuple[int, int], ...] = ((64, 15), (100, 15))
 TRAIN_MAX = FIT.sample_cap(4_000_000)
 CALIBRATION_MAX = FIT.sample_cap(1_000_000)
 VALIDATION_MAX = FIT.sample_cap(1_000_000)
@@ -63,6 +105,31 @@ MAX_SEGMENT_REGRESSION = 0.05
 MIN_SEGMENT_ROWS = 2_000
 MIN_DELAY_SECONDS = -30 * 60
 MAX_DELAY_SECONDS = 12 * 60 * 60
+MIN_PRIOR_OBSERVATIONS = int(FIT.MIN_OBSERVATIONS)
+PUNCTUAL_UNDER_MINUTES = int(FIT.PUNCTUAL_UNDER_MINUTES)
+TABLE_LONG_DISTANCE_SET = frozenset({"ICE", "IC", "EC"})
+LONG_DISTANCE_SET = frozenset(FIT.LONG_DISTANCE)
+EXTRACTION_BATCH_DAYS = 3
+PRIOR_BATCH_DAYS = 7
+PROBE_BATCH_DAYS = 7
+
+STRING_COLUMNS = frozenset({"service_date", "service_month", "eva", "category", "train_number"})
+
+
+def open_duckdb_connection(
+    db_path: Path | None = None,
+    *,
+    temp_directory: Path | None = None,
+) -> duckdb.DuckDBPyConnection:
+    """Open a DuckDB connection configured under ml_resources limits."""
+    connection = duckdb.connect(str(db_path) if db_path is not None else ":memory:")
+    connection.execute("SET threads=8")
+    if temp_directory is not None:
+        escaped = str(temp_directory).replace("'", "''")
+        connection.execute(f"SET temp_directory = '{escaped}'")
+    connection.execute("SET preserve_insertion_order = false")
+    FIT.configure_duckdb(connection)
+    return connection
 
 
 def snapshot_freshness(horizon: int) -> int:
@@ -88,6 +155,14 @@ def discover_files(source_root: Path) -> list[Path]:
     return files
 
 
+def validate_horizons(horizons: tuple[int, ...]) -> None:
+    if not horizons or any(
+        isinstance(horizon, bool) or not isinstance(horizon, int) or horizon <= 0
+        for horizon in horizons
+    ):
+        raise ValueError("HORIZONS must be positive whole minutes")
+
+
 # Each horizon adds two forecast columns and one UNION branch. A horizon is
 # an integer from HORIZONS, so it also names those columns (`f_15`, `u_15`);
 # FIT.render_sql accepts only integers and fixed fragments for `$` slots.
@@ -97,23 +172,57 @@ FORECAST_FIELDS_SQL = (
     "arg_max(update_timestamp, update_timestamp) FILTER (WHERE update_timestamp <= time_schedule"
     " - INTERVAL '$horizon minutes' AND NOT is_cancelled) AS u_$horizon"
 )
-HORIZON_EXAMPLES_SQL = """SELECT service_date, service_month, trip_id, category, is_regional,
-                    stop_sequence, elapsed, arrival_hour, weekend, actual,
+HORIZON_EXAMPLES_SQL = """SELECT service_date, service_month, trip_id, eva, category,
+                    train_number, is_regional, stop_sequence, elapsed, arrival_hour,
+                    weekend, actual, schedule - INTERVAL '$horizon minutes' AS cutoff,
                     $horizon::DOUBLE AS horizon, f_$horizon AS forecast
                 FROM events
                 WHERE actual IS NOT NULL AND f_$horizon IS NOT NULL
                     AND date_diff('minute', u_$horizon,
                         schedule - INTERVAL '$horizon minutes')
                         BETWEEN 0 AND $freshness"""
-# Values are bound: the actual-delay bounds and the Parquet file list.
+
+# Sample at trip_id level (never per stop_sequence) so earlier stops along the
+# same run remain intact for momentum and DB-optimism-gap computation.
+TRIP_SAMPLE_FILTER_SQL = """
+    (category IN ('ICE','IC','EC') AND hash(trip_id) % 5 = 0)
+    OR (is_regional AND hash(trip_id) % 100 = 0)
+    OR (NOT is_regional AND category NOT IN ('ICE','IC','EC')
+        AND hash(trip_id) % 50 = 0)
+"""
+
+# Values are bound: the Parquet file list, then the actual-delay bounds.
 EXAMPLES_SQL = """
-        WITH events AS (
+        WITH raw AS (
             SELECT
                 regexp_extract(filename, '[0-9]{4}-[0-9]{2}-[0-9]{2}')
                     AS service_date,
                 regexp_extract(filename, '[0-9]{4}-[0-9]{2}') AS service_month,
-                trip_id, stop_sequence,
+                trip_id,
+                stop_sequence,
+                ltrim(stop_id::VARCHAR, '0') AS eva,
+                category,
+                number::VARCHAR AS train_number,
+                is_regional,
+                is_arrival,
+                is_cancelled,
+                is_final,
+                time_schedule,
+                time_real,
+                initial_scheduled_departure,
+                update_timestamp,
+                delay
+            FROM read_parquet(?, filename=true, union_by_name=true)
+            WHERE $trip_filter
+        ), events AS (
+            SELECT
+                service_date,
+                service_month,
+                trip_id,
+                stop_sequence,
+                arg_max(eva, update_timestamp) AS eva,
                 arg_max(category, update_timestamp) AS category,
+                arg_max(train_number, update_timestamp) AS train_number,
                 bool_or(is_regional) AS is_regional,
                 max(time_schedule) AS schedule,
                 max(hour(time_schedule)) AS arrival_hour,
@@ -126,62 +235,678 @@ EXAMPLES_SQL = """
                         AND delay BETWEEN ? AND ?
                 ) AS actual,
                 $forecast_fields
-            FROM read_parquet(?, filename=true, union_by_name=true)
+            FROM raw
             WHERE is_arrival
-                AND (
-                    (category IN ('ICE','IC','EC') AND hash(trip_id, stop_sequence) % 5 = 0)
-                    OR (is_regional AND hash(trip_id, stop_sequence) % 100 = 0)
-                    OR (NOT is_regional AND category NOT IN ('ICE','IC','EC')
-                        AND hash(trip_id, stop_sequence) % 50 = 0)
-                )
+            GROUP BY service_date, service_month, trip_id, stop_sequence
+        ), examples AS (
+            $examples
+        ), earlier_stop_states AS (
+            SELECT
+                e.service_date,
+                e.trip_id,
+                e.stop_sequence AS dest_seq,
+                e.horizon,
+                r.stop_sequence AS earlier_seq,
+                arg_max(r.is_cancelled, r.update_timestamp)
+                    FILTER (WHERE NOT r.is_arrival) AS dep_cancelled,
+                arg_max(r.time_real, r.update_timestamp)
+                    FILTER (WHERE NOT r.is_arrival) AS dep_time_real,
+                arg_max(r.delay, r.update_timestamp)
+                    FILTER (WHERE NOT r.is_arrival) AS dep_delay,
+                arg_max(r.is_cancelled, r.update_timestamp)
+                    FILTER (WHERE r.is_arrival) AS arr_cancelled,
+                arg_max(r.time_real, r.update_timestamp)
+                    FILTER (WHERE r.is_arrival) AS arr_time_real,
+                arg_max(r.delay, r.update_timestamp)
+                    FILTER (WHERE r.is_arrival) AS arr_delay,
+                max(e.cutoff) AS cutoff
+            FROM examples e
+            JOIN raw r
+                ON r.service_date = e.service_date
+                AND r.trip_id = e.trip_id
+                AND r.stop_sequence < e.stop_sequence
+                AND r.update_timestamp <= e.cutoff
+            GROUP BY e.service_date, e.trip_id, e.stop_sequence, e.horizon, r.stop_sequence
+        ), earlier_stop_observed AS (
+            SELECT
+                service_date,
+                trip_id,
+                dest_seq,
+                horizon,
+                earlier_seq,
+                (coalesce(dep_cancelled, false) OR coalesce(arr_cancelled, false))
+                    AS is_stop_cancelled,
+                CASE
+                    WHEN NOT (coalesce(dep_cancelled, false) OR coalesce(arr_cancelled, false))
+                        AND dep_time_real IS NOT NULL
+                        AND dep_time_real <= cutoff
+                        AND dep_delay IS NOT NULL
+                        THEN dep_delay / 60.0
+                    WHEN NOT (coalesce(dep_cancelled, false) OR coalesce(arr_cancelled, false))
+                        AND arr_time_real IS NOT NULL
+                        AND arr_time_real <= cutoff
+                        AND arr_delay IS NOT NULL
+                        THEN arr_delay / 60.0
+                    ELSE NULL
+                END AS passed_delay_min
+            FROM earlier_stop_states
+        ), momentum AS (
+            SELECT
+                service_date,
+                trip_id,
+                dest_seq,
+                horizon,
+                list(passed_delay_min ORDER BY earlier_seq)
+                    FILTER (WHERE passed_delay_min IS NOT NULL) AS passed_delays,
+                max(earlier_seq)
+                    FILTER (WHERE passed_delay_min IS NOT NULL) AS latest_passed_seq,
+                count(*) FILTER (WHERE is_stop_cancelled) AS cancelled_earlier_stops
+            FROM earlier_stop_observed
+            GROUP BY service_date, trip_id, dest_seq, horizon
+        )
+        SELECT
+            e.service_date,
+            e.service_month,
+            e.eva,
+            e.category,
+            e.train_number,
+            e.forecast / 60.0 AS forecast_delay,
+            e.horizon,
+            e.elapsed::DOUBLE AS planned_elapsed,
+            e.stop_sequence::DOUBLE AS destination_stop_index,
+            e.arrival_hour::DOUBLE AS arrival_hour,
+            e.weekend::DOUBLE AS weekend,
+            e.is_regional::INT::DOUBLE AS regional,
+            CASE
+                WHEN m.passed_delays IS NOT NULL AND len(m.passed_delays) >= 1
+                    THEN m.passed_delays[len(m.passed_delays)]
+                ELSE NULL
+            END::DOUBLE AS latest_passed_stop_delay,
+            CASE
+                WHEN m.passed_delays IS NOT NULL AND len(m.passed_delays) >= 1
+                    THEN m.passed_delays[len(m.passed_delays)] - (e.forecast / 60.0)
+                ELSE NULL
+            END::DOUBLE AS db_optimism_gap,
+            CASE
+                WHEN m.passed_delays IS NOT NULL AND len(m.passed_delays) >= 2
+                    THEN m.passed_delays[len(m.passed_delays)]
+                        - m.passed_delays[greatest(1, len(m.passed_delays) - 3)]
+                ELSE NULL
+            END::DOUBLE AS recent_delay_delta,
+            greatest(
+                1,
+                CASE
+                    WHEN m.latest_passed_seq IS NOT NULL
+                        THEN e.stop_sequence - m.latest_passed_seq
+                    ELSE e.stop_sequence
+                END
+            )::DOUBLE AS stops_remaining,
+            coalesce(m.cancelled_earlier_stops, 0)::DOUBLE AS cancelled_earlier_stops,
+            e.actual / 60.0 AS actual_delay
+        FROM examples e
+        LEFT JOIN momentum m
+            ON m.service_date = e.service_date
+            AND m.trip_id = e.trip_id
+            AND m.dest_seq = e.stop_sequence
+            AND m.horizon = e.horizon
+        ORDER BY e.service_date, e.trip_id, e.stop_sequence, e.horizon
+    """
+
+PROBE_SQL = """
+        WITH raw AS (
+            SELECT
+                regexp_extract(filename, '[0-9]{4}-[0-9]{2}-[0-9]{2}') AS service_date,
+                regexp_extract(filename, '[0-9]{4}-[0-9]{2}') AS service_month,
+                trip_id, stop_sequence, is_cancelled, is_final,
+                time_schedule, update_timestamp, delay
+            FROM read_parquet(?, filename=true, union_by_name=true)
+            WHERE is_arrival AND ($trip_filter)
+        ), events AS (
+            SELECT
+                service_date, service_month, trip_id, stop_sequence,
+                max(time_schedule) AS schedule,
+                max(delay) FILTER (
+                    WHERE is_final AND NOT is_cancelled
+                        AND update_timestamp >= time_schedule
+                        AND delay BETWEEN ? AND ?
+                ) AS actual,
+                $forecast_fields
+            FROM raw
             GROUP BY service_date, service_month, trip_id, stop_sequence
         ), examples AS (
             $examples
         )
-        SELECT service_date, service_month,
-            forecast / 60.0 AS forecast_delay,
-            horizon,
-            elapsed::DOUBLE AS planned_elapsed,
-            stop_sequence::DOUBLE AS destination_stop_index,
-            arrival_hour::DOUBLE AS arrival_hour,
-            weekend::DOUBLE AS weekend,
-            is_regional::INT::DOUBLE AS regional,
-            actual / 60.0 AS actual_delay
+        SELECT service_date, service_month, horizon::INT AS horizon,
+            (forecast != 0)::INT AS nonzero_forecast
         FROM examples
-        ORDER BY service_date, trip_id, stop_sequence, horizon
     """
 
+PROBE_HORIZON_SQL = """SELECT service_date, service_month,
+                    $horizon::DOUBLE AS horizon, f_$horizon AS forecast
+                FROM events
+                WHERE actual IS NOT NULL AND f_$horizon IS NOT NULL
+                    AND date_diff('minute', u_$horizon,
+                        schedule - INTERVAL '$horizon minutes')
+                        BETWEEN 0 AND $freshness"""
 
-def examples_query() -> str:
-    """The extraction query for every horizon in HORIZONS."""
-    if any(not isinstance(horizon, int) or horizon <= 0 for horizon in HORIZONS):
-        raise ValueError("HORIZONS must be positive whole minutes")
-    fields = [FIT.render_sql(FORECAST_FIELDS_SQL, horizon=horizon) for horizon in HORIZONS]
+
+def examples_query(horizons: tuple[int, ...] | None = None) -> str:
+    """The extraction query for every horizon in `horizons` (default HORIZONS)."""
+    active_horizons = HORIZONS if horizons is None else horizons
+    validate_horizons(active_horizons)
+    fields = [
+        FIT.render_sql(FORECAST_FIELDS_SQL, horizon=horizon) for horizon in active_horizons
+    ]
     unions = [
         FIT.render_sql(
             HORIZON_EXAMPLES_SQL, horizon=horizon, freshness=snapshot_freshness(horizon)
         )
-        for horizon in HORIZONS
+        for horizon in active_horizons
     ]
     return FIT.render_sql(
         EXAMPLES_SQL,
+        trip_filter=FIT.SqlFragment(TRIP_SAMPLE_FILTER_SQL),
         forecast_fields=FIT.join_sql(", ", fields),
         examples=FIT.join_sql(" UNION ALL ", unions),
     )
 
 
-def query_examples(files: list[Path]) -> dict[str, np.ndarray]:
-    """Extract deterministic, stratified forecast states at fixed horizons."""
-    paths = [str(path) for path in files]
-    connection = duckdb.connect()
-    connection.execute("SET threads=8")
-    FIT.configure_duckdb(connection)
-    try:
-        return connection.execute(
-            examples_query(), [MIN_DELAY_SECONDS, MAX_DELAY_SECONDS, paths]
-        ).fetchnumpy()
-    finally:
-        connection.close()
+def probe_query(horizons: tuple[int, ...] = PROBE_HORIZONS) -> str:
+    """Lightweight horizon-coverage query without earlier-stop momentum joins."""
+    validate_horizons(horizons)
+    fields = [FIT.render_sql(FORECAST_FIELDS_SQL, horizon=horizon) for horizon in horizons]
+    unions = [
+        FIT.render_sql(
+            PROBE_HORIZON_SQL, horizon=horizon, freshness=snapshot_freshness(horizon)
+        )
+        for horizon in horizons
+    ]
+    return FIT.render_sql(
+        PROBE_SQL,
+        trip_filter=FIT.SqlFragment(TRIP_SAMPLE_FILTER_SQL),
+        forecast_fields=FIT.join_sql(", ", fields),
+        examples=FIT.join_sql(" UNION ALL ", unions),
+    )
+
+
+def to_float_array(values: np.ndarray) -> np.ndarray:
+    """Convert a DuckDB numeric or MaskedArray column into float64 with NaN for NULL."""
+    if np.ma.isMaskedArray(values):
+        return np.asarray(np.ma.filled(values, np.nan), dtype=float)
+    return np.asarray(values, dtype=float)
+
+
+def to_string_array(values: np.ndarray) -> np.ndarray:
+    """Convert a DuckDB string or MaskedArray column into plain object strings."""
+    if np.ma.isMaskedArray(values):
+        raw = np.ma.filled(values, "")
+    else:
+        raw = values
+    return np.array(["" if item is None else str(item) for item in raw], dtype=object)
+
+
+def normalize_batch(batch: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    return {
+        name: to_string_array(values) if name in STRING_COLUMNS else to_float_array(values)
+        for name, values in batch.items()
+    }
+
+
+def batch_files_by_date(
+    files: list[Path], max_days: int = EXTRACTION_BATCH_DAYS
+) -> list[list[Path]]:
+    """Group files by service date (keeping same-day shards together) into bounded batches."""
+    if max_days <= 0:
+        raise ValueError("max_days must be positive")
+    by_date: dict[str, list[Path]] = defaultdict(list)
+    for path in sorted(files, key=lambda item: (item.stem, str(item))):
+        by_date[path.stem].append(path)
+    dates = sorted(by_date)
+    batches: list[list[Path]] = []
+    for start in range(0, len(dates), max_days):
+        chunk_files: list[Path] = []
+        for day in dates[start : start + max_days]:
+            chunk_files.extend(by_date[day])
+        batches.append(chunk_files)
+    return batches
+
+
+def concat_batches(batches: list[dict[str, np.ndarray]]) -> dict[str, np.ndarray]:
+    if not batches:
+        return {}
+    keys = list(batches[0].keys())
+    return {
+        key: np.concatenate([batch[key] for batch in batches]) if len(batches) > 1 else batches[0][key]
+        for key in keys
+    }
+
+
+def prior_source_months(target_month: str, available_months: list[str]) -> list[str]:
+    """Strictly leakage-free historical prior months for a target service month.
+
+    - 2024-01..11: leave-one-month-out within 2024-01..11.
+    - 2025-01..05 (train): leave-one-month-out within 2025-01..05.
+    - 2025-06 (calibration): 2025-01..05.
+    - 2025-07..08 (validation): 2025-01..06.
+    - 2025-09..11 (final): 2025-01..08.
+    December is excluded everywhere due to the annual timetable change.
+    """
+    usable = sorted(month for month in set(available_months) if month[5:7] != "12")
+    if target_month[5:7] == "12":
+        return []
+    if "2024-01" <= target_month <= "2024-11":
+        return [m for m in usable if "2024-01" <= m <= "2024-11" and m != target_month]
+    if "2025-01" <= target_month <= "2025-05":
+        return [m for m in usable if "2025-01" <= m <= "2025-05" and m != target_month]
+    if target_month == "2025-06":
+        return [m for m in usable if "2025-01" <= m <= "2025-05"]
+    if "2025-07" <= target_month <= "2025-08":
+        return [m for m in usable if "2025-01" <= m <= "2025-06"]
+    if "2025-09" <= target_month <= "2025-11":
+        return [m for m in usable if "2025-01" <= m <= "2025-08"]
+    return []
+
+
+def lookup_prior(
+    table: dict[tuple[str, str], tuple[float, float, float, float]],
+    eva: str,
+    category: str,
+    train_number: str,
+) -> tuple[float, float, float, float] | None:
+    """Exact 3-layer fallback matching delay-table.ts::walk + LONG_DISTANCE guard."""
+    if not eva or not category:
+        return None
+    if category in TABLE_LONG_DISTANCE_SET:
+        if train_number:
+            own = table.get((eva, f"{category}{train_number}"))
+            if own is not None:
+                return own
+        return table.get((eva, category))
+    if category not in LONG_DISTANCE_SET:
+        return table.get((eva, "*"))
+    return None
+
+
+PRIOR_INSERT_SQL = """
+    INSERT INTO prior_stops
+    WITH final_events AS (
+        SELECT
+            regexp_extract(filename, '[0-9]{4}-[0-9]{2}-[0-9]{2}') AS service_date,
+            trip_id,
+            stop_sequence,
+            ltrim(arg_max(stop_id, update_timestamp)::VARCHAR, '0') AS eva,
+            arg_max(category, update_timestamp) AS category,
+            arg_max(number::VARCHAR, update_timestamp) AS train_number,
+            arg_max(time_schedule, update_timestamp) FILTER (WHERE is_arrival) AS ap_tz,
+            arg_max(time_real, update_timestamp) FILTER (WHERE is_arrival) AS ac_tz,
+            arg_max(delay, update_timestamp) FILTER (WHERE is_arrival) AS ar_delay_seconds,
+            max(update_timestamp) FILTER (WHERE is_arrival) AS ar_updated,
+            bool_or(is_cancelled) FILTER (WHERE is_arrival) AS ar_cancelled,
+            bool_or(is_cancelled) FILTER (WHERE NOT is_arrival) AS dp_cancelled,
+            bool_or(is_arrival) AS has_arrival_event
+        FROM read_parquet(?, filename=true, union_by_name=true)
+        WHERE is_final
+            AND ltrim(stop_id::VARCHAR, '0') IN (SELECT eva FROM target_evas)
+        GROUP BY service_date, trip_id, stop_sequence
+    )
+    SELECT
+        substr(service_date, 1, 7) AS service_month,
+        eva,
+        CASE WHEN category IN ('ICE','IC','EC') THEN category ELSE '*' END AS category,
+        CASE WHEN category IN ('ICE','IC','EC') THEN train_number ELSE '' END AS train_number,
+        CASE
+            WHEN NOT coalesce(ar_cancelled, false)
+                AND NOT coalesce(dp_cancelled, false)
+                AND ap_tz IS NOT NULL AND ac_tz IS NOT NULL
+                AND ar_updated >= ap_tz
+                AND ar_delay_seconds BETWEEN ? AND ?
+                THEN round(ar_delay_seconds / 60.0)::SMALLINT
+            ELSE NULL
+        END AS ar_delay,
+        (coalesce(ar_cancelled, false) OR coalesce(dp_cancelled, false)) AS is_canceled,
+        has_arrival_event AS has_arrival
+    FROM final_events
+    WHERE category IS NOT NULL AND train_number IS NOT NULL
+"""
+
+PRIOR_AGGREGATE_LAYER_SQL = """
+    SELECT
+        eva,
+        $row_key AS lookup_key,
+        greatest(0, CAST(coalesce(
+            median(ar_delay) FILTER (WHERE has_arrival AND ar_delay IS NOT NULL AND NOT is_canceled),
+            0
+        ) AS INT))::DOUBLE AS ar_median,
+        greatest(0, CAST(coalesce(
+            quantile_cont(ar_delay, 0.9) FILTER (WHERE has_arrival AND ar_delay IS NOT NULL AND NOT is_canceled),
+            0
+        ) AS INT))::DOUBLE AS ar_p90,
+        round(avg(CASE WHEN ar_delay < $punctual THEN 1.0 ELSE 0.0 END)
+            FILTER (WHERE has_arrival AND ar_delay IS NOT NULL AND NOT is_canceled) * 100)::DOUBLE AS ar_punct,
+        round(avg(CASE WHEN is_canceled THEN 1.0 ELSE 0.0 END) * 100)::DOUBLE AS canc
+    FROM $source_table
+    WHERE service_month IN ($months)
+        AND category $train_types
+        $station_filter
+    GROUP BY $group_by
+    HAVING count(*) FILTER (WHERE has_arrival AND ar_delay IS NOT NULL AND NOT is_canceled) >= $min_observations
+"""
+
+PRIOR_LAYER_SPECS = (
+    (
+        FIT.SqlFragment("category || train_number"),
+        FIT.SqlFragment("IN ('ICE','IC','EC')"),
+        FIT.SqlFragment("eva, category || train_number"),
+    ),
+    (
+        FIT.SqlFragment("category"),
+        FIT.SqlFragment("IN ('ICE','IC','EC')"),
+        FIT.SqlFragment("eva, category"),
+    ),
+    (
+        FIT.SqlFragment("'*'"),
+        FIT.SqlFragment("NOT IN ('ICE','IC','EC')"),
+        FIT.SqlFragment("eva"),
+    ),
+)
+
+
+def aggregate_prior_window(
+    connection: duckdb.DuckDBPyConnection,
+    months: list[str],
+    min_observations: int,
+    *,
+    partitions: int | None = None,
+    source_table: str = "prior_stops",
+) -> dict[tuple[str, str], tuple[float, float, float, float]]:
+    """Build the 3-layer historical prior lookup table for one month window."""
+    listed = FIT.sql_text_list(months)
+    active_partitions = FIT.feature_partition_count() if partitions is None else partitions
+    table_fragment = FIT.SqlFragment(source_table)
+    table: dict[tuple[str, str], tuple[float, float, float, float]] = {}
+    for partition in range(active_partitions):
+        station_filter = (
+            FIT.render_sql(
+                "AND (CASE WHEN eva IS NULL THEN 0 ELSE hash(eva) % $partitions END) = $partition",
+                partitions=active_partitions,
+                partition=partition,
+            )
+            if active_partitions > 1
+            else FIT.SqlFragment("")
+        )
+        for row_key, train_types, group_by in PRIOR_LAYER_SPECS:
+            query = FIT.render_sql(
+                PRIOR_AGGREGATE_LAYER_SQL,
+                source_table=table_fragment,
+                row_key=row_key,
+                punctual=PUNCTUAL_UNDER_MINUTES,
+                months=listed,
+                train_types=train_types,
+                station_filter=station_filter,
+                group_by=group_by,
+                min_observations=min_observations,
+            )
+            for eva, key, ar_median, ar_p90, ar_punct, canc in connection.execute(query).fetchall():
+                table[(str(eva), str(key))] = (
+                    float(ar_median),
+                    float(ar_p90),
+                    float(ar_punct),
+                    float(canc),
+                )
+    return table
+
+
+def aggregate_prior_windows(
+    connection: duckdb.DuckDBPyConnection,
+    windows: list[tuple[str, ...]],
+    min_observations: int,
+) -> dict[tuple[str, ...], dict[tuple[str, str], tuple[float, float, float, float]]]:
+    """Build 3-layer prior lookup tables across windows with one scan per station partition."""
+    tables: dict[tuple[str, ...], dict[tuple[str, str], tuple[float, float, float, float]]] = {
+        window: {} for window in windows
+    }
+    if not windows:
+        return tables
+    partitions = FIT.feature_partition_count()
+    if partitions <= 1:
+        for window in windows:
+            tables[window] = aggregate_prior_window(
+                connection, list(window), min_observations, partitions=1
+            )
+        return tables
+
+    for partition in range(partitions):
+        connection.execute(
+            FIT.render_sql(
+                """CREATE OR REPLACE TEMP TABLE partition_prior_stops AS
+                   SELECT service_month, eva, category, train_number,
+                       ar_delay, is_canceled, has_arrival
+                   FROM prior_stops
+                   WHERE (CASE WHEN eva IS NULL THEN 0 ELSE hash(eva) % $partitions END)
+                       = $partition""",
+                partitions=partitions,
+                partition=partition,
+            )
+        )
+        try:
+            for window in windows:
+                partial = aggregate_prior_window(
+                    connection,
+                    list(window),
+                    min_observations,
+                    partitions=1,
+                    source_table="partition_prior_stops",
+                )
+                tables[window].update(partial)
+        finally:
+            connection.execute("DROP TABLE IF EXISTS partition_prior_stops")
+    return tables
+
+
+def attach_historical_priors(
+    rows: dict[str, np.ndarray],
+    files: list[Path],
+    excluded: set[str] | None = None,
+    *,
+    min_observations: int = MIN_PRIOR_OBSERVATIONS,
+    batch_days: int = PRIOR_BATCH_DAYS,
+) -> dict[str, np.ndarray]:
+    """Attach strictly pre-cutoff/LOMO Group A destination priors to extracted rows."""
+    count = len(rows["service_month"])
+    hist_median = np.full(count, np.nan, dtype=float)
+    hist_p90 = np.full(count, np.nan, dtype=float)
+    hist_punctual = np.full(count, np.nan, dtype=float)
+    hist_cancelled = np.full(count, np.nan, dtype=float)
+
+    result = {
+        **rows,
+        "hist_arrival_median": hist_median,
+        "hist_arrival_p90": hist_p90,
+        "hist_arrival_punctual": hist_punctual,
+        "hist_cancelled": hist_cancelled,
+    }
+    if count == 0:
+        return result
+
+    excluded_set = excluded or set()
+    usable_files = [path for path in files if path.stem not in excluded_set and path.stem[5:7] != "12"]
+    available_months = sorted({path.stem[:7] for path in usable_files})
+    target_months = sorted({str(month) for month in rows["service_month"]})
+
+    window_by_target: dict[str, tuple[str, ...]] = {
+        month: tuple(prior_source_months(month, available_months))
+        for month in target_months
+    }
+    needed_source_months = sorted(
+        {src for sources in window_by_target.values() for src in sources}
+    )
+    if not needed_source_months:
+        return result
+
+    target_evas = sorted({str(eva) for eva in rows["eva"] if eva})
+    if not target_evas:
+        return result
+
+    with tempfile.TemporaryDirectory(prefix="live-arrival-priors-") as tmpdir:
+        tmp_path = Path(tmpdir)
+        connection = open_duckdb_connection(
+            tmp_path / "priors.duckdb", temp_directory=tmp_path / "spill"
+        )
+        try:
+            connection.execute("CREATE TEMP TABLE target_evas (eva VARCHAR)")
+            connection.executemany(
+                "INSERT INTO target_evas VALUES (?)", [(eva,) for eva in target_evas]
+            )
+            connection.execute(
+                """CREATE TABLE prior_stops (
+                    service_month VARCHAR,
+                    eva VARCHAR,
+                    category VARCHAR,
+                    train_number VARCHAR,
+                    ar_delay SMALLINT,
+                    is_canceled BOOLEAN,
+                    has_arrival BOOLEAN
+                )"""
+            )
+            files_by_month: dict[str, list[Path]] = defaultdict(list)
+            for path in usable_files:
+                month = path.stem[:7]
+                if month in needed_source_months:
+                    files_by_month[month].append(path)
+            for month in needed_source_months:
+                for batch in batch_files_by_date(files_by_month[month], batch_days):
+                    connection.execute(
+                        PRIOR_INSERT_SQL,
+                        [[str(p) for p in batch], MIN_DELAY_SECONDS, MAX_DELAY_SECONDS],
+                    )
+                connection.execute("CHECKPOINT")
+
+            windows = sorted({sources for sources in window_by_target.values() if sources})
+            window_tables = aggregate_prior_windows(connection, windows, min_observations)
+        finally:
+            connection.close()
+
+    months_arr = rows["service_month"]
+    evas_arr = rows["eva"]
+    cats_arr = rows["category"]
+    nums_arr = rows["train_number"]
+    for idx in range(count):
+        window = window_by_target.get(str(months_arr[idx]), ())
+        if not window:
+            continue
+        prior = lookup_prior(
+            window_tables[window],
+            str(evas_arr[idx]),
+            str(cats_arr[idx]),
+            str(nums_arr[idx]),
+        )
+        if prior is not None:
+            hist_median[idx], hist_p90[idx], hist_punctual[idx], hist_cancelled[idx] = prior
+
+    return result
+
+
+def query_examples(
+    files: list[Path],
+    excluded: set[str] | None = None,
+    *,
+    min_prior_observations: int = MIN_PRIOR_OBSERVATIONS,
+    batch_days: int = EXTRACTION_BATCH_DAYS,
+    prior_batch_days: int = PRIOR_BATCH_DAYS,
+) -> dict[str, np.ndarray]:
+    """Extract deterministic, trip-sampled forecast states with momentum & priors."""
+    query = examples_query()
+    batches: list[dict[str, np.ndarray]] = []
+    for batch in batch_files_by_date(files, batch_days):
+        paths = [str(path) for path in batch]
+        connection = open_duckdb_connection()
+        try:
+            raw = connection.execute(
+                query, [paths, MIN_DELAY_SECONDS, MAX_DELAY_SECONDS]
+            ).fetchnumpy()
+        finally:
+            connection.close()
+        batches.append(normalize_batch(raw))
+    rows = concat_batches(batches)
+    batches.clear()
+    if not rows:
+        return {}
+    gc.collect()
+    return attach_historical_priors(
+        rows,
+        files,
+        excluded,
+        min_observations=min_prior_observations,
+        batch_days=prior_batch_days,
+    )
+
+
+def probe_horizons(
+    files: list[Path],
+    horizons: tuple[int, ...] = PROBE_HORIZONS,
+    excluded: set[str] | None = None,
+    *,
+    batch_days: int = PROBE_BATCH_DAYS,
+) -> dict[str, object]:
+    """Measure sample counts and non-zero forecast shares for candidate longer horizons."""
+    query = probe_query(horizons)
+    excluded_set = excluded or set()
+    usable_files = [path for path in files if path.stem not in excluded_set]
+    totals: dict[int, int] = {horizon: 0 for horizon in horizons}
+    nonzeros: dict[int, int] = {horizon: 0 for horizon in horizons}
+    splits: dict[int, dict[str, int]] = {
+        horizon: {"train": 0, "calibration": 0, "validation": 0, "final": 0}
+        for horizon in horizons
+    }
+    for batch in batch_files_by_date(usable_files, batch_days):
+        paths = [str(path) for path in batch]
+        connection = open_duckdb_connection()
+        try:
+            raw = connection.execute(
+                query, [paths, MIN_DELAY_SECONDS, MAX_DELAY_SECONDS]
+            ).fetchnumpy()
+        finally:
+            connection.close()
+        if len(raw["horizon"]) == 0:
+            continue
+        days = to_string_array(raw["service_date"])
+        months = to_string_array(raw["service_month"])
+        batch_horizons = np.asarray(raw["horizon"], dtype=int)
+        batch_nonzero = np.asarray(raw["nonzero_forecast"], dtype=int)
+        valid = ~np.isin(days, list(excluded_set)) if excluded_set else np.ones(len(days), dtype=bool)
+        for horizon in horizons:
+            mask = valid & (batch_horizons == horizon)
+            count = int(mask.sum())
+            if not count:
+                continue
+            totals[horizon] += count
+            nonzeros[horizon] += int(batch_nonzero[mask].sum())
+            split_counts = splits[horizon]
+            split_counts["train"] += int((mask & (months <= "2025-05")).sum())
+            split_counts["calibration"] += int((mask & (months == "2025-06")).sum())
+            split_counts["validation"] += int(
+                (mask & (months >= "2025-07") & (months <= "2025-08")).sum()
+            )
+            split_counts["final"] += int(
+                (mask & (months >= "2025-09") & (months <= "2025-11")).sum()
+            )
+
+    report: dict[str, object] = {}
+    for horizon in horizons:
+        total = totals[horizon]
+        nonzero = nonzeros[horizon]
+        split_counts = splits[horizon]
+        report[str(horizon)] = {
+            "total": total,
+            "nonzeroForecast": nonzero,
+            "nonzeroShare": float(nonzero / total) if total else 0.0,
+            "splits": split_counts,
+            "meetsSegmentFloor": (
+                split_counts["validation"] >= MIN_SEGMENT_ROWS
+                and split_counts["final"] >= MIN_SEGMENT_ROWS
+            ),
+        }
+    return {"horizons": report, "minSegmentRows": MIN_SEGMENT_ROWS}
 
 
 def excluded_days(manifest_path: Path) -> set[str]:
@@ -196,19 +921,18 @@ def excluded_days(manifest_path: Path) -> set[str]:
     return result
 
 
-def matrix(rows: dict[str, np.ndarray]) -> np.ndarray:
+def matrix(
+    rows: dict[str, np.ndarray],
+    features: tuple[str, ...] | list[str] = FEATURES,
+) -> np.ndarray:
     """Runtime feature order shared with the TypeScript evaluator."""
-    return np.column_stack(
-        [
-            rows["forecast_delay"].astype(float),
-            rows["horizon"].astype(float),
-            rows["planned_elapsed"].astype(float),
-            rows["destination_stop_index"].astype(float),
-            rows["arrival_hour"].astype(float),
-            rows["weekend"].astype(float),
-            rows["regional"].astype(float),
-        ]
-    )
+    columns = []
+    for feature in features:
+        column = FEATURE_COLUMNS.get(feature)
+        if column is None:
+            raise ValueError(f"unknown live-arrival feature: {feature}")
+        columns.append(to_float_array(rows[column]))
+    return np.column_stack(columns)
 
 
 def deterministic_sample(indexes: np.ndarray, maximum: int) -> np.ndarray:
@@ -340,9 +1064,29 @@ def segment_report(
     return report
 
 
+def evaluate_deployed_model(
+    deployed: dict[str, object],
+    rows: dict[str, np.ndarray],
+    indexes: np.ndarray,
+    labels: np.ndarray,
+) -> dict[str, float]:
+    """Evaluate a previously promoted artifact on the exact same holdout rows."""
+    deployed_values = matrix(rows, deployed["merkmale"])[indexes]
+    p50 = ARRIVAL.predict_serialized_regressor(deployed["p50"], deployed_values)
+    p90 = np.maximum(
+        p50,
+        ARRIVAL.predict_serialized_regressor(deployed["p90"], deployed_values)
+        + float(deployed["p90OffsetMinutes"]),
+    )
+    return metrics(labels, p50, p90)
+
+
 def gate_report(
-    candidate: dict[str, float], baseline: dict[str, float],
-    segments: list[dict[str, object]], artifact_bytes: int
+    candidate: dict[str, float],
+    baseline: dict[str, float],
+    segments: list[dict[str, object]],
+    artifact_bytes: int,
+    deployed: dict[str, float] | None = None,
 ) -> dict[str, object]:
     """Promotion gates fixed before the September-November readout."""
     gates = [
@@ -367,21 +1111,43 @@ def gate_report(
             "detail": f"{artifact_bytes} <= {MAX_ARTIFACT_BYTES} bytes",
         },
     ]
+    if deployed is not None:
+        gates.append(
+            {
+                "name": "deployed-v1",
+                "passed": (
+                    candidate["p50Mae"] <= deployed["p50Mae"] + 1e-12
+                    and candidate["p90Pinball"] <= deployed["p90Pinball"] + 1e-12
+                ),
+                "detail": (
+                    f"p50Mae {candidate['p50Mae']:.4f} <= {deployed['p50Mae']:.4f}, "
+                    f"p90Pinball {candidate['p90Pinball']:.4f} <= {deployed['p90Pinball']:.4f}"
+                ),
+            }
+        )
     return {"eligible": all(bool(gate["passed"]) for gate in gates), "gates": gates}
+
+
+def schema_version_for(features: tuple[str, ...] | list[str]) -> int:
+    """Use v1 schema when only core 7 features are active; v2 otherwise."""
+    return 1 if tuple(features) == CORE_FEATURES else 2
 
 
 def serialized_model(
     models: tuple[HistGradientBoostingRegressor, HistGradientBoostingRegressor],
     offset: float,
+    features: tuple[str, ...] | list[str] = CORE_FEATURES,
 ) -> dict[str, object]:
     """Small runtime payload understood by score.ts."""
+    version = schema_version_for(features)
+    include_missing = version >= 2
     return {
-        "schemaVersion": 1,
+        "schemaVersion": version,
         "target": "arrival-delay-minutes-from-live-db-forecast",
-        "merkmale": list(FEATURES),
+        "merkmale": list(features),
         "horizons": list(HORIZONS),
-        "p50": ARRIVAL.serialize_regressor(models[0]),
-        "p90": ARRIVAL.serialize_regressor(models[1]),
+        "p50": ARRIVAL.serialize_regressor(models[0], include_missing=include_missing),
+        "p90": ARRIVAL.serialize_regressor(models[1], include_missing=include_missing),
         "p90OffsetMinutes": round(offset, 6),
         "runtimeContract": {
             "p90AtLeastP50": True,
@@ -391,11 +1157,15 @@ def serialized_model(
 
 
 def evaluate_candidate(
-    rows: dict[str, np.ndarray], indexes: dict[str, np.ndarray],
-    parameters: tuple[int, int], train_key: str
+    rows: dict[str, np.ndarray],
+    indexes: dict[str, np.ndarray],
+    parameters: tuple[int, int],
+    train_key: str,
+    feature_arm: str = "v1-core",
 ) -> tuple[dict[str, object], tuple[HistGradientBoostingRegressor, HistGradientBoostingRegressor], float]:
-    """Fit one candidate and evaluate it on July-August."""
-    values = matrix(rows)
+    """Fit one candidate arm + capacity and evaluate it on July-August."""
+    arm_features = FEATURE_ARMS[feature_arm]
+    values = matrix(rows, arm_features)
     labels = rows["actual_delay"].astype(float)
     models = fit_pair(
         values[indexes[train_key]], labels[indexes[train_key]], *parameters
@@ -414,14 +1184,17 @@ def evaluate_candidate(
     segments = segment_report(
         rows, validation, labels[validation], candidate_predictions, baseline_predictions
     )
-    model = serialized_model(models, offset)
+    model = serialized_model(models, offset, arm_features)
     gates = gate_report(
         candidate_metrics, baseline_metrics, segments,
         len(FIT.canonical_json(model)),
     )
     return (
         {
-            "configuration": f"hist-gradient-{parameters[0]}x{parameters[1]}",
+            "featureArm": feature_arm,
+            "features": list(arm_features),
+            "configuration": f"{feature_arm}:hist-gradient-{parameters[0]}x{parameters[1]}",
+            "parameters": [parameters[0], parameters[1]],
             "trainingPopulation": train_key,
             "metrics": candidate_metrics,
             "baseline": baseline_metrics,
@@ -443,6 +1216,22 @@ def require_nonempty_splits(indexes: dict[str, np.ndarray]) -> None:
 ModelPair = tuple[HistGradientBoostingRegressor, HistGradientBoostingRegressor]
 
 
+def candidate_sort_key(candidate: dict[str, object]) -> tuple[bool, float, float]:
+    return (
+        not bool(candidate["gates"]["eligible"]),
+        float(candidate["metrics"]["p50Mae"]),
+        float(candidate["metrics"]["p90Pinball"]),
+    )
+
+
+def selected_parameters(selected: dict[str, object]) -> tuple[int, int]:
+    if "parameters" in selected:
+        first, second = selected["parameters"]
+        return int(first), int(second)
+    first, second = str(selected["configuration"]).split("-")[-1].split("x")
+    return int(first), int(second)
+
+
 def compare_2025_only_ablation(
     rows: dict[str, np.ndarray],
     indexes: dict[str, np.ndarray],
@@ -451,14 +1240,13 @@ def compare_2025_only_ablation(
     offset: float,
 ) -> tuple[dict, bool, dict, ModelPair, float]:
     """Refit the selected configuration on 2025 only and keep the better median."""
+    feature_arm = str(selected.get("featureArm", "v1-core"))
     ablation, ablation_models, ablation_offset = evaluate_candidate(
         rows,
         indexes,
-        tuple(
-            int(value)
-            for value in selected["configuration"].split("-")[-1].split("x")
-        ),
+        selected_parameters(selected),
         "train2025",
+        feature_arm=feature_arm,
     )
     use_full_training = float(selected["metrics"]["p50Mae"]) <= float(
         ablation["metrics"]["p50Mae"]
@@ -466,6 +1254,15 @@ def compare_2025_only_ablation(
     if use_full_training:
         return ablation, True, selected, models, offset
     return ablation, False, ablation, ablation_models, ablation_offset
+
+
+def active_feature_arms(rows: dict[str, np.ndarray]) -> list[str]:
+    """Return arms whose feature columns are present in `rows`."""
+    arms = []
+    for arm_name, arm_features in FEATURE_ARMS.items():
+        if all(FEATURE_COLUMNS[feature] in rows for feature in arm_features):
+            arms.append(arm_name)
+    return arms or ["v1-core"]
 
 
 def main() -> None:
@@ -489,14 +1286,27 @@ def main() -> None:
     )
     parser.add_argument("--promote", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--probe-horizons",
+        action="store_true",
+        help="Check sample counts and non-zero forecast shares for 480/720/1080m and exit.",
+    )
     args = parser.parse_args()
     if args.promote and args.dry_run:
         parser.error("--promote and --dry-run are mutually exclusive")
+    if args.probe_horizons and args.promote:
+        parser.error("--probe-horizons and --promote are mutually exclusive")
 
     started = time.monotonic()
     files = discover_files(args.source_root)
-    rows = query_examples(files)
     excluded = excluded_days(args.import_manifest)
+    if args.probe_horizons:
+        report = probe_horizons(files, PROBE_HORIZONS, excluded)
+        print(json.dumps(report, indent=2), flush=True)
+        print(f"elapsedSeconds={time.monotonic() - started:.1f}", flush=True)
+        return
+
+    rows = query_examples(files, excluded)
     indexes = split_indexes(rows, excluded)
     require_nonempty_splits(indexes)
     print(
@@ -504,21 +1314,21 @@ def main() -> None:
         flush=True,
     )
 
+    arms = active_feature_arms(rows)
     candidates = []
     fitted = []
-    for parameters in ((64, 15), (100, 15)):
-        result, models, offset = evaluate_candidate(rows, indexes, parameters, "train")
-        candidates.append(result)
-        fitted.append((models, offset))
-        print(json.dumps(result, indent=2), flush=True)
+    for feature_arm in arms:
+        for parameters in MODEL_CONFIGS:
+            result, models, offset = evaluate_candidate(
+                rows, indexes, parameters, "train", feature_arm=feature_arm
+            )
+            candidates.append(result)
+            fitted.append((models, offset))
+            print(json.dumps(result, indent=2), flush=True)
 
     selected_index = min(
         range(len(candidates)),
-        key=lambda index: (
-            not bool(candidates[index]["gates"]["eligible"]),
-            float(candidates[index]["metrics"]["p50Mae"]),
-            float(candidates[index]["metrics"]["p90Pinball"]),
-        ),
+        key=lambda index: candidate_sort_key(candidates[index]),
     )
     selected = candidates[selected_index]
     models, offset = fitted[selected_index]
@@ -535,7 +1345,9 @@ def main() -> None:
         }
         use_full_training = False
 
-    values = matrix(rows)
+    selected_arm = str(selected.get("featureArm", "v1-core"))
+    selected_features = FEATURE_ARMS[selected_arm]
+    values = matrix(rows, selected_features)
     labels = rows["actual_delay"].astype(float)
     final = indexes["final"]
     final_candidate_predictions = predictions(models, values[final], offset)
@@ -551,7 +1363,7 @@ def main() -> None:
     final_segments = segment_report(
         rows, final, labels[final], final_candidate_predictions, final_baseline_predictions
     )
-    model = serialized_model(models, offset)
+    model = serialized_model(models, offset, selected_features)
     sample = values[final[:1000]]
     np.testing.assert_allclose(
         ARRIVAL.predict_serialized_regressor(model["p50"], sample),
@@ -565,10 +1377,34 @@ def main() -> None:
         rtol=0,
         atol=1e-12,
     )
-    final_gates = gate_report(
-        final_metrics, final_baseline, final_segments, len(FIT.canonical_json(model))
-    )
+    deployed_metrics: dict[str, float] | None = None
+    if args.production_output.exists():
+        deployed_artifact = json.loads(args.production_output.read_text(encoding="utf8"))
+        deployed_metrics = evaluate_deployed_model(
+            deployed_artifact, rows, final, labels[final]
+        )
     model_bytes = FIT.canonical_json(model)
+    final_gates = gate_report(
+        final_metrics,
+        final_baseline,
+        final_segments,
+        len(model_bytes),
+        deployed=deployed_metrics,
+    )
+
+    ablation_summary = {}
+    for arm_name in arms:
+        arm_candidates = [c for c in candidates if c.get("featureArm") == arm_name]
+        if arm_candidates:
+            best_arm = min(arm_candidates, key=candidate_sort_key)
+            ablation_summary[arm_name] = {
+                "configuration": best_arm["configuration"],
+                "eligible": best_arm["gates"]["eligible"],
+                "p50Mae": best_arm["metrics"]["p50Mae"],
+                "p90Pinball": best_arm["metrics"]["p90Pinball"],
+                "p90Coverage": best_arm["metrics"]["p90Coverage"],
+            }
+
     import_manifest = json.loads(args.import_manifest.read_text(encoding="utf8"))
     source_years = available_years if use_full_training else [2025]
     used_sources = [
@@ -596,6 +1432,19 @@ def main() -> None:
                 "selection": ["2025-07", "2025-08"],
                 "final": ["2025-09", "2025-10", "2025-11"],
                 "finalUsedForSelection": False,
+                "priorWindows": {
+                    "train": "leave-one-month-out within 2025-01..05",
+                    "calibration": ["2025-01", "2025-02", "2025-03", "2025-04", "2025-05"],
+                    "validation": [
+                        "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06",
+                    ],
+                    "final": [
+                        "2025-01", "2025-02", "2025-03", "2025-04",
+                        "2025-05", "2025-06", "2025-07", "2025-08",
+                    ],
+                    "minObservations": MIN_PRIOR_OBSERVATIONS,
+                    "layers": ["train", "category", "regional-with-long-distance-guard"],
+                },
                 "scopeCorrectionAfterFirstFinalReadout": {
                     "removedHorizons": [-60, -30, 0],
                     "reason": "DB prognosis was more accurate at and after planned arrival",
@@ -604,11 +1453,14 @@ def main() -> None:
                 "rows": {name: len(values) for name, values in indexes.items()},
             },
             "candidates": candidates,
+            "ablationSummary": ablation_summary,
             "ablation2025Only": ablation,
             "selected": selected["configuration"],
+            "selectedArm": selected_arm,
             "final": {
                 "metrics": final_metrics,
                 "baseline": final_baseline,
+                "deployed": deployed_metrics,
                 "segments": final_segments,
                 "gates": final_gates,
             },
