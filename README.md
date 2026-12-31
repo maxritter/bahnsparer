@@ -5,10 +5,10 @@
   <img src="docs/img/mark.png" alt="Bahnsparer" width="96">
 </picture>
 
-<h1>Bahnsparer<br><sub>Train fares, price alerts and live arrivals</sub></h1>
+<h1>Bahnsparer<br><sub>Find affordable, punctual trains</sub></h1>
 
-**See how much you could save by leaving a day earlier.**<br>
-Compare prices for the same train and check when it usually arrives.
+**Compare fares across 14 rail operators and check real punctuality.**<br>
+Track prices for up to 31 days, set price alerts and follow live arrivals.
 
 <p>
   <a href="https://apps.apple.com/de/app/bahnsparer-zeit-geld-sparen/id6798348029"><b>App Store</b></a> ·
