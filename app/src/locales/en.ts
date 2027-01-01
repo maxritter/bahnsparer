@@ -4,6 +4,7 @@ const ARRIVAL_REMINDER = 'Arrival reminder'
 export const englishAppMessages = [
 	['Pers.', 'trav.'],
 	['Siehe Buchungsoptionen', 'See booking options'],
+	['Zus\u00e4tzliche Verbindungen', 'Additional connections'],
 	['Mit Deutschlandticket abgedeckt \u00b7', 'Covered by a Deutschlandticket \u00b7'],
 	['Flix und bahn.de', 'Flix and bahn.de'],
 	['Preis offen', 'Fare unconfirmed'],
