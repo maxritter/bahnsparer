@@ -1,5 +1,5 @@
 // Syncs every supported Play Store listing from docs/play-store-listing.md.
-// Text and the persistent YouTube preview URL share one atomic edit.
+// The listing shows screenshots only: every sync clears a preview video.
 
 import { readStoreListingField } from './store-listing-source.mjs'
 import { existsSync } from 'node:fs'
@@ -35,16 +35,13 @@ if (VALIDATE_ONLY && !existsSync(DOC)) {
 }
 const doc = await readFile(DOC, 'utf8')
 const wanted = new Map(LOCALES.map(({ language, heading }) => {
-	const listing = Object.fromEntries(FIELDS.map(field => [field, fieldFromDoc(doc, heading, field)]))
+	const listing = Object.fromEntries(Object.keys(LIMITS).map(field => [field, fieldFromDoc(doc, heading, field)]))
 	for (const [field, limit] of Object.entries(LIMITS)) {
 		if (listing[field].length > limit) {
 			throw new Error(`${language} ${field} is ${listing[field].length} characters; Play allows ${limit}`)
 		}
 	}
-	if (!/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]+$/.test(listing.video)) {
-		throw new Error(`${language} video must be one canonical YouTube watch URL without extra parameters`)
-	}
-	return [language, { language, ...listing }]
+	return [language, { language, ...listing, video: '' }]
 }))
 
 if (VALIDATE_ONLY) {
